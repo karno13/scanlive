@@ -36,6 +36,15 @@ import {
 import { getPolishOnly, setPolishOnly } from './language-policy.mjs';
 import { listNames, mergeNames, removeNameAlias } from './name-aliases.mjs';
 import { catalogAuthors } from './catalog-authors.mjs';
+import { listLabels, setWorkLabels, workLabels } from './catalog-labels.mjs';
+import {
+  addToSeries,
+  createOwnSeries,
+  deleteOwnSeries,
+  listOwnSeries,
+  removeFromSeries,
+  updateOwnSeries,
+} from './work-series-api.mjs';
 import { listRemovedWorks, removeCatalogWork, restoreCatalogWork } from './catalog-removal.mjs';
 function fail(code, statusCode = 400) {
   throw Object.assign(Error(code), { statusCode });
@@ -560,6 +569,28 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/scan-queries/freshness', ({ repo }) => scanQueryFreshness(repo))
   .add('GET', '/api/catalog/names', ({ repo }) => listNames(repo))
   .add('GET', '/api/catalog/authors', ({ repo }) => catalogAuthors(repo))
+  // Etykiety (catalog-labels.mjs) and the owner's own series (work-series-api.mjs).
+  .add('GET', '/api/catalog/labels', ({ repo }) => listLabels(repo))
+  .add('GET', '/api/catalog/works/:id/labels', ({ repo, params }) => ({
+    labels: workLabels(repo, params.id),
+  }))
+  .add('PUT', '/api/catalog/works/:id/labels', ({ repo, input, params }) =>
+    setWorkLabels(repo, params.id, input?.labels),
+  )
+  .add('GET', '/api/catalog/my-series', ({ repo }) => listOwnSeries(repo))
+  .add('POST', '/api/catalog/my-series', ({ repo, input }) => createOwnSeries(repo, input ?? {}))
+  .add('PUT', '/api/catalog/my-series/:name', ({ repo, input, params }) =>
+    updateOwnSeries(repo, params.name, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/my-series/:name', ({ repo, params }) =>
+    deleteOwnSeries(repo, params.name),
+  )
+  .add('POST', '/api/catalog/my-series/:name/works', ({ repo, input, params }) =>
+    addToSeries(repo, params.name, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/my-series/:name/works/:workId', ({ repo, params }) =>
+    removeFromSeries(repo, params.name, params.workId),
+  )
   .add('POST', '/api/catalog/names/merge', ({ repo, input }) => mergeNames(repo, input))
   .add('POST', '/api/catalog/names/unalias', ({ repo, input }) => removeNameAlias(repo, input))
   .add('GET', '/api/catalog/universes', ({ repo }) => listUniverses(repo))

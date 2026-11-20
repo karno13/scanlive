@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 138_deal_alerts.sql applied to an empty database.
+-- All migrations up to 139_labels_and_own_series.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -527,6 +527,15 @@ BEGIN
     WHERE q.type = 'text';
 END;
 
+-- own_series
+CREATE TABLE own_series (
+  normalized_name TEXT PRIMARY KEY CHECK (length(normalized_name) BETWEEN 1 AND 120),
+  name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+  grouping TEXT CHECK (grouping IS NULL OR length(trim(grouping)) BETWEEN 1 AND 100),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
+
 -- persons
 CREATE TABLE persons (
   id TEXT PRIMARY KEY,
@@ -710,14 +719,23 @@ CREATE INDEX idx_work_keys_key ON work_keys(key);
 -- work_keys_dirty
 CREATE TABLE work_keys_dirty (work_id TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
 
+-- work_labels
+CREATE TABLE work_labels (
+  work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  label TEXT NOT NULL CHECK (length(trim(label)) BETWEEN 1 AND 60),
+  normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (work_id, normalized_label)
+) STRICT;
+CREATE INDEX idx_work_labels_label ON work_labels(normalized_label);
+
 -- work_series_annotations
-CREATE TABLE work_series_annotations (
+CREATE TABLE "work_series_annotations" (
   work_id TEXT PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
   series TEXT NOT NULL CHECK (length(trim(series)) BETWEEN 1 AND 120),
-  volume INTEGER NOT NULL CHECK (volume BETWEEN 1 AND 10000),
+  volume INTEGER CHECK (volume IS NULL OR volume BETWEEN 1 AND 10000),
   updated_at TEXT NOT NULL
 ) STRICT;
-CREATE INDEX idx_work_series_annotations_series ON work_series_annotations(series,volume);
 
 -- work_universe_overrides
 CREATE TABLE work_universe_overrides (

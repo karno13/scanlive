@@ -31,30 +31,30 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 
 ### SQLite i dane
 
-| Plik                                                                     | Rola                                                                                        |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `catalog-production.mjs`                                                 | Otwiera bazę, składa źródła metadanych, uruchamia `startup-jobs.mjs`                        |
-| `catalog-migrations.mjs`                                                 | Stosuje migracje z `migrations/` z kontrolą sum                                             |
-| `migrations/NNN_*.sql`                                                   | **Niezmienne** migracje (`001`–`007`, `099`–`137`); nowa zmiana = kolejny numer             |
-| `docs/SCHEMA.sql`, `scripts/dump-schema.mjs`, `test/schema-doc.test.mjs` | Aktualny schemat bazy w jednym pliku (generowany z migracji); test pilnuje, by był aktualny |
-| `docs/pomysly/*.md`                                                      | Pomysły na przyszłość z analizą (nie wdrożone)                                              |
-| `startup-jobs.mjs`                                                       | Naprawy danych przy starcie jako zadania jednorazowe z flagą (`runOnce`)                    |
-| `catalog-data-location.mjs`                                              | Ścieżka bazy w `%LOCALAPPDATA%` i kopia przed migracjami                                    |
-| `auto-backup.mjs`                                                        | Codzienna kopia bazy w `backups` (7 najnowszych), opcjonalnie druga lokalizacja             |
-| `catalog-repository.mjs`                                                 | Interfejs repozytorium katalogu (metody bazowe)                                             |
-| `sqlite-catalog-repository.mjs`                                          | Repozytorium SQLite: dzieła, wydania, oferty, zadania identyfikacji                         |
-| `sqlite-single-store.mjs`                                                | Zapis skanu i ręcznych akcji w SQLite (jedyny tryb magazynu)                                |
-| `offer-ingest.mjs`                                                       | Jedyna droga zapisu ofert ze skanu (typ `ScannedOffer`)                                     |
-| `offer-identity.mjs`                                                     | Normalizacja adresu oferty i identyfikator ogłoszenia w źródle                              |
-| `offer-history.mjs`                                                      | Funkcje pomocnicze dawnego formatu historii ofert (ISBN, struktura)                         |
-| `history-brief.mjs`                                                      | Lekkie etykiety książek dla listy ofert                                                     |
-| `sqlite-history-read.mjs`                                                | Odczyt zgodny z dawnym `/api/history` (tylko eksport i narzędzia)                           |
-| `price-analysis.mjs`                                                     | Agregaty cen książek dla eksportu historii                                                  |
-| `catalog-api.mjs`                                                        | Odczyty list: dzieła, wydania, oferty, grupy ofert                                          |
-| `review-queue.mjs`                                                       | Kolejka weryfikacji: zadania, koszyki, plan „Szybkie”, decyzje, kandydaci lokalni           |
-| `offer-workspace-api.mjs`                                                | Notatki, cena docelowa i obserwowanie ofert                                                 |
-| `scan-profiles-api.mjs`                                                  | Zapisane profile skanowania w SQLite                                                        |
-| `work-series-api.mjs`                                                    | Ręczne adnotacje serii dzieła                                                               |
+| Plik                                                                     | Rola                                                                                                                                           |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog-production.mjs`                                                 | Otwiera bazę, składa źródła metadanych, uruchamia `startup-jobs.mjs`                                                                           |
+| `catalog-migrations.mjs`                                                 | Stosuje migracje z `migrations/` z kontrolą sum                                                                                                |
+| `migrations/NNN_*.sql`                                                   | **Niezmienne** migracje (`001`–`007`, `099`–`137`); nowa zmiana = kolejny numer                                                                |
+| `docs/SCHEMA.sql`, `scripts/dump-schema.mjs`, `test/schema-doc.test.mjs` | Aktualny schemat bazy w jednym pliku (generowany z migracji); test pilnuje, by był aktualny                                                    |
+| `docs/pomysly/*.md`                                                      | Pomysły na przyszłość z analizą (nie wdrożone)                                                                                                 |
+| `startup-jobs.mjs`                                                       | Naprawy danych przy starcie jako zadania jednorazowe z flagą (`runOnce`)                                                                       |
+| `catalog-data-location.mjs`                                              | Ścieżka bazy w `%LOCALAPPDATA%` i kopia przed migracjami                                                                                       |
+| `auto-backup.mjs`                                                        | Codzienna kopia bazy w `backups` (7 najnowszych), opcjonalnie druga lokalizacja                                                                |
+| `catalog-repository.mjs`                                                 | Interfejs repozytorium katalogu (metody bazowe)                                                                                                |
+| `sqlite-catalog-repository.mjs`                                          | Repozytorium SQLite: dzieła, wydania, oferty, zadania identyfikacji                                                                            |
+| `sqlite-single-store.mjs`                                                | Zapis skanu i ręcznych akcji w SQLite (jedyny tryb magazynu)                                                                                   |
+| `offer-ingest.mjs`                                                       | Jedyna droga zapisu ofert ze skanu (typ `ScannedOffer`)                                                                                        |
+| `offer-identity.mjs`                                                     | Normalizacja adresu oferty i identyfikator ogłoszenia w źródle                                                                                 |
+| `offer-history.mjs`                                                      | Funkcje pomocnicze dawnego formatu historii ofert (ISBN, struktura)                                                                            |
+| `history-brief.mjs`                                                      | Lekkie etykiety książek dla listy ofert                                                                                                        |
+| `sqlite-history-read.mjs`                                                | Odczyt zgodny z dawnym `/api/history` (tylko eksport i narzędzia)                                                                              |
+| `price-analysis.mjs`                                                     | Agregaty cen książek dla eksportu historii                                                                                                     |
+| `catalog-api.mjs`                                                        | Odczyty list: dzieła, wydania, oferty, grupy ofert                                                                                             |
+| `review-queue.mjs`                                                       | Kolejka weryfikacji: zadania, koszyki, plan „Szybkie”, decyzje, kandydaci lokalni                                                              |
+| `offer-workspace-api.mjs`                                                | Notatki, cena docelowa i obserwowanie ofert                                                                                                    |
+| `scan-profiles-api.mjs`                                                  | Zapisane profile skanowania w SQLite                                                                                                           |
+| `work-series-api.mjs`                                                    | Serie właściciela: „Seria i tom” przy książce oraz własne serie (`own_series`) — tworzenie, dodawanie i usuwanie książek, zmiana nazwy i grupy |
 
 ### Skanowanie i źródła
 
@@ -124,20 +124,21 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 
 ### Katalog: dzieła, wydania, serie
 
-| Plik                   | Rola                                                       |
-| ---------------------- | ---------------------------------------------------------- |
-| `work-grouping.mjs`    | Grupowanie wydań w dzieła i kandydaci na duplikaty         |
-| `distinct-works.mjs`   | „To różne książki”: odwracalne rozdzielenie duplikatów     |
-| `edition-variants.mjs` | Warianty cenowe wydań i „Wydanie nieustalone”              |
-| `edition-gaps.mjs`     | Uzupełnianie wydawcy i roku wydań ze źródeł (odwracalne)   |
-| `edition-series.mjs`   | Cykl i tom z ogłoszeń i e-ISBN                             |
-| `catalog-series.mjs`   | Widok serii: uniwersum → cykl → tom                        |
-| `universes.mjs`        | Uniwersa jako dane (tabela `universes`)                    |
-| `catalog-seeding.mjs`  | Zasilanie katalogu z BN po autorze, wydawcy lub tytule     |
-| `catalog-insights.mjs` | Kompletność danych i braki w katalogu                      |
-| `catalog-authors.mjs`  | Autorzy katalogu (jeden na osobę) i filtr dzieł po autorze |
-| `catalog-measures.mjs` | Cztery miary ekranu „Dziś” z trendem                       |
-| `today.mjs`            | Dane ekranu „Dziś” w jednym zapytaniu                      |
+| Plik                   | Rola                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `work-grouping.mjs`    | Grupowanie wydań w dzieła i kandydaci na duplikaty                             |
+| `distinct-works.mjs`   | „To różne książki”: odwracalne rozdzielenie duplikatów                         |
+| `edition-variants.mjs` | Warianty cenowe wydań i „Wydanie nieustalone”                                  |
+| `edition-gaps.mjs`     | Uzupełnianie wydawcy i roku wydań ze źródeł (odwracalne)                       |
+| `edition-series.mjs`   | Cykl i tom z ogłoszeń i e-ISBN                                                 |
+| `catalog-series.mjs`   | Widok serii: uniwersum → cykl → tom                                            |
+| `universes.mjs`        | Uniwersa jako dane (tabela `universes`)                                        |
+| `catalog-seeding.mjs`  | Zasilanie katalogu z BN po autorze, wydawcy lub tytule                         |
+| `catalog-insights.mjs` | Kompletność danych i braki w katalogu                                          |
+| `catalog-authors.mjs`  | Autorzy katalogu (jeden na osobę) i filtr dzieł po autorze                     |
+| `catalog-labels.mjs`   | Etykiety: własne znaczniki na książkach (`work_labels`), lista, filtr katalogu |
+| `catalog-measures.mjs` | Cztery miary ekranu „Dziś” z trendem                                           |
+| `today.mjs`            | Dane ekranu „Dziś” w jednym zapytaniu                                          |
 
 ### Oferty, zestawy i sygnał sprzedaży
 

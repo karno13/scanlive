@@ -31,6 +31,7 @@
     "buyback-quotes.mjs",
     "catalog-authors.mjs",
     "catalog-bibliography.mjs",
+    "catalog-labels.mjs",
     "catalog-data-location.mjs",
     "catalog-insights.mjs",
     "catalog-migrations.mjs",

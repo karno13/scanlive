@@ -6,6 +6,7 @@ import { proxiedImage } from './offer-images.mjs';
 import { marketValuations } from './market-valuation.mjs';
 import { variantsOfWork } from './edition-variants.mjs';
 import { authorWorkIds } from './catalog-authors.mjs';
+import { labelWorkIds, labelsOfWorks } from './catalog-labels.mjs';
 
 export const json = (value, fallback = null) => {
   try {
@@ -187,6 +188,11 @@ export function listCatalogWorks(repository, options = {}) {
     conditions.push('w.id IN (SELECT value FROM json_each(?))');
     params.push(JSON.stringify(authorWorkIds(repository, String(options.author))));
   }
+  // The owner's own label (catalog-labels.mjs), any spelling.
+  if (String(options.label ?? '').trim()) {
+    conditions.push('w.id IN (SELECT value FROM json_each(?))');
+    params.push(JSON.stringify(labelWorkIds(repository, String(options.label))));
+  }
   const editionFilters = [];
   for (const [key, column] of [
     ['language', 'language'],
@@ -240,6 +246,10 @@ export function listCatalogWorks(repository, options = {}) {
       database,
       'work',
       works.map((row) => row.id),
+    ),
+    labels = labelsOfWorks(
+      database,
+      works.map((row) => String(row.id)),
     );
   for (const row of editionRows) {
     if (!byWork.has(row.work_id)) byWork.set(row.work_id, []);
@@ -271,6 +281,7 @@ export function listCatalogWorks(repository, options = {}) {
       editions: byWork.get(row.id) ?? [],
       cover: (byWork.get(row.id) ?? []).find((edition) => edition.cover)?.cover ?? null,
       valuation: valuations.get(row.id) ?? null,
+      labels: labels.get(String(row.id)) ?? [],
     })),
   };
 }
