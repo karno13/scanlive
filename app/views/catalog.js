@@ -10,6 +10,8 @@ import { safeOfferHref , availabilityLabel, isPurchasable } from '../core/format
 import { urlForView } from '../core/view-history.js';
 import { mountSeriesEditor, readSeries, seriesSummary } from './series.js';
 import { confirmDialog } from '../core/dialogs.js';
+import { labelChipsMarkup, mountWorkLabels, fillNameLists } from './labels.js';
+import { newSeriesMarkup, cycleActionsMarkup, installOwnSeriesActions } from './own-series.js';
 import { mountWorkRemoval, removeWork } from './removed-works.js';
 import { coverMarkup, isbnCover, tidyWorkTitle, parseBnPeople, splitBnTitle, cleanPublisher } from '../core/bibliography.js';
 
@@ -121,7 +123,7 @@ function closeBookPage({ fromHistory = false } = {}) {
 }
 
 function queryEmptyMarkup() {
-  const filtered=['#catalogSearch','#catalogAuthor','#catalogLanguage','#catalogPublisher','#catalogYear','#catalogBinding'].some(id=>$(id)?.value.trim())||Boolean(state.catalogGap);
+  const filtered=['#catalogSearch','#catalogAuthor','#catalogLabel','#catalogLanguage','#catalogPublisher','#catalogYear','#catalogBinding'].some(id=>$(id)?.value.trim())||Boolean(state.catalogGap);
   return filtered ? '<div class="empty-detail"><h3>Brak pasujących książek</h3><p>Zmień frazę lub usuń filtry wydań.</p></div>' : '<div class="empty-detail"><h3>Katalog jest pusty</h3><p>Zeskanuj oferty lub dodaj pierwszą książkę.</p></div>';
 }
 // "Braki w katalogu": what the empty detail panel used to be. Counts come from SQL (/api/catalog/gaps);
@@ -162,7 +164,7 @@ function renderCatalog() {
   $('#catalogList').classList.toggle('is-series', seriesMode);
   if (seriesMode) {
     $('#catalogList').classList.remove('is-grid');
-    void renderSeriesTree();
+    void renderSeriesTree({ background: true });
     return;
   }
   const onlyIncomplete = $('#catalogIncompleteOnly')?.checked;
@@ -260,7 +262,8 @@ function shelfBookMarkup(work, cycleName = null) {
   // Named cycles: the volume number can be set or corrected right on the shelf.
   if (!cycleName) return book;
   const label = work.volume && !work.guessed ? 'Zmień nr' : 'Nr tomu';
-  return `<div class="shelf-slot">${book}<button type="button" class="shelf-setvol" data-set-volume="${escapeHtml(work.id)}" data-cycle="${escapeHtml(cycleName)}" data-volume="${work.volume ?? ''}">${label}</button></div>`;
+  const remove = work.manual ? `<button type="button" class="shelf-remove" data-series-remove="${escapeHtml(work.id)}" data-cycle="${escapeHtml(cycleName)}" title="Usuń z serii (książka zostaje w katalogu)" aria-label="Usuń z serii: ${escapeHtml(title)}">×</button>` : '';
+  return `<div class="shelf-slot">${book}<span class="shelf-slot-actions"><button type="button" class="shelf-setvol" data-set-volume="${escapeHtml(work.id)}" data-cycle="${escapeHtml(cycleName)}" data-volume="${work.volume ?? ''}">${label}</button>${remove}</span></div>`;
 }
 
 function cycleMarkup(cycle, universe, onlyCycle) {
@@ -298,7 +301,8 @@ function cycleMarkup(cycle, universe, onlyCycle) {
   const listButton = cycle.name
     ? `<button class="button ghost compact" type="button" data-edit-volumes="${escapeHtml(cycle.name)}" title="Wklej tytuły tomów w kolejności — numery przypiszą się same">${cycle.defined ? 'Lista tomów' : 'Dodaj listę tomów'}</button>`
     : '';
-  return `<div class="series-cycle${cycle.name ? '' : ' is-loose'}"><div class="series-cycle-head"><h4>${escapeHtml(name)}</h4><small>${escapeHtml(facts.join(' · '))}</small>${finder}${listButton}</div><div class="series-volume-editor" hidden></div><div class="series-shelf">${items.join('')}</div></div>`;
+  const empty = cycle.works.length ? '' : '<p class="inline-note">Seria jest pusta — dodaj książki przyciskiem „Dodaj książki”.</p>';
+  return `<div class="series-cycle${cycle.name ? '' : ' is-loose'}${cycle.own ? ' is-own' : ''}"><div class="series-cycle-head"><h4>${escapeHtml(name)}</h4><small>${escapeHtml(facts.join(' · '))}</small>${finder}${listButton}${cycleActionsMarkup(cycle, universe, escapeHtml)}</div><div class="series-volume-editor" hidden></div>${empty}<div class="series-shelf">${items.join('')}</div></div>`;
 }
 
 async function editVolumeList(button) {
@@ -391,8 +395,11 @@ async function saveGapsProfile({ create }) {
   return queries.length;
 }
 
-async function renderSeriesTree() {
+async function renderSeriesTree({ background = false } = {}) {
   const list = $('#catalogList');
+  // A refresh from the live channel (queue, scan) must not close what the owner is typing in:
+  // a new series, a book search, a rename, a volume list or number.
+  if (background && list.querySelector('[data-own-form]:not([hidden]), .series-add-box, .series-rename-form, .series-volume-editor:not([hidden]), .shelf-volume-input')) return;
   if (!seriesTree) list.innerHTML = '<p class="inline-note">Układanie serii…</p>';
   let universes;
   try {
@@ -434,9 +441,18 @@ async function renderSeriesTree() {
   const jumpSelect = visible.length > biggest.length
     ? `<select class="series-jump-select" aria-label="Przejdź do serii"><option value="">Wszystkie serie (${visible.length})…</option>${visible.map((universe) => `<option value="${escapeHtml(anchor(universe))}">${escapeHtml(universe.name)} (${universe.works})</option>`).join('')}</select>`
     : '';
-  list.innerHTML = visible.length
+  const ownBar = newSeriesMarkup(universes.map((universe) => universe.name).filter((name) => name !== 'Poza seriami'), escapeHtml);
+  list.innerHTML = ownBar + (visible.length
     ? gapsBar + `<nav class="series-jump" aria-label="Uniwersa">${jumpSelect}${biggest.map((universe) => `<a href="#${escapeHtml(anchor(universe))}">${escapeHtml(universe.name)} <small>${universe.works}</small></a>`).join('')}</nav>` + universeMarkup
-    : queryEmptyMarkup();
+    : queryEmptyMarkup());
+  installOwnSeriesActions({
+    list, json, toast, escapeHtml, confirmDialog,
+    reload: async () => {
+      await loadSeriesTree(true);
+      renderSeriesTree();
+      void fillNameLists({ json, escapeHtml });
+    },
+  });
   list.querySelector('.series-jump-select')?.addEventListener('change', (event) => {
     const target = event.target.value && document.getElementById(event.target.value);
     if (target) {
@@ -491,7 +507,7 @@ function catalogRowMarkup(row) {
     : editionsLabel(row.editionCount);
   const missing = missingFacts(row);
   // „×” removes the book straight from the list (no confirmation; „Cofnij” in the toast restores it).
-  return `<div class="catalog-row-wrap"><button type="button" class="catalog-row-remove" data-remove-work="${escapeHtml(row.id)}" title="Usuń z katalogu (cofniesz w powiadomieniu)" aria-label="Usuń z katalogu: ${escapeHtml(title)}">×</button><button class="catalog-row work-row ${row.id === state.selectedCatalogId ? 'active' : ''}" type="button" data-catalog-id="${escapeHtml(row.id)}" title="${escapeHtml(row.title)}"><span class="catalog-book-title">${coverMarkup(workCover(row), title, { size: 'md', escapeHtml })}<span class="catalog-book-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(workAuthors(row) || 'Autor nieznany')}</small><small class="work-meta">${escapeHtml(meta)}${parts.series ? ` · ${escapeHtml(parts.series)}${parts.volume ? ' ' + parts.volume : ''}` : ''}</small>${valuationLineMarkup(row.valuation, escapeHtml)}${missing.length ? `<small class="missing-facts">${missing.map((item) => `<span>brak: ${escapeHtml(item)}</span>`).join('')}</small>` : ''}</span></span><span>${row.editionCount}</span><span data-plural="${pluralForm(row.offerCount)}">${row.offerCount}</span><span>${['manual', 'verified'].includes(row.verificationStatus) ? '' : `<span class="status-pill warning">${escapeHtml(statusLabel(row.verificationStatus))}</span>`}</span></button></div>`;
+  return `<div class="catalog-row-wrap"><button type="button" class="catalog-row-remove" data-remove-work="${escapeHtml(row.id)}" title="Usuń z katalogu (cofniesz w powiadomieniu)" aria-label="Usuń z katalogu: ${escapeHtml(title)}">×</button><button class="catalog-row work-row ${row.id === state.selectedCatalogId ? 'active' : ''}" type="button" data-catalog-id="${escapeHtml(row.id)}" title="${escapeHtml(row.title)}"><span class="catalog-book-title">${coverMarkup(workCover(row), title, { size: 'md', escapeHtml })}<span class="catalog-book-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(workAuthors(row) || 'Autor nieznany')}</small><small class="work-meta">${escapeHtml(meta)}${parts.series ? ` · ${escapeHtml(parts.series)}${parts.volume ? ' ' + parts.volume : ''}` : ''}</small>${valuationLineMarkup(row.valuation, escapeHtml)}${missing.length ? `<small class="missing-facts">${missing.map((item) => `<span>brak: ${escapeHtml(item)}</span>`).join('')}</small>` : ''}${labelChipsMarkup(row.labels, escapeHtml)}</span></span><span>${row.editionCount}</span><span data-plural="${pluralForm(row.offerCount)}">${row.offerCount}</span><span>${['manual', 'verified'].includes(row.verificationStatus) ? '' : `<span class="status-pill warning">${escapeHtml(statusLabel(row.verificationStatus))}</span>`}</span></button></div>`;
 }
 
 function renderSeriesSummary() {
@@ -569,8 +585,9 @@ async function openCatalogDetail(id, { fromHistory = false } = {}) {
     detail.scrollTop = 0;
     const isbns = [...new Set(row.editions.map((edition) => isbn13Of(edition.identifiers)).filter(Boolean))];
     const facts = [editionsLabel(row.editions.length), isbns.length ? '' : 'bez ISBN-13'].filter(Boolean).join(' · ');
-    detail.innerHTML = `<button type="button" class="link-button book-back" data-book-back>← Wszystkie książki</button><header class="bp-head">${coverMarkup(workCover(row), tidyWorkTitle(row.title), { size: 'md', escapeHtml })}<div><h3 title="${escapeHtml(row.title)}">${escapeHtml(tidyWorkTitle(row.title))}</h3><p>${escapeHtml(workAuthors(row) || 'Autor nieznany')}</p><small><span class="status-pill ${['manual', 'verified'].includes(row.verificationStatus) ? 'success' : 'warning'}">${escapeHtml(statusLabel(row.verificationStatus))}</span> ${escapeHtml(facts)}</small></div></header><div class="bp-actions" role="toolbar" aria-label="Akcje książki">${bookActionsMarkup(escapeHtml)}</div><div class="bp-panes"></div><section class="detail-section bp-value" aria-live="polite"></section><div class="bp-tiles" aria-live="polite">${bookTilesMarkup(null, null, { money, escapeHtml, isbns: isbns.length })}</div><section class="detail-section work-offers" aria-live="polite"><h4>Oferty</h4><p class="inline-note">Wczytywanie ofert…</p></section><section class="detail-section bp-editions"><h4>Wydania · ${row.editions.length} <small>wybierz, aby zobaczyć szczegóły</small></h4><div class="price-list">${unknownEditionLine(row)}${row.editions.map((edition) => `<div class="edition-line-wrap"><button type="button" class="link-button edition-line" data-edition-detail="${escapeHtml(edition.id)}">${coverMarkup(edition.cover || isbnCover(firstIsbn([edition])), edition.title, { size: 'xs', escapeHtml })}<span><strong>${escapeHtml(edition.title)}</strong><small>${escapeHtml([edition.publisher, edition.publicationYear, edition.language, edition.binding, (edition.contributors || []).filter((person) => person.role === 'translator').map((person) => 'tł. ' + person.name).join(', '), edition.originalTitle ? 'oryg. ' + edition.originalTitle : ''].filter(Boolean).join(' / ') || 'Brak szczegółów')}</small></span><b>${escapeHtml(edition.identifiers.find((item) => item.scheme.startsWith('isbn'))?.value || 'bez ISBN')}</b></button><span class="edition-value" data-edition-value="${escapeHtml(edition.id)}"></span>${row.editions.length > 1 ? editionVariantSelect(edition, row.variants || [], escapeHtml) : ''}</div>`).join('') || '<p>Brak wydań.</p>'}</div></section><details class="detail-section bp-more"><summary>Szczegóły cen i pochodzenie danych</summary><p class="inline-note">Pochodzenie danych: ${row.externalRecords.length ? row.externalRecords.map((record) => `${escapeHtml(record.provider)}: ${escapeHtml(record.externalId)}`).join(', ') : 'brak zewnętrznych rekordów bibliograficznych.'}</p></details>`;
+    detail.innerHTML = `<button type="button" class="link-button book-back" data-book-back>← Wszystkie książki</button><header class="bp-head">${coverMarkup(workCover(row), tidyWorkTitle(row.title), { size: 'md', escapeHtml })}<div><h3 title="${escapeHtml(row.title)}">${escapeHtml(tidyWorkTitle(row.title))}</h3><p>${escapeHtml(workAuthors(row) || 'Autor nieznany')}</p><small><span class="status-pill ${['manual', 'verified'].includes(row.verificationStatus) ? 'success' : 'warning'}">${escapeHtml(statusLabel(row.verificationStatus))}</span> ${escapeHtml(facts)}</small></div></header><div class="bp-labels-slot"></div><div class="bp-actions" role="toolbar" aria-label="Akcje książki">${bookActionsMarkup(escapeHtml)}</div><div class="bp-panes"></div><section class="detail-section bp-value" aria-live="polite"></section><div class="bp-tiles" aria-live="polite">${bookTilesMarkup(null, null, { money, escapeHtml, isbns: isbns.length })}</div><section class="detail-section work-offers" aria-live="polite"><h4>Oferty</h4><p class="inline-note">Wczytywanie ofert…</p></section><section class="detail-section bp-editions"><h4>Wydania · ${row.editions.length} <small>wybierz, aby zobaczyć szczegóły</small></h4><div class="price-list">${unknownEditionLine(row)}${row.editions.map((edition) => `<div class="edition-line-wrap"><button type="button" class="link-button edition-line" data-edition-detail="${escapeHtml(edition.id)}">${coverMarkup(edition.cover || isbnCover(firstIsbn([edition])), edition.title, { size: 'xs', escapeHtml })}<span><strong>${escapeHtml(edition.title)}</strong><small>${escapeHtml([edition.publisher, edition.publicationYear, edition.language, edition.binding, (edition.contributors || []).filter((person) => person.role === 'translator').map((person) => 'tł. ' + person.name).join(', '), edition.originalTitle ? 'oryg. ' + edition.originalTitle : ''].filter(Boolean).join(' / ') || 'Brak szczegółów')}</small></span><b>${escapeHtml(edition.identifiers.find((item) => item.scheme.startsWith('isbn'))?.value || 'bez ISBN')}</b></button><span class="edition-value" data-edition-value="${escapeHtml(edition.id)}"></span>${row.editions.length > 1 ? editionVariantSelect(edition, row.variants || [], escapeHtml) : ''}</div>`).join('') || '<p>Brak wydań.</p>'}</div></section><details class="detail-section bp-more"><summary>Szczegóły cen i pochodzenie danych</summary><p class="inline-note">Pochodzenie danych: ${row.externalRecords.length ? row.externalRecords.map((record) => `${escapeHtml(record.provider)}: ${escapeHtml(record.externalId)}`).join(', ') : 'brak zewnętrznych rekordów bibliograficznych.'}</p></details>`;
     detail.querySelector('[data-book-back]').addEventListener('click', () => closeBookPage());
+    mountWorkLabels({ json, escapeHtml, toast, workId: row.id, target: detail.querySelector('.bp-labels-slot') });
     void loadWorkOffers(row, detail, request);
     void loadWorkSets(row, detail, request);
     const reloadWork = () => { if (state.selectedCatalogId === row.id) void openCatalogDetail(row.id); };

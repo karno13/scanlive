@@ -4,6 +4,7 @@
 // can also create a series first and add books to it later (own_series): such a series shows in
 // „Serie” even while empty, under its group ("Warhammer") or as a group of its own.
 import { fold } from './title-proposals.mjs';
+import { labelWorkIds } from './catalog-labels.mjs';
 
 const MAX_NAME = 120;
 const fail = (code, statusCode = 400) => {
@@ -120,14 +121,12 @@ export function createOwnSeries(repository, input = {}, { now = () => new Date()
         'INSERT INTO own_series(normalized_name, name, grouping, created_at, updated_at) VALUES (?,?,?,?,?)',
       )
       .run(key, name, grouping, at, at);
-    const added = Array.isArray(input.workIds)
-      ? addToSeries(
-          repository,
-          name,
-          { workIds: input.workIds, move: input.move === true },
-          { now },
-        )
-      : { added: 0, inOtherSeries: [] };
+    // From a label: every book that carries it.
+    const workIds = input.label ? labelWorkIds(repository, String(input.label)) : input.workIds;
+    const added =
+      Array.isArray(workIds) && workIds.length
+        ? addToSeries(repository, name, { workIds, move: input.move === true }, { now })
+        : { added: 0, inOtherSeries: [] };
     return { name, grouping, ...added };
   });
 }
@@ -212,7 +211,8 @@ export function addToSeries(repository, name, input = {}, { now = () => new Date
   const series = validName(name);
   const key = seriesKey(series);
   const database = repository.database;
-  const ids = [...new Set((Array.isArray(input.workIds) ? input.workIds : []).map(String))];
+  const source = input.label ? labelWorkIds(repository, String(input.label)) : input.workIds;
+  const ids = [...new Set((Array.isArray(source) ? source : []).map(String))];
   if (!ids.length || ids.length > 500) fail('INVALID_WORK_IDS');
   const volume = ids.length === 1 ? validVolume(input.volume) : null;
   const work = database.prepare('SELECT id FROM works WHERE id=?');

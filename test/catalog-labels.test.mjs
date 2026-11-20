@@ -217,3 +217,22 @@ test('labels and own series over HTTP', async () => {
     repository.close();
   }
 });
+
+test('a series made from a label takes every book with it; again, the books join the existing one', () => {
+  const repository = catalogue();
+  try {
+    setWorkLabels(repository, 'first', ['Gaunt']);
+    setWorkLabels(repository, 'ghost', ['gaunt']);
+    const created = createOwnSeries(repository, { name: 'Gaunt', label: 'Gaunt' });
+    assert.equal(created.added, 2);
+    setWorkLabels(repository, 'third', ['Gaunt']);
+    assert.equal(
+      addToSeries(repository, 'Gaunt', { label: 'gaunt' }).added,
+      3,
+      'the two already in it are kept',
+    );
+    assert.equal(shelf(repository, 'Gaunt').cycles[0].works.length, 3);
+  } finally {
+    repository.close();
+  }
+});

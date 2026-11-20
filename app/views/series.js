@@ -76,6 +76,8 @@ export function mountSeriesEditor(work, target, onSave = () => {}, options = {})
   const series = document.createElement('input');
   series.placeholder = 'Nazwa serii, np. Horus Heresy';
   series.maxLength = 120;
+  // Existing series (own and typed earlier) as suggestions: the same name joins the same series.
+  series.setAttribute('list', 'seriesNames');
   series.setAttribute('aria-label', 'Nazwa serii');
   series.value = current.series || '';
   const volume = document.createElement('input');
@@ -83,7 +85,7 @@ export function mountSeriesEditor(work, target, onSave = () => {}, options = {})
   volume.min = '1';
   volume.max = '10000';
   volume.step = '1';
-  volume.placeholder = 'Numer tomu';
+  volume.placeholder = 'Numer tomu (opcjonalnie)';
   volume.setAttribute('aria-label', 'Numer tomu');
   volume.value = current.volume ?? '';
   const save = document.createElement('button');
@@ -96,14 +98,15 @@ export function mountSeriesEditor(work, target, onSave = () => {}, options = {})
     const name = series.value.trim();
     const value = volume.value.trim();
     const number = Number(value);
-    if ((name && (!value || !Number.isInteger(number) || number < 1 || number > 10000)) || (!name && value)) {
-      feedback.textContent = 'Podaj nazwę serii i poprawny numer tomu (1–10000).';
+    // The volume is optional: a book can be in a series before its number is known.
+    if ((value && (!Number.isInteger(number) || number < 1 || number > 10000)) || (!name && value)) {
+      feedback.textContent = 'Podaj nazwę serii; numer tomu (1–10000) możesz dodać później.';
       return;
     }
     if (options.save) {
       save.disabled = true;
       try {
-        const saved = await options.save(String(work.id), { series: name, volume: name ? number : null });
+        const saved = await options.save(String(work.id), { series: name, volume: name && value ? number : null });
         feedback.textContent = 'Zapisano w SQLite.';
         onSave(saved);
       } catch (error) {

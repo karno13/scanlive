@@ -12,6 +12,7 @@ import { installSources } from './views/sources.js';
 import { installDeals } from './views/deals.js';
 import { installSniper } from './views/sniper.js';
 import { installMarket } from './views/market.js';
+import { installLabelFilter } from './views/labels.js';
 import { createScanRun } from './views/scan-run.js';
 import { installScanProfiles } from './views/scan-profiles.js';
 import { installScanSeries } from './views/scan-series.js';
@@ -475,7 +476,7 @@ function catalogQuery(kind) {
 }
 function catalogFilters(kind) {
   const query = catalogQuery(kind);
-  if (kind === 'works') return { query, sort: $('#catalogSort').value, author:$('#catalogAuthor').value.trim(), language:$('#catalogLanguage').value.trim(),publisher:$('#catalogPublisher').value.trim(),year:$('#catalogYear').value,binding:$('#catalogBinding').value.trim(),gap:state.catalogGap||'' };
+  if (kind === 'works') return { query, sort: $('#catalogSort').value, author:$('#catalogAuthor').value.trim(), label:$('#catalogLabel').value.trim(), language:$('#catalogLanguage').value.trim(),publisher:$('#catalogPublisher').value.trim(),year:$('#catalogYear').value,binding:$('#catalogBinding').value.trim(),gap:state.catalogGap||'' };
   if (kind === 'jobs')
     return {
       query,
@@ -1083,6 +1084,7 @@ const loadAllReviewRows = () => loadAllCatalogPages('jobs');
 const reloadReview = () => scheduleGlobalCatalogSearch('jobs');
 const reviewView = createReviewView({ state, $, $$, json, toast, money, date, escapeHtml, reviewOffers, loadCatalogData, renderCatalog, openCatalogForReview, loadAllReviewRows, reloadReview, loadCatalogPage });
 const catalogView = createCatalogView({ state, $, $$, json, money, escapeHtml, visibleCatalogRows, openOfferDrawer, loadCatalogData, toast, showView });
+installLabelFilter({ $, json, toast, escapeHtml });
 for (const id of ['catalogConflicts', 'catalogDuplicates']) {
   const panel = document.getElementById(id);
   if (panel) $('#checksBody').append(panel);

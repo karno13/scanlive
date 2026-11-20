@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-20 (115) — Etykiety na książkach i własne serie
+
+- **Etykiety:** na stronie książki, pod tytułem, dodajesz dowolne znaczniki („Gaunt”, „do sprawdzenia”, „komplet”). Wpisz i naciśnij Enter albo wybierz z podpowiedzi; × usuwa. Wielkość liter nie ma znaczenia: „gaunt” to ta sama etykieta co „Gaunt”. Etykiety widać przy książkach na liście.
+- **Filtr etykiety:** Książki → „Filtry katalogu” → „Etykieta”. Gdy jest wybrana, pojawia się przycisk **„Utwórz serię z tych książek”**: powstaje seria o nazwie etykiety ze wszystkimi tymi książkami. Jeśli taka seria już jest, książki do niej dochodzą.
+- **Własne serie:** w widoku „Serie” przycisk **„Nowa seria”** (nazwa i opcjonalnie grupa, np. „Warhammer”; bez grupy seria jest osobną grupą). Pusta seria też jest widoczna. Przy każdej nazwanej serii jest **„Dodaj książki”** (wyszukiwarka po tytule, autorze albo ISBN). Przy Twoich seriach jest też „Zmień nazwę lub grupę” i „Usuń serię”; książki zostają wtedy w katalogu. × pod okładką wyjmuje książkę z serii.
+- Książka, która jest już w innej serii, nie jest przenoszona po cichu: przy dodawaniu widać „teraz w serii …” i przycisk „Przenieś tutaj”, a przy serii z etykiety komunikat podaje, ile książek zostało w swoich seriach.
+- Numer tomu jest teraz opcjonalny, także w „Seria i tom”. Książka może być w serii, zanim znasz jej numer.
+- **Błąd:** widok „Serie” przerysowywał się przy każdej zmianie w kolejce rozpoznawania i zamykał otwarte pole, np. edytor „Lista tomów” w trakcie pisania. Teraz odświeżenie w tle czeka, aż skończysz.
+
 ## 2026-11-20 (114) — Rynek i Snajper: która książka się sprzeda i okazja w kilka minut
 
 - **Rynek** (Okazje → „Rynek”): każde wydanie z wyceną ma trzy liczby: ile jest wart używany egzemplarz, jaka jest szansa sprzedaży wystawionego egzemplarza w 30 dni i ile to zwykle trwa. Do tego **obrót** (wartość × szansa), sprzedane i dostępne egzemplarze na Vinted. Sortowanie: obrót, najszybciej schodzi, najwyższa wartość, najwięcej w sprzedaży; wyszukiwarka po tytule i autorze.

@@ -2185,3 +2185,131 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   padding-left: 18px;
   color: var(--muted);
 }
+/* Etykiety (labels.js): the owner's marks on a book — chips on the rows, an editor on the book page. */
+.work-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.work-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.work-label-remove {
+  padding: 0 0 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.bp-labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.bp-labels-title {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* The id wins over the detail panel's full-width fields: a label is a few words. */
+#catalogDetail .bp-labels .bp-label-input {
+  flex: 0 1 220px;
+  width: 220px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 2px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 13px;
+}
+.label-to-series {
+  align-self: end;
+}
+/* Own series (own-series.js): „Nowa seria”, „Dodaj książki”, rename, × out of the series. */
+.own-series-bar {
+  margin: 0 0 12px;
+}
+.own-series-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.own-series-form[hidden] {
+  display: none;
+}
+.own-series-form .field {
+  flex: 1 1 220px;
+  margin: 0;
+}
+.series-cycle.is-own .series-cycle-head h4::after {
+  content: ' · Twoja seria';
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.series-add-box {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.series-add-box input {
+  width: 100%;
+}
+.series-add-results {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.series-add-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.series-add-results li small {
+  color: var(--muted);
+}
+.shelf-slot-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.shelf-remove {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.shelf-remove:hover,
+.shelf-remove:focus-visible {
+  color: var(--bad);
+}
