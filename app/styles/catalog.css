@@ -1025,14 +1025,79 @@
   transition: opacity 0.12s;
 }
 .catalog-row-wrap:hover .catalog-row-remove,
-.catalog-row-remove:focus-visible {
+.catalog-row-remove:focus-visible,
+.catalog-row-wrap:hover .catalog-row-labels,
+.catalog-row-labels:focus-visible,
+.catalog-row-labels[aria-expanded='true'] {
   opacity: 1;
+}
+/* The tag under „×”: opens the label drop-down of the row (labels.js). */
+.catalog-row-labels {
+  position: absolute;
+  z-index: 1;
+  top: 42px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.catalog-row-labels svg {
+  width: 15px;
+  height: 15px;
+}
+.catalog-row-labels:hover {
+  background: var(--brand-soft);
+}
+.row-label-menu {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  left: 44px;
+  display: grid;
+  gap: 8px;
+  width: min(280px, calc(100% - 52px));
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+}
+.row-label-menu > strong {
+  font-size: 13px;
+}
+.row-label-menu select,
+.row-label-new input {
+  width: 100%;
+  min-width: 0;
+}
+.row-label-new {
+  display: flex;
+  gap: 6px;
+}
+.row-label-new[hidden] {
+  display: none;
+}
+.row-label-current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .catalog-row-remove:hover {
   background: var(--bad-soft);
 }
 @media (hover: none) {
-  .catalog-row-remove {
+  .catalog-row-remove,
+  .catalog-row-labels {
     opacity: 0.9;
   }
 }
@@ -1040,6 +1105,16 @@
   top: 6px;
   right: 6px;
   left: auto;
+}
+#catalogList.is-grid .catalog-row-labels {
+  top: 40px;
+  right: 6px;
+  left: auto;
+}
+#catalogList.is-grid .row-label-menu {
+  top: 74px;
+  left: 6px;
+  width: max(260px, calc(100% - 12px));
 }
 #catalogList.is-grid {
   display: grid;
@@ -1149,6 +1224,10 @@ body.density-compact .work-row.catalog-row {
   .catalog-book-copy
   small:not(:first-of-type) {
   display: none;
+}
+/* Under a cover only the author is left, and the owner's labels: they are what he sorts by. */
+#view-catalog#view-catalog #catalogList.is-grid .catalog-row .catalog-book-copy small.work-labels {
+  display: flex;
 }
 body[data-catalog-view='grid'] #view-catalog#view-catalog .catalog-layout {
   grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
@@ -2192,16 +2271,44 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   gap: 4px;
   margin-top: 2px;
 }
+/* A label is a badge with a tag notch: the owner's own mark, set apart from the grey facts. */
 .work-label {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 1px 8px;
+  gap: 4px;
+  padding: 2px 9px 2px 7px;
+  border: 1px solid var(--brand);
   border-radius: 999px;
-  background: var(--chip-bg);
-  color: var(--chip-text);
+  background: var(--brand-soft);
+  color: var(--brand);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.work-label::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.work-label.is-new {
+  animation: label-arrive 0.9s ease-out;
+}
+@keyframes label-arrive {
+  0% {
+    background: var(--brand);
+    color: var(--surface);
+  }
+  100% {
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-label.is-new {
+    animation: none;
+  }
 }
 .work-label-remove {
   padding: 0 0 0 4px;

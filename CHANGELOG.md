@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (116) — Etykiety z listy książek
+
+- **Etykieta bez wchodzenia w książkę:** w widoku „Lista” i „Okładki” pod „×” jest przycisk z ikoną metki. Otwiera listę rozwijaną Twoich etykiet: wybierasz i etykieta od razu jest zapisana. „+ Nowa etykieta…” pozwala wpisać nową. W tym samym okienku × przy etykiecie ją zdejmuje. Esc albo kliknięcie obok zamyka okienko.
+- **Badge z nazwą:** etykieta jest teraz zielonym znaczkiem z kropką pod danymi książki, także pod okładką w widoku „Okładki”. Świeżo dodana na chwilę się podświetla.
+- **Filtr „Etykieta”** w „Filtrach katalogu” to teraz lista rozwijana z liczbą książek przy każdej etykiecie („Gaunt (2)”), zamiast pola do wpisywania.
+
 ## 2026-11-20 (115) — Etykiety na książkach i własne serie
 
 - **Etykiety:** na stronie książki, pod tytułem, dodajesz dowolne znaczniki („Gaunt”, „do sprawdzenia”, „komplet”). Wpisz i naciśnij Enter albo wybierz z podpowiedzi; × usuwa. Wielkość liter nie ma znaczenia: „gaunt” to ta sama etykieta co „Gaunt”. Etykiety widać przy książkach na liście.

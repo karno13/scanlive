@@ -10,7 +10,7 @@ import { safeOfferHref , availabilityLabel, isPurchasable } from '../core/format
 import { urlForView } from '../core/view-history.js';
 import { mountSeriesEditor, readSeries, seriesSummary } from './series.js';
 import { confirmDialog } from '../core/dialogs.js';
-import { labelChipsMarkup, mountWorkLabels, fillNameLists } from './labels.js';
+import { labelChipsMarkup, mountWorkLabels, fillNameLists, installRowLabels } from './labels.js';
 import { newSeriesMarkup, cycleActionsMarkup, installOwnSeriesActions } from './own-series.js';
 import { mountWorkRemoval, removeWork } from './removed-works.js';
 import { coverMarkup, isbnCover, tidyWorkTitle, parseBnPeople, splitBnTitle, cleanPublisher } from '../core/bibliography.js';
@@ -155,6 +155,7 @@ $('#catalogGaps')?.addEventListener('click', (event) => {
   // The same path as typing in the search field: reloads the works list from the server.
   $('#catalogSort').dispatchEvent(new Event('change'));
 });
+installRowLabels({ list: $('#catalogList'), json, toast, escapeHtml, findRow: (id) => state.catalogWorks?.find((row) => row.id === id) });
 function renderCatalog() {
   if (!state.history) return;
   void refreshGaps();
@@ -167,6 +168,8 @@ function renderCatalog() {
     void renderSeriesTree({ background: true });
     return;
   }
+  // An open label drop-down is not swept away by a refresh in the background; closing it is a click away.
+  if ($('#catalogList .row-label-menu')) return;
   const onlyIncomplete = $('#catalogIncompleteOnly')?.checked;
   const rows = catalogRows().filter((row) => !onlyIncomplete || missingFacts(row).length);
   $('#catalogList').classList.toggle('is-grid', document.body.dataset.catalogView === 'grid');
@@ -507,7 +510,7 @@ function catalogRowMarkup(row) {
     : editionsLabel(row.editionCount);
   const missing = missingFacts(row);
   // „×” removes the book straight from the list (no confirmation; „Cofnij” in the toast restores it).
-  return `<div class="catalog-row-wrap"><button type="button" class="catalog-row-remove" data-remove-work="${escapeHtml(row.id)}" title="Usuń z katalogu (cofniesz w powiadomieniu)" aria-label="Usuń z katalogu: ${escapeHtml(title)}">×</button><button class="catalog-row work-row ${row.id === state.selectedCatalogId ? 'active' : ''}" type="button" data-catalog-id="${escapeHtml(row.id)}" title="${escapeHtml(row.title)}"><span class="catalog-book-title">${coverMarkup(workCover(row), title, { size: 'md', escapeHtml })}<span class="catalog-book-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(workAuthors(row) || 'Autor nieznany')}</small><small class="work-meta">${escapeHtml(meta)}${parts.series ? ` · ${escapeHtml(parts.series)}${parts.volume ? ' ' + parts.volume : ''}` : ''}</small>${valuationLineMarkup(row.valuation, escapeHtml)}${missing.length ? `<small class="missing-facts">${missing.map((item) => `<span>brak: ${escapeHtml(item)}</span>`).join('')}</small>` : ''}${labelChipsMarkup(row.labels, escapeHtml)}</span></span><span>${row.editionCount}</span><span data-plural="${pluralForm(row.offerCount)}">${row.offerCount}</span><span>${['manual', 'verified'].includes(row.verificationStatus) ? '' : `<span class="status-pill warning">${escapeHtml(statusLabel(row.verificationStatus))}</span>`}</span></button></div>`;
+  return `<div class="catalog-row-wrap"><button type="button" class="catalog-row-remove" data-remove-work="${escapeHtml(row.id)}" title="Usuń z katalogu (cofniesz w powiadomieniu)" aria-label="Usuń z katalogu: ${escapeHtml(title)}">×</button><button type="button" class="catalog-row-labels${row.labels?.length ? ' has-labels' : ''}" data-row-labels="${escapeHtml(row.id)}" title="Etykiety" aria-label="Etykiety: ${escapeHtml(title)}" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></button><button class="catalog-row work-row ${row.id === state.selectedCatalogId ? 'active' : ''}" type="button" data-catalog-id="${escapeHtml(row.id)}" title="${escapeHtml(row.title)}"><span class="catalog-book-title">${coverMarkup(workCover(row), title, { size: 'md', escapeHtml })}<span class="catalog-book-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(workAuthors(row) || 'Autor nieznany')}</small><small class="work-meta">${escapeHtml(meta)}${parts.series ? ` · ${escapeHtml(parts.series)}${parts.volume ? ' ' + parts.volume : ''}` : ''}</small>${valuationLineMarkup(row.valuation, escapeHtml)}${missing.length ? `<small class="missing-facts">${missing.map((item) => `<span>brak: ${escapeHtml(item)}</span>`).join('')}</small>` : ''}${labelChipsMarkup(row.labels, escapeHtml)}</span></span><span>${row.editionCount}</span><span data-plural="${pluralForm(row.offerCount)}">${row.offerCount}</span><span>${['manual', 'verified'].includes(row.verificationStatus) ? '' : `<span class="status-pill warning">${escapeHtml(statusLabel(row.verificationStatus))}</span>`}</span></button></div>`;
 }
 
 function renderSeriesSummary() {
