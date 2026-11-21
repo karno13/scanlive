@@ -12,6 +12,7 @@ Zespół działa lokalnie przez Claude Code w katalogu roboczym repozytorium. Cl
 - **Product triage:** ocenia wpływ zadania na cel BookFlip, priorytet, ryzyko i kryteria akceptacji. Nie implementuje.
 - **Scanner specialist:** pracuje nad źródłami, pobieraniem ofert, parsowaniem, bramką dostępu i niezawodnością skanowania.
 - **Catalog specialist:** pracuje nad ISBN, metadanymi, dziełami, wydaniami, seriami, kolejką i decyzjami weryfikacyjnymi.
+- **UI/UX specialist:** audytuje i poprawia interfejs (HTML, CSS, JS frontendu): spójność wizualna w ramach istniejącego design systemu, hierarchia informacji, UX przepływów, responsywność i dostępność. Nie zmienia logiki biznesowej, schematu ani skanowania. Zmiany UI zawsze trafiają do przeglądu QA reviewera.
 - **QA reviewer:** niezależnie przegląda diff, testy, regresje, bezpieczeństwo danych i zgodność z briefem. Domyślnie tylko odczytuje repo i uruchamia testy; nie poprawia po cichu kodu.
 
 Definicje agentów znajdują się w `.claude/agents/`. Koordynator pozostaje głównym agentem Claude Code; nie dokładamy osobnego serwera agentów ani frameworka.
@@ -23,7 +24,7 @@ Definicje agentów znajdują się w `.claude/agents/`. Koordynator pozostaje gł
 3. **Plan:** zapisz cel, zakres, ryzyko, pliki i testy. Jeśli kryteria akceptacji są niejasne, zaproponuj domyślne i odnotuj założenia.
 4. **Rozpoznanie:** w razie potrzeby uruchom Product triage i właściwego specjalistę równolegle jako zadania tylko do odczytu.
 5. **Implementacja:** koordynator lub jeden wskazany specjalista realizuje jeden spójny zakres. Nie uruchamiaj równolegle dwóch agentów edytujących te same pliki. W pierwszym etapie limit to maksymalnie 2 subagenty aktywne naraz, preferowane 1.
-6. **Weryfikacja:** testy celowane, następnie `npm run verify`. Dla zmian UI dodatkowo `npm run browser-smoke` tylko jeśli skrypt i jego zależności są już skonfigurowane; dla CSS `css-snapshot --only` według instrukcji w `CLAUDE.md`.
+6. **Weryfikacja:** testy celowane, następnie `npm run verify`. Dla zmian UI dodatkowo `node scripts/browser-smoke.mjs` (nie ma skryptu `npm run browser-smoke`) tylko jeśli Playwright i Chromium są już zainstalowane; dla CSS `css-snapshot --only` według instrukcji w `CLAUDE.md`.
 7. **Niezależny review:** QA reviewer ocenia diff i wyniki. Każdy finding musi wskazywać plik/linijkę, ryzyko i warunek naprawy. Koordynator poprawia i ponawia testy.
 8. **Zapis postępu:** zaktualizuj CHANGELOG i dokumentację, gdy wymagane. Zapisz krótki raport: co zmieniono, komendy i wyniki, ryzyka, czego nie sprawdzono.
 9. **Zakończenie cyklu:** commituj ukończony i zweryfikowany etap zgodnie z `CLAUDE.md`. Nie pushuj i nie scalaj bez wyraźnej prośby właściciela. Dopiero po zakończeniu cyklu wybierz następne zadanie.

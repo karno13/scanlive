@@ -263,6 +263,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `.claude/agents/product-triage.md` | Triage produktu i priorytetyzacja backlogu |
 | `.claude/agents/scanner-specialist.md` | Specjalista skanera i źródeł |
 | `.claude/agents/catalog-specialist.md` | Specjalista katalogu, ISBN i weryfikacji |
+| `.claude/agents/ui-ux-specialist.md` | Specjalista interfejsu: spójność wizualna, UX przepływów, responsywność, dostępność |
 | `.claude/agents/qa-reviewer.md` | Niezależny przegląd zmian, domyślnie tylko do odczytu |
 
 ### Dokumentacja
