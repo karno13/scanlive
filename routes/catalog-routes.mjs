@@ -18,6 +18,7 @@ import {
 import { catalogPersons, personWorks } from '../catalog-bibliography.mjs';
 import { marketIndex } from '../market-index.mjs';
 import { hunterLookup } from '../hunter.mjs';
+import { listingCard } from '../listing-card.mjs';
 import {
   buyback,
   getBuyback,
@@ -113,6 +114,18 @@ export function addCatalogRoutes(routes, { getProductionCatalog, identificationC
             offset: url.searchParams.get('offset') ?? undefined,
             query: url.searchParams.get('q') ?? undefined,
             confidence: url.searchParams.get('confidence') ?? undefined,
+          }),
+        ),
+      ),
+    )
+    // „Wystaw”: three prices with the sale chance, the competition and a listing text for one edition.
+    .add('GET', '/api/editions/:id/listing-card', async ({ catalog, response, url, params }) =>
+      send(
+        response,
+        200,
+        JSON.stringify(
+          listingCard(catalog.repository, params.id, {
+            condition: url.searchParams.get('condition'),
           }),
         ),
       ),

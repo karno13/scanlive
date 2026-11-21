@@ -16,6 +16,7 @@
   <link rel=stylesheet href=/styles/sources.css>
   <link rel=stylesheet href=/styles/settings.css>
   <link rel=stylesheet href=/styles/hunter.css>
+  <link rel=stylesheet href=/styles/phrases.css>
   <link rel=stylesheet href=/styles/trading.css>
 </head>
 <body>
@@ -27,7 +28,8 @@
     <symbol id="i-offers" viewBox="0 0 24 24"><path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8a1 1 0 0 1 0 1.4l-6.6 6.6a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.3"/></symbol>
     <symbol id="i-deals" viewBox="0 0 24 24"><path d="M18.5 5.5l-13 13"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></symbol>
     <symbol id="i-hunter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></symbol>
-    <symbol id="i-sources" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-phrases" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-sources"viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 14a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V20a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H4a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H10a1.7 1.7 0 0 0 1-1.5V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V10a1.7 1.7 0 0 0 1.5 1H20a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   </svg>
   <a class="skip-link" href="#mainContent">Przejdź do treści</a>
@@ -41,6 +43,7 @@
         <button class="nav-item" type="button" data-view="offers" title="Oferty"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-offers"/></svg></span><span class="nav-label">Oferty</span><small id="offersNavCount">0 zapisanych</small></button>
         <button class="nav-item" type="button" data-view="deals" title="Okazje"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-deals"/></svg></span><span class="nav-label">Okazje</span><small id="dealsNavCount">Poniżej wyceny</small></button>
         <button class="nav-item" type="button" data-view="hunter" title="Łowca"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-hunter"/></svg></span><span class="nav-label">Łowca</span><small>Sprawdź książkę po ISBN</small></button>
+        <button class="nav-item" type="button" data-view="phrases" title="Frazy"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-phrases"/></svg></span><span class="nav-label">Frazy</span><small>Co przynosi każda fraza</small></button>
         <button class="nav-item" type="button" data-view="scanner" title="Źródła"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-sources"/></svg></span><span class="nav-label">Źródła</span><small>Stan źródeł i skan</small></button>
       </nav>
       <nav class="nav-list nav-secondary" aria-label="Ustawienia">
@@ -73,6 +76,14 @@
             <p class="inline-note" id="marketSummary" role="status"></p>
             <div id="marketList" class="deals-list market-list"><p class="inline-note">Wczytywanie rynku…</p></div>
           </div>
+        </section>
+        <section class="view" id="view-phrases" data-title="Frazy" hidden>
+          <div class="view-heading"><div><p class="section-eyebrow">Frazy skanu</p><h2>Frazy</h2><p>Co przynosi każda fraza w ostatnich <span id="phrasesDays">14</span> dniach. Szumiącą frazę możesz wyłączyć i włączyć z powrotem. Wyłączona fraza nie jest skanowana w pełnym i szybkim skanie ani przez snajpera; skan wpisany ręcznie zawsze robi dokładnie to, co wpisano.</p></div></div>
+          <div class="phrases-bar">
+            <p class="phrases-summary" id="phrasesSummary" role="status"></p>
+            <div class="segmented" id="phrasesFilter" role="group" aria-label="Pokaż frazy"><button type="button" data-phrase-filter="all" aria-pressed="true">Wszystkie</button><button type="button" data-phrase-filter="noise" aria-pressed="false">Tylko szum</button><button type="button" data-phrase-filter="disabled" aria-pressed="false">Wyłączone</button></div>
+          </div>
+          <div class="phrases-list" id="phrasesList"></div>
         </section>
         <section class="view" id="view-hunter" data-title="Łowca" hidden>
           <div class="view-heading"><div><p class="section-eyebrow">Sprawdź książkę w terenie</p><h2>Łowca</h2><p>Wpisz ISBN książki ze sklepu lub kiermaszu (i cenę z półki), a zobaczysz wycenę, szansę sprzedaży i werdykt. Dane z katalogu, bez kosztów wysyłki i opłat.</p></div></div>
@@ -272,7 +283,8 @@
     <button class="mobile-nav-item" data-view="offers" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-offers"/></svg></span><span>Oferty</span></button>
     <button class="mobile-nav-item" data-view="deals" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-deals"/></svg></span><span>Okazje</span></button>
     <button class="mobile-nav-item" data-view="hunter" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-hunter"/></svg></span><span>Łowca</span></button>
-    <button class="mobile-nav-item" data-view="settings" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-settings"/></svg></span><span>Ustawienia</span></button>
+    <button class="mobile-nav-item" data-view="phrases" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-phrases"/></svg></span><span>Frazy</span></button>
+    <button class="mobile-nav-item" data-view="settings"type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-settings"/></svg></span><span>Ustawienia</span></button>
   </nav>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
   <script src="/app.js" type="module"></script>

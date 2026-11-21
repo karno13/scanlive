@@ -24,6 +24,7 @@ test('desktop shell starts on Dziś and keeps every workspace in order', () => {
     'offers',
     'deals',
     'hunter',
+    'phrases',
     'scanner',
     'settings',
   ]);

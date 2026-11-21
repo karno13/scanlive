@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (164) — Widok „Frazy”
+
+- Nowa zakładka **Frazy** (nawigacja boczna, dolna na telefonie, paleta poleceń): tabela, a na telefonie karty, fraz skanu z nowymi ofertami z 14 dni, okazjami, udziałem ofert bez ISBN, ostatnim widzeniem i werdyktem (tekst i ikona: „szum”, „OK”, „za mało danych”). Przycisk „Wyłącz” / „Włącz” (odwracalny, z toastem „Cofnij”) działa na skany z harmonogramu; opis w widoku przypomina, że skan wpisany ręcznie robi dokładnie to, co wpisano. Filtr „Wszystkie / Tylko szum / Wyłączone” i podsumowanie („4 frazy, 1 szumiąca, 1 wyłączona”). Wygląd nie był oglądany w przeglądarce; dolna nawigacja ma teraz więcej pozycji i na wąskim ekranie warto ją obejrzeć.
+
+## 2026-11-21 (163) — Karta wystawienia (odczyt): ceny i opis na Vinted
+
+- Nowy odczyt `GET /api/editions/:id/listing-card?condition=good` dla wydania: trzy ceny w pełnych złotych, rosnące ściśle (szybka sprzedaż 85%, środek 100%, cierpliwie 120% wyceny), każda z **orientacyjną** szansą sprzedaży w 30 dni (z dotychczasowej sprzedaży wydania i założonej wrażliwości na cenę, nie z zmierzonej krzywej), liczba ofert konkurencji na Vinted teraz z najtańszą i medianą, oraz gotowy tytuł i opis do wklejenia (autor, tytuł, wydawnictwo, rok, ISBN i stan; pola, których nie ma w katalogu, są pomijane, a stan zostaje „[uzupełnij]”, jeśli go nie podano). Gorszy stan obniża ceny. Przy braku wiarygodnej wyceny zamiast ceny jest powód „za mało ofert”. Bez sieci, bez kosztów i zysku. Przycisk „Wystaw” w interfejsie dojdzie osobnym wpisem.
+
 ## 2026-11-21 (162) — Okazje: przyciski „Obejrzane / Odłóż / Nie dla mnie”, Łowca: sesja w sklepie
 
 - **Okazje:** przy każdej okazji są trzy przyciski. Po kliknięciu pozycja znika z listy, a toast „Cofnij” przywraca ją. Domyślnie ukryte są odłożone, obejrzane i odrzucone (przełącznik „Pokaż ukryte”); okazja, która wróciła po obniżce ceny albo po końcu odłożenia, ma znaczek „wróciła: …”. Nagłówek podaje liczby („5 nowe, 2 odłożone”). Ranking bez zmian. W „Dziś”, pod „Planem dnia”, widać medianę czasu reakcji „ogłoszona → obejrzana”, gdy już jest z czego ją policzyć.
