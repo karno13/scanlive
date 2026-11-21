@@ -355,6 +355,16 @@ export async function searchOffers(
     results: results.map(({ offers, ...row }) => ({ ...row, count: offers.length })),
   };
 }
+// What a page held: the adapter's digest, else the offer addresses. A page with no accepted offers has no
+// signature (null): most adapters digest the offers left after filtering, so two pages that were filtered
+// down to nothing would look identical and cut the scan short.
+function pageSignature(scan) {
+  if (!(scan.offers || []).length) return null;
+  if (typeof scan.pagination?.digest === 'string' && scan.pagination.digest)
+    return `d:${scan.pagination.digest}`;
+  const urls = (scan.offers || []).map((offer) => offer?.url).filter(Boolean);
+  return urls.length ? `u:${[...new Set(urls)].sort().join('\n')}` : null;
+}
 async function scanAllPages(
   task,
   scanner,
@@ -368,7 +378,8 @@ async function scanAllPages(
     pages = [],
     rejected = {};
   let current = { ...task },
-    diagnostic = null;
+    diagnostic = null,
+    previousSignature = null;
   for (let pageIndex = 0; pageIndex < maxPages; pageIndex++) {
     scanCancelled(signal);
     if (seenPages.has(current.page)) {
@@ -388,6 +399,19 @@ async function scanAllPages(
       break;
     }
     const scan = read.value;
+    // A source that ignores the page parameter returns the same listings while still announcing a
+    // next page. Same page signature as the previous one: stop, keep nothing twice, and report it
+    // as an incomplete read (never "end"), so no offer is concluded to be gone.
+    const signature = pageSignature(scan);
+    if (
+      scan.pagination?.state === 'more' &&
+      signature !== null &&
+      signature === previousSignature
+    ) {
+      diagnostic = errorDiagnostic(Error('PAGINATION_LOOP'));
+      break;
+    }
+    previousSignature = signature;
     offers.push(...scan.offers);
     for (const [reason, count] of Object.entries(scan.rejected || {}))
       rejected[reason] = (rejected[reason] || 0) + count;

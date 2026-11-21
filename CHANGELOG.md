@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (125) — Skan przerywa stronicowanie, gdy źródło powtarza tę samą stronę
+
+- **Błąd:** gdy źródło ignorowało numer strony i dalej zapowiadało następną, skan czytał do 50 identycznych stron jednej frazy. Teraz druga identyczna strona (ten sam skrót lub te same adresy ofert) przerywa stronicowanie tej frazy: oferty nie są dublowane, fraza jest raportowana jako niepełna („powtarzające się strony”), źródło nie jest oznaczane jako zablokowane, a oferty nie są uznawane za zniknięte. Limit 50 stron bez zmian. Strony, na których filtry odrzuciły wszystkie oferty, nie są uznawane za powtórzone, więc skan czyta dalej.
+
 ## 2026-11-21 (124) — Koszt dostawy: zapytanie bez powtórzonego parametru
 
 - **Błąd:** w zapytaniu pomocniczym uzupełniania kosztu dostawy Vinted (`shipping-backfill.mjs`) powtórzony numerowany parametr `?1` powodował w CI na Node 22.16.0 błąd „column index out of range”. Teraz zapytanie używa zwykłych parametrów. Wynik na Node 26 bez zmian (testy przechodzą); na Node 22.16.0 poprawka nie została tu sprawdzona.
