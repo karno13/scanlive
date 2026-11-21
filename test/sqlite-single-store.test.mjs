@@ -128,3 +128,41 @@ test('a scan returns its saved offers from SQL, without price judgements or the 
     catalog.close();
   }
 });
+
+test('implausible prices (10 000 zł or more) are not counted as price changes', () => {
+  const c = createProductionCatalog({ databasePath: ':memory:' });
+  const flags = (at) =>
+    c.repository.database
+      .prepare('SELECT price_changed AS changed FROM scan_offer_results WHERE scanned_at=?')
+      .all(at)
+      .map((row) => row.changed);
+  const joke = { ...offer, url: 'https://www.vinted.pl/items/900-joke', price: 1_500_000 };
+  const kept = { ...offer, url: 'https://www.vinted.pl/items/901-kept', price: 5000 };
+  try {
+    persistSqliteScan(c, { offers: [joke, kept], searchedAt: first });
+    // Same offers again: the joke price is saved as unknown, so nothing changed.
+    const again = persistSqliteScan(c, { offers: [joke, kept], searchedAt: second });
+    assert.equal(again.summary.priceChanges, 0);
+    assert.deepEqual(flags(second), [0, 0]);
+    // A real change still counts; an implausible price on a known offer keeps the last known one.
+    const third = '2026-10-31T14:00:00.000Z';
+    const result = persistSqliteScan(c, {
+      offers: [joke, { ...kept, price: 6000 }],
+      searchedAt: third,
+    });
+    assert.equal(result.summary.priceChanges, 1);
+    const fourth = '2026-10-31T15:00:00.000Z';
+    const toJoke = persistSqliteScan(c, {
+      offers: [{ ...kept, price: 2_000_000 }],
+      searchedAt: fourth,
+    });
+    assert.equal(toJoke.summary.priceChanges, 0);
+    assert.deepEqual(flags(fourth), [0]);
+    const stored = c.repository.database
+      .prepare('SELECT current_price FROM offers WHERE normalized_url LIKE ?')
+      .get('%901-kept');
+    assert.equal(stored.current_price, 6000);
+  } finally {
+    c.close();
+  }
+});

@@ -60,8 +60,11 @@ import { saveOfferDescription } from './set-descriptions.mjs';
 // Marketplaces show joke / placeholder prices (e.g. 10 000 zł for a paperback); such a value is
 // unknown, not a real price, and would distort every statistic.
 export const MAX_PLAUSIBLE_PRICE_GROSZE = 1_000_000;
-/** @param {unknown} value */
-function integerPrice(value) {
+/**
+ * The price an offer is saved with: integer grosze, or null when unknown / implausible.
+ * @param {unknown} value
+ */
+export function integerPrice(value) {
   const price = Number(value);
   return Number.isFinite(price) && price > 0 && price < MAX_PLAUSIBLE_PRICE_GROSZE
     ? Math.round(price)

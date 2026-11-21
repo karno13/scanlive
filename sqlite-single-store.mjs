@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isbnKeys } from './isbn-normalization.mjs';
 import { markUnseenOffers } from './offer-availability.mjs';
 import { normalizedIsbn } from './offer-history.mjs';
+import { integerPrice } from './offer-ingest.mjs';
 import { sourceOfferId, offerExternalId } from './offer-identity.mjs';
 import { sqliteHistoryModel } from './sqlite-history-read.mjs';
 import { detectRelists } from './offer-status.mjs';
@@ -207,13 +208,13 @@ export function persistSqliteScan(
       seen.add(id);
       ids.push(id);
       const old = previous.get(id);
-      outcomes.push({
-        id,
-        isNew: !old,
-        changed: Boolean(old && old.current_price !== offer.price),
-      });
+      // Compare the price as it will be saved: an implausible price is stored as unknown and the
+      // offer keeps its last known price, so that is not a change.
+      const savedPrice = integerPrice(offer.price);
+      const changed = Boolean(old && savedPrice != null && old.current_price !== savedPrice);
+      outcomes.push({ id, isNew: !old, changed });
       if (!old) newOffers++;
-      else if (old.current_price !== offer.price) priceChanges++;
+      else if (changed) priceChanges++;
     } catch {}
   }
   // rejected: listings left out before saving, by reason ({language, language_unknown, topic, product}).

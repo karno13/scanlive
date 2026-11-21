@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (121) — Ceny od 10 000 zł nie liczą się jako zmiana ceny
+
+- **Błąd:** oferta z ceną 10 000 zł lub więcej jest zapisywana bez ceny (cena nieznana), a skan porównywał ją z surową ceną ze strony. Każdy kolejny skan liczył więc taką ofertę jako zmianę ceny i oznaczał ją jako „zmieniona” w wynikach skanu. Teraz porównanie używa ceny w takiej postaci, w jakiej jest zapisywana: oferta z ceną 15 000 zł skanowana dwa razy nie daje zmiany, a oferta, która miała 50 zł i pokazała cenę nierealną, zachowuje 50 zł i też nie jest zmianą. Zmiana 50 zł na 60 zł liczy się jak dotąd.
+
 ## 2026-11-21 (120) — Powtarzające się 403 blokuje źródło w skanie
 
 - **Błąd:** źródło odpowiadające 403 (inne niż CAPTCHA) było pytane dla każdej kolejnej frazy i strony, bo uznawano to za chwilową odmowę. Teraz po drugim 403 z rzędu w jednym skanie źródło jest oznaczone jako zablokowane (jak przy CAPTCHA): pozostałe frazy są pomijane bez zapytań i źródło widać jako zablokowane. Pojedyncze 403 nadal jest ponawiane, nie częściej niż dotąd. W teście z 3 frazami źródło dostaje 2 zapytania zamiast 9. 429 i CAPTCHA działają jak wcześniej. Dotyczy odczytu list wyników; strony szczegółów ogłoszeń Vinted nadal są ponawiane jak dotąd.
