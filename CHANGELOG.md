@@ -4,7 +4,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 
 ## 2026-11-21 (153) — Vinted: polskie tytuły z obcym słowem, polubienia, pusty wynik
 
-- **Błąd:** oferty Vinted z tytułem zaczynającym się od obcego słowa, np. „Germania” Tacyta, były odrzucane jako obcojęzyczne (wzorzec `german` bez granic słowa) i znikały po cichu. Teraz słowa kluczowe (`german`, `deutsch`, `italiano`, `français`, `español`) muszą stać osobno; oferty „Deutsch …” nadal odpadają.
+- **Błąd:** oferty Vinted z tytułem zaczynającym się od obcego słowa, np. „Germania” Tacyta, były odrzucane jako obcojęzyczne (wzorzec `german` bez granic słowa) i znikały po cichu. Teraz „german” nie dopasowuje już polskich „Germania”, „Germanowie”, „Germanie”; „Deutsch…”, „Italiano…”, „Français…”, „Español…” i „Germanic” nadal odpadają jak dotąd.
 - **Błąd:** liczba polubień (`favourite_count`) była gubiona, gdy w obiekcie oferty przed nią stał zagnieżdżony obiekt (np. zdjęcie), więc kolumna i ranking popularności pomijały takie oferty.
 - **Błąd:** pusta strona wyników Vinted (strona 1 z 0) dawała stan „nieznany”, więc skan fazy uznawał zakres za niepełny i nie rozstrzygał, czy oferty zniknęły. Teraz to koniec wyników.
 

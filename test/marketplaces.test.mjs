@@ -489,12 +489,15 @@ test('Vinted: a Polish title that merely starts with a foreign word is kept; a f
       { ...base, title: 'Tacyt Germania książka' },
       { ...base, url: '/items/12346-b', title: 'Tacyt Deutsch książka' },
       { ...base, url: '/items/12347-c', title: 'Tacyt Italiano książka' },
+      { ...base, url: '/items/12348-d', title: 'Tacyt Deutsche Grammatik książka' },
+      { ...base, url: '/items/12349-e', title: 'Tacyt Germanic Tribes książka' },
+      { ...base, url: '/items/12350-f', title: 'Tacyt Germanowie książka' },
     ]),
     { ...task('Vinted'), title: 'Tacyt', category: 'Tacyt' },
   );
   assert.deepEqual(
     rows.map((row) => row.title),
-    ['Tacyt Germania książka'],
+    ['Tacyt Germania książka', 'Tacyt Germanowie książka'],
   );
 });
 test('Vinted: a search without results (page 1 of 0) is the end, not an unknown state', () => {

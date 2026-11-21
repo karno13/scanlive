@@ -186,6 +186,8 @@ function detailObservation(data, id, candidates) {
   for (const m of data.matchAll(/"favourite_count"\s*:\s*(\d+)/g)) {
     // The object this count belongs to: back to the nearest '{' that is not closed before it
     // (a nested object such as "photo":{...} may stand in between).
+    // Known limit: a brace inside a string value before the count can misplace the start; the
+    // count is then left unset (nothing wrong is stored).
     let start = -1;
     for (let i = m.index - 1, depth = 0; i >= 0; i--) {
       if (data[i] === '}') depth++;
