@@ -208,10 +208,72 @@ export function sourceRows(sources, now, escapeHtml) {
   return rest.map(row).join('') + fold(working, `${working.length} działa`) + fold(closed, `${closed.length} bez legalnego dostępu`);
 }
 
+/**
+ * "Ostatnie 7 dni" markup from /api/report/week: sections with their lines, an arrow against the
+ * previous week where the server sent one, and the plain text to copy. Pure (tested).
+ */
+export function weekReportHtml(report, escapeHtml) {
+  if (!report || report.empty)
+    return '<p class="inline-note">Brak danych z tego tygodnia (skany i okazje pojawią się tu po pierwszych skanach).</p>';
+  const line = (item) => {
+    const change = item.change;
+    const arrow = change
+      ? `<span class="week-change ${change.delta > 0 ? 'is-up' : change.delta < 0 ? 'is-down' : 'is-flat'}">${change.delta > 0 ? '▲ +' + change.delta : change.delta < 0 ? '▼ ' + change.delta : '= bez zmian'} wobec ${change.previous}</span>`
+      : '';
+    return `<li>${escapeHtml(item.text)} ${arrow}</li>`;
+  };
+  const sections = report.sections
+    .map((section) => `<section class="week-section" data-week-section="${escapeHtml(section.id)}"><h4>${escapeHtml(section.title)}</h4><ul>${section.lines.map(line).join('')}</ul></section>`)
+    .join('');
+  return `<p class="inline-note week-title">${escapeHtml(report.title)}</p>${sections}<div class="week-copy"><button type="button" class="button secondary" data-week-copy>Kopiuj tekst</button><textarea class="week-text" readonly rows="6" aria-label="Raport tygodniowy jako tekst">${escapeHtml(report.text)}</textarea></div>`;
+}
+
 export function installTodayView({ $, json, escapeHtml, showView, openOffers }) {
   const root = $('#todayBody');
   if (!root) return { refresh: async () => {} };
   const since = visitBaseline();
+  const weekCard = $('#todayWeek');
+  const weekBody = $('#todayWeekBody');
+  let weekLoaded = false;
+  async function loadWeek() {
+    if (!weekBody) return;
+    try {
+      const report = await json('/api/report/week');
+      weekLoaded = true;
+      weekBody.innerHTML = weekReportHtml(report, escapeHtml);
+      weekBody.querySelector('[data-week-copy]')?.addEventListener('click', async (event) => {
+        const area = weekBody.querySelector('.week-text');
+        try {
+          await navigator.clipboard.writeText(report.text);
+          event.target.textContent = 'Skopiowano';
+        } catch {
+          area?.select();
+        }
+      });
+      try {
+        localStorage.setItem('bookflip.weekReportRead', report.to);
+      } catch {
+        /* the mark is a convenience */
+      }
+    } catch {
+      weekBody.innerHTML = '<p class="inline-note">Nie udało się wczytać raportu.</p>';
+    }
+  }
+  if (weekCard) {
+    // Monday: open until read once for the week that has just ended.
+    let read = null;
+    try {
+      read = localStorage.getItem('bookflip.weekReportRead');
+    } catch {
+      /* no storage: stays closed */
+    }
+    const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString('sv-SE');
+    if (new Date().getDay() === 1 && read !== yesterday) weekCard.open = true;
+    weekCard.addEventListener('toggle', () => {
+      if (weekCard.open && !weekLoaded) void loadWeek();
+    });
+    if (weekCard.open) void loadWeek();
+  }
   let serial = 0;
   let last = null;
 

@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 141_price_targets.sql applied to an empty database.
+-- All migrations up to 142_stock.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -700,6 +700,34 @@ CREATE TABLE source_health (
   last_error TEXT,
   status TEXT NOT NULL
 ) STRICT;
+
+-- stock_events
+CREATE TABLE stock_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id TEXT NOT NULL REFERENCES stock_items(id) ON DELETE CASCADE,
+  from_status TEXT CHECK (from_status IS NULL OR from_status IN ('bought','listed','sold','dropped')),
+  to_status TEXT NOT NULL CHECK (to_status IN ('bought','listed','sold','dropped')),
+  at TEXT NOT NULL,
+  undone_at TEXT
+) STRICT;
+CREATE INDEX idx_stock_events_item ON stock_events(item_id, id);
+
+-- stock_items
+CREATE TABLE stock_items (
+  id TEXT PRIMARY KEY,
+  edition_id TEXT NOT NULL REFERENCES editions(id),
+  offer_id TEXT REFERENCES offers(id) ON DELETE SET NULL,
+  status TEXT NOT NULL CHECK (status IN ('bought','listed','sold','dropped')),
+  bought_at TEXT NOT NULL,
+  listed_at TEXT,
+  sold_at TEXT,
+  dropped_at TEXT,
+  note TEXT CHECK (note IS NULL OR length(note) <= 500),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX idx_stock_items_offer ON stock_items(offer_id) WHERE offer_id IS NOT NULL;
+CREATE INDEX idx_stock_items_status ON stock_items(status);
 
 -- title_proposals
 CREATE TABLE title_proposals (

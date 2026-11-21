@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { daysLabel, stockBoardMarkup, stockSummaryLabel, stockErrorMessage, recordPurchase } from './stock.js';
+import { escapeHtml } from '../core/formatters.js';
+
+const item = (extra = {}) => ({ id: 'i1', editionId: 'e1', editionTitle: 'Mort', workTitle: 'Mort', status: 'bought', boughtAt: '2026-11-01T10:00:00Z', listedAt: null, soldAt: null, droppedAt: null, ageDays: 3, next: ['listed', 'dropped'], canUndo: true, ...extra });
+
+test('no data is "-", never 0', () => {
+  assert.equal(daysLabel(null), '-');
+  assert.equal(daysLabel(undefined), '-');
+  assert.equal(daysLabel(1), '1 dzień');
+  assert.equal(daysLabel(12), '12 dni');
+  const empty = stockSummaryLabel({ counts: {}, medians: { boughtToListed: null, listedToSold: null }, soldIn30: { sold: 0, of: 0 } });
+  assert.match(empty, /kupno → wystawienie: -/);
+  assert.match(empty, /sprzedane w 30 dni: -$/);
+  assert.match(stockSummaryLabel({ counts: { sold: 2 }, medians: { listedToSold: 30 }, soldIn30: { sold: 1, of: 4 } }), /wystawienie → sprzedaż: 30 dni · sprzedane w 30 dni: 1 z 4/);
+});
+
+test('the board has three columns with the moves a state allows, and escapes titles', () => {
+  const html = stockBoardMarkup({ items: [item({ workTitle: '<b>x</b>' }), item({ id: 'i2', status: 'listed', next: ['sold', 'dropped'] }), item({ id: 'i3', status: 'dropped', next: [] })] }, escapeHtml);
+  assert.match(html, /Kupione <small>1<\/small>/);
+  assert.match(html, /Wystawione <small>1<\/small>/);
+  assert.match(html, /data-stock-move="i1" data-to="listed"[^>]*>Wystawiłem/);
+  assert.match(html, /data-stock-move="i2" data-to="sold"[^>]*>Sprzedałem/);
+  assert.match(html, /Odpuszczone \(1\)/);
+  assert.doesNotMatch(html, /<b>x<\/b>/);
+  assert.match(stockBoardMarkup({ items: [] }, escapeHtml), /Zapas jest pusty/);
+});
+
+test('a purchase of an unassigned offer tells the owner to verify it first', async () => {
+  const messages = [];
+  const failing = async () => { throw Error('OFFER_NOT_IDENTIFIED'); };
+  assert.equal(await recordPurchase({ json: failing, toast: (m) => messages.push(m), body: { offerId: 'o' } }), null);
+  assert.match(messages[0], /Kolejce/);
+  assert.match(stockErrorMessage(Error('x')), /Nie udało się/);
+  const ok = await recordPurchase({ json: async () => ({ id: 'n' }), toast: (m, a) => messages.push(a?.label), body: { offerId: 'o' } });
+  assert.equal(ok.id, 'n');
+  assert.equal(messages[1], 'Cofnij');
+});

@@ -305,6 +305,7 @@ export function createLocalAppServer({
           repo: catalog.repository,
           method: request.method,
           input,
+          query: Object.fromEntries(url.searchParams),
           params: apiMatch.params,
         });
         return send(response, 200, JSON.stringify(data ?? null));

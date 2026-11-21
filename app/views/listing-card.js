@@ -1,6 +1,7 @@
+import { recordListing } from './stock.js';
 // "Karta wystawienia" on the edition page: three price tiers with a rough 30-day sale chance, the
 // competition now and a title and description ready to copy. The panel opens under „Wystaw”; a
-// change of the condition reloads the card. Markup builders are pure (no DOM) and tested.
+// change of the condition reloads the card. „Wystawiłem” records the copy in the stock register (stock.js). Markup builders are pure (no DOM) and tested.
 export const CONDITIONS = [
   ['', 'Nie wybrano ([uzupełnij] w opisie)'],
   ['new', 'Nowa'],
@@ -94,12 +95,16 @@ export function mountListingCard({ after, editionId, json, toast, escapeHtml, mo
     panel.removeAttribute('aria-busy');
   }
 
-  panel.innerHTML = `<div class="listing-condition"><label for="listingCondition">Stan książki</label><select id="listingCondition">${conditionOptionsMarkup('', escapeHtml)}</select></div><div class="listing-body" aria-live="polite"></div>`;
+  panel.innerHTML = `<div class="listing-condition"><label for="listingCondition">Stan książki</label><select id="listingCondition">${conditionOptionsMarkup('', escapeHtml)}</select></div><div class="listing-body" aria-live="polite"></div><div class="listing-stock"><button type="button" class="button secondary compact" data-listing-stock title="Zapisuje w zapasie, że ta książka jest wystawiona (bez kwot)">Wystawiłem</button></div>`;
   panel.querySelector('#listingCondition').addEventListener('change', (event) => {
     condition = event.target.value;
     void load();
   });
   panel.addEventListener('click', async (event) => {
+    if (event.target.closest('[data-listing-stock]')) {
+      await recordListing({ json, toast, editionId });
+      return;
+    }
     const copy = event.target.closest('[data-listing-copy]');
     if (!copy) return;
     const field = panel.querySelector(copy.dataset.listingCopy === 'title' ? '#listingTitle' : '#listingDescription');

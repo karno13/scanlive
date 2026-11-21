@@ -44,6 +44,7 @@ export function installCommandPalette({ $, json, escapeHtml, money, showView, op
     ['deals', 'Indeks rynku', 'Okazje: szansa sprzedaży w 30 dni dla wydań', 'market'],
     ['deals', 'Snajper', 'Okazje: automatyczny skan najnowszych ogłoszeń', 'sniper'],
     ['hunter', 'Łowca', 'Sprawdź książkę po ISBN w terenie'],
+    ['stock', 'Zapas', 'Łowca: kupione, wystawione, sprzedane (stany i daty)'],
     ['phrases', 'Frazy', 'Skan: co przynosi fraza; wyłącz szum'],
     ['scanner', 'Źródła', 'Skan: stan źródeł i nowy skan'],
     ['sets', 'Zestawy', 'Kolejka: oferty z wieloma książkami'],

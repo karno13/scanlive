@@ -1,0 +1,154 @@
+// "Zapas" (podwidok Łowcy): the owner's copies as states and dates only, no amounts (stock.mjs on
+// the server). Three columns (bought, listed, sold) with one-click moves, the age of a copy in
+// days and medians of the times; no data shows "-", never 0. The buttons "Kupiłem" (deals) and
+// "Wystawiłem" (edition page) write through the helpers at the bottom. Markup builders are pure.
+import { plural } from '../core/valuation.js';
+
+const headers = { 'content-type': 'application/json' };
+export const COLUMNS = [
+  { status: 'bought', title: 'Kupione' },
+  { status: 'listed', title: 'Wystawione' },
+  { status: 'sold', title: 'Sprzedane' },
+];
+export const MOVE_LABELS = { listed: 'Wystawiłem', sold: 'Sprzedałem', dropped: 'Odpuszczam' };
+const MOVE_HINTS = {
+  listed: 'Książka jest wystawiona na sprzedaż',
+  sold: 'Książka została sprzedana',
+  dropped: 'Nie sprzedam jej (zepsuta, oddana, pomyłka) — wychodzi z zapasu',
+};
+const ERRORS = {
+  OFFER_NOT_IDENTIFIED: 'Ta oferta nie ma przypisanego wydania — najpierw przypisz ją w Kolejce (weryfikacja).',
+  ALREADY_IN_STOCK: 'Ta oferta jest już w zapasie.',
+  INVALID_STOCK_TRANSITION: 'Tego przejścia nie da się zrobić.',
+  EDITION_NOT_FOUND: 'Nie znaleziono wydania.',
+  OFFER_NOT_FOUND: 'Nie znaleziono oferty.',
+  STOCK_NOT_FOUND: 'Tej sztuki już nie ma w zapasie.',
+  NOTHING_TO_UNDO: 'Nie ma czego cofać.',
+};
+
+export const stockErrorMessage = (error) => ERRORS[error?.message] || 'Nie udało się zapisać w zapasie.';
+
+/** "12 dni" / "1 dzień" or "-" without data (null or undefined), never "0". */
+export function daysLabel(value) {
+  if (value == null || !Number.isFinite(Number(value))) return '-';
+  const days = Math.round(Number(value));
+  return `${days} ${plural(days, 'dzień', 'dni', 'dni')}`;
+}
+
+/** Header line: counts of the states, both medians and "sprzedane w 30 dni: N z M" ("-" without data). */
+export function stockSummaryLabel(report) {
+  const { counts = {}, medians = {}, soldIn30 = {} } = report || {};
+  const sold = soldIn30.of ? `${soldIn30.sold} z ${soldIn30.of}` : '-';
+  return `Kupione ${counts.bought || 0} · wystawione ${counts.listed || 0} · sprzedane ${counts.sold || 0} · mediana kupno → wystawienie: ${daysLabel(medians.boughtToListed)} · wystawienie → sprzedaż: ${daysLabel(medians.listedToSold)} · sprzedane w 30 dni: ${sold}`;
+}
+
+const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
+
+/** One copy: title (opens the edition), dates, age and the buttons its state allows. */
+export function stockCardMarkup(item, escapeHtml) {
+  const dates = [
+    item.boughtAt && `kupiona ${day(item.boughtAt)}`,
+    item.listedAt && `wystawiona ${day(item.listedAt)}`,
+    item.soldAt && `sprzedana ${day(item.soldAt)}`,
+    item.droppedAt && `odpuszczona ${day(item.droppedAt)}`,
+  ].filter(Boolean);
+  const moves = (item.next || [])
+    .map(
+      (to) =>
+        `<button type="button" class="deal-triage-button" data-stock-move="${escapeHtml(item.id)}" data-to="${to}" title="${escapeHtml(MOVE_HINTS[to])}">${MOVE_LABELS[to]}</button>`,
+    )
+    .join('');
+  const undo = item.canUndo
+    ? `<button type="button" class="link-button" data-stock-undo="${escapeHtml(item.id)}" title="Cofa ostatnią zmianę tej sztuki">Cofnij</button>`
+    : '';
+  const age = item.ageDays == null ? '' : ` · ${daysLabel(item.ageDays)}`;
+  return `<article class="stock-card" data-stock-id="${escapeHtml(item.id)}"><button type="button" class="link-button stock-title" data-stock-open="${escapeHtml(item.editionId)}" title="Otwórz wydanie">${escapeHtml(item.workTitle || item.editionTitle)}</button><small>${escapeHtml(dates.join(' · '))}${age}</small>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}<div class="stock-actions">${moves}${undo}</div></article>`;
+}
+
+/** The three columns plus a folded list of dropped copies. */
+export function stockBoardMarkup(report, escapeHtml) {
+  const items = report?.items || [];
+  if (!items.length)
+    return '<p class="inline-note">Zapas jest pusty. Dodasz sztukę przyciskiem „Kupiłem” przy okazji albo „Wystawiłem” w panelu Wystaw na stronie wydania.</p>';
+  const columns = COLUMNS.map(({ status, title }) => {
+    const own = items.filter((item) => item.status === status);
+    return `<section class="stock-column" aria-label="${title}"><h3>${title} <small>${own.length}</small></h3>${own.map((item) => stockCardMarkup(item, escapeHtml)).join('') || '<p class="inline-note">-</p>'}</section>`;
+  }).join('');
+  const dropped = items.filter((item) => item.status === 'dropped');
+  const tail = dropped.length
+    ? `<details class="stock-dropped"><summary>Odpuszczone (${dropped.length})</summary>${dropped.map((item) => stockCardMarkup(item, escapeHtml)).join('')}</details>`
+    : '';
+  return `<div class="stock-board">${columns}</div>${tail}`;
+}
+
+export const addToStock = (json, body) =>
+  json('/api/stock', { method: 'POST', headers, body: JSON.stringify(body) });
+export const moveStock = (json, id, to) =>
+  json(`/api/stock/${encodeURIComponent(id)}/move`, { method: 'POST', headers, body: JSON.stringify({ to }) });
+export const undoStock = (json, id) =>
+  json(`/api/stock/${encodeURIComponent(id)}/undo`, { method: 'POST', headers, body: '{}' });
+
+/** "Wystawiłem" on the edition page; the undo takes back the added copy too when there was none waiting. */
+export async function recordListing({ json, toast, editionId }) {
+  try {
+    const result = await json('/api/stock/listed', { method: 'POST', headers, body: JSON.stringify({ editionId }) });
+    const undo = async () => {
+      await undoStock(json, result.id);
+      if (result.created) await undoStock(json, result.id);
+    };
+    toast('Zapisano w zapasie jako wystawione.', { label: 'Cofnij', onClick: undo, onError: () => toast('Nie udało się cofnąć.') });
+    return result;
+  } catch (error) {
+    toast(stockErrorMessage(error));
+    return null;
+  }
+}
+
+/** "Kupiłem": adds a copy and offers the undo; errors become a Polish message. */
+export async function recordPurchase({ json, toast, body, label = 'Dodano do zapasu.' }) {
+  try {
+    const created = await addToStock(json, body);
+    toast(label, { label: 'Cofnij', onClick: () => undoStock(json, created.id), onError: () => toast('Nie udało się cofnąć.') });
+    return created;
+  } catch (error) {
+    toast(stockErrorMessage(error));
+    return null;
+  }
+}
+
+export function installStock({ $, json, escapeHtml, toast = () => {} }) {
+  const board = $('#stockBoard');
+  if (!board) return { refresh: async () => {} };
+  let serial = 0;
+  async function refresh() {
+    const request = ++serial;
+    let report;
+    try {
+      report = await json('/api/stock');
+    } catch {
+      if (request === serial) board.innerHTML = '<p class="inline-note">Nie udało się odczytać zapasu.</p>';
+      return;
+    }
+    if (request !== serial) return;
+    $('#stockSummary').textContent = stockSummaryLabel(report);
+    board.innerHTML = stockBoardMarkup(report, escapeHtml);
+  }
+  board.addEventListener('click', async (event) => {
+    const open = event.target.closest('[data-stock-open]');
+    const move = event.target.closest('[data-stock-move]');
+    const undo = event.target.closest('[data-stock-undo]');
+    if (open) {
+      document.dispatchEvent(new CustomEvent('bookflip-open-edition', { detail: { editionId: open.dataset.stockOpen } }));
+      return;
+    }
+    if (!move && !undo) return;
+    try {
+      if (move) await moveStock(json, move.dataset.stockMove, move.dataset.to);
+      else await undoStock(json, undo.dataset.stockUndo);
+    } catch (error) {
+      toast(stockErrorMessage(error));
+    }
+    await refresh();
+  });
+  return { refresh };
+}

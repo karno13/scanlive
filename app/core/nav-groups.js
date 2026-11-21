@@ -20,7 +20,14 @@ export const NAV_GROUPS = [
       { id: 'sniper', view: 'deals', pane: 'sniper', label: 'Snajper', hint: 'Automatyczny skan najnowszych ogłoszeń' },
     ],
   },
-  { id: 'hunter', label: 'Łowca', tabs: [{ id: 'hunter', view: 'hunter', label: 'Łowca' }] },
+  {
+    id: 'hunter',
+    label: 'Łowca',
+    tabs: [
+      { id: 'hunter', view: 'hunter', label: 'Łowca', hint: 'Sprawdź książkę po ISBN w terenie' },
+      { id: 'stock', view: 'stock', label: 'Zapas', hint: 'Kupione, wystawione, sprzedane — stany i daty' },
+    ],
+  },
   {
     id: 'queue',
     label: 'Kolejka',

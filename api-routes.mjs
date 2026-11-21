@@ -11,7 +11,9 @@ import { sniperTargets } from './market-index.mjs';
 import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
 import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
+import { addStock, listEdition, listStock, moveStock, undoStock } from './stock.mjs';
 import { sellerBundles } from './seller-bundles.mjs';
+import { weekReport } from './week-report.mjs';
 import { listPriceTargets, setPriceTarget, setPriceTargetActive } from './price-targets.mjs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -606,10 +608,22 @@ export const apiRoutes = createRouter()
   .add('PUT', '/api/price-targets/:id/active', ({ repo, input, params }) =>
     setPriceTargetActive(repo, params.id, input?.active !== false),
   )
+  // „Zapas”: copies as states and dates only (stock.mjs); a disallowed move is a 400.
+  .add('GET', '/api/stock', ({ repo }) => listStock(repo))
+  .add('POST', '/api/stock', ({ repo, input }) =>
+    addStock(repo, { offerId: input?.offerId, editionId: input?.editionId, note: input?.note }),
+  )
+  .add('POST', '/api/stock/listed', ({ repo, input }) => listEdition(repo, input?.editionId))
+  .add('POST', '/api/stock/:id/move', ({ repo, input, params }) =>
+    moveStock(repo, params.id, String(input?.to ?? '')),
+  )
+  .add('POST', '/api/stock/:id/undo', ({ repo, params }) => undoStock(repo, params.id))
   // „Paczki sprzedawców”: sellers with several valued books, total price against total worth.
   .add('GET', '/api/seller-bundles', ({ repo }) => sellerBundles(repo))
   .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))
   .add('GET', '/api/deal-forecasts', ({ repo }) => dealForecasts(repo))
+  // „Ostatnie 7 dni” in „Dziś”: read-only report of seven full Warsaw days ending at `to` (default: yesterday).
+  .add('GET', '/api/report/week', ({ repo, query }) => weekReport(repo, { to: query?.to }))
   .add('GET', '/api/sniper', ({ repo }) => sniperStatus(repo))
   .add('PUT', '/api/sniper', ({ repo, input }) => {
     saveSniper(repo, input);

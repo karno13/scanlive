@@ -58,6 +58,7 @@
         <section class="view active" id="view-today" data-title="Dziś">
           <div class="view-heading today-heading"><div><p class="section-eyebrow">Co wymaga uwagi</p><h2>Dziś</h2></div><span class="state-badge neutral" id="todaySince" role="status">Wczytywanie…</span><button class="button primary" type="button" id="todayReview">Weryfikacja</button><button class="button secondary" type="button" id="todayScan">Nowy skan</button></div>
           <div id="todayBody" class="today-body" aria-live="polite"><p class="inline-note">Wczytywanie podsumowania…</p></div>
+          <details class="today-week" id="todayWeek"><summary>Ostatnie 7 dni</summary><div id="todayWeekBody" class="today-week-body"><p class="inline-note">Wczytywanie…</p></div></details>
         </section>
         <section class="view" id="view-deals" data-title="Okazje" hidden>
           <div class="view-heading"><div><p class="section-eyebrow">Oferty poniżej wyceny</p><h2>Okazje</h2><p>Dostępne oferty co najmniej 20% i 5 zł poniżej wartości swojego wydania. Wartość liczona z pozostałych ofert i sprzedaży tego wydania, dla stanu danego egzemplarza.</p></div></div>
@@ -98,6 +99,11 @@
             <ul class="hunter-session-list" id="hunterSessionList"></ul>
             <div class="hunter-session-bar" id="hunterSessionBar" role="status" aria-live="polite"></div>
           </section>
+        </section>
+        <section class="view" id="view-stock" data-title="Zapas" hidden>
+          <div class="view-heading"><div><p class="section-eyebrow">Łowca</p><h2>Zapas</h2><p>Twoje sztuki: kupione, wystawione, sprzedane. Tylko stany i daty, bez kwot. Przyciski przesuwają sztukę o jeden krok, a „Cofnij” cofa ostatnią zmianę.</p></div></div>
+          <p class="inline-note" id="stockSummary" role="status"></p>
+          <div id="stockBoard" aria-live="polite"><p class="inline-note">Wczytywanie…</p></div>
         </section>
         <section class="view" id="view-scanner" data-title="Źródła" hidden>
           <section class="today-sources sources-status" id="sourcesStatus" aria-label="Stan źródeł"><p class="inline-note">Wczytywanie stanu źródeł…</p></section>

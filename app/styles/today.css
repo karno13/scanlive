@@ -253,3 +253,47 @@
 .today-measure.is-bad .today-trend {
   color: var(--bad);
 }
+/* „Ostatnie 7 dni”: rozwijana karta pod podsumowaniem. */
+.today-week {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.today-week > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+.today-week .week-section h4 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+.today-week .week-section ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.today-week .week-change {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.today-week .week-change.is-up {
+  color: var(--good);
+}
+.today-week .week-change.is-down {
+  color: var(--bad);
+}
+.today-week .week-copy {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.today-week .week-text {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+}

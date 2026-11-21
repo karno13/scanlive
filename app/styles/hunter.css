@@ -188,3 +188,53 @@
     grid-template-columns: 1fr;
   }
 }
+/* Zapas (podwidok Łowcy): trzy kolumny stanów, na telefonie jedna pod drugą. */
+.stock-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.stock-column h3 {
+  margin: 0 0 8px;
+}
+.stock-column h3 small {
+  color: var(--muted);
+}
+.stock-card {
+  display: grid;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.stock-card small {
+  color: var(--muted);
+}
+.stock-title {
+  text-align: left;
+  font-weight: 650;
+}
+.stock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.stock-dropped {
+  margin-top: 16px;
+}
+.listing-stock {
+  margin-top: 12px;
+}
+@media (max-width: 900px) {
+  .stock-board {
+    grid-template-columns: 1fr;
+  }
+  .stock-actions .deal-triage-button {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+}

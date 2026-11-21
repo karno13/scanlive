@@ -19,6 +19,8 @@ test('every view the app can show belongs to exactly one group', () => {
 test('groups hold the agreed sub-views and keep their labels', () => {
   assert.deepEqual(NAV_GROUPS.map((group) => group.label), ['Dziś', 'Okazje', 'Łowca', 'Kolejka', 'Książki', 'Skan', 'Ustawienia']);
   assert.deepEqual(tabsOf('deals').map((tab) => tab.label), ['Okazje', 'Paczki', 'Kupuję do', 'Indeks rynku', 'Snajper']);
+  assert.deepEqual(tabsOf('hunter').map((tab) => tab.label), ['Łowca', 'Zapas']);
+  assert.equal(groupOf('stock'), 'hunter');
   assert.deepEqual(tabsOf('scanner').map((tab) => tab.label), ['Źródła', 'Frazy']);
   assert.deepEqual(tabsOf('catalog').map((tab) => tab.view), ['catalog', 'offers']);
   assert.deepEqual(tabsOf('queue').map((tab) => tab.view), ['review', 'sets', 'checks']);

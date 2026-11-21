@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (176) — Raport „Ostatnie 7 dni” w Dziś
+
+- W „Dziś” jest rozwijana karta z podsumowaniem ostatnich 7 pełnych dni (czas warszawski): skany, nowe oferty ze źródeł, okazje ogłoszone i obejrzane z medianą reakcji, skrzynka okazji, źródła z cichym spadkiem lub błędami, szumiące frazy, rozliczone prognozy i zapas (gdy coś się w nim działo). Strzałka zmiany względem poprzedniego tygodnia tylko wtedy, gdy ten tydzień ma dane; sekcje bez danych są pomijane, nie pokazują zer. Wersja tekstowa z „Kopiuj tekst” (`GET /api/report/week?to=RRRR-MM-DD`); w poniedziałek karta jest otwarta, dopóki jej raz nie przeczytasz. Tylko odczyt. Nie oglądane na prawdziwych danych ani na telefonie; brak sekcji „świeżość kopii”.
+
+## 2026-11-21 (175) — Zapas: kupione → wystawione → sprzedane (bez kwot)
+
+- Nowa podzakładka **Zapas** w grupie Łowca (migracja 142): trzy kolumny (Kupione, Wystawione, Sprzedane) z wiekiem sztuki w dniach, przyciski „Wystawiłem”, „Sprzedałem”, „Odpuszczam”, „Cofnij”. Nagłówek: mediany dni kupno→wystawienie i wystawienie→sprzedaż oraz „sprzedane w 30 dni: N z M” (brak danych to „-”). „Kupiłem” przy okazji, „Wystawiłem” w panelu Wystaw. Tylko stany i daty, bez kwot, kosztów i zysku; sztuka powstaje tylko dla książki z przypisanym wydaniem. Nie zrobione: wejście z sesji Łowcy („Kupiłem zaznaczone”). Przyciski nie były klikane w przeglądarce, tylko testowane jednostkowo.
+
 ## 2026-11-21 (174) — Snajper dopasowany do godzin napływu i narzędzia danych w Ustawieniach
 
 - W „Okazje → Snajper” jest przełącznik **Dopasuj do godzin napływu**: odstęp między skanami jest krótszy w godzinach, w których zwykle pojawia się najwięcej ogłoszeń, a dłuższy w ciszy (tabela 7×24 pokazuje odstęp dla każdej godziny tygodnia). Przy mniej niż 14 dniach historii albo 200 ofertach snajper działa jak dotąd i mówi o tym wprost.

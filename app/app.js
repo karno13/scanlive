@@ -11,6 +11,7 @@ import { mountRuleSettings } from './views/reject-rule.js';
 import { installSources } from './views/sources.js';
 import { installDeals } from './views/deals.js';
 import { installHunter } from './views/hunter.js';
+import { installStock } from './views/stock.js';
 import { installTargetsList } from './views/price-targets.js';
 import { installBundles } from './views/bundles.js';
 import { installPhrases } from './views/phrases.js';
@@ -265,6 +266,7 @@ function showView(name, options = {}) {
   if (name === 'offers') renderOffers();
   if (name === 'deals') showDealsTab(tab);
   if (name === 'hunter') hunterView?.focus();
+  if (name === 'stock') void stockView?.refresh();
   if (name === 'phrases') void phrasesView?.refresh();
   if (name === 'settings') { renderSettings(); void tradingControls?.refreshSettings(); void ruleSettings?.refresh(); }
   if (name === 'sets') void setsView.refreshSets().catch(error => toast(error.message));
@@ -1144,6 +1146,7 @@ const ruleSettings = mountRuleSettings({ $, json, toast, escapeHtml });
 const sourcesView = installSources({ $, json, escapeHtml, openOffers });
 const openWorkPage = (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); };
 const hunterView = installHunter({ $, json, escapeHtml, money });
+const stockView = installStock({ $, json, escapeHtml, toast });
 const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, toast });
 const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast });
 const targetsView = installTargetsList({ $, json, escapeHtml, money, toast, onChange: () => void dealsView.refresh() });
