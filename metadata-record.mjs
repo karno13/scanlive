@@ -44,6 +44,23 @@ export function publicationYear(value) {
   return year && year >= 1000 && year <= 2999 ? year : null;
 }
 
+/** An ISBN-13 and an ISBN-10 written side by side match as one long digit run; split it at the spaces. */
+function isbnsInSpan(span) {
+  const tokens = span.trim().split(/\s+/);
+  const found = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    for (let j = tokens.length; j > i; j -= 1) {
+      const normalized = normalizeISBN(tokens.slice(i, j).join(' '));
+      if (normalized) {
+        found.push(normalized);
+        i = j - 1;
+        break;
+      }
+    }
+  }
+  return found;
+}
+
 export function isbnCandidates(value) {
   const values = Array.isArray(value) ? value : value == null ? [] : [value];
   const candidates = [];
@@ -55,10 +72,17 @@ export function isbnCandidates(value) {
     const matches =
       String(entry ?? '').match(/(?<!\d)(?:97[89][\d\s-]{10,20}\d|\d[\d\s-]{7,16}[\dXx])(?!\d)/g) ??
       [];
+    let unsplit = false;
     for (const match of matches) {
       const normalized = normalizeISBN(match);
       if (normalized) candidates.push(normalized);
+      else unsplit = true;
     }
+    // Two ISBNs side by side (13 and 10 digits) can match as one run: read the digit/space/hyphen
+    // segments of the text token by token instead.
+    if (unsplit)
+      for (const segment of String(entry ?? '').split(/[^\dXx\s-]+/))
+        candidates.push(...isbnsInSpan(segment));
   }
   return [...new Set(candidates)];
 }

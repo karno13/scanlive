@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (136) — Metadane: dwa ISBN obok siebie nie giną
+
+- **Błąd:** gdy źródło metadanych podawało w jednym polu ISBN-13 i ISBN-10 oddzielone spacją, parser sklejał je w jeden ciąg i odrzucał oba, więc rekord bywał uznany za niezgodny albo pomijany. Teraz oba numery są rozpoznawane osobno (numery niepoprawne nadal odpadają).
+
 ## 2026-11-21 (135) — Rynek: oferty, które zniknęły ze skanów, nie zaniżają szansy sprzedaży
 
 - **Błąd:** oferta Vinted oznaczona jako „nie widziana” liczyła się jako żywa i jej czas na rynku rósł do dziś, więc zawyżała „podaż” i zaniżała 30-dniową szansę sprzedaży (a przez nią kolejność w Okazjach i celach snajpera). Teraz taka oferta nie jest żywa, a jej czas kończy się w dniu ostatniego widzenia.
