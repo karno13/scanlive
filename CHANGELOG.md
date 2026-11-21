@@ -2,9 +2,9 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
-## 2026-11-21 (150) — Dziś: ile ofert odblokowuje 20 decyzji (odczyt)
+## 2026-11-21 (150) — Dziś: ile ofert obejmuje 20 największych decyzji
 
-- `/api/today` zwraca w `queue.unlock` plan kolejki liczonej w ofertach na decyzję: ile ofert wchodzi do 20 największych decyzji (oferty z tym samym ISBN to jedna decyzja, jak w liczniku kolejki), z sumą cen ofert (ceny od 10 000 zł i nieznane pomijane). Gry i obce wydania (odrzucenie niczego nie odblokowuje) oraz oferty pominięte klawiszem S nie są proponowane; Empik liczony jak dotąd poza kolejką. Bez zmian w widoku (na razie sam odczyt), dotychczasowe `queue.decisions` i `queue.offers` bez zmian. Pierwszy krok karty „decyzje, które odblokowują najwięcej” z sesji kreatywnej; czy top-20 faktycznie odblokowuje sporo ofert, wyjdzie dopiero na Twoich danych.
+- `/api/today` zwraca w `queue.unlock` plan kolejki liczonej w ofertach na decyzję: ile ofert wchodzi do 20 największych decyzji (oferty z tym samym ISBN to jedna decyzja, jak w liczniku kolejki), z sumą cen ofert (ceny od 10 000 zł i nieznane pomijane). Gry i obce wydania (odrzucenie niczego nie odblokowuje) oraz oferty pominięte klawiszem S nie są proponowane; Empik liczony jak dotąd poza kolejką. W „Dziś”, pod liczbą decyzji w kolejce, doszło zdanie „20 największych decyzji obejmuje 340 z 851 ofert” (tylko gdy kolejka jest dłuższa i coś z tego wynika; wygląd nie był oglądany w przeglądarce). Dotychczasowe `queue.decisions` i `queue.offers` bez zmian. Pierwszy krok karty „decyzje, które odblokowują najwięcej” z sesji kreatywnej; czy top-20 faktycznie odblokowuje sporo ofert, wyjdzie dopiero na Twoich danych.
 
 ## 2026-11-21 (149) — Skan: liczniki nowych ofert i zmian ceny
 

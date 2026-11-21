@@ -74,6 +74,12 @@ export function quietSourcesNote(data) {
   return `Mało nowych ofert z: ${sources.join(', ')} — mniej niż połowa tygodnia wcześniej. Sprawdź, czy źródło nadal działa (albo czy skan był wyłączony).`;
 }
 
+/** " · 20 największych decyzji obejmuje 340 z 851 ofert" when the queue is longer than that. */
+export function unlockNote(unlock) {
+  if (!unlock || !(unlock.topOffers > 0) || !(unlock.decisions > unlock.top)) return '';
+  return ` · ${unlock.top} ${plural(unlock.top, 'największa decyzja obejmuje', 'największe decyzje obejmują', 'największych decyzji obejmuje')} ${unlock.topOffers} z ${unlock.totalOffers} ofert`;
+}
+
 /**
  * The one thing the view leads with: the decisions waiting in the queue and how old the oldest is
  * (from the measures). Pure (tested).
@@ -87,7 +93,7 @@ export function todayLead(data) {
   return {
     count: decisions,
     label: plural(decisions, 'decyzja czeka', 'decyzje czekają', 'decyzji czeka'),
-    note: `${age} · ${offers} ${plural(offers, 'oferta', 'oferty', 'ofert')} w kolejce`,
+    note: `${age} · ${offers} ${plural(offers, 'oferta', 'oferty', 'ofert')} w kolejce${unlockNote(data.queue?.unlock)}`,
     attention: true,
   };
 }

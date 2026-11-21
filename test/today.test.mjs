@@ -328,3 +328,27 @@ test('quiet sources skip sources without legal access and small or steady weeks'
     repo.close();
   }
 });
+
+test('the queue lead says how many offers the biggest decisions cover, only when it adds something', async () => {
+  const { todayLead, unlockNote } = await import('../app/views/today.js');
+  assert.equal(unlockNote(undefined), '');
+  assert.equal(unlockNote({ top: 5, topOffers: 5, decisions: 5, totalOffers: 5 }), '');
+  assert.equal(unlockNote({ top: 0, topOffers: 0, decisions: 4, totalOffers: 9 }), '');
+  assert.equal(
+    unlockNote({ top: 20, topOffers: 340, decisions: 739, totalOffers: 851 }),
+    ' · 20 największych decyzji obejmuje 340 z 851 ofert',
+  );
+  assert.match(
+    unlockNote({ top: 2, topOffers: 8, decisions: 3, totalOffers: 9 }),
+    /2 największe decyzje obejmują 8 z 9 ofert/,
+  );
+  const lead = todayLead({
+    queue: {
+      decisions: 739,
+      offers: 851,
+      unlock: { top: 20, topOffers: 340, decisions: 739, totalOffers: 851 },
+    },
+    measures: [],
+  });
+  assert.match(lead.note, /851 ofert w kolejce · 20 największych decyzji obejmuje 340 z 851 ofert/);
+});
