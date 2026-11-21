@@ -671,7 +671,11 @@ function parseBookstore(html, book, source) {
       return;
     // "1.234,56": dots are thousands separators when a decimal comma follows.
     const text = String(price).replace(/\s/g, '');
-    const amount = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text);
+    // The last separator before exactly two digits is the decimal one: "1.234,56" and "1,234.56".
+    const decimal = text.match(/^(.*?)[,.](\d{2})$/);
+    const amount = decimal
+      ? Number(decimal[1].replace(/[,.]/g, '') + '.' + decimal[2])
+      : Number(text.replace(',', '.'));
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
       // Still listed, only the price is unreadable: the scan must not read its absence as a sale.
       book.reject('price_unknown');

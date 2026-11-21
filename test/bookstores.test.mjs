@@ -238,11 +238,19 @@ test('a year or volume number before the price is not part of the price', () => 
     '<html><body>' +
     card('/ksiazka/warhammer-a', 'Warhammer Wichry wojny', 'Wydanie 2019 159,00 zł') +
     card('/ksiazka/warhammer-b', 'Warhammer Czarna Biblioteka', '1 299,00 zł') +
+    card(
+      '/ksiazka/warhammer-c',
+      'Warhammer Kroniki',
+      '<meta itemprop="price" content="1.234,56">',
+    ) +
+    card('/ksiazka/warhammer-d', 'Warhammer Legion', '<meta itemprop="price" content="1,234.56">') +
     '</body></html>';
   const rows = parseMarketplace(html, task('Tezeusz.pl'));
   const prices = Object.fromEntries(rows.map((row) => [row.url.split('/').pop(), row.price]));
   assert.equal(prices['warhammer-a'], 15900);
   assert.equal(prices['warhammer-b'], 129900);
+  assert.equal(prices['warhammer-c'], 123456);
+  assert.equal(prices['warhammer-d'], 123456);
 });
 
 test('a card whose price cannot be read is counted as price_unknown, not dropped silently', () => {

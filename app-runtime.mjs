@@ -28,11 +28,17 @@ export async function readJson(request) {
     if (size > 32768) throw Object.assign(Error('REQUEST_TOO_LARGE'), { statusCode: 413 });
     chunks.push(buffer);
   }
+  let value;
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    value = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
   } catch {
     throw Object.assign(Error('INVALID_JSON'), { statusCode: 400 });
   }
+  // Every route reads fields of the body: null, an array or a number is a client error (400), not
+  // a TypeError that surfaces as a server error (500).
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    throw Object.assign(Error('JSON_OBJECT_REQUIRED'), { statusCode: 400 });
+  return value;
 }
 export const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',

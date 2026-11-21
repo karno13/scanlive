@@ -130,6 +130,8 @@ test('unmarking a set gives back a manual assignment and an earlier exclusion', 
     unmarkOfferSet(repo, manual.id);
     assert.equal(active(manual.id)?.edition_id, edition.id);
     assert.equal(active(manual.id)?.method, 'manual');
+    // The finished job of the manual assignment comes back with it, not a queued one.
+    assert.equal(job(manual.id).status, 'completed');
 
     const excluded = make('excluded');
     repo.database

@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
 // @ts-check
 // A set is one marketplace offer containing several catalog editions.
 // Price and inventory remain associated with the offer, not its members.
+import { randomUUID } from 'node:crypto';
 import { proxiedImage } from './offer-images.mjs';
 import { localEditionCandidates } from './review-queue.mjs';
 import { fold } from './title-proposals.mjs';
@@ -160,25 +160,36 @@ export function unmarkOfferSet(repository, offerId) {
     try {
       manualDecision = previous?.result ? JSON.parse(previous.result).manualDecision : null;
     } catch {}
-    // The owner's earlier exclusion stays; anything else goes back to identification.
-    if (previous?.result && ['excluded', 'not_book'].includes(manualDecision))
-      db.prepare(
-        "UPDATE identification_jobs SET status='completed',run_after=NULL,result_json=?,updated_at=? WHERE offer_id=?",
-      ).run(previous.result, now, offerId);
-    else
-      db.prepare(
-        "UPDATE identification_jobs SET status='queued',run_after=NULL,result_json=NULL,updated_at=? WHERE offer_id=?",
-      ).run(now, offerId);
     // A manual assignment superseded by marking the set comes back, unless the offer has a new one.
+    let matchRestored = false;
     if (previous?.matchId && manualDecision == null) {
       const has = db
         .prepare("SELECT 1 FROM offer_matches WHERE offer_id=? AND status='active'")
         .get(offerId);
       if (!has)
-        db.prepare(
-          "UPDATE offer_matches SET status='active',valid_to=NULL WHERE id=? AND offer_id=? AND status='superseded'",
-        ).run(previous.matchId, offerId);
+        matchRestored =
+          Number(
+            db
+              .prepare(
+                "UPDATE offer_matches SET status='active',valid_to=NULL WHERE id=? AND offer_id=? AND status='superseded'",
+              )
+              .run(previous.matchId, offerId).changes,
+          ) > 0;
     }
+    // The owner's earlier exclusion stays and so does the finished job of a restored manual
+    // assignment; anything else goes back to identification.
+    if (previous?.result && (matchRestored || ['excluded', 'not_book'].includes(manualDecision)))
+      db.prepare(
+        "UPDATE identification_jobs SET status='completed',run_after=NULL,result_json=?,updated_at=? WHERE offer_id=?",
+      ).run(previous.result, now, offerId);
+    else if (matchRestored)
+      db.prepare(
+        "UPDATE identification_jobs SET status='completed',run_after=NULL,updated_at=? WHERE offer_id=?",
+      ).run(now, offerId);
+    else
+      db.prepare(
+        "UPDATE identification_jobs SET status='queued',run_after=NULL,result_json=NULL,updated_at=? WHERE offer_id=?",
+      ).run(now, offerId);
     return { offerId, status: 'queued' };
   });
 }

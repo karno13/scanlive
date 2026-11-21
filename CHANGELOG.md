@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (144) — Ciało żądania, które nie jest obiektem, to błąd 400
+
+- **Błąd:** żądanie zapisu z ciałem JSON `null`, tablicą, liczbą lub tekstem kończyło się błędem 500 (`LOCAL_APP_ERROR`), jakby zawiódł serwer. Teraz dostaje 400 `JSON_OBJECT_REQUIRED`; puste ciało nadal jest traktowane jak `{}`. Aplikacja wysyła wyłącznie obiekty, więc jej działanie się nie zmienia.
+- Cofnięcie oznaczenia „zestaw” przywraca przy ręcznym przypisaniu także jego zakończone zadanie (wcześniej wracało w kolejce). Cena zapisana jako `1,234.56` jest czytana jako 1234,56 zł.
+
 ## 2026-11-21 (143) — Usuwanie dzieła i miary: oferty bez zadania, cofnięte decyzje
 
 - **Błąd:** usunięcie dzieła odpinało oferty, które miały aktywne przypisanie, ale nie miały zadania identyfikacji, bez żadnego zapisu decyzji, więc „Usunięte z katalogu” nie mogło ich przywrócić. Teraz takie oferty dostają zakończone zadanie i decyzję, a przywrócenie dzieła oddaje im przypisanie.
