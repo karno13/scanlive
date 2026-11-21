@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (135) — Rynek: oferty, które zniknęły ze skanów, nie zaniżają szansy sprzedaży
+
+- **Błąd:** oferta Vinted oznaczona jako „nie widziana” liczyła się jako żywa i jej czas na rynku rósł do dziś, więc zawyżała „podaż” i zaniżała 30-dniową szansę sprzedaży (a przez nią kolejność w Okazjach i celach snajpera). Teraz taka oferta nie jest żywa, a jej czas kończy się w dniu ostatniego widzenia.
+- **Błąd:** nieczytelna data zamknięcia oferty mogła zamienić szansę sprzedaży w NaN; teraz jest pomijana.
+
 ## 2026-11-21 (134) — Scalanie grupy duplikatów szanuje „To różne książki”
 
 - **Błąd:** scalenie grupy duplikatów (przycisk i automatyczne scalanie przy starcie) mogło połączyć dwie książki, które oznaczyłeś jako różne, gdy w grupie był trzeci egzemplarz z tym samym kluczem (grupa znikała z listy tylko wtedy, gdy każda para była oznaczona). Scalenie jest nieodwracalne, więc teraz taka grupa dostaje 409 `MARKED_DISTINCT` i nic się nie scala.

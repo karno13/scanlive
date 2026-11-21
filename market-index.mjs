@@ -20,6 +20,8 @@ export const HORIZON_DAYS = 30;
 /** Sale chance in the horizon from which an edition counts as fast, below which as slow. */
 export const LIQUIDITY_LEVELS = { fast: 0.25, slow: 0.13 };
 const GONE = new Set(['sold', 'unavailable', 'reserved']);
+/** Off the listings without a known reason: not live, and its time on the market ends when it was last seen. */
+const VANISHED = 'not_seen';
 
 /** @param {number[]} values */
 const median = (values) => {
@@ -47,7 +49,7 @@ export function liquidityModel(database, at = Date.now()) {
   const rows = database
     .prepare(
       `SELECT m.edition_id AS editionId, o.availability, o.first_seen_at AS firstSeenAt,
-         o.availability_changed_at AS changedAt, o.favourite_count AS favourites
+         o.availability_changed_at AS changedAt, o.last_seen_at AS lastSeenAt, o.favourite_count AS favourites
        FROM offer_matches m JOIN offers o ON o.id=m.offer_id
        WHERE m.status='active' AND o.source='Vinted' AND o.first_seen_at IS NOT NULL`,
     )
@@ -59,12 +61,19 @@ export function liquidityModel(database, at = Date.now()) {
     const item = editions.get(id) ?? { sales: 0, days: 0, listings: 0, live: 0, favourites: [] };
     editions.set(id, item);
     const availability = String(row.availability);
-    const gone = GONE.has(availability) && row.changedAt;
-    const end = gone ? Date.parse(String(row.changedAt)) : at;
-    item.days += Math.max(0.5, (end - Date.parse(String(row.firstSeenAt))) / DAY);
+    const closedAt = GONE.has(availability)
+      ? row.changedAt
+      : availability === VANISHED
+        ? row.lastSeenAt
+        : null;
+    const parsedEnd = closedAt ? Date.parse(String(closedAt)) : NaN;
+    const end = Number.isFinite(parsedEnd) ? parsedEnd : at;
+    const start = Date.parse(String(row.firstSeenAt));
+    // An unreadable first-seen time cannot say how long the listing was up: skip its days.
+    if (Number.isFinite(start)) item.days += Math.max(0.5, (end - start) / DAY);
     item.listings += 1;
     if (availability === 'sold') item.sales += 1;
-    if (!GONE.has(availability)) item.live += 1;
+    if (!GONE.has(availability) && availability !== VANISHED) item.live += 1;
     if (row.favourites != null) item.favourites.push(Number(row.favourites));
   }
   const global = { sales: 0, days: 0 };

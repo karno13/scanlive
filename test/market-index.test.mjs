@@ -180,3 +180,25 @@ test('a new deal is announced once, an old listing is not news, and alerts can b
     repository.close();
   }
 });
+
+test('listings that vanished from the scans are not live and stop counting days when last seen', () => {
+  const { repository, add } = market();
+  try {
+    const before = liquidityModel(repository.database, AT).editions.get('e_eryk');
+    const id = add('eryk', 3500, { days: 100 });
+    repository.database
+      .prepare("UPDATE offers SET availability='not_seen', last_seen_at=? WHERE id=?")
+      .run(daysAgo(90), id);
+    const after = liquidityModel(repository.database, AT).editions.get('e_eryk');
+    assert.equal(after.live, before.live);
+    assert.ok(Math.abs(after.days - before.days - 10) < 0.01, `${after.days - before.days}`);
+    // A garbled closing time never poisons the figures with NaN.
+    repository.database
+      .prepare("UPDATE offers SET availability='sold', availability_changed_at='x' WHERE id=?")
+      .run(id);
+    const chance = editionLiquidity(liquidityModel(repository.database, AT), 'e_eryk').chance;
+    assert.ok(Number.isFinite(chance));
+  } finally {
+    repository.close();
+  }
+});
