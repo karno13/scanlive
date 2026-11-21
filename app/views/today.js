@@ -65,10 +65,6 @@ export function measureCards(measures = []) {
 }
 
 /**
- * The one thing the view leads with: the decisions waiting in the queue and how old the oldest is
- * (from the measures). Pure (tested).
- */
-/**
  * A one-line warning when a source brought far fewer new offers than the week before (a changed
  * page often fades the results without any error). Nothing when all is well.
  */
@@ -78,6 +74,10 @@ export function quietSourcesNote(data) {
   return `Mało nowych ofert z: ${sources.join(', ')} — mniej niż połowa tygodnia wcześniej. Sprawdź, czy źródło nadal działa (albo czy skan był wyłączony).`;
 }
 
+/**
+ * The one thing the view leads with: the decisions waiting in the queue and how old the oldest is
+ * (from the measures). Pure (tested).
+ */
 export function todayLead(data) {
   const decisions = data.queue?.decisions ?? 0;
   const offers = data.queue?.offers ?? 0;

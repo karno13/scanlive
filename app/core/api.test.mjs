@@ -23,3 +23,6 @@ test('JSON API reports the HTTP code when the body is not JSON', async () => {
     /INVALID_RESPONSE/,
   );
 });
+test('JSON API passes a JSON null reply through', async () => {
+  assert.equal(await json('/example', undefined, async () => ({ ok: true, json: async () => null })), null);
+});

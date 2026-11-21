@@ -531,9 +531,10 @@ async function loadCatalogPage(kind, { reset = false, pageNumber = null } = {}) 
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
     const response = await fetch(`${source.endpoint}?${params}`, { signal: controller.signal });
-    let data = await response.json().catch(() => null);
+    let parsed = true;
+    let data = await response.json().catch(() => ((parsed = false), null));
     if (!response.ok) throw Error(data?.error || `HTTP_${response.status}`);
-    if (data === null) throw Error('INVALID_RESPONSE');
+    if (!parsed) throw Error('INVALID_RESPONSE');
     if (controller.signal.aborted) return false;
     if (kind === 'offers' && offset >= data.total && offset > 0) {
       offset = Math.max(0,Math.ceil(data.total/limit)-1)*limit;

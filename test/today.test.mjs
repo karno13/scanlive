@@ -303,3 +303,28 @@ test('Dziś names the sources whose new offers fell far below the week before', 
     repo.close();
   }
 });
+
+test('quiet sources skip sources without legal access and small or steady weeks', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    const DAY = 86_400_000;
+    const add = (source, daysAgo, n) => {
+      for (let i = 0; i < n; i++)
+        repo.upsertOffer({
+          id: `${source}-${daysAgo}-${i}`,
+          source,
+          normalizedUrl: `https://example.test/${source}-${daysAgo}-${i}`,
+          originalTitle: 'Mort',
+          firstSeenAt: new Date(Date.now() - daysAgo * DAY).toISOString(),
+        });
+    };
+    add('Allegro', 10, 30); // no legal access: never named
+    add('Lagano', 10, 5); // too small a previous week
+    add('Empik', 10, 30);
+    add('Empik', 3, 25); // steady
+    const summary = todaySummary(repo, { since: null, sources: ['Allegro', 'Lagano', 'Empik'] });
+    assert.deepEqual(summary.quietSources, []);
+  } finally {
+    repo.close();
+  }
+});

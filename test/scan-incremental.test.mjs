@@ -141,7 +141,7 @@ test('a new offer found by two phrases is new once; a price that was unknown is 
       offers: [offer(6, 2500, 'c')],
       searchedAt: '2026-11-09T10:00:00.000Z',
     });
-    assert.equal(result.summary?.priceChanges ?? result.lastScan?.priceChanges ?? 0, 0);
+    assert.equal(result.summary.priceChanges, 0);
     const row = db
       .prepare(
         "SELECT r.price_changed AS changed FROM scan_offer_results r JOIN offers o ON o.id=r.offer_id WHERE o.normalized_url LIKE '%/items/6-%' AND r.scanned_at=?",
