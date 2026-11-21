@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (122) — Zabezpieczenie: automat nie nadpisze ręcznego przypisania
+
+- Zmiana wewnętrzna, nic nie zmienia się w widoku. Zapis przypisania oferty do wydania odrzuca teraz (błąd `MANUAL_ASSIGNMENT_CONFLICT`) aktywne przypisanie automatyczne, gdy oferta ma aktywne przypisanie ręczne. Dotychczasowe zabezpieczenia w wyszukiwaniu i kolejce przeglądu działają jak wcześniej; to dodatkowa ochrona na wypadek nowej ścieżki automatycznej.
+
 ## 2026-11-21 (121) — Ceny od 10 000 zł nie liczą się jako zmiana ceny
 
 - **Błąd:** oferta z ceną 10 000 zł lub więcej jest zapisywana bez ceny (cena nieznana), a skan porównywał ją z surową ceną ze strony. Każdy kolejny skan liczył więc taką ofertę jako zmianę ceny i oznaczał ją jako „zmieniona” w wynikach skanu. Teraz porównanie używa ceny w takiej postaci, w jakiej jest zapisywana: oferta z ceną 15 000 zł skanowana dwa razy nie daje zmiany, a oferta, która miała 50 zł i pokazała cenę nierealną, zachowuje 50 zł i też nie jest zmianą. Zmiana 50 zł na 60 zł liczy się jak dotąd.

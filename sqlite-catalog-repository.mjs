@@ -11,6 +11,8 @@ import { safeImageUrl } from './offer-images.mjs';
 import { normalizePublisher } from './publisher-names.mjs';
 import { recordOfferStatus } from './offer-status.mjs';
 
+const MANUAL_METHODS = ['manual', 'legacy_manual'];
+
 function iso(value) {
   return value instanceof Date ? value.toISOString() : String(value);
 }
@@ -394,6 +396,20 @@ export class SqliteCatalogRepository extends CatalogRepository {
       const existing = this.database.prepare('SELECT * FROM offer_matches WHERE id=?').get(id);
       if (existing) return { ...existing, created: false };
       const timestamp = iso(options.at || this.now());
+      // Last line of defence: an automatic active assignment never supersedes a manual one.
+      // The owner (local_user) and writes that are themselves manual (imports, tools) may.
+      if (
+        status === 'active' &&
+        options.createdBy !== 'local_user' &&
+        !MANUAL_METHODS.includes(method)
+      ) {
+        const manual = this.database
+          .prepare(
+            `SELECT id FROM offer_matches WHERE offer_id=? AND status='active' AND method IN ('manual','legacy_manual') LIMIT 1`,
+          )
+          .get(offerId);
+        if (manual) throw new Error('MANUAL_ASSIGNMENT_CONFLICT');
+      }
       if (status === 'active')
         this.database
           .prepare(
