@@ -29,7 +29,8 @@ export function hunterUrl(isbn, priceText) {
 
 /** "28% szans na sprzedaż w 30 dni · schodzi szybko · zwykle ~57 dni"; empty without data. */
 export function huntLiquidityLabel(liquidity) {
-  if (!liquidity) return '';
+  // No sales of its own for this edition: say "brak danych" instead of a made-up 0%.
+  if (!liquidity || liquidity.basis === 'market' || (liquidity.sales === 0 && !(liquidity.live > 0))) return '';
   const level = LEVEL_LABELS[liquidity.level];
   const days = liquidity.medianDays == null ? '' : liquidity.medianDays >= 365 ? 'zwykle ponad rok' : `zwykle ~${liquidity.medianDays} dni`;
   return [`${Math.round((liquidity.chance ?? 0) * 100)}% szans na sprzedaż w 30 dni`, level ? `schodzi ${level}` : '', days].filter(Boolean).join(' · ');

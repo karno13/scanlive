@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (165) — Po obejrzeniu w przeglądarce: dolna nawigacja i Łowca
+
+- **Błąd:** po dodaniu zakładek Łowca i Frazy dolna nawigacja na telefonie zawijała się do dwóch rzędów i zasłaniała dół strony (w teście przeglądarkowym przycisk kolejki był pod nią). Teraz to jeden rząd, który przewija się w bok, gdy pozycji jest więcej.
+- **Błąd:** Łowca pokazywał „0% szans na sprzedaż w 30 dni · schodzi wolno” dla książki bez żadnej własnej sprzedaży, czyli jakby to był pomiar. Teraz jest „brak danych” (odpowiedź `/api/hunter` niesie `liquidity.basis`).
+- Widoki Dziś, Łowca, Frazy i Okazje obejrzane po raz pierwszy w przeglądarce (Edge, telefon 390 px i komputer 1280 px, pusta baza). `scripts/browser-smoke.mjs` obejmuje teraz też Łowcę i Frazy, a oba skrypty przeglądarkowe uruchomią zainstalowany Edge, gdy ustawisz `BOOKFLIP_BROWSER_CHANNEL=msedge` (Chromium z Playwrighta nie daje się tu pobrać).
+
 ## 2026-11-21 (164) — Widok „Frazy”
 
 - Nowa zakładka **Frazy** (nawigacja boczna, dolna na telefonie, paleta poleceń): tabela, a na telefonie karty, fraz skanu z nowymi ofertami z 14 dni, okazjami, udziałem ofert bez ISBN, ostatnim widzeniem i werdyktem (tekst i ikona: „szum”, „OK”, „za mało danych”). Przycisk „Wyłącz” / „Włącz” (odwracalny, z toastem „Cofnij”) działa na skany z harmonogramu; opis w widoku przypomina, że skan wpisany ręcznie robi dokładnie to, co wpisano. Filtr „Wszystkie / Tylko szum / Wyłączone” i podsumowanie („4 frazy, 1 szumiąca, 1 wyłączona”). Wygląd nie był oglądany w przeglądarce; dolna nawigacja ma teraz więcej pozycji i na wąskim ekranie warto ją obejrzeć.

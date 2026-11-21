@@ -583,7 +583,8 @@ async function capture({ base, out, rev, coverage, only, workers, coverageOnly =
     styles.set(hash, text);
     return hash;
   };
-  const browser = await chromium.launch();
+  const channel = process.env.BOOKFLIP_BROWSER_CHANNEL || undefined;
+  const browser = await chromium.launch(channel ? { channel } : {});
   const started = Date.now();
   let done = 0;
   const failures = [];

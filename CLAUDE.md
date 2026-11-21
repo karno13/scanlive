@@ -32,7 +32,7 @@ Since 2026-11-21 the owner wants the agent team to think freely (`docs/AGENT-TEA
 - `npm test` — all tests on an isolated temp data dir (never the owner's DB). One file: `npm test -- test/rejected-offers.test.mjs`.
 - `npm run lint` (`no-undef`; globals listed by hand in `eslint.config.mjs`) · `npm run typecheck` (files starting with `// @ts-check`, each listed in `tsconfig.typecheck.json` — a test enforces it) · `npm run format` (Prettier; `app/**/*.js` and HTML are not formatted because tests read their text).
 - Run the app for a check without the owner's data: `node --import ./scripts/isolated-runtime.mjs local-app.mjs --no-open` with `BOOKFLIP_LOCAL_PORT` other than 4317 (empty database). On real data, work on a copy: `node scripts/backup-catalog.mjs <tmp>/copy.sqlite`, then `BOOKFLIP_CATALOG_DB=<tmp>/copy.sqlite`; delete the copy afterwards.
-- UI smoke: `node scripts/browser-smoke.mjs` (once: `npm install --no-save --no-package-lock playwright@1.55.1` and `npx playwright install chromium`).
+- UI smoke (Edge instead of Chromium, which cannot be downloaded here: `BOOKFLIP_BROWSER_CHANNEL=msedge`): `node scripts/browser-smoke.mjs` (once: `npm install --no-save --no-package-lock playwright@1.55.1` and `npx playwright install chromium`).
 - CSS: `node scripts/css-snapshot.mjs <port> <dir> --verify` compares computed styles of every view and state for HEAD against the working tree (command in the script header; full run ~1.5 h — use `--only <regex>` for the area you changed).
 - Shell: Git Bash / PowerShell on Windows; **no Python** — helper scripts in Node. Put text with backticks or `$` into a file, not into a shell-quoted `node -e`.
 

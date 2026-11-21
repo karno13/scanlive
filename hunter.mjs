@@ -94,6 +94,8 @@ export function hunterLookup(repository, isbnInput, { price = null, at = Date.no
       level: liquidity.level,
       sales: liquidity.sales,
       live: liquidity.live,
+      // 'market': the edition has no sales of its own, the figures are the market's (or nothing).
+      basis: liquidity.basis,
     },
     listed: {
       count: Number(live.n),

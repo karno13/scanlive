@@ -160,7 +160,9 @@ try {
     await pause(150);
   }
   assert.ok(online, 'Server did not start: ' + logs);
-  browser = await chromium.launch({ headless: true });
+  // BOOKFLIP_BROWSER_CHANNEL=msedge runs the installed Edge when Chromium cannot be downloaded.
+  const channel = process.env.BOOKFLIP_BROWSER_CHANNEL || undefined;
+  browser = await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
   const page = await browser.newPage();
   // The purchase scenario and target price live in trading mode (off by default).
   await page.addInitScript(() => localStorage.setItem('bookflip.tradingMode', '1'));
@@ -207,6 +209,8 @@ try {
     'catalog',
     'offers',
     'deals',
+    'hunter',
+    'phrases',
     'settings',
   ]) {
     await goTo(page, view, '.sidebar');
@@ -341,7 +345,17 @@ try {
   );
   assert.deepEqual(await hiddenButVisible(page), [], 'desktop review: hidden elements stay hidden');
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const view of ['today', 'review', 'sets', 'catalog', 'offers', 'deals', 'settings']) {
+  for (const view of [
+    'today',
+    'review',
+    'sets',
+    'catalog',
+    'offers',
+    'deals',
+    'hunter',
+    'phrases',
+    'settings',
+  ]) {
     const navView = QUEUE_TAB[view] ? 'queue' : view;
     assert.equal(
       await page.locator(`.mobile-bottom-nav [data-view="${navView}"]`).isVisible(),
