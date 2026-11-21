@@ -89,16 +89,20 @@ export function thumbnailImageUrl(value) {
 
 /**
  * Image for /api/image: the small variant when asked and available, else the original. A variant
- * that fails (404, wrong type, network) falls back to the original; both go through the same cache.
+ * that does not exist (404, wrong type) or is too big (413) falls back to the original; both go
+ * through the same cache. A transient failure (401/403/429/5xx, network: status 502) does not: the
+ * CDN is limiting or blocking us, so a second request for the original would only add load.
  */
-export async function fetchImageVariant(raw, { size = null, cacheDirectory, fetcher } = {}) {
+export async function fetchImageVariant(raw, { size = null, cacheDirectory, fetcher, now } = {}) {
   const thumb = size === 'thumb' ? thumbnailImageUrl(raw) : null;
   if (thumb) {
     try {
-      return await fetchCachedImage(thumb, { cacheDirectory, fetcher });
-    } catch {}
+      return await fetchCachedImage(thumb, { cacheDirectory, fetcher, now });
+    } catch (error) {
+      if (error?.statusCode === 502) throw error;
+    }
   }
-  return fetchCachedImage(raw, { cacheDirectory, fetcher });
+  return fetchCachedImage(raw, { cacheDirectory, fetcher, now });
 }
 
 /** First image found in Open Graph / JSON-LD data of a product detail page. */
@@ -125,11 +129,82 @@ export function imageFromDetailHtml(html) {
 
 const inflight = new Map();
 
+// Transient failures (401/403/429/5xx, network) are remembered in memory only, for a short time:
+// a view with 100 thumbnails must not send a new wave of requests to a limiting CDN on every
+// refresh, and the photo is not hidden for a day either.
+const FAILURE_PAUSE_MS = 2 * 60 * 1000;
+const FAILURE_MEMORY_LIMIT = 500;
+const recentFailures = new Map();
+
+function rememberFailure(key, now) {
+  recentFailures.delete(key);
+  recentFailures.set(key, now() + FAILURE_PAUSE_MS);
+  while (recentFailures.size > FAILURE_MEMORY_LIMIT)
+    recentFailures.delete(recentFailures.keys().next().value);
+}
+
+function failureRemembered(key, now) {
+  const until = recentFailures.get(key);
+  if (until === undefined) return false;
+  if (now() < until) return true;
+  recentFailures.delete(key);
+  return false;
+}
+
+// At most a few CDN downloads at once (a view asks for dozens of photos in one go).
+const MAX_PARALLEL_FETCHES = 6;
+let activeFetches = 0;
+const fetchQueue = [];
+
+async function withFetchSlot(work) {
+  if (activeFetches >= MAX_PARALLEL_FETCHES)
+    await new Promise((resolve) => fetchQueue.push(resolve));
+  else activeFetches++;
+  try {
+    return await work();
+  } finally {
+    const next = fetchQueue.shift();
+    if (next) next();
+    else activeFetches--;
+  }
+}
+
+/** Reads a response body chunk by chunk and stops as soon as it is over MAX_BYTES. */
+async function readLimitedBody(response) {
+  const tooLarge = () => Object.assign(Error('IMAGE_TOO_LARGE'), { statusCode: 413 });
+  if (!response.body) {
+    const body = Buffer.from(await response.arrayBuffer());
+    if (body.length > MAX_BYTES) throw tooLarge();
+    return body;
+  }
+  const chunks = [];
+  let total = 0;
+  const reader = response.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > MAX_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  return Buffer.concat(chunks);
+}
+
 /**
  * Fetches an allowed image through a disk cache. Returns { body, type } or throws an error with
  * statusCode. Cached forever: listing photos are immutable per URL.
  */
-export async function fetchCachedImage(raw, { cacheDirectory, fetcher = fetch } = {}) {
+export async function fetchCachedImage(
+  raw,
+  { cacheDirectory, fetcher = fetch, now = Date.now } = {},
+) {
   const url = safeImageUrl(raw);
   if (!url) throw Object.assign(Error('IMAGE_URL_NOT_ALLOWED'), { statusCode: 400 });
   const key = createHash('sha256').update(url).digest('hex');
@@ -145,8 +220,10 @@ export async function fetchCachedImage(raw, { cacheDirectory, fetcher = fetch } 
   } catch (error) {
     if (error.statusCode) throw error;
   }
+  if (failureRemembered(key, now))
+    throw Object.assign(Error('IMAGE_FETCH_FAILED'), { statusCode: 502 });
   if (inflight.has(key)) return inflight.get(key);
-  const task = (async () => {
+  const task = withFetchSlot(async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
@@ -159,27 +236,35 @@ export async function fetchCachedImage(raw, { cacheDirectory, fetcher = fetch } 
         .split(';')[0]
         .trim()
         .toLowerCase();
+      // A transient failure (429, 5xx, 401/403) is not cached: it must not hide the photo for a day.
+      if (!response.ok && response.status !== 404 && response.status !== 410) {
+        await response.body?.cancel().catch(() => {});
+        throw Object.assign(Error('IMAGE_FETCH_FAILED'), { statusCode: 502 });
+      }
       if (!response.ok || !IMAGE_TYPES.test(type)) {
+        await response.body?.cancel().catch(() => {});
         await mkdir(join(cacheDirectory, key.slice(0, 2)), { recursive: true });
         await writeFile(file + '.missing', String(response.status));
         throw Object.assign(Error('IMAGE_NOT_FOUND'), { statusCode: 404 });
       }
       const length = Number(response.headers.get('content-length') || 0);
-      if (length > MAX_BYTES) throw Object.assign(Error('IMAGE_TOO_LARGE'), { statusCode: 413 });
-      const body = Buffer.from(await response.arrayBuffer());
-      if (body.length > MAX_BYTES)
+      if (length > MAX_BYTES) {
+        await response.body?.cancel().catch(() => {});
         throw Object.assign(Error('IMAGE_TOO_LARGE'), { statusCode: 413 });
+      }
+      const body = await readLimitedBody(response);
       await mkdir(join(cacheDirectory, key.slice(0, 2)), { recursive: true });
       await writeFile(file, body);
       await writeFile(file + '.type', type);
       return { body, type };
     } catch (error) {
-      if (error.statusCode) throw error;
+      if (error.statusCode && error.statusCode !== 502) throw error;
+      rememberFailure(key, now);
       throw Object.assign(Error('IMAGE_FETCH_FAILED'), { statusCode: 502 });
     } finally {
       clearTimeout(timer);
     }
-  })();
+  });
   inflight.set(key, task);
   try {
     return await task;

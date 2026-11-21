@@ -17,7 +17,14 @@ import {
 } from '../catalog-series.mjs';
 import { catalogPersons, personWorks } from '../catalog-bibliography.mjs';
 import { marketIndex } from '../market-index.mjs';
-import { buyback, getBuyback, readJson, send, catalogHistorySnapshot } from '../app-runtime.mjs';
+import {
+  buyback,
+  getBuyback,
+  publicErrorCode,
+  readJson,
+  send,
+  catalogHistorySnapshot,
+} from '../app-runtime.mjs';
 
 export function addCatalogRoutes(routes, { getProductionCatalog, identificationControl }) {
   routes
@@ -51,7 +58,11 @@ export function addCatalogRoutes(routes, { getProductionCatalog, identificationC
             JSON.stringify(await buyback.check(input?.isbn, { force: input?.force === true })),
           );
         } catch (error) {
-          return send(response, error.status || 502, JSON.stringify({ error: error.message }));
+          return send(
+            response,
+            error.status || 502,
+            JSON.stringify({ error: publicErrorCode(error, 'BUYBACK_CHECK_FAILED') }),
+          );
         }
       }
       return send(response, 405, JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }));

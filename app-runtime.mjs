@@ -48,6 +48,10 @@ export function send(response, status, body, type = 'application/json; charset=u
   });
   response.end(body);
 }
+/** Error text that is safe to send to the client: an UPPER_CASE code, else the fallback. */
+export function publicErrorCode(error, fallback) {
+  return /^[A-Z0-9_]+$/.test(String(error?.message)) ? error.message : fallback;
+}
 export const runtimeDataDirectory = dirname(defaultCatalogPath());
 const logPath = join(runtimeDataDirectory, 'local-app.log');
 const scanStatusPath = join(runtimeDataDirectory, 'scan-status.json');

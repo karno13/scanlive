@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (127) — Zabezpieczenie: zdjęcia i okładki
+
+- **Błąd:** obca strona otwarta w przeglądarce mogła przez `<img src>` wywołać trasy zdjęć (`/api/image`, `/api/cover`, `/api/offers/:id/image`), które pobierają dane z sieci i zapisują cache lub adres zdjęcia oferty. Teraz takie żądanie z nagłówkiem `Sec-Fetch-Site` innym niż `same-origin`/`none` dostaje 403 (`FORBIDDEN_CROSS_SITE`); własna aplikacja działa bez zmian. Brak tego nagłówka (starsze przeglądarki, curl) nadal przechodzi.
+- **Błąd:** chwilowa awaria CDN (429, 5xx, błąd sieci) chowała zdjęcie na 24 h. Teraz „brak zdjęcia” na dobę zapisuje się tylko dla 404/410 i odpowiedzi, która nie jest obrazem. Błędy przejściowe (401/403/429, 5xx, sieć) są ponawiane po krótkiej przerwie (ok. 2 min), a nie przy każdym żądaniu; miniatura, która zawiodła takim błędem, nie powoduje dodatkowego pobrania oryginału, a do CDN idzie najwyżej 6 pobrań naraz.
+- Zdjęcie większe niż limit 4 MB przerywa pobieranie w trakcie czytania, zamiast wczytywać całość do pamięci.
+- Błędy `/api/image` i `/api/buyback/check` nie zwracają już surowego tekstu wyjątku, tylko kod lub kod ogólny.
+
 ## 2026-11-21 (126) — Oferta bez rozpoznanego języka nie znika z aktywnych
 
 - **Błąd:** gdy przy skanie Vinted (tylko polskie wydania) nie udało się odczytać języka oferty zapisanej wcześniej, oferta była odrzucana z listy, a skan uznawał ją za zniknięty i oznaczał „nie widziana”, choć nadal była wystawiona. Teraz skan z takimi ofertami nie jest uznawany za kompletny i niczego nie oznacza jako zniknięte. Oferty rozpoznane jako obcojęzyczne nadal nie wpływają na kompletność skanu.

@@ -10,14 +10,25 @@ import {
   offerImageUrl,
   proxiedImage,
 } from '../offer-images.mjs';
-import { send, runtimeDataDirectory } from '../app-runtime.mjs';
+import { send, runtimeDataDirectory, publicErrorCode } from '../app-runtime.mjs';
 
 // One photo backfill per process.
 let imageBackfill = null;
 
+// These GET routes fetch from the network or write (image cache, offers.image_url), so a foreign
+// page must not trigger them with <img src>. A browser says so in Sec-Fetch-Site; no header
+// (curl, tests, old browsers) is let through as before.
+function crossSiteRequest(request, response) {
+  const site = request.headers['sec-fetch-site'];
+  if (!site || site === 'same-origin' || site === 'none') return false;
+  send(response, 403, JSON.stringify({ error: 'FORBIDDEN_CROSS_SITE' }));
+  return true;
+}
+
 export function addImageRoutes(routes, { getProductionCatalog }) {
   routes
     .add('GET', '/api/image', async ({ request, response, url, params }) => {
+      if (crossSiteRequest(request, response)) return;
       try {
         const image = await fetchImageVariant(url.searchParams.get('u'), {
           size: url.searchParams.get('thumb') === '1' ? 'thumb' : null,
@@ -32,13 +43,18 @@ export function addImageRoutes(routes, { getProductionCatalog }) {
         });
         return response.end(image.body);
       } catch (error) {
-        return send(response, error.statusCode || 502, JSON.stringify({ error: error.message }));
+        return send(
+          response,
+          error.statusCode || 502,
+          JSON.stringify({ error: publicErrorCode(error, 'IMAGE_FETCH_FAILED') }),
+        );
       }
     })
     // Cover for an ISBN: a photo of a stored offer of that book, else Open Library. Open Library has
     // no cover for most Polish editions; then a 1x1 transparent GIF (200, X-BookFlip-Cover: none)
     // instead of a 404, so the page shows its placeholder without an error in the console.
     .add('GET', '/api/cover', async ({ request, response, url, params }) => {
+      if (crossSiteRequest(request, response)) return;
       const keys = isbnKeys(url.searchParams.get('isbn'));
       const size = ['S', 'M', 'L'].includes(url.searchParams.get('size'))
         ? url.searchParams.get('size')
@@ -79,6 +95,7 @@ export function addImageRoutes(routes, { getProductionCatalog }) {
       return response.end(NO_COVER_GIF);
     })
     .add('GET', '/api/offers/:id/image', async ({ catalog, request, response, url, params }) => {
+      if (crossSiteRequest(request, response)) return;
       const imageUrl = await offerImageUrl(catalog.repository, params.id);
       if (!imageUrl) return send(response, 404, JSON.stringify({ error: 'IMAGE_NOT_FOUND' }));
       response.writeHead(302, {
