@@ -109,3 +109,46 @@ test('Vinted offers already in the catalogue need no language read', () => {
     close();
   }
 });
+
+test('a new offer found by two phrases is new once; a price that was unknown is not a change', () => {
+  const { store, close } = catalog();
+  try {
+    const db = store.repository.database;
+    const state = createScanState();
+    const scanAt = '2026-11-08T10:00:00.000Z';
+    const first = persistSqliteScanBatch(store, {
+      offers: [offer(5, 2000, 'a')],
+      scanAt,
+      state,
+    });
+    const second = persistSqliteScanBatch(store, {
+      offers: [offer(5, 2000, 'b')],
+      scanAt,
+      state,
+    });
+    assert.equal(first.newOffers, 1);
+    assert.equal(second.newOffers, 0);
+
+    // An offer saved without a known price gets one: filled in, not a "price change".
+    persistSqliteScan(store, {
+      offers: [offer(6, 1500, 'c')],
+      searchedAt: '2026-11-01T10:00:00.000Z',
+    });
+    db.prepare(
+      "UPDATE offers SET current_price=NULL WHERE normalized_url LIKE '%/items/6-%'",
+    ).run();
+    const result = persistSqliteScan(store, {
+      offers: [offer(6, 2500, 'c')],
+      searchedAt: '2026-11-09T10:00:00.000Z',
+    });
+    assert.equal(result.summary?.priceChanges ?? result.lastScan?.priceChanges ?? 0, 0);
+    const row = db
+      .prepare(
+        "SELECT r.price_changed AS changed FROM scan_offer_results r JOIN offers o ON o.id=r.offer_id WHERE o.normalized_url LIKE '%/items/6-%' AND r.scanned_at=?",
+      )
+      .get('2026-11-09T10:00:00.000Z');
+    assert.equal(row.changed, 0);
+  } finally {
+    close();
+  }
+});

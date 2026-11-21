@@ -162,12 +162,15 @@ export function persistSqliteScanBatch(catalog, { offers, scanAt, state }) {
   const prepared = prepareScanOffers(db, valid, state);
   const report = catalog.ingestOffers(prepared, String(scanAt));
   let newOffers = 0;
+  // The same new offer found by two phrases (two batches) is new once.
+  const counted = state ? (state.countedNew ??= new Set()) : new Set();
   for (const offer of prepared) {
     try {
-      if (
-        state?.baseline.get(sourceOfferId(offer.source, offer.url, offerExternalId(offer))) === null
-      )
+      const id = sourceOfferId(offer.source, offer.url, offerExternalId(offer));
+      if (state?.baseline.get(id) === null && !counted.has(id)) {
+        counted.add(id);
         newOffers++;
+      }
     } catch {}
   }
   return { saved: report.offers, newOffers };
@@ -211,7 +214,10 @@ export function persistSqliteScan(
       // Compare the price as it will be saved: an implausible price is stored as unknown and the
       // offer keeps its last known price, so that is not a change.
       const savedPrice = integerPrice(offer.price);
-      const changed = Boolean(old && savedPrice != null && old.current_price !== savedPrice);
+      // A price that was unknown before (null) is filled in, not changed.
+      const changed = Boolean(
+        old && savedPrice != null && old.current_price != null && old.current_price !== savedPrice,
+      );
       outcomes.push({ id, isNew: !old, changed });
       if (!old) newOffers++;
       else if (changed) priceChanges++;

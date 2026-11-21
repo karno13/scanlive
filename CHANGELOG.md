@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (149) — Skan: liczniki nowych ofert i zmian ceny
+
+- **Błąd:** ta sama nowa oferta znaleziona przez dwie frazy w trakcie skanu była liczona jako „nowa” dwa razy w pasku postępu i diagnostyce (końcowe podsumowanie było poprawne, więc liczby w trakcie i po skanie się rozjeżdżały). Teraz jest nowa raz.
+- **Błąd:** oferta, która miała w bazie nieznaną cenę (np. wyczyszczoną jako nierealną), po skanie z poprawną ceną była liczona jako „cena zmieniona”. Teraz uzupełnienie nieznanej ceny nie jest zmianą ceny.
+
 ## 2026-11-21 (148) — Dziś: ostrzeżenie o źródle, które po cichu przestało dawać nowe oferty
 
 - W „Dziś” pojawia się jedna linia ostrzeżenia, gdy źródło przyniosło w ostatnich 7 dniach mniej niż połowę nowych ofert z tygodnia wcześniej (przy co najmniej 20 w poprzednim): zmiana układu strony zwykle nie wywołuje błędu, tylko po cichu zmniejsza wyniki. Linia zapala się też, gdy skan był wyłączony przez tydzień. Źródła bez legalnego dostępu są pomijane; przy braku problemu nic nie widać. Z pierwszej karty planu dnia z sesji kreatywnej; wygląd nie był oglądany w przeglądarce (używa istniejących klas).
