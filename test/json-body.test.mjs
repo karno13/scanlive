@@ -52,3 +52,33 @@ test('a bulk approval of 400 items is not refused as too large', async () => {
     repo.close();
   }
 });
+
+test('a request that announces a body and never sends it does not block later scans', async () => {
+  const { createLocalAppServer } = await import('../local-app.mjs');
+  const { connect } = await import('node:net');
+  const repo = new SqliteCatalogRepository(':memory:');
+  const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}`;
+  const stalled = connect(port, '127.0.0.1');
+  try {
+    stalled.write(
+      `POST /api/search HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nOrigin: ${base}\r\n` +
+        'Content-Type: application/json\r\nContent-Length: 50\r\n\r\n{',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    // An invalid search is a 400 of its own; it must not be "already running".
+    const response = await fetch(`${base}/api/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: base },
+      body: JSON.stringify({}),
+    });
+    assert.notEqual(response.status, 409);
+  } finally {
+    stalled.destroy();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(() => resolve(null)));
+    repo.close();
+  }
+});

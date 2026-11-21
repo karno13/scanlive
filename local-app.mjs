@@ -176,10 +176,16 @@ export function createLocalAppServer({
     .add('POST', '/api/search', async ({ request, response, url, params }) => {
       if (scanInFlight)
         return send(response, 409, JSON.stringify({ error: 'SCAN_ALREADY_RUNNING' }));
+      // The body is read before the scan is claimed: a client that sends headers and no body must
+      // not keep every later scan at "already running". Checked again after the await (no await
+      // between that check and the claim, so two requests cannot both start).
+      const body = await readJson(request);
+      if (scanInFlight)
+        return send(response, 409, JSON.stringify({ error: 'SCAN_ALREADY_RUNNING' }));
       scanInFlight = true;
       let scanStarted = false;
       try {
-        const scanInput = validateSearchInput(await readJson(request));
+        const scanInput = validateSearchInput(body);
         // "Tylko polskie wydania" (scanner form, saved in the database; scheduled scans use it too).
         try {
           const store = getProductionCatalog();

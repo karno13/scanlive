@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (146) — Skan nie blokuje się przez żądanie bez ciała
+
+- **Błąd:** żądanie rozpoczęcia skanu, które zapowiadało ciało i go nie wysyłało (zerwane lub zawieszone połączenie), zajmowało miejsce skanu aż do zamknięcia połączenia i kolejne skany dostawały „skan już trwa”. Teraz ciało jest czytane przed zajęciem skanu.
+
 ## 2026-11-21 (145) — Zatwierdzanie hurtowe: większa partia nie kończy się błędem
 
 - **Błąd:** zatwierdzenie w „Szybkich” (i w planie pewnych decyzji) kilkuset pozycji naraz kończyło się błędem 413 „żądanie za duże”, bo limit ciała żądania wynosił 32 KB, a pozycja zajmuje ok. 120 bajtów (granica wypadała przy ok. 270-330 pozycjach). Teraz trasy planów i zatwierdzania partii przyjmują do 512 KB; pozostałe trasy mają dotychczasowy limit. Serwer nadal przetwarza najwyżej 500 pozycji naraz.
