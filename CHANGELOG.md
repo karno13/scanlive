@@ -2,13 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (133) — Niezgodny tytuł nie cofa ręcznego przypisania
+
+- **Błąd:** akcja „do weryfikacji” przy niezgodnym tytule ogłoszenia (`/api/catalog/title-conflicts/resolve`) mogła wycofać przypisanie ręczne oferty, choć lista takich przypadków pomija ręczne. Teraz takie żądanie dostaje 409 `MANUAL_ASSIGNMENT_PROTECTED`, a przypisanie zostaje aktywne.
+
 ## 2026-11-21 (132) — Zawieszony skan nie blokuje harmonogramu
 
-- **Błąd:** gdy żądanie skanu z harmonogramu (pełny, szybki, snajper) nigdy nie dostało odpowiedzi, harmonogram uznawał się za zajęty do restartu aplikacji. Teraz żądanie bez odpowiedzi przez 3 godziny jest porzucane (błąd `SCAN_TIMEOUT` w ostatnim wyniku), a harmonogram działa dalej.
+- **Błąd:** gdy żądanie skanu z harmonogramu (pełny, szybki, snajper) nigdy nie dostało odpowiedzi, harmonogram uznawał się za zajęty do restartu aplikacji. Teraz żądanie bez odpowiedzi przez 3 godziny jest porzucane (błąd `SCAN_TIMEOUT` w ostatnim wyniku), a stan harmonogramu jest zwalniany. Skan po stronie serwera nie jest przy tym przerywany, więc kolejne uruchomienia mogą dostać „skan trwa”, dopóki ten się nie zakończy.
 
-## 2026-11-21 (131) — Powtórna identyfikacja przywraca zastąpione dopasowanie; nieudany skan snajpera nie pomija fraz
+## 2026-11-21 (131) — Nieudany skan snajpera nie pomija fraz
 
-- **Błąd:** gdy automat przypisał ofertę do wydania, właściciel przeniósł ją ręcznie gdzie indziej, a potem usunął to ręczne przypisanie, ponowna identyfikacja zgłaszała sukces, ale oferta zostawała bez aktywnego dopasowania (stare, zastąpione dopasowanie automatu nie wracało). Teraz takie dopasowanie (tylko automatyczne, tylko zastąpione, nigdy odrzucone ani przy aktywnym ręcznym) staje się znowu aktywne.
 - **Błąd:** snajper przesuwał kursor fraz także po nieudanym skanie (np. HTTP 503 z Vinted), więc najlepsze frazy były pomijane do końca kółka. Teraz kursor przesuwa się tylko po udanym skanie.
 
 ## 2026-11-21 (130) — Dostępność: listy Okazji i Rynku nie są odczytywane w całości

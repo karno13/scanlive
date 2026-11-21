@@ -157,3 +157,23 @@ test('confirmed assignment becomes manual and is not flagged again', () => {
     repo.close();
   }
 });
+
+test('a manual assignment cannot be sent back to review by a title conflict action', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    const { offer } = fixture(repo);
+    resolveTitleConflict(repo, { offerId: offer.id, action: 'confirm' });
+    assert.throws(
+      () => resolveTitleConflict(repo, { offerId: offer.id, action: 'review' }),
+      /MANUAL_ASSIGNMENT_PROTECTED/,
+    );
+    assert.equal(
+      repo.database
+        .prepare("SELECT count(*) n FROM offer_matches WHERE offer_id=? AND status='active'")
+        .get(offer.id).n,
+      1,
+    );
+  } finally {
+    repo.close();
+  }
+});

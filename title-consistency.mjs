@@ -175,6 +175,8 @@ export function resolveTitleConflict(repository, input = {}, { now = () => new D
       });
       return { offerId, action, editionId: active.edition_id };
     }
+    if (['manual', 'legacy_manual'].includes(active.method))
+      throw Object.assign(Error('MANUAL_ASSIGNMENT_PROTECTED'), { statusCode: 409 });
     repository.database
       .prepare(
         "UPDATE offer_matches SET status='superseded', valid_to=? WHERE offer_id=? AND status='active'",

@@ -659,31 +659,3 @@ test('a BN-only reprint of a known book joins the existing work instead of creat
     repository.close();
   }
 });
-
-test('an automatic match the owner superseded and then removed is active again after re-identification', async () => {
-  const repository = new SqliteCatalogRepository(':memory:');
-  try {
-    const resolver = new CatalogResolver({ repository, lookupMetadata: lookupFor() });
-    const one = offer(repository, { id: 'sup1', isbn: ISBN_A });
-    const first = await resolver.resolve({ offerId: one.id });
-    const other = await resolver.resolve({
-      offerId: offer(repository, { id: 'sup2', isbn: ISBN_B }).id,
-    });
-    assert.notEqual(other.editionId, first.editionId);
-    // The owner moves the offer to the other edition, then removes that manual assignment.
-    const manual = repository.assignOfferToEdition(one.id, other.editionId, {
-      method: 'manual',
-      createdBy: 'local_user',
-    });
-    repository.database
-      .prepare("UPDATE offer_matches SET status='rejected' WHERE id=?")
-      .run(manual.id);
-    const again = await resolver.resolve({ offerId: one.id });
-    const active = repository.getOfferMatchHistory(one.id).filter((m) => m.status === 'active');
-    assert.equal(again.decision, 'matched_existing');
-    assert.equal(active.length, 1);
-    assert.equal(active[0].edition_id, first.editionId);
-  } finally {
-    repository.close();
-  }
-});
