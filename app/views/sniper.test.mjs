@@ -61,6 +61,9 @@ test('the adaptive switch needs a profile that differs between hours; otherwise 
   const flat = { enough: false, offers: 10, spanDays: 2, intervals: Array(168).fill(20) };
   assert.match(inflowState({ adaptive: true, profile: flat }).text, /Za mało danych — odstęp jak zwykle/);
   assert.equal(inflowState({ adaptive: true, profile: { ...flat, enough: true } }).kind, 'flat');
+  const scanned = inflowState({ adaptive: true, profile: { ...flat, enough: false, reason: 'coverage' } });
+  assert.equal(scanned.kind, 'flat');
+  assert.match(scanned.text, /Za mało skanów w różnych porach — snajper działa jak zwykle/);
   const intervals = Array.from({ length: 168 }, (_, slot) => (slot % 24 >= 8 ? 15 : 60));
   const ready = inflowState({ adaptive: true, profile: { enough: true, offers: 900, spanDays: 27.6, intervals } });
   assert.equal(ready.kind, 'ready');

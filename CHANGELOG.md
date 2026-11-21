@@ -2,6 +2,22 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (188) — Snajper: profil napływu liczony na skan (poprawka po pomiarze)
+
+- **Błąd:** profil napływu („Dopasuj do godzin napływu”) liczył oferty według czasu własnego skanu, nie ogłoszenia. W pomiarze na kopii Twojej bazy 91,7% ofert wpadło w 5 wieczornych godzin (tam skanujesz), więc widoczny stosunek szczyt/noc 38× był artefaktem Twoich zwyczajów, nie rynku. Teraz oferty są liczone na godzinę skanowania (z historii skanów); godziny skanowane w mniej niż 3 godzinach okna 28 dni są „nieznane” i dostają odstęp bazowy (ani 60 min, ani krócej), a profil powstaje dopiero, gdy skany pokrywają co najmniej połowę godzin tygodnia. Inaczej snajper działa jak zwykle, a ekran mówi „Za mało skanów w różnych porach”. Budżet tygodniowy nadal nie przekracza stałego odstępu, granice 15–60 min. Przy obecnych wieczornych skanach adaptacja może się długo nie włączać; żeby poznać prawdziwy napływ, trzeba kilkunastu dni równomiernych skanów (np. co 30 min całą dobę).
+
+## 2026-11-21 (187) — Szukaj: sprzedawcy bez nazwy i szybsze karty
+
+- Vinted nie podaje nazw sprzedawców (w kopii bazy pusta nazwa dla 6561 z 6561 ofert), więc sprzedawca bez nazwy jest teraz „Sprzedawca #id” i znajdziesz go tylko po pełnym numerze. Karty autorów i serii liczą się zbiorczo, z podręcznym modelem obrotu (do 60 s): ciepłe 8–46 ms, zimne ok. 28–90 ms na 10 tys. ofert (poprzednio 43 ms spokojnie, 93–118 ms pod obciążeniem). Wyniki te same (test porównujący przed i po).
+
+## 2026-11-21 (186) — „Jak trafne są wyceny” w Rynku
+
+- Sekcja w „Rynku” (`GET /api/valuation/backtest`, tylko odczyt): dla ofert sprzedanych w ostatnich 90 dniach porównuje ostatnią cenę z wyceną wydania sprzed sprzedaży, bez danych z późniejszego czasu. Pokazuje liczbę prób, medianę stosunku cena/wycena, środek rozkładu (25–75%) i odsetek w paśmie 0,8–1,2, osobno dla wycen wysokiej, średniej i niskiej pewności. Poniżej 20 prób w grupie: „za mało danych”, bez liczb. Nie uruchamiane na prawdziwych danych; brak plakietki pewności przy okazji.
+
+## 2026-11-21 (185) — Okazje: tryb „Przegląd”
+
+- Przycisk **Przegląd** w Okazjach pokazuje okazje jedna po drugiej z licznikiem („3 z 12”), ceną, wyceną, oszczędnością i linkiem. Skróty: **K** kupiłem (do Zapasu), **L** do wybranej etykiety, **O** odłóż, **N** nie dla mnie, **S** pomiń, **Z** cofnij ostatnią akcję, **Esc** zamknij; te same akcje są przyciskami na telefon. Oferta bez przypisanego wydania dostaje ten sam komunikat co przy „Kupiłem” na liście. Bez kwot i zysku. Akcje nie były klikane na prawdziwych danych (tylko testy czystych funkcji i otwarcie na pustej bazie).
+
 ## 2026-11-21 (184) — Skan: „Szukaj po etykiecie”; sprzątanie po widoku serii
 
 - Pole „Szukaj po serii” w skanerze to teraz **„Szukaj po etykiecie”**: wybór etykiety zastępuje frazy listą tytułów jej książek (tytuł i autor, w Twojej kolejności; limit 200 fraz). Dotychczasowe listy (Świat Dysku, Herezja Horusa, Gotrek i Felix, uniwersa) są w grupie „Gotowe serie”. Usunięto 47 nieużywanych selektorów `.series-*` i `.shelf-*` z CSS. Porównanie stylów (`css-snapshot` dla katalogu i skanera, pusta baza): katalog bez różnic, w skanerze dłuższa notka pod polem zawija się do 2 linii (19,5 → 39 px). Pełny snapshot i prawdziwe dane nie były sprawdzane.

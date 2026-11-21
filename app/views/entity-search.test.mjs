@@ -39,6 +39,12 @@ test('names and titles are escaped, javascript links are not clickable', () => {
   assert.ok(html.includes('bez wiarygodnej wyceny'));
 });
 
+test('a seller without a name is shown by its number', () => {
+  const card = { sellerId: '12345', sellerName: null, source: 'Vinted', activeCount: 1, valuedCount: 0, goneIn30Days: 0, soldIn30Days: 0, medianDeviation: null, offers: [] };
+  assert.ok(sellerCardMarkup(card, tools).includes('Sprzedawca #12345'));
+  assert.ok(sellerCardMarkup({ ...card, sellerName: 'Anna' }, tools).includes('Sprzedawca Anna'));
+});
+
 test('deviation and empty results are worded in Polish', () => {
   assert.equal(deviationText({ medianDeviation: -0.12 }), 'mediana odchylenia od wyceny: −12%');
   assert.equal(deviationText({ medianDeviation: null }), 'brak wiarygodnych wycen');

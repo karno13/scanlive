@@ -8,6 +8,7 @@ import { listDeals, removeDealVerdict, saveDealVerdict } from './deals.mjs';
 import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
+import { valuationBacktest } from './valuation-backtest.mjs';
 import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
 import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
@@ -804,6 +805,7 @@ export const apiRoutes = createRouter()
     mergeCatalogWorks(repo, input?.sourceId, input?.targetId, input?.confirm === true),
   )
   .add('GET', '/api/data/overview', ({ repo }) => dataOverview(repo))
+  .add('GET', '/api/valuation/backtest', ({ repo }) => valuationBacktest(repo))
   .add('POST', '/api/data/backup/verify', async ({ repo, input }) => {
     if (repo.path === ':memory:') fail('BACKUP_REQUIRES_FILE', 409);
     return verifyBackupInFolder(repo.path, input?.name);

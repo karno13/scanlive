@@ -4,6 +4,7 @@
 // the median deviation), what left in the last 30 days; an author or series card says how much the
 // market turns over there (market-index.mjs), how many offers are live and their median price.
 // Read only (SELECT). A seller is the marketplace's own seller id: an offer without one is nobody.
+// A seller without a name (Vinted stores none) is found only by its full id and shown as „sprzedawca #id”.
 // No lists of missing volumes, no costs, no profit.
 import { fold } from './title-proposals.mjs';
 import { authorName } from './catalog-authors.mjs';
@@ -28,6 +29,8 @@ const quickFold = (/** @type {unknown} */ value) => {
   const lower = String(value ?? '').toLowerCase();
   return /^[a-z0-9]+(?: [a-z0-9]+)*$/.test(lower) ? lower : fold(lower);
 };
+
+const hasName = (/** @type {unknown} */ name) => name != null && String(name).trim() !== '';
 
 /** @param {number[]} values */
 const median = (values) => {
@@ -68,7 +71,7 @@ export function searchEntities(repository, query, { at = Date.now(), limit = 5 }
 /**
  * Every seller with the folded text to search in. Kept per database while no offer was added
  * (highest rowid and number of offers unchanged): a new seller needs a new offer, and the counts only order the hits.
- * @type {WeakMap<object, { last: string, rows: { source: string, sellerId: string, sellerName: string|null, offers: number, text: string }[] }>}
+ * @type {WeakMap<object, { last: string, rows: { source: string, sellerId: string, sellerName: string|null, offers: number, text: string|null, idKey: string }[] }>}
  */
 const directories = new WeakMap();
 
@@ -89,10 +92,15 @@ function sellerDirectory(database) {
     .map((row) => ({
       source: String(row.source),
       sellerId: String(row.sellerId),
-      sellerName: row.sellerName == null ? null : String(row.sellerName),
+      sellerName: hasName(row.sellerName) ? String(row.sellerName) : null,
       offers: Number(row.offers),
-      text: `${quickFold(row.sellerName)}
-${quickFold(row.sellerId)}`,
+      // A seller with a name is found by the name or the id; one without (Vinted stores none) only
+      // by its id typed in full, shown as „sprzedawca #id” — a part of a number would match strangers.
+      text: hasName(row.sellerName)
+        ? `${quickFold(row.sellerName)}
+${quickFold(row.sellerId)}`
+        : null,
+      idKey: quickFold(String(row.sellerId).trim()),
     }));
   directories.set(database, { last, rows });
   return rows;
@@ -101,7 +109,7 @@ ${quickFold(row.sellerId)}`,
 /** @param {import('node:sqlite').DatabaseSync} database */
 function sellerCards(database, needle, at, limit) {
   const found = sellerDirectory(database)
-    .filter((row) => row.text.includes(needle))
+    .filter((row) => (row.text == null ? row.idKey === needle : row.text.includes(needle)))
     .sort((a, b) => b.offers - a.offers || a.sellerId.localeCompare(b.sellerId))
     .slice(0, limit);
   if (!found.length) return [];
@@ -231,57 +239,111 @@ function catalogCards(database, needle, at, limit) {
   const topSeries = pick(series);
   if (!topAuthors.length && !topSeries.length) return { authors: [], series: [] };
 
-  const editionsOf = (/** @type {Set<string>} */ works) => {
-    const rows = database
-      .prepare(
-        `SELECT id FROM editions WHERE is_unknown=0 AND work_id IN (SELECT value FROM json_each(?))`,
-      )
-      .all(JSON.stringify([...works]));
-    return new Set(rows.map((row) => String(row.id)));
-  };
-  const model = liquidityModel(database, at);
+  // One round of queries for every card of this search (not one set per card or per edition).
+  const workEditions = editionsByWork(
+    database,
+    new Set(topAuthors.flatMap(([, entry]) => [...entry.works])),
+  );
+  const editionIds = new Set(topSeries.flatMap(([, entry]) => [...entry.editions]));
+  for (const ids of workEditions.values()) for (const id of ids) editionIds.add(id);
+  const ids = [...editionIds];
+  const valuations = marketValuations(database, 'edition', ids, at);
+  const market = liveMarket(database, ids);
+  const model = cachedLiquidityModel(database, at);
   const card = (
     /** @type {string} */ name,
     /** @type {Set<string>} */ works,
     /** @type {Set<string>} */ editions,
   ) => {
-    const ids = [...editions];
-    const valuations = marketValuations(database, 'edition', ids, at);
     let turnover = 0;
-    for (const id of ids) {
+    let liveOffers = 0;
+    /** @type {number[]} */
+    const prices = [];
+    for (const id of editions) {
       const valuation = valuations.get(id);
-      if (valuation?.estimate == null) continue;
-      turnover += valuation.estimate * editionLiquidity(model, id).chance;
+      if (valuation?.estimate != null)
+        turnover += valuation.estimate * editionLiquidity(model, id).chance;
+      const own = market.get(id);
+      if (!own) continue;
+      liveOffers += own.live;
+      for (const price of own.prices) prices.push(price);
     }
-    const prices = database
-      .prepare(
-        `SELECT o.current_price AS price FROM offers o
-         WHERE o.availability IN ${LIVE} AND o.current_price>0 AND o.current_price<${PRICE_LIMIT}
-           AND o.currency='PLN' AND EXISTS (SELECT 1 FROM offer_matches m WHERE m.offer_id=o.id
-             AND m.status='active' AND m.edition_id IN (SELECT value FROM json_each(?)))`,
-      )
-      .all(JSON.stringify(ids))
-      .map((row) => Number(row.price));
-    const liveCount = database
-      .prepare(
-        `SELECT count(*) AS n FROM offers o WHERE o.availability IN ${LIVE} AND EXISTS (SELECT 1
-           FROM offer_matches m WHERE m.offer_id=o.id AND m.status='active'
-             AND m.edition_id IN (SELECT value FROM json_each(?)))`,
-      )
-      .get(JSON.stringify(ids));
     return {
       name,
       workCount: works.size,
-      editionCount: ids.length,
+      editionCount: editions.size,
       turnover: Math.round(turnover / 100) * 100,
-      liveOffers: Number(liveCount?.n ?? 0),
+      liveOffers,
       medianPrice: median(prices),
     };
   };
+  const authorEditions = (/** @type {Set<string>} */ works) =>
+    new Set([...works].flatMap((work) => workEditions.get(work) ?? []));
   return {
     authors: topAuthors.map(([, entry]) =>
-      card(popular(entry.names), entry.works, editionsOf(entry.works)),
+      card(popular(entry.names), entry.works, authorEditions(entry.works)),
     ),
     series: topSeries.map(([, entry]) => card(popular(entry.names), entry.works, entry.editions)),
   };
+}
+
+/** Editions (not unknown) of each work: Map workId → edition ids. */
+function editionsByWork(database, /** @type {Set<string>} */ works) {
+  /** @type {Map<string, string[]>} */
+  const byWork = new Map();
+  if (!works.size) return byWork;
+  for (const row of database
+    .prepare(
+      `SELECT id, work_id AS workId FROM editions
+       WHERE is_unknown=0 AND work_id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(JSON.stringify([...works]))) {
+    const list = byWork.get(String(row.workId)) ?? [];
+    byWork.set(String(row.workId), list);
+    list.push(String(row.id));
+  }
+  return byWork;
+}
+
+/** Live offers per edition: Map editionId → { live: all live offers, prices: PLN prices of the sane ones }. */
+function liveMarket(database, /** @type {string[]} */ ids) {
+  /** @type {Map<string, { live: number, prices: number[] }>} */
+  const byEdition = new Map();
+  if (!ids.length) return byEdition;
+  for (const row of database
+    .prepare(
+      `SELECT m.edition_id AS editionId, o.current_price AS price, o.currency AS currency
+       FROM offer_matches m JOIN offers o ON o.id=m.offer_id
+       WHERE m.status='active' AND o.availability IN ${LIVE}
+         AND m.edition_id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(JSON.stringify(ids))) {
+    const key = String(row.editionId);
+    const entry = byEdition.get(key) ?? { live: 0, prices: [] };
+    byEdition.set(key, entry);
+    entry.live += 1;
+    const price = Number(row.price);
+    if (row.currency === 'PLN' && price > 0 && price < PRICE_LIMIT) entry.prices.push(price);
+  }
+  return byEdition;
+}
+
+/**
+ * The turnover model reads every Vinted offer. It is kept per database while nothing was written
+ * (this connection's total_changes and other connections' data_version) and for at most a minute
+ * of the clock the card is asked for: typing a name asks again and again.
+ * @type {WeakMap<object, { stamp: string, at: number, model: ReturnType<typeof liquidityModel> }>}
+ */
+const models = new WeakMap();
+
+/** @param {import('node:sqlite').DatabaseSync} database */
+function cachedLiquidityModel(database, at) {
+  const changes = database.prepare('SELECT total_changes() AS n').get();
+  const version = database.prepare('PRAGMA data_version').get();
+  const stamp = `${changes?.n}:${version?.data_version}`;
+  const cached = models.get(database);
+  if (cached && cached.stamp === stamp && Math.abs(at - cached.at) < 60_000) return cached.model;
+  const model = liquidityModel(database, at);
+  models.set(database, { stamp, at, model });
+  return model;
 }

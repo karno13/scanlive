@@ -660,6 +660,17 @@ body.density-compact .work-row .cover-md {
 .market-search {
   flex: 1 1 260px;
 }
+.backtest-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+.backtest-table th,
+.backtest-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
 .market-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -879,6 +890,70 @@ body.density-compact .work-row .cover-md {
 }
 .deals-list > .inline-note {
   margin: 14px;
+}
+.deal-review {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.deal-review:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.deal-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.deal-review-head .state-badge {
+  margin-left: auto;
+}
+.deal-review-head .review-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.review-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.review-copy {
+  display: grid;
+  gap: 4px;
+}
+.review-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.review-copy p {
+  margin: 0;
+}
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.review-action {
+  min-height: 36px;
+  padding: 0 12px;
+}
+.review-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.review-action kbd {
+  font-weight: 650;
+}
+.review-hint {
+  margin: 0;
 }
 @media (max-width: 900px) {
   /* On a phone the deals come first; the rule of the list is a static note the desktop shows. */

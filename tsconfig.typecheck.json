@@ -87,6 +87,7 @@
     "price-stats.mjs",
     "market-index.mjs",
     "market-valuation.mjs",
+    "valuation-backtest.mjs",
     "deal-alerts.mjs",
     "deals.mjs",
     "publisher-names.mjs",

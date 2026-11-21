@@ -32,6 +32,8 @@ export function inflowState(status) {
   if (!status?.adaptive) return { kind: 'off', text: '' };
   const intervals = status.profile?.intervals;
   const valid = Array.isArray(intervals) && intervals.length === 168;
+  if (valid && status.profile.reason === 'coverage')
+    return { kind: 'flat', text: 'Za mało skanów w różnych porach — snajper działa jak zwykle. Profil powstanie, gdy skany obejmą co najmniej połowę godzin tygodnia (po kilka skanów w każdej).' };
   if (!valid || !status.profile.enough || intervals.every((value) => value === intervals[0]))
     return { kind: 'flat', text: 'Za mało danych — odstęp jak zwykle. Profil powstanie, gdy katalog obejmie co najmniej 2 tygodnie skanów i 200 ofert.' };
   const days = status.profile.spanDays;

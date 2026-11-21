@@ -6,6 +6,7 @@ import { coverMarkup, tidyOfferTitle } from '../core/bibliography.js';
 import { dateMarkup, safeOfferHref } from '../core/formatters.js';
 import { plural, zl } from '../core/valuation.js';
 import { targetBadgeMarkup } from './price-targets.js';
+import { installDealReview } from './deal-review.js';
 import { recordPurchase } from './stock.js';
 
 const CONDITION_LABELS = { new: 'nowa', very_good: 'bardzo dobra', good: 'dobra', satisfactory: 'zadowalająca', unknown: 'stan nieznany' };
@@ -207,6 +208,23 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     if (state)
       toast(`${TRIAGE_STATE_LABELS[state]}.`, { label: 'Cofnij', onClick: () => setTriage(offerId, null), onError: () => toast('Nie udało się cofnąć.') });
   }
+  // „Przegląd”: the deals of the current filters one by one (deal-review.js); the list waits hidden.
+  const review = installDealReview({
+    $,
+    json,
+    escapeHtml,
+    money,
+    getDeals: () => visibleDeals(items, { includeLow: $('#dealsIncludeLow').checked, showRated: false, showHidden: false, sort: $('#dealsSort').value }),
+    onClose: () => {
+      list.hidden = false;
+      void refresh();
+      $('#dealsReviewStart').focus();
+    },
+  });
+  $('#dealsReviewStart').addEventListener('click', () => {
+    list.hidden = true;
+    review.open();
+  });
   $('#dealsShowHidden').addEventListener('change', render);
   $('#dealsIncludeLow').addEventListener('change', render);
   $('#dealsShowRated').addEventListener('change', render);

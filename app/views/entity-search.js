@@ -13,7 +13,8 @@ export function deviationText(card) {
 }
 
 export function sellerCardMarkup(card, { escapeHtml, money }) {
-  const name = escapeHtml(card.sellerName || card.sellerId);
+  // Vinted gives no seller name: such a seller is shown by its number, found only by the whole number.
+  const name = escapeHtml(card.sellerName || `#${card.sellerId}`);
   const rows = (card.offers || [])
     .map((offer) => {
       const url = safeUrl(offer.url);
@@ -38,7 +39,7 @@ export function entityResultsMarkup(data, tools) {
     ...(data?.authors || []).map((card) => catalogCardMarkup(card, 'author', tools)),
     ...(data?.series || []).map((card) => catalogCardMarkup(card, 'series', tools)),
   ];
-  return parts.length ? parts.join('') : '<p class="inline-note">Brak sprzedawców, autorów i serii o takiej nazwie.</p>';
+  return parts.length ? parts.join('') : '<p class="inline-note">Brak autorów, serii i sprzedawców o takiej nazwie (sprzedawcę bez nazwy znajdziesz po pełnym numerze).</p>';
 }
 
 /** Latest wins: `next()` starts a request, `cancel()` drops every one in flight. Pure (tested). */

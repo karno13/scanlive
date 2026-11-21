@@ -38,7 +38,21 @@ function evenings(repository) {
     for (let i = 0; i < 16; i++) add(local(day, 18 + (i % 4), (i * 7) % 60));
     add(local(day, 3));
   }
+  // Scanned around the clock, so the evening peak is a property of the market, not of the scanning.
+  addScans(repository, 1, 27, allHours);
 }
+/** One scan run per listed hour of each day in the range (the scan history the profile divides by). */
+function addScans(repository, fromDay, toDay, hours) {
+  const insert = repository.database.prepare(
+    'INSERT OR REPLACE INTO scan_runs(scanned_at,summary_json,created_at) VALUES(?,?,?)',
+  );
+  for (let day = fromDay; day <= toDay; day++)
+    for (const hour of hours) {
+      const at = new Date(local(day, hour, 5)).toISOString();
+      insert.run(at, '{}', at);
+    }
+}
+const allHours = Array.from({ length: 24 }, (_, hour) => hour);
 const scansPerWeek = (intervals) => intervals.reduce((sum, minutes) => sum + 60 / minutes, 0);
 
 test('a known evening peak gets the shortest interval, the night the longest, all within bounds', () => {
@@ -238,6 +252,58 @@ test('sniperProfile reads an in-memory repository', () => {
     assert.equal(profile.offers, 0);
     assert.equal(profile.computedAt, new Date(AT).toISOString());
     assert.deepEqual(profile.intervals, new Array(SLOTS).fill(60));
+  } finally {
+    repository.close();
+  }
+});
+
+test('offers seen only because the owner scans in the evening do not make a peak: the profile stays flat', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    let n = 0;
+    // 20 days, all offers and all scans in 19-23 (the measured 91.7% in 5 hours, cut to the extreme).
+    for (let day = 8; day <= 27; day++)
+      for (let hour = 19; hour <= 23; hour++)
+        for (let i = 0; i < 10; i++)
+          repository.upsertOffer({
+            id: `c${n++}`,
+            source: 'Vinted',
+            normalizedUrl: `https://example.test/c${n}`,
+            originalTitle: 'Mort',
+            currentPrice: 2000,
+            firstSeenAt: new Date(local(day, hour, i * 5)).toISOString(),
+          });
+    addScans(repository, 1, 27, [19, 20, 21, 22, 23]);
+    const profile = sniperProfile(repository, 20, { at: AT });
+    assert.ok(profile.offers >= 200 && profile.spanDays >= 14, 'plenty of history');
+    assert.equal(profile.enough, false);
+    assert.equal(profile.reason, 'coverage');
+    assert.ok(profile.coverage < 0.5);
+    assert.deepEqual(profile.intervals, new Array(SLOTS).fill(20));
+  } finally {
+    repository.close();
+  }
+});
+
+test('hours without enough scans keep the base interval, never 60 and never below it', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    evenings(repository);
+    // Remove the scans of the night 0-5: those hours become unknown although they have no offers.
+    repository.database
+      .prepare(
+        "DELETE FROM scan_runs WHERE CAST(strftime('%H', scanned_at, 'localtime') AS INTEGER) < 6",
+      )
+      .run();
+    const profile = sniperProfile(repository, 30, { at: AT });
+    assert.equal(profile.enough, true);
+    for (let day = 0; day < 7; day++) {
+      for (let hour = 0; hour < 6; hour++)
+        assert.equal(profile.intervals[day * 24 + hour], 30, 'unknown hour: base');
+      assert.equal(profile.intervals[day * 24 + 19], MIN_INTERVAL);
+      assert.equal(profile.intervals[day * 24 + 8], MAX_INTERVAL, 'a scanned quiet hour is slow');
+    }
+    assert.ok(scansPerWeek(profile.intervals) <= SLOTS * (60 / 30) + 1e-9);
   } finally {
     repository.close();
   }

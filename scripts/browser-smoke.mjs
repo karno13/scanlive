@@ -273,6 +273,18 @@ try {
     false,
     'phone navigation hidden on desktop',
   );
+  // „Przegląd okazji” opens on an empty database, says so, and Escape closes it.
+  await goTo(page, 'deals', '.sidebar');
+  await page.locator('#dealsReviewStart').click();
+  await page.locator('#dealReview').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#dealReviewCounter').textContent(), 'Brak okazji do przeglądu');
+  assert.equal(
+    await page.locator('#dealReviewActions [data-review]').count(),
+    6,
+    'six review actions',
+  );
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#dealReview').isVisible(), false, 'Escape closes the review');
   // Exercise real P0 flows instead of merely checking that views appear.
   // Edition buttons must work before the slower series editor has finished loading.
   await page.route('**/api/catalog/series', async (route) => {

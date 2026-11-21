@@ -23,6 +23,18 @@ export function marketSummary(data) {
   return `${data.total} wydań z wyceną. Na Vinted ${m.listings} ofert tych wydań, ${m.sales} sprzedanych — przeciętny egzemplarz ma ${Math.round((m.chance ?? 0) * 100)}% szans na sprzedaż w 30 dni.`;
 }
 
+/** „Jak trafne są wyceny”: last price of vanished (sold) offers against the valuation from before they vanished. Pure (tested). */
+export function backtestMarkup(data, { escapeHtml }) {
+  if (!data?.overall) return '<p class="inline-note">Nie udało się odczytać sprawdzianu wycen.</p>';
+  const pct = (value) => Math.round(value * 100) + '%';
+  const ratio = (value) => String(value).replace('.', ',');
+  const row = (label, group) =>
+    group.enough
+      ? `<tr><th scope="row">${escapeHtml(label)}</th><td>${group.samples}</td><td>${ratio(group.median)}</td><td>${ratio(group.p25)}–${ratio(group.p75)}</td><td>${pct(group.inBandShare)}</td></tr>`
+      : `<tr><th scope="row">${escapeHtml(label)}</th><td>${group.samples}</td><td colspan="3">za mało danych (od ${data.minSamples} prób)</td></tr>`;
+  return `<p class="inline-note">Ostatnia cena ofert sprzedanych w ostatnich ${data.days} dniach, podzielona przez wycenę ich wydania sprzed sprzedaży (bez danych z późniejszego czasu). 1,0 = wycena trafiła; pas ${ratio(data.band.low)}–${ratio(data.band.high)} = trafiona.</p><table class="backtest-table"><thead><tr><th scope="col">Pewność wyceny</th><th scope="col">Próby</th><th scope="col">Mediana</th><th scope="col">Środek (25–75%)</th><th scope="col">W pasie</th></tr></thead><tbody>${row('Wszystkie', data.overall)}${row('Wysoka', data.byConfidence.high)}${row('Średnia', data.byConfidence.medium)}${row('Niska', data.byConfidence.low)}</tbody></table>`;
+}
+
 export function installMarket({ $, json, escapeHtml, openWork }) {
   const list = $('#marketList');
   if (!list) return { refresh: async () => {} };
@@ -60,6 +72,18 @@ export function installMarket({ $, json, escapeHtml, openWork }) {
     total = data.total;
     render(data);
   }
+  $('#backtestPanel')?.addEventListener('toggle', async (event) => {
+    const panel = event.target;
+    if (!panel.open || panel.dataset.loaded) return;
+    panel.dataset.loaded = '1';
+    let data = null;
+    try {
+      data = await json('/api/valuation/backtest');
+    } catch {
+      panel.dataset.loaded = '';
+    }
+    $('#backtestBody').innerHTML = backtestMarkup(data, { escapeHtml });
+  });
   $('#marketSort').addEventListener('change', () => void load());
   $('#marketReliable').addEventListener('change', () => void load());
   $('#marketSearch').addEventListener('input', () => {
