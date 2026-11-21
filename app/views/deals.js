@@ -125,6 +125,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
       const result = verdict
         ? await json(url, { method: 'PUT', headers, body: JSON.stringify({ verdict }) })
         : await json(url, { method: 'DELETE', headers });
+      serial += 1; // a reload that started before this verdict would bring the old state back
       summary = result.verdicts;
       const item = items.find((entry) => entry.offerId === offerId);
       if (item) item.verdict = result.verdict;
@@ -138,11 +139,17 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   $('#dealsIncludeLow').addEventListener('change', render);
   $('#dealsShowRated').addEventListener('change', render);
   $('#dealsSort').addEventListener('change', render);
+  // An older reply must not overwrite a newer state (a verdict saved while the list reloads).
+  let serial = 0;
   async function refresh() {
+    const request = ++serial;
     try {
-      ({ items, verdicts: summary = null } = await json('/api/deals'));
+      const data = await json('/api/deals');
+      if (request !== serial) return;
+      ({ items, verdicts: summary = null } = data);
       keep.clear();
     } catch {
+      if (request !== serial) return;
       list.innerHTML = '<p class="inline-note">Nie udało się odczytać okazji.</p>';
       return;
     }

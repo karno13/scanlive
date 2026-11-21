@@ -12,3 +12,14 @@ test('JSON API exposes a server error code', async () => {
     ok: false, status: 503, json: async () => ({ error: 'CATALOG_DISABLED' }),
   })), /CATALOG_DISABLED/);
 });
+test('JSON API reports the HTTP code when the body is not JSON', async () => {
+  const broken = () => Promise.reject(new SyntaxError('Unexpected end of JSON input'));
+  await assert.rejects(
+    json('/example', undefined, async () => ({ ok: false, status: 502, json: broken })),
+    /HTTP_502/,
+  );
+  await assert.rejects(
+    json('/example', undefined, async () => ({ ok: true, status: 200, json: broken })),
+    /INVALID_RESPONSE/,
+  );
+});

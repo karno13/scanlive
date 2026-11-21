@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (147) — Interfejs: czytelny błąd HTTP i ocena okazji nie cofa się po odświeżeniu
+
+- **Błąd:** odpowiedź serwera lub pośrednika bez poprawnego JSON-a (pusta, strona błędu) dawała w komunikatach techniczne „Unexpected end of JSON input” zamiast kodu HTTP (np. `HTTP_502`). Teraz widać kod.
+- **Błąd:** ocena okazji zapisana w trakcie odświeżania listy mogła „cofnąć się” (wiersz wracał do stanu nieocenionego), gdy starsza odpowiedź `/api/deals` dotarła po zapisie. Teraz starsza odpowiedź jest pomijana.
+
 ## 2026-11-21 (146) — Skan nie blokuje się przez żądanie bez ciała
 
 - **Błąd:** żądanie rozpoczęcia skanu, które zapowiadało ciało i go nie wysyłało (zerwane lub zawieszone połączenie), zajmowało miejsce skanu aż do zamknięcia połączenia i kolejne skany dostawały „skan już trwa”. Teraz ciało jest czytane przed zajęciem skanu.
