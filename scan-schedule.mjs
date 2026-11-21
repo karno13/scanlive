@@ -195,7 +195,10 @@ const PROFILE_MAX_AGE = 24 * 3_600_000;
 function refreshedProfile(repository, sniper, now) {
   if (!sniper.adaptive) return null;
   const age = sniper.profile ? now - Date.parse(sniper.profile.computedAt) : Infinity;
-  return age < PROFILE_MAX_AGE
+  // A profile saved by the older method (no reason / coverage) is recomputed at once, not after a day.
+  const current =
+    sniper.profile && 'reason' in sniper.profile && typeof sniper.profile.coverage === 'number';
+  return current && age < PROFILE_MAX_AGE
     ? sniper.profile
     : sniperProfile(repository, sniper.everyMinutes, { at: now });
 }

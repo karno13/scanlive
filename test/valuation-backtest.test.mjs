@@ -134,3 +134,104 @@ test('the backtest only reads', () => {
     repository.close();
   }
 });
+
+/** Deterministic dataset: `editions` editions, `perEdition` offers each, mixed states and price changes. */
+function bigSetup(editions, perEdition) {
+  const repository = new SqliteCatalogRepository(':memory:');
+  let seed = 12345;
+  const random = () => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return seed / 2_147_483_648;
+  };
+  const insertHistory = repository.database.prepare(
+    'INSERT OR IGNORE INTO offer_price_history(offer_id,price,observed_at) VALUES(?,?,?)',
+  );
+  const setChanged = repository.database.prepare(
+    'UPDATE offers SET availability_changed_at=? WHERE id=?',
+  );
+  for (let e = 0; e < editions; e++) {
+    repository.createWork({ id: `w${e}`, title: `Książka ${e}`, authors: ['Autor'] });
+    repository.createEdition({
+      id: `e${e}`,
+      workId: `w${e}`,
+      title: `Książka ${e}`,
+      publisher: 'P',
+    });
+    const base = 1500 + Math.floor(random() * 3000);
+    for (let i = 0; i < perEdition; i++) {
+      const id = `o${e}_${i}`;
+      const first = 100 + Math.floor(random() * 150);
+      const roll = random();
+      const sold = roll < 0.45 ? Math.floor(random() * 85) : null;
+      const price = Math.round(base * (0.6 + random() * 0.9));
+      repository.upsertOffer({
+        id,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/${id}`,
+        originalTitle: id,
+        currentPrice: price,
+        conditionClass: 'good',
+        availability: sold != null ? 'sold' : roll < 0.6 ? 'unavailable' : 'available',
+        firstSeenAt: daysAgo(first),
+      });
+      insertHistory.run(id, Math.round(price * 1.2), daysAgo(first));
+      insertHistory.run(id, price, daysAgo(first - 20));
+      if (sold != null) setChanged.run(daysAgo(sold), id);
+      else if (roll < 0.6) setChanged.run(daysAgo(90 + Math.floor(random() * 30)), id);
+      repository.assignOfferToEdition(id, `e${e}`, {
+        id: `m_${id}`,
+        method: 'manual',
+        status: 'active',
+      });
+    }
+  }
+  return repository;
+}
+
+test('a few thousand offers are backtested in reasonable time, and the second call is cached', () => {
+  const repository = bigSetup(100, 30);
+  try {
+    const started = Date.now();
+    const first = valuationBacktest(repository, { at: AT });
+    const took = Date.now() - started;
+    // Figures of the pre-optimisation implementation (full history scan, filter per pair) on this dataset.
+    assert.equal(first.overall.samples, 1362);
+    assert.equal(first.byConfidence.high.samples, 681);
+    assert.deepEqual(
+      [first.overall.median, first.overall.p25, first.overall.p75, first.overall.inBandShare],
+      [1.152, 0.897, 1.422, 0.399],
+    );
+    assert.ok(took < 15_000, `${took} ms`);
+    const again = Date.now();
+    assert.deepEqual(valuationBacktest(repository, { at: AT + 1000 }), first);
+    assert.ok(Date.now() - again < Math.max(200, took / 5));
+    // New data invalidates the cache.
+    repository.database
+      .prepare("UPDATE offers SET current_price=current_price+1 WHERE id='o0_0'")
+      .run();
+    assert.equal(valuationBacktest(repository, { at: AT }).at, new Date(AT).toISOString());
+  } finally {
+    repository.close();
+  }
+});
+
+test('an offer gone with no usable time never counts as a live price', () => {
+  const { repository, add } = setup(25);
+  try {
+    const before = valuationBacktest(repository, { at: AT });
+    for (const [availability, changed] of [
+      ['sold', null],
+      ['unavailable', 'not a date'],
+      ['reserved', null],
+    ]) {
+      const id = add(50_000, { first: 130 });
+      repository.database
+        .prepare('UPDATE offers SET availability=?, availability_changed_at=? WHERE id=?')
+        .run(availability, changed, id);
+    }
+    const after = valuationBacktest(repository, { at: AT + 120_000 });
+    assert.deepEqual(after.overall, before.overall);
+  } finally {
+    repository.close();
+  }
+});

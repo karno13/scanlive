@@ -209,3 +209,41 @@ test('PUT and GET /api/sniper pass adaptive through and drop the profile when it
     repo.close();
   }
 });
+
+test('a profile saved without reason and coverage is recomputed at the next run, not after a day', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    const clock = Date.parse('2026-11-20T12:00:00Z');
+    saveSniper(repo, { enabled: true, everyMinutes: 20, adaptive: true }, clock);
+    const read = () =>
+      JSON.parse(
+        repo.database
+          .prepare("SELECT value_json FROM app_preferences WHERE key LIKE '%schedule%'")
+          .get().value_json,
+      );
+    const row = repo.database
+      .prepare("SELECT key, value_json FROM app_preferences WHERE key LIKE '%schedule%'")
+      .get();
+    const saved = JSON.parse(row.value_json);
+    assert.ok('coverage' in saved.sniper.profile);
+    delete saved.sniper.profile.reason;
+    delete saved.sniper.profile.coverage;
+    saved.sniper.profile.computedAt = new Date(clock - 3_600_000).toISOString(); // an hour old
+    repo.database
+      .prepare('UPDATE app_preferences SET value_json=? WHERE key=?')
+      .run(JSON.stringify(saved), row.key);
+    assert.ok(!('coverage' in read().sniper.profile));
+    const scheduler = createScanScheduler({
+      getRepository: () => repo,
+      runScan: async () => 200,
+      getTargets: () => targets,
+      now: () => clock,
+    });
+    assert.equal((await scheduler.tick()).result, 'ok');
+    const profile = getScanSchedule(repo).sniper.profile;
+    assert.ok('reason' in profile && typeof profile.coverage === 'number');
+    assert.equal(profile.computedAt, new Date(clock).toISOString());
+  } finally {
+    repo.close();
+  }
+});

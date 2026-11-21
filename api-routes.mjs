@@ -70,8 +70,10 @@ import {
   removeFromLabel,
   renameLabel,
   reorderLabel,
+  setLabelPriceTarget,
   setLabelVolume,
 } from './label-collections.mjs';
+import { labelMarket } from './label-market.mjs';
 import {
   addToSeries,
   createOwnSeries,
@@ -716,6 +718,13 @@ export const apiRoutes = createRouter()
   )
   .add('DELETE', '/api/catalog/labels/:name/works/:workId', ({ repo, params }) =>
     removeFromLabel(repo, params.name, params.workId),
+  )
+  // „Rynek” of a label (label-market.mjs) and one „Kupuję do” price for all its books.
+  .add('GET', '/api/catalog/labels/:name/market', ({ repo, params }) =>
+    labelMarket(repo, params.name),
+  )
+  .add('PUT', '/api/catalog/labels/:name/target', ({ repo, input, params }) =>
+    setLabelPriceTarget(repo, params.name, input ?? {}),
   )
   .add('GET', '/api/catalog/my-series', ({ repo }) => listOwnSeries(repo))
   .add('POST', '/api/catalog/my-series', ({ repo, input }) => createOwnSeries(repo, input ?? {}))

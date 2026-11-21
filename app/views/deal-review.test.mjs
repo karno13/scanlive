@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ACTIONS, actionsMarkup, counterLabel, previewMarkup, reviewAction } from './deal-review.js';
+import { ACTIONS, actionsMarkup, counterLabel, installDealReview, previewMarkup, reviewAction } from './deal-review.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const money = (grosze) => `${grosze / 100} zł`;
@@ -50,4 +50,99 @@ test('every action has a visible key and a shortcut hint for assistive tech', ()
   for (const [action, key] of ACTIONS) {
     assert.match(html, new RegExp(`data-review="${action}"[^>]*aria-keyshortcuts="${key}"><kbd>${key}</kbd>`));
   }
+});
+
+/** Minimal DOM stand-in: enough for installDealReview to run and be driven by key presses. */
+function harness({ json, deals = [item, { ...item, offerId: 'o2' }], drawerHidden = true }) {
+  const listeners = {};
+  const toasts = [];
+  const nodes = {};
+  const node = (extra = {}) => ({
+    hidden: false,
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    offsetParent: {},
+    focused: 0,
+    focus() {
+      this.focused += 1;
+    },
+    addEventListener(type, handler) {
+      (this.handlers ??= {})[type] = handler;
+    },
+    querySelectorAll: () => [],
+    ...extra,
+  });
+  for (const id of ['#dealReview', '#dealReviewCard', '#dealReviewCounter', '#dealReviewLive', '#dealReviewLabel', '#dealReviewActions', '#dealReviewClose'])
+    nodes[id] = node();
+  nodes['#offerDrawer'] = node({ hidden: drawerHidden });
+  nodes['#dealReview'].hidden = true;
+  globalThis.document = { addEventListener: (type, handler) => (listeners[type] = handler) };
+  const api = installDealReview({
+    $: (selector) => nodes[selector],
+    json,
+    escapeHtml,
+    money,
+    getDeals: () => deals,
+    toast: (text) => toasts.push(text),
+  });
+  const press = (key, target = { closest: () => null }) => {
+    let prevented = false;
+    listeners.keydown({ key, target, preventDefault: () => (prevented = true) });
+    return prevented;
+  };
+  return { api, nodes, toasts, press };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test('a failed action stays visible: the card announcement does not overwrite it', async () => {
+  const { api, nodes, toasts, press } = harness({
+    json: async () => {
+      throw Object.assign(new Error('BOOM'), { statusCode: 500 });
+    },
+  });
+  api.open();
+  press('n');
+  await settle();
+  assert.equal(nodes['#dealReviewLive'].textContent, 'Nie udało się zapisać.');
+  assert.deepEqual(toasts, ['Nie udało się zapisać.']);
+  assert.equal(nodes['#dealReviewCounter'].textContent, '1 z 2');
+  press('z');
+  assert.deepEqual(toasts.at(-1), 'Nie ma czego cofać.');
+});
+
+test('an action finishing after close and open does not touch the new queue', async () => {
+  const pending = [];
+  const { api, nodes, press } = harness({ json: (url) => (url.includes('triage') ? new Promise((resolve) => pending.push(resolve)) : Promise.resolve({ items: [] })) });
+  api.open();
+  press('n');
+  api.close();
+  api.open();
+  pending[0]({});
+  await settle();
+  assert.equal(nodes['#dealReviewCounter'].textContent, '1 z 2');
+  press('s'); // not blocked by the stale action
+  await settle();
+  assert.equal(nodes['#dealReviewCounter'].textContent, '2 z 2');
+});
+
+test('Escape closes from the label select, other keys there and all keys with the drawer open do nothing', () => {
+  const inSelect = { closest: (selector) => (selector === 'select' ? {} : null) };
+  const first = harness({ json: async () => ({}) });
+  first.api.open();
+  assert.equal(first.press('k', inSelect), false);
+  assert.equal(first.press('Escape', inSelect), true);
+  assert.equal(first.nodes['#dealReview'].hidden, true);
+  const second = harness({ json: async () => ({}), drawerHidden: false });
+  second.api.open();
+  assert.equal(second.press('s'), false);
+  assert.equal(second.nodes['#dealReviewCounter'].textContent, '1 z 2');
+});
+
+test('choosing a label returns focus to the panel', () => {
+  const { api, nodes } = harness({ json: async () => ({ items: [] }) });
+  api.open();
+  const before = nodes['#dealReview'].focused;
+  nodes['#dealReviewLabel'].handlers.change();
+  assert.equal(nodes['#dealReview'].focused, before + 1);
 });

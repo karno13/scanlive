@@ -3,6 +3,7 @@
 // keeps its books in the owner's order with an optional volume number. The owner's own
 // organisation only: manual, never identification evidence. A label's books are rows of
 // `work_labels` (position 1..n per label); the registry of names is the table `labels`.
+import { setPriceTarget } from './price-targets.mjs';
 import { attach, clean, fail, labelKey, MAX_LABELS, MAX_LENGTH } from './catalog-labels.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction: Function }} Repo */
@@ -294,4 +295,21 @@ export function copySeriesToLabels(repository, { now = () => new Date() } = {}) 
     }
   }
   return { labels, books, merged };
+}
+
+/**
+ * „Kupuję do … zł” for every book of a label at once: the same work targets as price-targets.mjs
+ * (Polish editions of each book), set one by one, no extra storage. A target the owner set on a
+ * book earlier is replaced by this price; the edition targets stay. maxPrice in grosze.
+ * @param {Repo} repository
+ */
+export function setLabelPriceTarget(repository, name, input = {}, { now = () => new Date() } = {}) {
+  const found = need(repository.database, name);
+  const ids = labelBooks(repository, found.label).works.map((work) => work.id);
+  if (!ids.length) fail('LABEL_EMPTY');
+  repository.transaction(() => {
+    for (const id of ids)
+      setPriceTarget(repository, { workId: id, maxPrice: Number(input.maxPrice) }, { now });
+  });
+  return { label: found.label, works: ids.length, maxPrice: Number(input.maxPrice) };
 }

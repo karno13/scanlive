@@ -59,6 +59,7 @@
     "catalog-bibliography.mjs",
     "catalog-labels.mjs",
     "label-collections.mjs",
+    "label-market.mjs",
     "catalog-data-location.mjs",
     "catalog-insights.mjs",
     "catalog-migrations.mjs",

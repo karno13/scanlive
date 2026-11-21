@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (190) — Poprawki Przeglądu okazji i backtestu wycen
+
+- Komunikaty akcji w „Przeglądzie” (także błędy i „Nie ma czego cofać”) są widoczne jako toast i nie są zamazywane opisem kolejnej karty. Akcja kończąca się po zamknięciu i ponownym otwarciu Przeglądu nie psuje nowej kolejki. Po wyborze etykiety fokus wraca na panel, Esc działa także z listy etykiet, skróty milczą przy otwartej szufladzie oferty. **Błąd:** backtest wycen czytał historię cen wszystkich ofert i liczył się w kółko; teraz bierze tylko wydania ze sprzedażą w oknie, szuka cen binarnie i jest cache'owany do minuty (3000 ofert: 174 → 101 ms, wynik bez zmian). **Błąd:** oferta sprzedana lub niedostępna bez czasu zmiany liczyła się jako żywa cena; teraz jest pomijana. **Błąd:** profil snajpera zapisany starą metodą jest przeliczany przy najbliższym skanie, nie dopiero po dobie.
+
+## 2026-11-21 (189) — Rynek w etykiecie
+
+- W widoku etykiety przycisk **Rynek** pokazuje dla każdej książki najtańszą dostępną polską ofertę (cena, źródło, link, wycena, o ile taniej) albo „brak ofert” oraz luki w Twojej numeracji tomów (są 1, 2, 4 → brakuje 3; tylko między numerami nadanymi ręcznie, bez procentu kompletności). „Skanuj brakujące” wstawia frazy książek bez oferty do pola skanu (skanu nie uruchamia). Pole „Kupuję do … zł (każda książka)” ustawia jeden cel dla wszystkich książek etykiety (zastępuje wcześniej ustawione cele tych książek). Bez migracji; to narzędzie do kupowania, nie lista braków. Panel nie był oglądany w przeglądarce ani na prawdziwych danych; jeśli mniej niż 30% tomów w Twoich etykietach ma ofertę z wyceną, widok będzie w praktyce pustą tabelą.
+
 ## 2026-11-21 (188) — Snajper: profil napływu liczony na skan (poprawka po pomiarze)
 
 - **Błąd:** profil napływu („Dopasuj do godzin napływu”) liczył oferty według czasu własnego skanu, nie ogłoszenia. W pomiarze na kopii Twojej bazy 91,7% ofert wpadło w 5 wieczornych godzin (tam skanujesz), więc widoczny stosunek szczyt/noc 38× był artefaktem Twoich zwyczajów, nie rynku. Teraz oferty są liczone na godzinę skanowania (z historii skanów); godziny skanowane w mniej niż 3 godzinach okna 28 dni są „nieznane” i dostają odstęp bazowy (ani 60 min, ani krócej), a profil powstaje dopiero, gdy skany pokrywają co najmniej połowę godzin tygodnia. Inaczej snajper działa jak zwykle, a ekran mówi „Za mało skanów w różnych porach”. Budżet tygodniowy nadal nie przekracza stałego odstępu, granice 15–60 min. Przy obecnych wieczornych skanach adaptacja może się długo nie włączać; żeby poznać prawdziwy napływ, trzeba kilkunastu dni równomiernych skanów (np. co 30 min całą dobę).

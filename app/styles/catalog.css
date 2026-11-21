@@ -2276,6 +2276,43 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   justify-self: start;
   text-align: left;
 }
+.label-market {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.label-market h4 {
+  margin: 0;
+}
+.label-market-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.label-market-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.label-market-volume,
+.label-market-none,
+.label-market-offer small {
+  color: var(--muted);
+}
+.label-market-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+}
 @media (max-width: 600px) {
   .label-book {
     flex-wrap: wrap;

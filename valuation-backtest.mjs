@@ -1,9 +1,11 @@
 // @ts-check
 // Backtest of valuations (read only): for offers that went off as "sold" (the market index's
 // assumption: availability 'sold'), compare the last asking price with the valuation of their
-// edition computed as it stood BEFORE the offer went off. Nothing from the future leaks in: only
-// offers first seen before that moment count, every price is the one in force then (offer_price_history),
-// an offer that was already off by then is sold/gone as of its own time, and the offer itself is left out.
+// edition computed as it stood BEFORE the offer went off. Time is respected as far as the data allows:
+// only offers first seen before that moment count, every price is the one in force then
+// (offer_price_history), an offer that was already off by then is sold/gone as of its own time, and the
+// offer itself is left out. Not time-travelled (only today's state is stored): which edition an offer
+// is assigned to, trackedSince, and offers gone without a usable time (those are skipped).
 // Ratio = last price / estimate; 1 means the valuation hit it. Raw price: the valuation is for a
 // "good used copy" and the sold copy's condition is not adjusted here.
 import { estimateValue, valuationOptions } from './market-valuation.mjs';
@@ -57,12 +59,48 @@ export function summarizeRatios(ratios) {
   };
 }
 
+/** @type {WeakMap<object, { stamp: string, at: number, days: number, result: any }>} */
+const cache = new WeakMap();
+
 /**
+ * Index of the last point with `at <= t` in a list sorted by `at`, or -1.
+ * @param {{ at: number }[]} points
+ */
+function lastAtOrBefore(points, t) {
+  let lo = 0;
+  let hi = points.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].at <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo - 1;
+}
+
+/**
+ * Cached (same data, same minute): the result changes only with the data or with the window moving.
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
  * @param {{ at?: number, days?: number }} [options] at: "now" (injected); days: how far back the sales may lie
  */
 export function valuationBacktest(repository, { at = Date.now(), days = BACKTEST_DAYS } = {}) {
   const database = repository.database;
+  const changes = database.prepare('SELECT total_changes() AS n').get();
+  const version = database.prepare('PRAGMA data_version').get();
+  const stamp = `${changes?.n}:${version?.data_version}`;
+  const hit = cache.get(database);
+  if (hit && hit.stamp === stamp && hit.days === days && Math.abs(at - hit.at) < 60_000)
+    return structuredClone(hit.result);
+  const result = computeBacktest(database, at, days);
+  cache.set(database, { stamp, at, days, result });
+  return structuredClone(result);
+}
+
+/**
+ * @param {import('node:sqlite').DatabaseSync} database
+ * @param {number} at
+ * @param {number} days
+ */
+function computeBacktest(database, at, days) {
   const rows = database
     .prepare(
       `SELECT m.edition_id AS editionId, e.is_unknown AS unknownEdition, o.id AS offerId,
@@ -75,20 +113,33 @@ export function valuationBacktest(repository, { at = Date.now(), days = BACKTEST
            WHERE m2.status='active' AND o2.availability='sold' AND o2.availability_changed_at IS NOT NULL)`,
     )
     .all();
-  const history = new Map();
-  for (const row of database
-    .prepare(
-      `SELECT h.offer_id AS id, h.price, h.observed_at AS at FROM offer_price_history h
-       WHERE h.offer_id IN (SELECT o.id FROM offer_matches m JOIN offers o ON o.id=m.offer_id WHERE m.status='active')
-       ORDER BY h.offer_id, h.observed_at, h.id`,
-    )
-    .all()) {
-    const list = history.get(String(row.id)) ?? [];
-    history.set(String(row.id), list);
-    list.push({ price: Number(row.price), at: Date.parse(String(row.at)) });
+  const since = at - days * DAY;
+  // Editions with a sale inside the window: only those are valued, only their offers need prices.
+  const wanted = new Set();
+  for (const row of rows) {
+    const t = row.changedAt == null ? NaN : Date.parse(String(row.changedAt));
+    if (row.availability === 'sold' && Number.isFinite(t) && t <= at && t >= since)
+      wanted.add(String(row.editionId));
   }
+  /** @type {Map<string, { price: number, at: number }[]>} */
+  const history = new Map();
+  if (wanted.size)
+    for (const row of database
+      .prepare(
+        `SELECT h.offer_id AS id, h.price, h.observed_at AS at FROM offer_price_history h
+         WHERE h.offer_id IN (SELECT o.id FROM offer_matches m JOIN offers o ON o.id=m.offer_id
+           WHERE m.status='active' AND m.edition_id IN (SELECT value FROM json_each(?)))
+         ORDER BY h.offer_id, h.observed_at, h.id`,
+      )
+      .all(JSON.stringify([...wanted]))) {
+      const list = history.get(String(row.id)) ?? [];
+      history.set(String(row.id), list);
+      const point = { price: Number(row.price), at: Date.parse(String(row.at)) };
+      if (Number.isFinite(point.at)) list.push(point);
+    }
   const byEdition = new Map();
   for (const row of rows) {
+    if (!wanted.has(String(row.editionId))) continue;
     const list = byEdition.get(String(row.editionId)) ?? [];
     byEdition.set(String(row.editionId), list);
     list.push({
@@ -104,7 +155,6 @@ export function valuationBacktest(repository, { at = Date.now(), days = BACKTEST
     });
   }
   const options = valuationOptions(database);
-  const since = at - days * DAY;
   /** @type {{ ratio: number, confidence: string }[]} */
   const samples = [];
   for (const offers of byEdition.values()) {
@@ -124,11 +174,18 @@ export function valuationBacktest(repository, { at = Date.now(), days = BACKTEST
             : other.availability === 'not_seen'
               ? other.lastSeenAt
               : NaN;
+        // Gone with no usable time of going: cannot be placed before or after t, so it is left out
+        // (it would otherwise count as a live price).
+        const goneKind =
+          other.availability === 'sold' ||
+          other.availability === 'unavailable' ||
+          other.availability === 'reserved';
+        if (goneKind && !Number.isFinite(goneAt)) continue;
         const off = Number.isFinite(goneAt) && goneAt < t;
         const points = history.get(other.offerId) ?? [];
-        const known = points.filter((p) => p.at <= t);
-        if (!off && !known.length) continue; // no price known as of then
-        const price = off ? other.price : known.at(-1).price;
+        const lastKnown = lastAtOrBefore(points, t);
+        if (!off && lastKnown < 0) continue; // no price known as of then
+        const price = off ? other.price : points[lastKnown].price;
         /** @type {'live'|'sold'|'gone'} */
         const state = !off ? 'live' : other.availability === 'sold' ? 'sold' : 'gone';
         observations.push({
@@ -140,7 +197,7 @@ export function valuationBacktest(repository, { at = Date.now(), days = BACKTEST
           condition: other.condition,
           firstSeenAt: new Date(other.firstSeenAt).toISOString(),
           soldAt: state === 'sold' ? new Date(goneAt).toISOString() : null,
-          firstPrice: (known[0] ?? points[0])?.price ?? null,
+          firstPrice: points[0]?.price ?? null,
         });
       }
       const valuation = estimateValue(observations, t, options);

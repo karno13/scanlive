@@ -36,6 +36,25 @@ export function labelPhrases(works) {
   return phrases;
 }
 
+/**
+ * Puts phrases into the scan field (and says so in the note); the scan is never started here.
+ * Returns false when nothing was put (too many phrases or none). The limit is the scan's own.
+ */
+export function fillScanQueries({ input, note, toast }, name, titles, scope) {
+  if (titles.length > MAX_SCAN_QUERIES) {
+    toast(`„${name}” ma ${titles.length} tytułów. Limit skanu to ${MAX_SCAN_QUERIES}; wybierz mniejszą etykietę.`);
+    return false;
+  }
+  if (!titles.length) {
+    toast(`Etykieta „${name}” nie ma żadnych książek.`);
+    return false;
+  }
+  input.value = titles.join('\n');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  if (note) note.textContent = `Wstawiono ${titles.length} tytułów: ${name}. ${scope ? scope + ' ' : ''}Możesz je edytować przed skanem.`;
+  return true;
+}
+
 export function installScanSeries({ $, toast, json }) {
   const picker = $('#scanSeries');
   const input = $('#queries');
@@ -71,19 +90,7 @@ export function installScanSeries({ $, toast, json }) {
     }
     render();
   }
-  function fill(name, titles, scope) {
-    if (titles.length > MAX_SCAN_QUERIES) {
-      toast(`„${name}” ma ${titles.length} tytułów. Limit skanu to ${MAX_SCAN_QUERIES}; wybierz mniejszą etykietę.`);
-      return;
-    }
-    if (!titles.length) {
-      toast(`Etykieta „${name}” nie ma żadnych książek.`);
-      return;
-    }
-    input.value = titles.join('\n');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    note.textContent = `Wstawiono ${titles.length} tytułów: ${name}. ${scope ? scope + ' ' : ''}Możesz je edytować przed skanem.`;
-  }
+  const fill = (name, titles, scope) => fillScanQueries({ input, note, toast }, name, titles, scope);
   async function apply() {
     const value = picker.value;
     if (value.startsWith('series:')) {

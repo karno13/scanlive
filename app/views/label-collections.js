@@ -3,9 +3,14 @@
 // owner's order with a volume number, ↑ ↓ (keyboard) or dragging to reorder, a book search to add
 // books, × to take one out; a label can be renamed (a name that exists asks to merge) or deleted
 // (its books stay in the catalogue). Organisation only, never identification evidence.
+// „Rynek” (label-market.mjs): the cheapest buyable Polish offer per book, gaps in the owner's own
+// volume numbers, „Skanuj brakujące” (puts phrases into the scan field, never starts a scan) and one
+// „Kupuję do … zł” for every book of the label. For buying, not a list of missing volumes.
 import { confirmDialog } from '../core/dialogs.js';
 import { fillNameLists } from './labels.js';
 import { createLatest } from './entity-search.js';
+import { money, moneyFromZloty, safeOfferHref, zlotyToGrosze } from '../core/formatters.js';
+import { fillScanQueries, labelPhrases } from './scan-series.js';
 
 const enc = encodeURIComponent;
 
@@ -59,15 +64,47 @@ export function bookRowMarkup(work, index, count, escapeHtml) {
   return `<li class="label-book" data-label-row="${id}"><span class="label-drag" draggable="true" title="Przeciągnij, aby zmienić miejsce" aria-hidden="true">⠿</span><span class="label-position" title="Miejsce w kolejności">${index + 1}</span><span class="label-book-title"><button type="button" class="link-button" data-label-book="${id}">${title}</button>${authors}</span><label class="label-volume"><span>Tom</span><input type="number" min="1" max="10000" inputmode="numeric" value="${work.volume ?? ''}" data-label-volume="${id}" aria-label="Numer tomu: ${title}"></label><button type="button" class="button ghost compact" data-label-move="-1" data-id="${id}" aria-label="Przesuń w górę: ${title}"${index === 0 ? ' disabled' : ''}>↑</button><button type="button" class="button ghost compact" data-label-move="1" data-id="${id}" aria-label="Przesuń w dół: ${title}"${index === count - 1 ? ' disabled' : ''}>↓</button><button type="button" class="button ghost compact" data-label-remove="${id}" aria-label="Usuń z etykiety: ${title}" title="Usuń z etykiety (książka zostaje w katalogu)">×</button></li>`;
 }
 
-/** The inside of one label. Pure (tested). */
-export function collectionMarkup(data, escapeHtml) {
+/** Books of the label that have no buyable offer now, as in the market answer. Pure (tested). */
+export function missingBooks(works, books) {
+  const none = new Set((books || []).filter((book) => !book.cheapest).map((book) => book.workId));
+  return works.filter((work) => none.has(work.id));
+}
+
+/** One line of „Rynek”: a book with its cheapest offer or „brak ofert”. Pure (tested). */
+export function marketRowMarkup(book, escapeHtml) {
+  const volume = book.volume ? `<span class="label-market-volume">t. ${book.volume}</span> ` : '';
+  const target = book.target ? ` <small>cel ≤ ${escapeHtml(money(book.target))}</small>` : '';
+  const offer = book.cheapest;
+  const body = offer
+    ? `<a href="${escapeHtml(safeOfferHref(offer.url))}" target="_blank" rel="noopener noreferrer"><strong>${escapeHtml(money(offer.price))}</strong></a> <small>${escapeHtml(offer.source)}${book.liveOffers > 1 ? `, ${book.liveOffers} ofert` : ''}${offer.worth != null ? `; wycena ${escapeHtml(money(offer.worth))} (${escapeHtml(offer.confidenceLabel || '')})${offer.saving > 0 ? `, taniej o ${escapeHtml(money(offer.saving))}` : ''}` : '; bez wyceny'}</small>`
+    : '<span class="label-market-none">brak ofert</span>';
+  return `<li class="label-market-row"><span class="label-market-book">${volume}${escapeHtml(book.title)}${target}</span><span class="label-market-offer">${body}</span></li>`;
+}
+
+/** The „Rynek” panel of one label. Pure (tested). */
+export function marketMarkup(market, escapeHtml) {
+  if (market.error) return `<section class="label-market"><p class="inline-note">Nie udało się wczytać rynku: ${escapeHtml(market.error)}</p></section>`;
+  const gaps = market.gaps?.length
+    ? `<p class="inline-note" data-label-gaps>W Twojej numeracji brakuje tomów: ${market.gaps.join(', ')}${market.more ? ` i ${market.more} kolejnych` : ''}.</p>`
+    : '';
+  const books = market.books || [];
+  const actions = books.length
+    ? `<div class="label-market-actions">${market.withoutOffers ? `<button type="button" class="button secondary compact" data-label-scan-missing>Skanuj brakujące (${market.withoutOffers})</button>` : ''}<form class="label-form" data-label-target-form><label class="field"><span>Kupuję do … zł (każda książka)</span><input name="price" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><button type="submit" class="button secondary compact">Ustaw dla etykiety</button></form></div>`
+    : '';
+  return `<section class="label-market" aria-label="Rynek etykiety"><h4>Rynek</h4>${gaps}${
+    books.length ? `<ul class="label-market-list">${books.map((book) => marketRowMarkup(book, escapeHtml)).join('')}</ul>${actions}` : '<p class="inline-note">Etykieta nie ma książek, więc nie ma czego szukać na rynku.</p>'
+  }</section>`;
+}
+
+/** The inside of one label; `market` (the answer of /market, or { error }) opens the „Rynek” panel. Pure (tested). */
+export function collectionMarkup(data, escapeHtml, market) {
   const name = escapeHtml(data.label);
   const works = data.works;
-  return `<div class="label-head"><button type="button" class="link-button" data-label-back>← Wszystkie etykiety</button><h3>${name}</h3><small>${works.length} ${booksWord(works.length)}</small><span class="label-head-actions"><button type="button" class="button ghost compact" data-label-rename>Zmień nazwę</button>${works.length > 1 ? '<button type="button" class="button ghost compact" data-label-by-volume title="Ułóż książki rosnąco według numerów tomów">Ułóż według tomów</button>' : ''}<button type="button" class="button ghost compact" data-label-delete>Usuń etykietę</button></span></div><form class="label-form" data-label-rename-form hidden><label class="field"><span>Nazwa etykiety</span><input name="name" maxlength="60" required value="${name}"></label><button type="submit" class="button primary compact">Zapisz</button><button type="button" class="button ghost compact" data-label-rename-cancel>Anuluj</button></form><div class="label-add"><label class="field"><span>Dodaj książkę do etykiety</span><input type="search" data-label-search placeholder="Szukaj: tytuł, autor lub ISBN" autocomplete="off"></label><ul class="label-add-results" data-label-results aria-live="polite"></ul></div>${
+  return `<div class="label-head"><button type="button" class="link-button" data-label-back>← Wszystkie etykiety</button><h3>${name}</h3><small>${works.length} ${booksWord(works.length)}</small><span class="label-head-actions"><button type="button" class="button ghost compact" data-label-rename>Zmień nazwę</button>${works.length > 1 ? '<button type="button" class="button ghost compact" data-label-by-volume title="Ułóż książki rosnąco według numerów tomów">Ułóż według tomów</button>' : ''}<button type="button" class="button ghost compact" data-label-market-toggle aria-pressed="${market ? 'true' : 'false'}" title="Najtańsze oferty i luki w numeracji">${market ? 'Ukryj rynek' : 'Rynek'}</button><button type="button" class="button ghost compact" data-label-delete>Usuń etykietę</button></span></div><form class="label-form" data-label-rename-form hidden><label class="field"><span>Nazwa etykiety</span><input name="name" maxlength="60" required value="${name}"></label><button type="submit" class="button primary compact">Zapisz</button><button type="button" class="button ghost compact" data-label-rename-cancel>Anuluj</button></form><div class="label-add"><label class="field"><span>Dodaj książkę do etykiety</span><input type="search" data-label-search placeholder="Szukaj: tytuł, autor lub ISBN" autocomplete="off"></label><ul class="label-add-results" data-label-results aria-live="polite"></ul></div>${
     works.length
       ? `<ol class="label-books">${works.map((work, index) => bookRowMarkup(work, index, works.length, escapeHtml)).join('')}</ol>`
       : '<p class="inline-note">Ta etykieta jest pusta. Wyszukaj książkę powyżej i dodaj ją; kolejne trafiają na koniec.</p>'
-  }`;
+  }${market ? marketMarkup(market, escapeHtml) : ''}`;
 }
 
 /** A found book in the add-search. Pure (tested). */
@@ -79,6 +116,8 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
   let open = null; // the name of the label that is open, or null for the list
   let loadedAt = 0;
   let data = null;
+  let market = null; // the answer of /market while „Rynek” is open, { error } when it failed
+  let marketOf = null; // the label the panel was opened for
   let view = null; // { list } of the current render
   const write = (url, method, body) =>
     json(url, { method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -103,13 +142,20 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
           open = null;
         }
       }
+      if (open && market && marketOf === open) {
+        try {
+          market = await json(`/api/catalog/labels/${enc(open)}/market`);
+        } catch (error) {
+          market = { error: error.message };
+        }
+      } else market = null;
       const labels = open ? null : await json('/api/catalog/labels');
       if (!renders.isCurrent(request) || document.body.dataset.catalogView !== 'labels') return;
       loadedAt = Date.now();
       const needle = document.querySelector('#catalogSearch')?.value.trim().toLocaleLowerCase('pl') || '';
       list.innerHTML = `<div class="label-root">${
         open
-          ? collectionMarkup(data, escapeHtml)
+          ? collectionMarkup(data, escapeHtml, market)
           : collectionsMarkup(
               labels.items.filter((item) => !needle || item.label.toLocaleLowerCase('pl').includes(needle)).sort((a, b) => a.label.localeCompare(b.label, 'pl')),
               escapeHtml,
@@ -177,6 +223,31 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
     list.querySelectorAll('[data-label-move]').forEach((button) =>
       button.addEventListener('click', () => void save(moved(ids(), button.dataset.id, Number(button.dataset.labelMove)), { id: button.dataset.id, delta: button.dataset.labelMove })),
     );
+    show('[data-label-market-toggle]').addEventListener('click', () => {
+      market = market ? null : { books: [] };
+      marketOf = open;
+      void redraw();
+    });
+    show('[data-label-scan-missing]')?.addEventListener('click', () => {
+      const field = document.querySelector('#queries');
+      if (!field) return;
+      const ok = fillScanQueries({ input: field, note: document.querySelector('#scanSeriesNote'), toast }, open, labelPhrases(missingBooks(data.works, market.books)), 'Tylko książki bez oferty.');
+      if (ok) toast('Frazy czekają w polu skanu (zakładka Skanuj). Skan uruchomisz sam.');
+    });
+    show('[data-label-target-form]')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const grosze = zlotyToGrosze(event.currentTarget.querySelector('input').value);
+      if (!grosze) return toast('Podaj cenę w złotych.');
+      const ok = await confirmDialog(`Każda książka etykiety dostanie cel „Kupuję do ${moneyFromZloty(grosze / 100)}”. Cele ustawione wcześniej na tych książkach zostaną zastąpione.`, { title: 'Ustawić cel dla całej etykiety?', confirmLabel: 'Ustaw' });
+      if (!ok) return;
+      try {
+        const result = await write(`${base()}/target`, 'PUT', { maxPrice: grosze });
+        toast(`Ustawiono cel ${money(result.maxPrice)} dla książek: ${result.works}.`);
+        await redraw();
+      } catch (error) {
+        fail(error.message === 'INVALID_TARGET_PRICE' ? 'Cena poza zakresem (do 9 999 zł)' : 'Nie ustawiono celu', error);
+      }
+    });
     show('[data-label-by-volume]')?.addEventListener('click', () => void save(idsByVolume(data.works)));
     // Dragging: the handle starts it, any row takes the drop.
     let dragged = null;

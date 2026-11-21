@@ -10,6 +10,10 @@ import { randomUUID } from 'node:crypto';
 export const PRICE_LIMIT = 1_000_000;
 const POLISH = /^(?:pl|pol|polish|polski|język polski)$/i;
 
+/** An edition with no language stated counts as Polish, as in the work target. @param {unknown} language */
+export const isPolishLanguage = (language) =>
+  language == null || language === '' || POLISH.test(String(language));
+
 /** @param {string} code @param {number} [status] */
 const fail = (code, status = 400) => {
   throw Object.assign(Error(code), { statusCode: status });
@@ -131,7 +135,7 @@ export function activeTargets(repository) {
   return (editionId, workId, price) => {
     if (!(price > 0) || price >= PRICE_LIMIT) return null;
     const own = byEdition.get(editionId);
-    const polish = languages.get(editionId) === '' || POLISH.test(languages.get(editionId) ?? '');
+    const polish = languages.has(editionId) && isPolishLanguage(languages.get(editionId));
     const forWork = polish ? byWork.get(workId) : undefined;
     const max = Math.max(own ?? 0, forWork ?? 0);
     return max > 0 && price <= max ? { maxPrice: max } : null;

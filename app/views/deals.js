@@ -214,6 +214,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     json,
     escapeHtml,
     money,
+    toast,
     getDeals: () => visibleDeals(items, { includeLow: $('#dealsIncludeLow').checked, showRated: false, showHidden: false, sort: $('#dealsSort').value }),
     onClose: () => {
       list.hidden = false;

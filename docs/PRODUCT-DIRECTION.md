@@ -40,6 +40,7 @@ Właściciel projektu nie handluje w tej chwili. Rozwój koncentruje się na **s
 
 - Inwentarza prywatnej biblioteczki, półek, osobistych zbiorów i „posiadam/chcę mieć” jako celu samego w sobie.
 - Wyjątek (2026-11-21, prośba właściciela): „Etykiety” jako ręczne kolekcje właściciela — własne nazwy, ręczna kolejność książek i numer tomu (`label-collections.mjs`, migracja 143); zastępują widok „Serie” w katalogu. To organizacja, nie dowód ISBN; reszta tej listy pozostaje w mocy.
+- Rynek w etykiecie (2026-11-21): przy etykiecie-kolekcji najtańsza dostępna polska oferta na pozycję i oznaczenie luk w ręcznej numeracji; służy do kupna, nie do list braków (`label-market.mjs`; luki tylko między numerami nadanymi ręcznie, bez procentu kompletności; jeden cel „Kupuję do” dla wszystkich książek etykiety ustawia istniejące cele dzieł).
 - List brakujących tomów przygotowywanych dla kolekcjonera, kompletowania serii do własnego użytku i rankingów kompletności kolekcji.
 - Funkcji czytelniczych: postęp czytania, recenzje, oceny lektur, rekomendacje do czytania, biblioteczka życzeń.
 - Kolekcjonerskich osiągnięć, odznak i personalizacji niezwiązanej z wynikami handlowymi.

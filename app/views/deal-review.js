@@ -42,7 +42,7 @@ export function actionsMarkup(escapeHtml) {
   ).join('');
 }
 
-export function installDealReview({ $, json, escapeHtml, money, getDeals, onClose = () => {} }) {
+export function installDealReview({ $, json, escapeHtml, money, getDeals, onClose = () => {}, toast = () => {} }) {
   const panel = $('#dealReview');
   if (!panel) return { open: () => {}, close: () => {} };
   const card = $('#dealReviewCard');
@@ -55,11 +55,18 @@ export function installDealReview({ $, json, escapeHtml, money, getDeals, onClos
   let busy = false;
   let done = []; // undo records, last on top
   let lastLabel = '';
+  let session = 0; // bumped by open()/close(); an action started in an older session must not touch the new queue
 
+  // Card announcement for screen readers only (the card itself is visible).
   const say = (text) => {
     live.textContent = text;
   };
-  function show() {
+  // Feedback of an action: visible toast (its region is aria-live) and the sr-only line.
+  const notify = (text) => {
+    say(text);
+    toast(text);
+  };
+  function show({ announce = true } = {}) {
     counter.textContent = counterLabel(index, queue.length);
     const item = queue[index];
     card.innerHTML = item
@@ -69,7 +76,7 @@ export function installDealReview({ $, json, escapeHtml, money, getDeals, onClos
       const action = button.dataset.review;
       button.disabled = busy || (action === 'undo' ? !done.length : !item && action !== 'close');
     });
-    if (item) say(`${counterLabel(index, queue.length)}: ${tidyOfferTitle(item.title)}, ${money(item.price)}, oszczędność ${zl(item.saving)}.`);
+    if (item && announce) say(`${counterLabel(index, queue.length)}: ${tidyOfferTitle(item.title)}, ${money(item.price)}, oszczędność ${zl(item.saving)}.`);
   }
   async function loadLabels() {
     try {
@@ -121,54 +128,64 @@ export function installDealReview({ $, json, escapeHtml, money, getDeals, onClos
     if (action === 'close') return close();
     if (busy || !queue.length) return;
     busy = true;
+    const mine = session;
+    const current = () => mine === session;
     try {
       if (action === 'undo') {
         const last = done[done.length - 1];
-        if (!last) return say('Nie ma czego cofać.');
+        if (!last) return notify('Nie ma czego cofać.');
         try {
           await last.undo?.();
         } catch (error) {
-          return say(error?.message === 'STOCK_CHANGED' ? stockErrorMessage(error) : 'Nie udało się cofnąć.');
+          return notify(error?.message === 'STOCK_CHANGED' ? stockErrorMessage(error) : 'Nie udało się cofnąć.');
         }
+        if (!current()) return notify(`Cofnięto: ${last.message}.`);
         done.pop();
         index = last.index;
         busy = false;
-        show();
-        say(`Cofnięto: ${last.message}. ${counterLabel(index, queue.length)}.`);
+        show({ announce: false });
+        notify(`Cofnięto: ${last.message}. ${counterLabel(index, queue.length)}.`);
         return;
       }
       const item = queue[index];
       if (!item) return;
       try {
         const result = await HANDLERS[action](item);
+        if (!current()) return notify(`${result.message} — ${tidyOfferTitle(item.title)}`);
         done.push({ index, message: `${result.message} — ${tidyOfferTitle(item.title)}`, undo: result.undo });
         index += 1;
         busy = false;
-        show();
-        say(`${result.message}. ${counterLabel(index, queue.length)}.`);
+        show({ announce: false });
+        notify(`${result.message}. ${counterLabel(index, queue.length)}.`);
       } catch (error) {
-        say(error.handled ? error.text : FAILS[error?.message] || (action === 'bought' ? stockErrorMessage(error) : 'Nie udało się zapisać.'));
+        if (current()) notify(error.handled ? error.text : FAILS[error?.message] || (action === 'bought' ? stockErrorMessage(error) : 'Nie udało się zapisać.'));
       }
     } finally {
-      if (busy) {
+      // Only unlock the buttons; show() would announce the card over the error message.
+      if (current() && busy) {
         busy = false;
-        show();
+        show({ announce: false });
       }
     }
   }
   panel.querySelectorAll('[data-review]').forEach((button) => button.addEventListener('click', () => void act(button.dataset.review)));
+  picker.addEventListener('change', () => panel.focus());
   $('#dealReviewClose').addEventListener('click', () => close());
   document.addEventListener('keydown', (event) => {
     if (panel.hidden || !panel.offsetParent || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    if (event.target.closest?.('input, select, textarea, dialog, [contenteditable]')) return;
+    const drawer = $('#offerDrawer');
+    if (drawer && !drawer.hidden) return; // the offer drawer owns the keys while open
     const action = reviewAction(event.key);
     if (!action) return;
+    const inSelect = event.target.closest?.('select');
+    if (inSelect ? action !== 'close' : event.target.closest?.('input, textarea, dialog, [contenteditable]')) return;
     event.preventDefault();
     void act(action);
   });
 
   function open() {
     queue = [...getDeals()].filter((item) => !item.hidden && !item.verdict);
+    session += 1;
     index = 0;
     done = [];
     busy = false;
@@ -178,6 +195,8 @@ export function installDealReview({ $, json, escapeHtml, money, getDeals, onClos
     panel.focus();
   }
   function close() {
+    session += 1;
+    busy = false;
     panel.hidden = true;
     onClose();
   }
