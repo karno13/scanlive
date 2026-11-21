@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DISCWORLD_PHRASES, scanSeriesOptions, installScanSeries } from './scan-series.js';
+import { DISCWORLD_PHRASES, scanSeriesOptions, installScanSeries, labelPhrases } from './scan-series.js';
 import { MAX_SCAN_QUERIES } from '../core/scan-limits.js';
+
+const NL = String.fromCharCode(10);
 
 test('Discworld is available without catalogue data and contains every main novel', () => {
   const series = scanSeriesOptions()[0];
@@ -22,13 +24,25 @@ test('catalogue data cannot add series to the agreed lists', () => {
   assert.deepEqual(options.map((option) => option.name), ['Świat Dysku', 'Herezja Horusa', 'Gotrek i Felix', 'Warhammer — wszystko', 'Warhammer 40 000', 'Warhammer Fantasy i Age of Sigmar', 'Forgotten Realms', 'Dragonlance']);
 });
 
-test('selecting a series fills the editable scanner form without network access', (t) => {
+test('labelPhrases: title and first author in order, no duplicates, author not repeated', () => {
+  assert.deepEqual(labelPhrases([
+    { title: 'Eisenhorn', authors: ['Dan Abnett'] },
+    { title: 'Legion Abnett', authors: ['Dan Abnett'] },
+    { title: 'eisenhorn', authors: ['Dan Abnett'] },
+    { title: 'Bez autora', authors: [] },
+    { title: '' },
+  ]), ['Eisenhorn Dan Abnett', 'Legion Abnett', 'Bez autora']);
+  assert.deepEqual(labelPhrases(undefined), []);
+});
+
+test('picker offers own labels first and ready series second; both fill the editable form', async (t) => {
   class Element extends EventTarget {
     value = '';
     textContent = '';
     children = [];
     replaceChildren(...children) { this.children = children; }
     add(child) { this.children.push(child); }
+    appendChild(child) { this.children.push(child); }
   }
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => new Element() } });
@@ -42,28 +56,65 @@ test('selecting a series fills the editable scanner form without network access'
   input.value = 'Stara fraza';
   let inputs = 0;
   input.addEventListener('input', () => inputs++);
-  const previousFetch = globalThis.fetch;
-  globalThis.fetch = () => assert.fail('Series selection must not fetch data');
-  t.after(() => { globalThis.fetch = previousFetch; });
-  installScanSeries({
-    $: (id) => elements.get(id), toast: assert.fail,
-    json: () => assert.fail('Series selection must not read the catalogue'),
-  });
-  picker.dispatchEvent(new Event('focus'));
-  assert.equal(picker.children.length, scanSeriesOptions().length + 1);
-  picker.value = 'discworld';
+  const calls = [];
+  const toasts = [];
+  const json = async (path) => {
+    calls.push(path);
+    if (path === '/api/catalog/labels') return { items: [{ label: 'Moja półka', works: 2 }, { label: 'Pusta', works: 0 }] };
+    if (path === '/api/catalog/labels/Moja%20p%C3%B3%C5%82ka/works') {
+      return { label: 'Moja półka', works: [{ title: 'Mort', authors: ['Terry Pratchett'] }, { title: 'Eryk', authors: [] }] };
+    }
+    throw new Error('unexpected ' + path);
+  };
+  installScanSeries({ $: (id) => elements.get(id), toast: (text) => toasts.push(text), json });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const [mine, ready] = picker.children.slice(1);
+  assert.equal(mine.label, 'Moje etykiety');
+  assert.deepEqual(mine.children.map((node) => node.value), ['label:Moja półka']);
+  assert.equal(ready.label, 'Gotowe serie');
+  assert.equal(ready.children.length, scanSeriesOptions().length);
+
+  picker.value = 'label:Moja półka';
   picker.dispatchEvent(new Event('change'));
-  assert.deepEqual(input.value.split('\n'), DISCWORLD_PHRASES);
-  assert.equal(inputs, 1);
-  assert.equal(picker.value, 'discworld');
-  assert.match(elements.get('#scanSeriesNote').textContent, /Wstawiono 41 tytułów/);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(input.value.split(NL), ['Mort Terry Pratchett', 'Eryk']);
+  assert.match(elements.get('#scanSeriesNote').textContent, /Wstawiono 2 tytułów: Moja półka/);
+
+  picker.value = 'series:discworld';
+  picker.dispatchEvent(new Event('change'));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(input.value.split(NL), DISCWORLD_PHRASES);
   for (const series of scanSeriesOptions().slice(1)) {
-    picker.value = series.id;
+    picker.value = 'series:' + series.id;
     picker.dispatchEvent(new Event('change'));
-    assert.deepEqual(input.value.split('\n'), series.titles);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(input.value.split(NL), series.titles);
     assert.match(elements.get('#scanSeriesNote').textContent, new RegExp(series.name));
   }
-  assert.equal(inputs, scanSeriesOptions().length);
+  assert.equal(inputs, 1 + scanSeriesOptions().length);
+  assert.deepEqual(toasts, []);
+});
+
+test('picker without labels still offers ready series', async (t) => {
+  class Element extends EventTarget {
+    value = '';
+    textContent = '';
+    children = [];
+    replaceChildren(...children) { this.children = children; }
+    add(child) { this.children.push(child); }
+    appendChild(child) { this.children.push(child); }
+  }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => new Element() } });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else delete globalThis.document;
+  });
+  const elements = new Map(['#scanSeries', '#queries', '#scanSeriesNote'].map((id) => [id, new Element()]));
+  installScanSeries({ $: (id) => elements.get(id), toast: assert.fail, json: async () => { throw new Error('offline'); } });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const groups = elements.get('#scanSeries').children.slice(1);
+  assert.deepEqual(groups.map((group) => group.label), ['Gotowe serie']);
 });
 
 test('whole universes: every list fits one scan, has no duplicates and no bare common words', () => {

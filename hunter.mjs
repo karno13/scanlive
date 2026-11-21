@@ -21,6 +21,19 @@ export function priceVerdict(ratio) {
   return VERDICTS.find((entry) => ratio <= entry.max) ?? VERDICTS[VERDICTS.length - 1];
 }
 
+/** The edition (with its work) an ISBN points to, or undefined; the one ISBN -> edition lookup (manual identifiers first). @param {any} database @param {string} isbn normalized */
+export function editionRowByIsbn(database, isbn) {
+  return database
+    .prepare(
+      `SELECT e.id AS editionId, e.title AS editionTitle, e.publisher, e.publication_year AS year,
+         w.id AS workId, w.title AS workTitle, w.authors_json AS authors
+       FROM edition_identifiers i JOIN editions e ON e.id=i.edition_id JOIN works w ON w.id=e.work_id
+       WHERE i.normalized_value IN (SELECT value FROM json_each(?)) AND e.is_unknown=0
+       ORDER BY i.verification_status='manual' DESC, e.rowid LIMIT 1`,
+    )
+    .get(JSON.stringify(isbnKeys(isbn)));
+}
+
 /**
  * @param {{ database: any }} repository
  * @param {string} isbnInput what was typed or scanned (any ISBN-10/13 spelling)
@@ -30,16 +43,7 @@ export function hunterLookup(repository, isbnInput, { price = null, at = Date.no
   const isbn = normalizeISBN(String(isbnInput ?? ''));
   if (!isbn) return { found: false, reason: 'invalid_isbn', isbn: null };
   const database = repository.database;
-  const keys = isbnKeys(isbn);
-  const row = database
-    .prepare(
-      `SELECT e.id AS editionId, e.title AS editionTitle, e.publisher, e.publication_year AS year,
-         w.id AS workId, w.title AS workTitle, w.authors_json AS authors
-       FROM edition_identifiers i JOIN editions e ON e.id=i.edition_id JOIN works w ON w.id=e.work_id
-       WHERE i.normalized_value IN (SELECT value FROM json_each(?)) AND e.is_unknown=0
-       ORDER BY i.verification_status='manual' DESC, e.rowid LIMIT 1`,
-    )
-    .get(JSON.stringify(keys));
+  const row = editionRowByIsbn(database, isbn);
   if (!row) return { found: false, reason: 'not_in_catalogue', isbn };
   const editionId = String(row.editionId);
   let authors = [];

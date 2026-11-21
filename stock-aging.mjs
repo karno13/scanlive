@@ -23,10 +23,19 @@ const fail = (code, status = 400) => {
 };
 
 /**
+ * The middle tier moves with every new offer and with `at`, so "unchanged" means within the larger of
+ * 1 zł and 5%. @param {number | null} before @param {number | null} now grosze
+ */
+function sameMarket(before, now) {
+  if (before == null || now == null) return before === now;
+  return Math.abs(now - before) < Math.max(100, before * 0.05);
+}
+
+/**
  * Pure rule. Returns null when no reminder is due (not listed, not older than the median, quiet
  * after a repricing, or left alone while the market price is unchanged).
  * @param {{ status: string, listedAt: string | null, repricedAt?: string | null, snoozedAt?: string | null, snoozedMarket?: number | null }} item
- * @param {{ medianDays: number | null, tiers: { quick: number, middle: number } | null, currentPrice?: number | null }} market grosze
+ * @param {{ medianDays: number | null, tiers: { quick: number, middle: number } | null }} market grosze
  * @param {number} now ms
  */
 export function stockAging(item, market, now) {
@@ -36,23 +45,16 @@ export function stockAging(item, market, now) {
   const daysListed = Math.floor((now - listed) / DAY);
   if (daysListed <= market.medianDays) return null;
   if (item.repricedAt) {
+    // A date in the future (clock change, bad data) does not silence anything.
     const since = now - Date.parse(item.repricedAt);
-    if (Number.isFinite(since) && since < QUIET_DAYS * DAY) return null;
+    if (Number.isFinite(since) && since >= 0 && since < QUIET_DAYS * DAY) return null;
   }
   const marketPrice = market.tiers ? market.tiers.middle : null;
-  if (item.snoozedAt && (item.snoozedMarket ?? null) === marketPrice) return null;
-  /** @type {number | null} */
-  let suggestion = null;
-  /** @type {string | null} */
-  let reason = null;
-  if (!market.tiers) reason = 'za_malo_ofert';
-  else {
-    // The owner's price is not stored: the middle tier stands for it unless a price is given.
-    const current = market.currentPrice ?? market.tiers.middle;
-    // Never above the current price, never below the "szybka sprzedaż" tier.
-    if (current > market.tiers.quick) suggestion = market.tiers.quick;
-    else reason = 'juz_nisko';
-  }
+  if (item.snoozedAt && sameMarket(item.snoozedMarket ?? null, marketPrice)) return null;
+  // The owner's price is not stored and the middle tier (always above the quick one) stands for it,
+  // so the suggestion is simply the "szybka sprzedaż" tier.
+  const suggestion = market.tiers ? market.tiers.quick : null;
+  const reason = market.tiers ? null : 'za_malo_ofert';
   return { daysListed, expectedDays: market.medianDays, suggestion, reason };
 }
 
@@ -148,15 +150,25 @@ function marketTiers(
   /** @type {string} */ editionId,
   /** @type {number} */ at,
 ) {
+  let card;
   try {
-    const card = listingCard(repository, editionId, { at });
-    if (!card.tiers) return null;
-    const price = (/** @type {string} */ id) =>
-      card.tiers.find((/** @type {any} */ t) => t.id === id).price;
-    return { quick: Number(price('szybko')), middle: Number(price('srodek')) };
-  } catch {
+    card = listingCard(repository, editionId, { at });
+  } catch (error) {
+    // An edition that is gone is expected (no valuation); anything else is logged, not swallowed.
+    if (/** @type {any} */ (error)?.statusCode !== 404)
+      console.error('stock-aging: listingCard', error);
     return null;
   }
+  if (!card.tiers) return null;
+  const price = (/** @type {string} */ id) =>
+    card.tiers.find((/** @type {any} */ t) => t.id === id)?.price;
+  const quick = Number(price('szybko'));
+  const middle = Number(price('srodek'));
+  if (!Number.isFinite(quick) || !Number.isFinite(middle)) {
+    console.error('stock-aging: listing card tiers "szybko"/"srodek" missing');
+    return null;
+  }
+  return { quick, middle };
 }
 
 /** "Obniżyłem cenę": stores the date only. @param {any} repository @param {string} id @param {{ now?: () => Date }} [options] */

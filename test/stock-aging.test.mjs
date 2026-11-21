@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { listingCard } from '../listing-card.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import { listEdition, moveStock, undoStock } from '../stock.mjs';
 import { agingReport, keepPrice, markRepriced, stockAging } from '../stock-aging.mjs';
@@ -26,15 +27,9 @@ test('no reminder for a copy not older than the median, or not listed', () => {
   assert.deepEqual(due, { daysListed: 34, expectedDays: 20, suggestion: 1700, reason: null });
 });
 
-test('suggestion is never above the current price nor below the quick tier; no valuation says so', () => {
+test('suggestion is the quick tier; no valuation says so', () => {
   const now = T0 + 34 * DAY;
-  assert.equal(
-    stockAging(listed(), { medianDays: 20, tiers, currentPrice: 3000 }, now).suggestion,
-    1700,
-  );
-  const low = stockAging(listed(), { medianDays: 20, tiers, currentPrice: 1600 }, now);
-  assert.equal(low.suggestion, null);
-  assert.equal(low.reason, 'juz_nisko');
+  assert.equal(stockAging(listed(), { medianDays: 20, tiers }, now).suggestion, 1700);
   const none = stockAging(listed(), { medianDays: 20, tiers: null }, now);
   assert.equal(none.suggestion, null);
   assert.equal(none.reason, 'za_malo_ofert');
@@ -54,6 +49,25 @@ test('after repricing the reminder is silent for 7 days; keep is silent until th
   assert.notEqual(stockAging(listed(blind), market, T0 + 90 * DAY), null);
 });
 
+test('keep tolerates small market drift (under 1 zl and 5%) and a repricing date in the future is ignored', () => {
+  const snoozed = { snoozedAt: new Date(T0 + 25 * DAY).toISOString(), snoozedMarket: 2000 };
+  const now = T0 + 90 * DAY;
+  const at = (middle) =>
+    stockAging(listed(snoozed), { medianDays: 20, tiers: { quick: 1500, middle } }, now);
+  assert.equal(at(2099), null);
+  assert.equal(at(1901), null);
+  assert.notEqual(at(2100), null);
+  assert.notEqual(at(1900), null);
+  // Cheap book: 1 zl floor beats 5%.
+  const cheap = { snoozedAt: snoozed.snoozedAt, snoozedMarket: 500 };
+  const cheapAt = (middle) =>
+    stockAging(listed(cheap), { medianDays: 20, tiers: { quick: 400, middle } }, now);
+  assert.equal(cheapAt(599), null);
+  assert.notEqual(cheapAt(600), null);
+  const future = new Date(now + 3 * DAY).toISOString();
+  assert.notEqual(stockAging(listed({ repricedAt: future }), { medianDays: 20, tiers }, now), null);
+});
+
 function world() {
   const repository = new SqliteCatalogRepository(':memory:');
   repository.createWork({ id: 'w', title: 'Mort', authors: ['Pratchett, Terry'] });
@@ -70,6 +84,59 @@ test('report ignores hidden copies and gives no reminder without market data', (
     const report = agingReport(repository, { now: clock(200) });
     assert.deepEqual(report.reminders, []);
     assert.deepEqual(report.calibration, { enough: false });
+  } finally {
+    repository.database.close();
+  }
+});
+
+test('end to end: a long-listed copy of an edition with Vinted sales gets the quick tier of the listing card', () => {
+  const AT = Date.parse('2026-11-20T12:00:00Z');
+  const ago = (days) => new Date(AT - days * DAY).toISOString();
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    repository.createWork({ id: 'w2', title: 'Mort', authors: ['Pratchett, Terry'] });
+    const edition = repository.createEditionForISBN({
+      workId: 'w2',
+      isbn: '9788373196032',
+      title: 'Mort',
+      publisher: 'Prószyński',
+      publicationYear: 2003,
+    });
+    const add = (n, price, soldAfter = null) => {
+      const id = `o${n}`;
+      repository.upsertOffer({
+        id,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/${id}`,
+        originalTitle: 'Mort',
+        currentPrice: price,
+        conditionClass: 'good',
+        availability: soldAfter == null ? 'available' : 'sold',
+        firstSeenAt: ago(20),
+        favouriteCount: 3,
+      });
+      if (soldAfter != null)
+        repository.database
+          .prepare('UPDATE offers SET availability_changed_at=? WHERE id=?')
+          .run(ago(20 - soldAfter), id);
+      repository.assignOfferToEdition(id, edition.id, {
+        id: 'm' + id,
+        method: 'manual',
+        status: 'active',
+      });
+    };
+    for (let i = 0; i < 5; i++) add(i, 4000 + i * 100, 2 + i);
+    add(5, 4500);
+    add(6, 4200);
+    const card = listingCard(repository, edition.id, { at: AT });
+    const quick = card.tiers.find((t) => t.id === 'szybko').price;
+    const item = listEdition(repository, edition.id, { now: () => new Date(AT - 60 * DAY) });
+    const { reminders } = agingReport(repository, { now: () => new Date(AT) });
+    assert.equal(reminders.length, 1);
+    assert.equal(reminders[0].itemId, item.id);
+    assert.equal(reminders[0].suggestion, quick);
+    assert.equal(reminders[0].reason, null);
+    assert.ok(reminders[0].daysListed > reminders[0].expectedDays);
   } finally {
     repository.database.close();
   }

@@ -8,6 +8,8 @@
 // by "Wystawiłem" has no "bought" event (it starts with null -> listed), so it has no real purchase
 // date and stays out of the bought -> listed median. Medians come from the dates; no data is null.
 import { randomUUID } from 'node:crypto';
+import { editionRowByIsbn } from './hunter.mjs';
+import { normalizeISBN } from './isbn-normalization.mjs';
 
 const DAY = 86_400_000;
 /** Allowed forward moves; "dropped" is reachable from every state but itself. */
@@ -122,6 +124,41 @@ export function addStock(repository, input, { now = () => new Date() } = {}) {
     boughtAt: at,
     eventId: lastEventId(database, id),
   };
+}
+
+export const BATCH_LIMIT = 100;
+
+/**
+ * "Kupiłem zaznaczone" in a Łowca session: one copy per ISBN, through addStock. An ISBN that is not
+ * valid or has no edition in the catalogue is skipped with a reason (the owner is sent to the review
+ * queue), never an error for the whole batch.
+ * @param {any} repository
+ * @param {{ isbn?: string }[]} items
+ * @param {{ now?: () => Date }} [options]
+ */
+export function addStockByIsbn(repository, items, options = {}) {
+  if (!Array.isArray(items) || !items.length) fail('ISBN_LIST_REQUIRED');
+  if (items.length > BATCH_LIMIT) fail('TOO_MANY_ITEMS');
+  /** @type {{ isbn: string, id: string, editionId: string, eventId: number | null }[]} */
+  const created = [];
+  /** @type {{ isbn: string, reason: string }[]} */
+  const skipped = [];
+  for (const item of items) {
+    const typed = String(item?.isbn ?? '').trim();
+    const isbn = normalizeISBN(typed);
+    if (!isbn) {
+      skipped.push({ isbn: typed, reason: 'invalid_isbn' });
+      continue;
+    }
+    const row = editionRowByIsbn(repository.database, isbn);
+    if (!row) {
+      skipped.push({ isbn, reason: 'not_in_catalogue' });
+      continue;
+    }
+    const copy = addStock(repository, { editionId: String(row.editionId) }, options);
+    created.push({ isbn, id: copy.id, editionId: copy.editionId, eventId: copy.eventId });
+  }
+  return { created, skipped };
 }
 
 /**

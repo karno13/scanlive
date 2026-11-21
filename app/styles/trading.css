@@ -261,16 +261,7 @@ body.trading-mode section.trading-only {
   }
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-cycle-head h4 {
-  margin: 0;
-  font-size: 14px;
-}
-@media (max-width: 600px) {
-  .shelf-book .cover,
-  .shelf-ghost {
-    width: 88px;
-  }
-}
+
 /* Z obszaru „Komponenty”, po regułach tego pliku (kaskada). */
 .bibliography-grid small .link-button {
   padding: 0;
@@ -292,11 +283,7 @@ body.trading-mode section.trading-only {
   }
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-volume-editor textarea {
-  font-family: inherit;
-  font-size: 13px;
-  margin-top: 6px;
-}
+
 /* Z obszaru „Źródła”, po regułach tego pliku (kaskada). */
 .scan-run-table .source-dot {
   margin-right: 6px;

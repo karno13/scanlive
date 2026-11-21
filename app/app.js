@@ -1017,7 +1017,7 @@ $('#toggleSources').addEventListener('click', () => {
 $('#startSearch').addEventListener('click', startSearch);
 $('#cancelSearch').addEventListener('click', () => requestScanCancellation({ $, toast }));
 $('#queries').addEventListener('input', updateScanPlan);
-installScanSeries({ $, toast });
+installScanSeries({ $, toast, json });
 $('#sourceGrid').addEventListener('change', updateScanPlan);
 document.addEventListener('bookflip-scan-complete', () => {
   void scanRun.refresh().then(updateScanPlan);
@@ -1146,7 +1146,7 @@ const queue = installQueue({ $, json, escapeHtml, showView, state });
 const ruleSettings = mountRuleSettings({ $, json, toast, escapeHtml });
 const sourcesView = installSources({ $, json, escapeHtml, openOffers });
 const openWorkPage = (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); };
-const hunterView = installHunter({ $, json, escapeHtml, money });
+const hunterView = installHunter({ $, json, escapeHtml, money, toast });
 const stockView = installStock({ $, json, escapeHtml, toast });
 const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, toast });
 const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast });

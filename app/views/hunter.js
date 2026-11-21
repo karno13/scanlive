@@ -2,6 +2,7 @@
 // The server answers from the catalogue only; this view shows the verdict on the shelf price, the
 // valuation, how fast the edition sells and what is listed now. Render functions are pure.
 import { plural, valuationRange, zl } from '../core/valuation.js';
+import { recordSessionPurchase } from './stock.js';
 
 const VERDICT_STYLE = {
   warto: { tone: 'good', icon: '✔', text: 'Warto brać' },
@@ -101,8 +102,19 @@ export function sessionItemFromResult(result, typedIsbn, priceText) {
 export function upsertSessionItem(items, item) {
   const list = Array.isArray(items) ? items : [];
   const at = list.findIndex((entry) => entry.isbn === item.isbn);
-  if (at >= 0) return list.map((entry, index) => (index === at ? { ...item, take: entry.take } : entry));
+  if (at >= 0) return list.map((entry, index) => (index === at ? { ...item, take: entry.take, bought: entry.bought === true } : entry));
   return [...list, item].slice(-SESSION_LIMIT);
+}
+
+/** Marks rows (by ISBN) as put in the stock register, or clears it after an undo. */
+export function markSessionBought(items, isbns, bought = true) {
+  const set = new Set(isbns);
+  return (items || []).map((entry) => (set.has(entry.isbn) ? { ...entry, bought } : entry));
+}
+
+/** ISBNs of the rows picked with "Biorę" that are not in the stock register yet. */
+export function sessionToBuy(items) {
+  return (items || []).filter((entry) => entry.take && !entry.bought).map((entry) => entry.isbn);
 }
 
 export function removeSessionItem(items, isbn) {
@@ -153,6 +165,7 @@ export function parseSession(text) {
       estimate: Number.isFinite(raw.estimate) ? raw.estimate : null,
       verdict: typeof raw.verdict === 'string' ? raw.verdict : null,
       take: raw.take === true,
+      ...(raw.bought === true ? { bought: true } : {}),
     });
   }
   return rows.slice(-SESSION_LIMIT);
@@ -172,7 +185,12 @@ export function sessionListMarkup(items, { escapeHtml, money }) {
       const isbn = escapeHtml(entry.isbn);
       const shelf = entry.shelf != null ? escapeHtml(money(entry.shelf)) : 'bez ceny';
       const worth = entry.estimate != null ? ` · wycena ${escapeHtml(money(entry.estimate))}` : '';
-      return `<li class="hunter-session-row${entry.take ? ' is-taken' : ''}"><div class="hunter-session-main"><strong>${label}</strong><small>${entry.title ? `${isbn} · ` : ''}półka ${shelf}${worth}</small>${verdict}</div><div class="hunter-session-actions"><button class="button${entry.take ? ' primary' : ''}" type="button" data-hunter-take="${isbn}" aria-pressed="${entry.take ? 'true' : 'false'}">Biorę</button><button class="button" type="button" data-hunter-remove="${isbn}" aria-label="Usuń z sesji: ${label}">Usuń</button></div></li>`;
+      const buy = entry.bought
+        ? '<span class="hunter-chip is-good">W zapasie</span>'
+        : entry.take
+          ? `<button class="button" type="button" data-hunter-bought="${isbn}" title="Dodaje tę sztukę do zapasu jako kupioną">Kupiłem</button>`
+          : '';
+      return `<li class="hunter-session-row${entry.take ? ' is-taken' : ''}"><div class="hunter-session-main"><strong>${label}</strong><small>${entry.title ? `${isbn} · ` : ''}półka ${shelf}${worth}</small>${verdict}</div><div class="hunter-session-actions"><button class="button${entry.take ? ' primary' : ''}" type="button" data-hunter-take="${isbn}" aria-pressed="${entry.take ? 'true' : 'false'}">Biorę</button>${buy}<button class="button" type="button" data-hunter-remove="${isbn}" aria-label="Usuń z sesji: ${label}">Usuń</button></div></li>`;
     })
     .join('');
 }
@@ -184,6 +202,12 @@ export function sessionBarMarkup(items, { escapeHtml, money }) {
     ? ` <small>(${totals.withoutEstimate} ${plural(totals.withoutEstimate, 'książka', 'książki', 'książek')} bez wyceny)</small>`
     : '';
   return `<span>${totals.count} ${plural(totals.count, 'książka', 'książki', 'książek')}</span><span>Biorę: <b>${totals.picked}</b></span><span>Półka: <b>${escapeHtml(money(totals.shelfTotal))}</b></span><span>Wycena: <b>${escapeHtml(money(totals.estimateTotal))}</b>${missing}</span>`;
+}
+
+/** The bar button: all picked rows not yet in the stock; empty when there is none. */
+export function sessionBuyMarkup(items) {
+  const count = sessionToBuy(items).length;
+  return count ? `<button class="button primary" type="button" data-hunter-buy-all>Kupiłem zaznaczone (${count})</button>` : '';
 }
 
 function loadSession() {
@@ -202,7 +226,7 @@ function saveSession(items) {
   }
 }
 
-export function installHunter({ $, json, escapeHtml, money }) {
+export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) {
   const form = $('#hunterForm');
   if (!form) return { focus: () => {} };
   const isbn = $('#hunterIsbn');
@@ -217,14 +241,39 @@ export function installHunter({ $, json, escapeHtml, money }) {
     if (!sessionBox) return;
     sessionBox.hidden = session.length === 0;
     sessionList.innerHTML = sessionListMarkup(session, { escapeHtml, money });
-    sessionBar.innerHTML = sessionBarMarkup(session, { escapeHtml, money });
+    sessionBar.innerHTML = sessionBarMarkup(session, { escapeHtml, money }) + sessionBuyMarkup(session);
   };
   const setSession = (next) => {
     session = next;
     saveSession(session);
     renderSession();
   };
+  let buying = false;
+  async function buy(isbns) {
+    if (buying || !isbns.length) return;
+    buying = true;
+    try {
+      const result = await recordSessionPurchase({
+        json,
+        toast,
+        isbns,
+        onUndone: (undone) => setSession(markSessionBought(session, undone, false)),
+      });
+      // Rows that became copies are marked; skipped ones stay picked (they can be fixed in the queue).
+      if (result?.created?.length) setSession(markSessionBought(session, result.created.map((entry) => entry.isbn)));
+    } finally {
+      buying = false;
+    }
+  }
+  sessionBar?.addEventListener('click', (event) => {
+    if (event.target.closest('[data-hunter-buy-all]')) void buy(sessionToBuy(session));
+  });
   sessionList?.addEventListener('click', (event) => {
+    const bought = event.target.closest('[data-hunter-bought]');
+    if (bought) {
+      void buy([bought.dataset.hunterBought]);
+      return;
+    }
     const take = event.target.closest('[data-hunter-take]');
     const remove = event.target.closest('[data-hunter-remove]');
     if (take) setSession(toggleSessionTake(session, take.dataset.hunterTake));

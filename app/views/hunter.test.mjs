@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { huntLiquidityLabel, hunterResultMarkup, hunterUrl, shelfPriceParam } from './hunter.js';
+import { huntLiquidityLabel, hunterResultMarkup, hunterUrl, shelfPriceParam, markSessionBought, sessionBuyMarkup, sessionToBuy } from './hunter.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const money = (grosze) => `${grosze / 100} zł`;
@@ -139,4 +139,24 @@ test('session list shows title or ISBN, verdict text with icon, an aria-pressed 
   assert.match(html, /<strong>2<\/strong>/);
   assert.doesNotMatch(html, /<b>x<\/b>/);
   assert.match(html, /data-hunter-remove="1"/);
+});
+
+test('session: picked rows not yet bought are offered for purchase; bought rows are marked and survive storage', () => {
+  const rows = [
+    { isbn: '1', title: 'A', shelf: 1000, estimate: 3000, verdict: 'warto', take: true, bought: false },
+    { isbn: '2', title: 'B', shelf: 1000, estimate: null, verdict: null, take: false, bought: false },
+    { isbn: '3', title: 'C', shelf: 1000, estimate: null, verdict: null, take: true, bought: false },
+  ];
+  assert.deepEqual(sessionToBuy(rows), ['1', '3']);
+  assert.ok(sessionBuyMarkup(rows).includes('Kupiłem zaznaczone (2)'));
+  const html = sessionListMarkup(rows, { escapeHtml, money });
+  assert.match(html, /data-hunter-bought="1"/);
+  assert.doesNotMatch(html, /data-hunter-bought="2"/);
+  const done = markSessionBought(rows, ['1']);
+  assert.deepEqual(sessionToBuy(done), ['3']);
+  assert.match(sessionListMarkup(done, { escapeHtml, money }), /W zapasie/);
+  assert.equal(parseSession(serializeSession(done))[0].bought, true);
+  assert.equal(upsertSessionItem(done, { ...rows[0], take: false, bought: false })[0].bought, true);
+  assert.equal(sessionToBuy(markSessionBought(done, ['1'], false)).length, 2);
+  assert.equal(sessionBuyMarkup([rows[1]]), '');
 });

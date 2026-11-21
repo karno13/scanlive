@@ -12,7 +12,14 @@ import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
 import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
 import { agingReport, keepPrice, markRepriced } from './stock-aging.mjs';
-import { addStock, listEdition, listStock, moveStock, undoStock } from './stock.mjs';
+import {
+  addStock,
+  addStockByIsbn,
+  listEdition,
+  listStock,
+  moveStock,
+  undoStock,
+} from './stock.mjs';
 import { sellerBundles } from './seller-bundles.mjs';
 import { searchEntities } from './entity-search.mjs';
 import { weekReport } from './week-report.mjs';
@@ -625,6 +632,7 @@ export const apiRoutes = createRouter()
   .add('POST', '/api/stock', ({ repo, input }) =>
     addStock(repo, { offerId: input?.offerId, editionId: input?.editionId, note: input?.note }),
   )
+  .add('POST', '/api/stock/batch', ({ repo, input }) => addStockByIsbn(repo, input?.items))
   .add('POST', '/api/stock/listed', ({ repo, input }) => listEdition(repo, input?.editionId))
   .add('POST', '/api/stock/:id/move', ({ repo, input, params }) =>
     moveStock(repo, params.id, String(input?.to ?? '')),

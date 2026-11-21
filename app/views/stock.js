@@ -25,6 +25,8 @@ const ERRORS = {
   STOCK_NOT_FOUND: 'Tej sztuki już nie ma w zapasie.',
   NOTHING_TO_UNDO: 'Nie ma czego cofać.',
   STOCK_NOT_LISTED: 'Ta sztuka nie jest już wystawiona.',
+  ISBN_LIST_REQUIRED: 'Zaznacz książki, które kupiłeś.',
+  TOO_MANY_ITEMS: 'Za dużo pozycji naraz — kup mniejszą partię.',
   STOCK_CHANGED: 'Ta sztuka zmieniła się w międzyczasie — nic nie cofnięto. Odśwież widok Zapas.',
 };
 
@@ -48,7 +50,7 @@ export function stockSummaryLabel(report) {
 export function calibrationLabel(calibration) {
   if (!calibration?.enough) return 'Twoja szansa sprzedaży w 30 dni vs indeks: za mało danych';
   const percent = (value) => `${Math.round(value * 100)}%`;
-  return `Twoja szansa sprzedaży w 30 dni: ${percent(calibration.own)} (przedział ${percent(calibration.low)}–${percent(calibration.high)}, ${calibration.tries} prób) vs indeks ${percent(calibration.index)}`;
+  return `Twoja szansa sprzedaży w 30 dni: ${percent(calibration.own)} (przedział ${percent(calibration.low)}–${percent(calibration.high)}, ${calibration.tries} prób) vs indeks ${percent(calibration.index)} (indeks to dzisiejszy model rynku, nie stan z dnia wystawienia)`;
 }
 
 /** The reminder on a listed copy: "leży N dni, przewidywane M; sugerowana obniżka do X zł" plus its two buttons. */
@@ -57,9 +59,7 @@ export function agingMarkup(reminder, id, escapeHtml) {
   const base = `leży ${daysLabel(reminder.daysListed)}, przewidywane ${daysLabel(reminder.expectedDays)}`;
   const tail = reminder.suggestion != null
     ? `; sugerowana obniżka do ${Math.round(reminder.suggestion / 100)} zł`
-    : reminder.reason === 'za_malo_ofert'
-      ? '; za mało ofert, by zaproponować cenę'
-      : '; cena jest już na poziomie „szybkiej sprzedaży”';
+    : '; za mało ofert, by zaproponować cenę';
   return `<div class="stock-aging"><small>${escapeHtml(base + tail)}</small><button type="button" class="deal-triage-button" data-stock-repriced="${escapeHtml(id)}" title="Zapisuje tylko datę; przypomnienie wraca po 7 dniach">Obniżyłem cenę</button><button type="button" class="link-button" data-stock-keep="${escapeHtml(id)}" title="Wycisza przypomnienie do zmiany ceny rynkowej">Zostaw</button></div>`;
 }
 
@@ -142,6 +142,54 @@ export async function recordPurchase({ json, toast, body, label = 'Dodano do zap
     toast(stockErrorMessage(error));
     return null;
   }
+}
+
+const SKIP_REASONS = {
+  invalid_isbn: 'to nie wygląda na ISBN',
+  not_in_catalogue: 'brak wydania w katalogu — dodaj ISBN w Kolejce (weryfikacja)',
+};
+
+/** Toast text of a session purchase: what went to the stock and what was skipped, with the reason. */
+export function purchaseSummary(result) {
+  const created = result?.created || [];
+  const skipped = result?.skipped || [];
+  const parts = [];
+  if (created.length) parts.push(`Dodano do zapasu: ${created.length} ${plural(created.length, 'książka', 'książki', 'książek')}.`);
+  if (skipped.length)
+    parts.push(`Pominięto ${skipped.length}: ${skipped.map((entry) => `${entry.isbn} (${SKIP_REASONS[entry.reason] || 'nie udało się'})`).join('; ')}.`);
+  return parts.join(' ') || 'Nic nie dodano do zapasu.';
+}
+
+/**
+ * "Kupiłem zaznaczone" in the Łowca session: one batch call (ISBN -> edition on the server). Skipped
+ * rows get a message instead of failing the batch. The toast undo takes back exactly these copies
+ * (each with its event id; a copy that moved on gives STOCK_CHANGED and the rest is still undone).
+ */
+export async function recordSessionPurchase({ json, toast, isbns, onUndone = () => {} }) {
+  let result;
+  try {
+    result = await json('/api/stock/batch', { method: 'POST', headers, body: JSON.stringify({ items: isbns.map((isbn) => ({ isbn })) }) });
+  } catch (error) {
+    toast(stockErrorMessage(error));
+    return null;
+  }
+  const message = purchaseSummary(result);
+  if (!result.created.length) {
+    toast(message);
+    return result;
+  }
+  toast(message, {
+    label: 'Cofnij',
+    onClick: async () => {
+      const outcomes = await Promise.allSettled(result.created.map((entry) => undoStock(json, entry.id, entry.eventId)));
+      const undone = result.created.filter((_, index) => outcomes[index].status === 'fulfilled');
+      if (undone.length) onUndone(undone.map((entry) => entry.isbn));
+      const failed = outcomes.find((outcome) => outcome.status === 'rejected');
+      if (failed) throw failed.reason;
+    },
+    onError: (error) => toast(error?.message === 'STOCK_CHANGED' ? stockErrorMessage(error) : 'Nie udało się cofnąć.'),
+  });
+  return result;
 }
 
 export function installStock({ $, json, escapeHtml, toast = () => {} }) {

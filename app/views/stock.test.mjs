@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calibrationLabel, daysLabel, stockBoardMarkup, stockSummaryLabel, stockErrorMessage, recordPurchase } from './stock.js';
+import { calibrationLabel, daysLabel, stockBoardMarkup, stockSummaryLabel, stockErrorMessage, recordPurchase, recordSessionPurchase, purchaseSummary } from './stock.js';
 import { escapeHtml } from '../core/formatters.js';
 
 const item = (extra = {}) => ({ id: 'i1', editionId: 'e1', editionTitle: 'Mort', workTitle: 'Mort', status: 'bought', boughtAt: '2026-11-01T10:00:00Z', listedAt: null, soldAt: null, droppedAt: null, ageDays: 3, next: ['listed', 'dropped'], canUndo: true, ...extra });
@@ -66,4 +66,24 @@ test('reminder marker shows days, expected days and the suggested price; calibra
   assert.match(calibrationLabel({ enough: false }), /za mało danych$/);
   assert.doesNotMatch(calibrationLabel({ enough: false }), /%|prób/);
   assert.match(calibrationLabel({ enough: true, own: 0.4, low: 0.2, high: 0.6, tries: 25, index: 0.3 }), /40%.*20%–60%, 25 prób.*30%/);
+});
+
+test('session purchase: skipped ISBNs get a reason, the toast undo sends one event id per copy', async () => {
+  const calls = [];
+  const messages = [];
+  const result = { created: [{ isbn: '1', id: 'a', eventId: 5 }, { isbn: '2', id: 'b', eventId: 6 }], skipped: [{ isbn: '3', reason: 'not_in_catalogue' }] };
+  const json = async (url, options) => { calls.push([url, options?.body]); return url === '/api/stock/batch' ? result : {}; };
+  let action;
+  const undone = [];
+  await recordSessionPurchase({ json, toast: (m, a) => { messages.push(m); action = a || action; }, isbns: ['1', '2', '3'], onUndone: (list) => undone.push(...list) });
+  assert.equal(calls[0][0], '/api/stock/batch');
+  assert.match(messages[0], /Dodano do zapasu: 2 książki/);
+  assert.ok(messages[0].includes('3 (brak wydania w katalogu — dodaj ISBN w Kolejce'));
+  await action.onClick();
+  assert.deepEqual(calls.slice(1).map((call) => call[1]), [JSON.stringify({ expectedEventId: 5 }), JSON.stringify({ expectedEventId: 6 })]);
+  assert.deepEqual(undone, ['1', '2']);
+  assert.match(purchaseSummary({ created: [], skipped: [{ isbn: 'x', reason: 'invalid_isbn' }] }), /nie wygląda na ISBN/);
+  const none = [];
+  assert.equal(await recordSessionPurchase({ json: async () => { throw Error('TOO_MANY_ITEMS'); }, toast: (m) => none.push(m), isbns: ['1'] }), null);
+  assert.match(none[0], /Za dużo/);
 });

@@ -1001,30 +1001,7 @@ input:focus {
   display: none;
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-jump small {
-  color: var(--faint);
-  font-weight: 500;
-}
-.series-cycle-head small {
-  color: var(--faint);
-  font-size: 12px;
-}
-.shelf-book small {
-  color: var(--faint);
-  font-size: 11px;
-}
-.series-cycle-head .series-find {
-  margin-left: auto;
-  min-height: 36px;
-  padding: 6px 10px;
-  font-size: 12px;
-}
-@media (max-width: 600px) {
-  .series-cycle-head .series-find {
-    margin-left: 0;
-    min-height: 44px;
-  }
-}
+
 .insight-alert strong {
   font-weight: 650;
 }
@@ -1060,15 +1037,7 @@ input:focus {
   padding: 4px 6px;
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.shelf-book.is-missing b {
-  color: var(--muted);
-  font-weight: 600;
-}
-.series-volume-actions small {
-  color: var(--muted);
-  font-size: 12px;
-  flex: 1 1 220px;
-}
+
 /* Z obszaru „Zestawy”, po regułach tego pliku (kaskada). */
 @media (max-width: 600px) {
   .sets-range .field:first-child,

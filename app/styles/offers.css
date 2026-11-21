@@ -248,15 +248,7 @@ body.density-compact .work-row .cover-md {
   background: var(--zebra);
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-jump a {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
+
 .offer-assignment {
   display: grid;
   gap: 8px;

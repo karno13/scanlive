@@ -1,4 +1,4 @@
-// Title lists for "Szukaj po serii" (app/views/scan-series.js): single series and, since 2026-11-17,
+// Title lists for "Szukaj po etykiecie" (app/views/scan-series.js): single series and, since 2026-11-17,
 // whole universes, one phrase per Polish title (lists agreed with the owner). In the universe lists
 // a title that is a common word on its own ("Ojczyzna", "Upadek", "Smoki") carries the author's
 // surname or the universe name: the phrase report showed that bare single words pull in hundreds of

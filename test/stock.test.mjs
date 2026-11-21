@@ -3,7 +3,15 @@ import test from 'node:test';
 
 import { apiRoutes } from '../api-routes.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { addStock, listEdition, listStock, median, moveStock, undoStock } from '../stock.mjs';
+import {
+  addStock,
+  addStockByIsbn,
+  listEdition,
+  listStock,
+  median,
+  moveStock,
+  undoStock,
+} from '../stock.mjs';
 
 const DAY = 86_400_000;
 const T0 = Date.parse('2026-10-01T10:00:00Z');
@@ -293,5 +301,62 @@ test('an undone purchase is hidden, keeps its journal, frees the offer and stays
     assert.equal(listStock(repository).items.length, 1);
   } finally {
     repository.close();
+  }
+});
+
+test('batch from a Łowca session: ISBN -> edition, unknown ISBNs are skipped with a reason, undo by event id', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    repository.createWork({ id: 'w', title: 'Mort', authors: ['Pratchett, Terry'] });
+    repository.createEditionForISBN({ workId: 'w', isbn: '9788373196032', title: 'Mort' });
+    const batch = addStockByIsbn(
+      repository,
+      [{ isbn: '978-83-7319-603-2' }, { isbn: '9788324000012' }, { isbn: 'abc' }],
+      { now: clock(0) },
+    );
+    assert.equal(batch.created.length, 1);
+    assert.equal(batch.created[0].isbn, '9788373196032');
+    assert.deepEqual(
+      batch.skipped.map((entry) => entry.reason),
+      ['not_in_catalogue', 'invalid_isbn'],
+    );
+    const stock = listStock(repository, { now: clock(0) });
+    assert.equal(stock.counts.bought, 1);
+    assert.equal(stock.items[0].offerId, null);
+    // the event id of the batch undoes exactly that copy; a later move makes it a 409
+    const { id, eventId } = batch.created[0];
+    moveStock(repository, id, 'listed', { now: clock(1) });
+    assert.equal(
+      status(
+        (() => {
+          try {
+            undoStock(repository, id, { expectedEventId: eventId });
+          } catch (error) {
+            return error;
+          }
+        })(),
+      ),
+      409,
+    );
+    const found = apiRoutes.match('POST', '/api/stock/batch');
+    assert.ok(found?.handler);
+    const viaRoute = found.handler({
+      repo: repository,
+      method: 'POST',
+      input: { items: [{ isbn: '9788373196032' }] },
+      params: found.params,
+    });
+    assert.equal(viaRoute.created.length, 1);
+    assert.throws(() => addStockByIsbn(repository, []), /ISBN_LIST_REQUIRED/);
+    assert.throws(
+      () =>
+        addStockByIsbn(
+          repository,
+          Array.from({ length: 101 }, () => ({ isbn: '1' })),
+        ),
+      /TOO_MANY_ITEMS/,
+    );
+  } finally {
+    repository.close?.();
   }
 });

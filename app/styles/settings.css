@@ -679,13 +679,7 @@
   font-weight: 700;
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-volume-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
+
 /* Z obszaru „Źródła”, po regułach tego pliku (kaskada). */
 .scan-run-totals span {
   display: block;

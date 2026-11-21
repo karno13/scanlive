@@ -2,6 +2,18 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (184) — Skan: „Szukaj po etykiecie”; sprzątanie po widoku serii
+
+- Pole „Szukaj po serii” w skanerze to teraz **„Szukaj po etykiecie”**: wybór etykiety zastępuje frazy listą tytułów jej książek (tytuł i autor, w Twojej kolejności; limit 200 fraz). Dotychczasowe listy (Świat Dysku, Herezja Horusa, Gotrek i Felix, uniwersa) są w grupie „Gotowe serie”. Usunięto 47 nieużywanych selektorów `.series-*` i `.shelf-*` z CSS. Porównanie stylów (`css-snapshot` dla katalogu i skanera, pusta baza): katalog bez różnic, w skanerze dłuższa notka pod polem zawija się do 2 linii (19,5 → 39 px). Pełny snapshot i prawdziwe dane nie były sprawdzane.
+
+## 2026-11-21 (183) — Zapas: poprawki przypomnienia o obniżce
+
+- „Zostaw” nie wraca już przez drobne wahania ceny rynkowej (zmiana poniżej 1 zł lub 5%). Data obniżki z przyszłości nie wycisza przypomnienia. Sugestia to zawsze cena „szybkiej sprzedaży”; usunięto martwy komunikat „cena jest już niska”. Przy kalibracji dopisano, że indeks to dzisiejszy model rynku. **Błąd:** nieoczekiwane błędy karty wystawienia były połykane po cichu, teraz trafiają do logu. Doszedł test end-to-end z ofertami Vinted.
+
+## 2026-11-21 (182) — Łowca: „Kupiłem zaznaczone” → Zapas
+
+- W sesji w sklepie przy książkach z „Biorę” jest przycisk **Kupiłem** i zbiorczy **Kupiłem zaznaczone (N)** na pasku sumy. Tworzy sztuki „kupione” w Zapasie, wydanie rozpoznawane po ISBN (`POST /api/stock/batch`). Pozycje bez wydania w katalogu są pominięte z komunikatem (dodaj ISBN w Kolejce), reszta partii się zapisuje. „Cofnij” w toaście cofa dokładnie te sztuki; wiersz ma znacznik „W zapasie”. Bez kwot. Nie klikane w żywym UI, tylko testy jednostkowe.
+
 ## 2026-11-21 (181) — Zapas: przypomnienie o obniżce i kalibracja szansy
 
 - Sztuka wystawiona dłużej, niż wynosi mediana czasu sprzedaży wydania w indeksie rynku, dostaje w Zapasie znacznik „leży N dni, przewidywane M; sugerowana obniżka do X zł” (cena z progu „szybka sprzedaż” karty wystawienia; tylko podpowiedź, nic nie jest liczone jako zysk ani koszt). „Obniżyłem cenę” zapisuje samą datę i wycisza przypomnienie na 7 dni, „Zostaw” wycisza je do zmiany ceny rynkowej; bez wiarygodnej wyceny widać „za mało ofert”. W nagłówku Zapasu „twoja szansa sprzedaży w 30 dni vs indeks” z przedziałem i liczbą prób — dopiero po 20 sprzedanych sztukach (wcześniej „za mało danych”). Migracja 145. Wygląd znacznika nie był oglądany; cena sztuki nie jest przechowywana, więc „bieżącą” zastępuje próg środkowy.
