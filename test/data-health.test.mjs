@@ -57,3 +57,21 @@ test('a source with a small previous week is never flagged', () => {
     repo.close();
   }
 });
+
+test('GET /api/data-health and /api/deal-forecasts answer over HTTP on an empty catalogue', async () => {
+  const { createLocalAppServer } = await import('../local-app.mjs');
+  const repo = new SqliteCatalogRepository(':memory:');
+  const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const health = await (await fetch(`${base}/api/data-health`)).json();
+    assert.deepEqual(health.sources, []);
+    const forecasts = await (await fetch(`${base}/api/deal-forecasts`)).json();
+    assert.equal(forecasts.announced.n, 0);
+    assert.equal(forecasts.brier, null);
+  } finally {
+    await new Promise((resolve) => server.close(() => resolve(null)));
+    repo.close();
+  }
+});
