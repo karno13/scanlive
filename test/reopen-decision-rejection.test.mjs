@@ -50,9 +50,13 @@ test('an undone automatic assignment is not put back by a retry', async () => {
     const worker = new IdentificationWorker({ repository, resolver });
     assert.equal((await worker.processJobId('j')).result.decision, 'matched_existing');
     assert.equal(activeCount(repository), 1);
-    decide(repository, edition.id, 'automation');
+    // The worker itself recorded the decision (created_by 'auto_isbn_v1').
+    const row = repository.database
+      .prepare("SELECT id FROM review_decisions WHERE offer_id='o' AND created_by='auto_isbn_v1'")
+      .get();
+    assert.ok(row);
 
-    reopenReviewDecision(repository, 'd');
+    reopenReviewDecision(repository, row.id);
     assert.equal(activeCount(repository), 0);
     assert.deepEqual([...operatorRejectedEditions(repository, 'o')], [edition.id]);
 

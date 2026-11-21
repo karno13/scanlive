@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (119) — Automatyczne przypisania ISBN w „Ostatnich decyzjach”
+
+- Gdy automat sam przypisze ofertę do wydania na podstawie ISBN i zgodnego kontekstu oferty, w „Ostatnich decyzjach” pojawia się wiersz z etykietą **„Automat (ISBN)”**. Można go cofnąć przyciskiem „Popraw decyzję”; wydanie jest wtedy odrzucone dla tej oferty i ponowienie go nie powtórzy.
+- Dotyczy tylko nowych przypisań, nie wsteczne. Ręcznych przypisań i zestawów to nie obejmuje. Cofnięcie nie usuwa założonego przez automat dzieła ani wydania. Jeśli program zostanie przerwany dokładnie między przypisaniem a zapisem wiersza, ta jedna oferta zostanie przypisana bez wiersza w „Ostatnich decyzjach” (odłączysz ją wtedy ze szczegółów oferty).
+- Na liście jest najwyżej 10 takich wierszy, więc Twoje własne decyzje nie znikają z widoku. „Ręcznie: zatwierdzone” w statystykach nie liczy decyzji automatu.
+
 ## 2026-11-21 (118) — Cofnięta decyzja automatyczna nie wraca
 
 - **Błąd:** po cofnięciu automatycznej decyzji w „Ostatnich decyzjach” późniejsze ponowienie identyfikacji mogło przypisać ofercie to samo wydanie. Teraz cofnięcie zapisuje to wydanie jako odrzucone dla tej oferty i oferta zostaje w „Do weryfikacji”. Dotyczy decyzji zapisanych przez automat i tylko gdy oferta miała jeszcze aktywne przypisanie. Cofnięcie Twojej własnej decyzji lub paczki, ręczne przypisania i zestawy nie są zmieniane.

@@ -464,6 +464,7 @@ export class CatalogResolver {
         });
     }
     const matchId = offerId ? stableId('resolver_match', offerId, edition.id) : null;
+    let assigned = false;
     if (!dryRun && offerId)
       this.repository.transaction(() => {
         const afterLock = activeMatch(this.repository, offerId);
@@ -473,7 +474,8 @@ export class CatalogResolver {
           afterLock.edition_id !== edition.id
         )
           throw new Error('MANUAL_ASSIGNMENT_CONFLICT');
-        if (!afterLock || afterLock.edition_id !== edition.id)
+        if (!afterLock || afterLock.edition_id !== edition.id) {
+          assigned = true;
           this.repository.assignOfferToEdition(offerId, edition.id, {
             id: matchId,
             method: isbnEvidence.classification === 'structured' ? 'structured_isbn' : 'metadata',
@@ -482,13 +484,14 @@ export class CatalogResolver {
             createdBy: 'catalog_resolver',
             at: this.now(),
           });
+        }
       });
     return decision(
       'matched_existing',
       ['isbn_exists_and_context_matches'],
       proof,
       { workId: edition.work_id, editionId: edition.id, offerMatchId: matchId },
-      { context, dryRun },
+      { context, dryRun, ...(assigned ? { assigned: true } : {}) },
     );
   }
 
@@ -675,7 +678,7 @@ export class CatalogResolver {
         [workReason ?? 'new_external_work', 'metadata_and_offer_context_match'],
         proof,
         { workId: work.id, editionId: edition.id, offerMatchId: matchId },
-        { context, dryRun: false },
+        { context, dryRun: false, ...(offerId ? { assigned: true } : {}) },
       );
     });
   }

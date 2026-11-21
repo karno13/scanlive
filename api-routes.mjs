@@ -119,17 +119,24 @@ export function listScanRuns(repo) {
     });
 }
 export function recentReviewDecisions(repo) {
-  const decisions = repo.database
-    .prepare(
-      `SELECT d.id,d.action,d.reason,d.created_at AS createdAt,d.offer_id AS offerId,o.original_title AS title,
-    d.edition_id AS editionId,r.id AS revisionId FROM review_decisions d JOIN offers o ON o.id=d.offer_id
-    LEFT JOIN review_revisions r ON r.decision_id=d.id ORDER BY d.created_at DESC,d.id DESC LIMIT 30`,
-    )
-    .all();
+  // Three separate streams with their own limits (own and other decisions 30, automatic ISBN 10, relists 10),
+  // so a burst of automatic decisions or relists never pushes the owner's own decisions off the list.
+  const select = (condition, limit) =>
+    repo.database
+      .prepare(
+        `SELECT d.id,d.action,d.reason,d.created_at AS createdAt,d.offer_id AS offerId,o.original_title AS title,
+    d.edition_id AS editionId,d.created_by AS createdBy,r.id AS revisionId FROM review_decisions d JOIN offers o ON o.id=d.offer_id
+    LEFT JOIN review_revisions r ON r.decision_id=d.id WHERE ${condition} ORDER BY d.created_at DESC,d.id DESC LIMIT ${limit}`,
+      )
+      .all();
+  const decisions = [
+    ...select("d.created_by NOT LIKE 'auto\\_isbn%' ESCAPE '\\'", 30),
+    ...select("d.created_by LIKE 'auto\\_isbn%' ESCAPE '\\'", 10),
+  ];
   // Automatic relist links are decisions too (offer_relists, created_by 'relist_detection').
-  return [...decisions, ...recentRelistDecisions(repo.database, 30)]
-    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-    .slice(0, 30);
+  return [...decisions, ...recentRelistDecisions(repo.database, 10)].sort((a, b) =>
+    String(b.createdAt).localeCompare(String(a.createdAt)),
+  );
 }
 export function reopenReviewDecision(repo, id) {
   return repo.transaction(() => {
