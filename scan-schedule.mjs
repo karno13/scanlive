@@ -397,7 +397,8 @@ export function createScanScheduler({
 }
 
 /** POSTs to this server's own scan endpoint exactly like the browser does; resolves { status, error }. */
-export function localScanRunner(port) {
+/** A scan that has not answered within timeoutMs (default 3 h) is abandoned so the scheduler is not stuck as busy. */
+export function localScanRunner(port, { timeoutMs = 3 * 3600_000 } = {}) {
   return (input) =>
     new Promise((resolve, reject) => {
       const body = JSON.stringify(input);
@@ -426,6 +427,7 @@ export function localScanRunner(port) {
           });
         },
       );
+      req.setTimeout(timeoutMs, () => req.destroy(new Error('SCAN_TIMEOUT')));
       req.on('error', reject);
       req.end(body);
     });

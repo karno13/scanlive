@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (132) — Zawieszony skan nie blokuje harmonogramu
+
+- **Błąd:** gdy żądanie skanu z harmonogramu (pełny, szybki, snajper) nigdy nie dostało odpowiedzi, harmonogram uznawał się za zajęty do restartu aplikacji. Teraz żądanie bez odpowiedzi przez 3 godziny jest porzucane (błąd `SCAN_TIMEOUT` w ostatnim wyniku), a harmonogram działa dalej.
+
 ## 2026-11-21 (131) — Powtórna identyfikacja przywraca zastąpione dopasowanie; nieudany skan snajpera nie pomija fraz
 
 - **Błąd:** gdy automat przypisał ofertę do wydania, właściciel przeniósł ją ręcznie gdzie indziej, a potem usunął to ręczne przypisanie, ponowna identyfikacja zgłaszała sukces, ale oferta zostawała bez aktywnego dopasowania (stare, zastąpione dopasowanie automatu nie wracało). Teraz takie dopasowanie (tylko automatyczne, tylko zastąpione, nigdy odrzucone ani przy aktywnym ręcznym) staje się znowu aktywne.

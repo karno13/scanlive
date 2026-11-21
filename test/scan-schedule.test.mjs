@@ -230,3 +230,18 @@ test('scheduled scans leave out sources that failed less than a day ago and repo
   assert.deepEqual(getScanSchedule(repo).lastSkipped, ['Allegro Lokalnie']);
   assert.deepEqual(getScanSchedule(repo).lastProblems, ['Tezeusz.pl']);
 });
+
+test('a scan endpoint that never answers is abandoned after the timeout', async () => {
+  const { createServer } = await import('node:http');
+  const hung = createServer(() => {});
+  await new Promise((resolve) => hung.listen(0, '127.0.0.1', resolve));
+  try {
+    await assert.rejects(
+      () => localScanRunner(hung.address().port, { timeoutMs: 50 })({ queries: ['a'] }),
+      /SCAN_TIMEOUT/,
+    );
+  } finally {
+    hung.closeAllConnections();
+    hung.close();
+  }
+});
