@@ -307,11 +307,20 @@ export function createScanScheduler({
       else if (!sortable.length) result = 'no-sortable-source';
       else if (!plan.sources.length) result = 'all-sources-down';
       else {
+        const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
           await runScan({ queries: profile.queries, sources: plan.sources, mode: 'newest' }),
         );
         if (status === 409 && !cancelled) return { skipped: 'scan-running' };
-        result = cancelled ? 'cancelled' : status >= 200 && status < 300 ? 'ok' : `http-${status}`;
+        const success = status >= 200 && status < 300;
+        // The endpoint answers 2xx even when a source failed inside the scan: that is partial.
+        result = cancelled
+          ? 'cancelled'
+          : success
+            ? scanProblems(repository, startedAt).length
+              ? 'partial'
+              : 'ok'
+            : `http-${status}`;
       }
     } catch (error) {
       result = `error:${String(error?.message ?? error).slice(0, 60)}`;
@@ -352,11 +361,21 @@ export function createScanScheduler({
           .slice(0, SNIPER_BATCH)
           .map((target) => target.phrase);
         cursor = (start + phrases.length) % targets.length;
+        const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
           await runScan({ queries: phrases, sources: plan.sources, mode: 'newest' }),
         );
         if (status === 409 && !cancelled) return { skipped: 'scan-running' };
-        result = cancelled ? 'cancelled' : status >= 200 && status < 300 ? 'ok' : `http-${status}`;
+        const success = status >= 200 && status < 300;
+        // 2xx with a failed source inside is partial: the phrases were not really checked, so the
+        // cursor stays (below) and the next round tries them again.
+        result = cancelled
+          ? 'cancelled'
+          : success
+            ? scanProblems(repository, startedAt).length
+              ? 'partial'
+              : 'ok'
+            : `http-${status}`;
       }
     } catch (error) {
       result = `error:${String(error?.message ?? error).slice(0, 60)}`;

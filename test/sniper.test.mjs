@@ -148,3 +148,36 @@ test('a failed sniper scan does not move the cursor past phrases it did not chec
     repo.close();
   }
 });
+
+test('a scan that answers 200 but failed inside keeps the sniper cursor and is partial', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 20 });
+    let clock = Date.parse('2026-11-20T12:00:00Z');
+    let fail = true;
+    const scheduler = createScanScheduler({
+      getRepository: () => repo,
+      runScan: async () => {
+        const at = new Date(clock + 1000).toISOString();
+        repo.database
+          .prepare('INSERT INTO scan_runs(scanned_at,summary_json,created_at) VALUES(?,?,?)')
+          .run(
+            at,
+            JSON.stringify({ errors: fail ? [{ source: 'Vinted', code: 'SOURCE_HTTP_403' }] : [] }),
+            at,
+          );
+        return 200;
+      },
+      getTargets: () => targets,
+      now: () => clock,
+    });
+    assert.equal((await scheduler.tick()).result, 'partial');
+    assert.equal(getScanSchedule(repo).sniper.cursor, 0);
+    fail = false;
+    clock += 20 * 60_000;
+    assert.equal((await scheduler.tick()).result, 'ok');
+    assert.equal(getScanSchedule(repo).sniper.cursor, SNIPER_BATCH);
+  } finally {
+    repo.close();
+  }
+});

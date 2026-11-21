@@ -352,3 +352,35 @@ test('the queue lead says how many offers the biggest decisions cover, only when
   });
   assert.match(lead.note, /851 ofert w kolejce · 20 największych decyzji obejmuje 340 z 851 ofert/);
 });
+
+test('the unlock sentence uses the right Polish form for 1, 12 and 22', async () => {
+  const { unlockNote } = await import('../app/views/today.js');
+  const note = (top) => unlockNote({ top, topOffers: 10, decisions: 99, totalOffers: 50 });
+  assert.match(note(1), /1 największa decyzja obejmuje/);
+  assert.match(note(12), /12 największych decyzji obejmuje/);
+  assert.match(note(22), /22 największe decyzje obejmują/);
+});
+
+test('Dziś describes the last full scan, not a newer sniper run; a lone sniper run is still shown', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    const insert = repo.database.prepare(
+      'INSERT INTO scan_runs(scanned_at,summary_json,created_at) VALUES(?,?,?)',
+    );
+    assert.equal(todaySummary(repo, { since: null, sources: [] }).lastScan, null);
+    insert.run(
+      '2026-11-20T12:20:00.000Z',
+      JSON.stringify({ found: 3, context: { mode: 'newest', queries: ['a'] } }),
+      '2026-11-20T12:20:00.000Z',
+    );
+    assert.equal(todaySummary(repo, { since: null, sources: [] }).lastScan.found, 3);
+    insert.run(
+      '2026-11-20T08:00:00.000Z',
+      JSON.stringify({ found: 50, context: { queries: ['a', 'b'] } }),
+      '2026-11-20T08:00:00.000Z',
+    );
+    assert.equal(todaySummary(repo, { since: null, sources: [] }).lastScan.found, 50);
+  } finally {
+    repo.close();
+  }
+});

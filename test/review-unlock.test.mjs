@@ -124,3 +124,32 @@ test('Dziś carries the plan next to the existing queue counts', () => {
     repo.close();
   }
 });
+
+test('ties go to the dearer decision, then to the key; a group is offered while one of its offers is not skipped', () => {
+  const { repo, jobs } = queue([
+    ['a1', '9780306406157', 100, SAME],
+    ['a2', '9780306406157', 100, SAME],
+    ['b1', '9788301160425', 900, SAME],
+    ['b2', '9788301160425', 900, SAME],
+    ['c1', '9781234567897', 900, SAME],
+    ['c2', '9781234567897', 900, SAME],
+    ['d1', '9788372988461', 50, 'metadata_isbn_mismatch'],
+    ['d2', '9788372988461', 50, 'metadata_isbn_mismatch'],
+  ]);
+  try {
+    // One offer of the "d" group is skipped; the group is still offered through the other.
+    updateReviewSkipped(repo, { add: [jobs.d1] });
+    const plan = reviewUnlockPlan(repo, { top: 10 });
+    assert.deepEqual(
+      plan.items.map((item) => item.key),
+      ['isbn:9781234567897', 'isbn:9788301160425', 'isbn:9780306406157', 'isbn:9788372988461'],
+    );
+    assert.equal(plan.decisions, reviewQueueSummary(repo).decisions);
+    updateReviewSkipped(repo, { add: [jobs.d2] });
+    assert.ok(
+      !reviewUnlockPlan(repo, { top: 10 }).items.some((item) => item.key.endsWith('88461')),
+    );
+  } finally {
+    repo.close();
+  }
+});

@@ -17,9 +17,19 @@ import { reviewUnlockPlan } from './review-unlock.mjs';
  */
 export function todaySummary(repository, { since = null, sources }) {
   const db = repository.database;
-  const last = db
-    .prepare('SELECT scanned_at, summary_json FROM scan_runs ORDER BY scanned_at DESC LIMIT 1')
-    .get();
+  // The sniper and the quick scan write a scan_runs row of their own (mode "newest", a few phrases):
+  // the last FULL scan is what "Dziś" describes; the quick runs only when there is no other.
+  const last =
+    db
+      .prepare(
+        `SELECT scanned_at, summary_json FROM scan_runs
+         WHERE coalesce(json_extract(summary_json,'$.context.mode'),'') <> 'newest'
+         ORDER BY scanned_at DESC LIMIT 1`,
+      )
+      .get() ??
+    db
+      .prepare('SELECT scanned_at, summary_json FROM scan_runs ORDER BY scanned_at DESC LIMIT 1')
+      .get();
   /** @type {any} */
   let summary = {};
   try {

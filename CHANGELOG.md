@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (151) — Snajper i szybki skan: błąd źródła to „częściowo”; „Dziś” opisuje pełny skan
+
+- **Błąd:** gdy snajper albo szybki skan dostał odpowiedź 200, ale źródło zawiodło w środku skanu (np. blokada Vinted), przebieg był zapisywany jako „ok”, a snajper przesuwał kursor fraz, więc nigdy nie sprawdzone frazy czekały do następnego kółka. Teraz taki przebieg jest „częściowy” i kursor zostaje na miejscu (jak przy pełnym skanie).
+- **Błąd:** w „Dziś” „ostatni skan” był prawie zawsze krótkim przebiegiem snajpera (osobny wiersz co 15-60 min), więc liczby nowych ofert, zmian cen, czasu i błędów opisywały 10 fraz zamiast pełnego skanu. Teraz „Dziś” opisuje ostatni pełny skan, a przebieg szybki tylko wtedy, gdy innego nie ma.
+- Plan odblokowania kolejki używa tej samej normalizacji ISBN co licznik kolejki.
+
 ## 2026-11-21 (150) — Dziś: ile ofert obejmuje 20 największych decyzji
 
 - `/api/today` zwraca w `queue.unlock` plan kolejki liczonej w ofertach na decyzję: ile ofert wchodzi do 20 największych decyzji (oferty z tym samym ISBN to jedna decyzja, jak w liczniku kolejki), z sumą cen ofert (ceny od 10 000 zł i nieznane pomijane). Gry i obce wydania (odrzucenie niczego nie odblokowuje) oraz oferty pominięte klawiszem S nie są proponowane; Empik liczony jak dotąd poza kolejką. W „Dziś”, pod liczbą decyzji w kolejce, doszło zdanie „20 największych decyzji obejmuje 340 z 851 ofert” (tylko gdy kolejka jest dłuższa i coś z tego wynika; wygląd nie był oglądany w przeglądarce). Dotychczasowe `queue.decisions` i `queue.offers` bez zmian. Pierwszy krok karty „decyzje, które odblokowują najwięcej” z sesji kreatywnej; czy top-20 faktycznie odblokowuje sporo ofert, wyjdzie dopiero na Twoich danych.

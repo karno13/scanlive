@@ -27,7 +27,8 @@ export function reviewUnlockPlan(repository, { top = 20 } = {}) {
   const decisions = new Map();
   for (const row of rows) {
     const isbn = String(row.isbn ?? '')
-      .replace(/[-\s]/g, '')
+      // The same rule as the SQL key of reviewQueueSummary (only hyphens and spaces).
+      .replace(/[- ]/g, '')
       .toUpperCase();
     const key =
       isbn && FOLLOWS_SAME_ISBN.includes(String(row.reason)) ? `isbn:${isbn}` : `job:${row.jobId}`;
