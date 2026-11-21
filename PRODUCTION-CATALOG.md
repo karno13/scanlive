@@ -50,6 +50,8 @@ Jedyna pełna lista zmiennych środowiskowych (README tylko tu odsyła). Wartoś
 ## Zasady integralności
 
 - Identyfikacja nie przypisuje oferty automatycznie na podstawie samego podobieństwa tytułu.
+  - Jedyny wyjątek to ceny odniesienia Empiku (`empik-references.mjs`): oferta Empiku bez ISBN, której tytuł pasuje z wynikiem ≥ 0,9 do dokładnie jednego dzieła katalogu, trafia do „wydania nieustalonego” tego dzieła, nigdy do konkretnego wydania. Pomijane są oferty z ISBN, pakiety, oferty z jakąkolwiek decyzją, przypisaniem lub zestawem. Wiersz decyzji ma znacznik `auto_empik_work_v1`, jest widoczny w „Ostatnich decyzjach” i odwracalny; cofnięcie blokuje ponowne przypisanie. Nie rozszerzać na inne źródła bez decyzji właściciela.
+  - Decyzja człowieka w „Szybkie” (zatwierdzenie propozycji po tytule) nie jest automatem: zapisuje się jako ręczna.
 - Po obsłużeniu partii automat od razu przechodzi do następnej, jeśli istnieją gotowe zadania. Pauza i zatrzymanie są respektowane pomiędzy partiami, a obsługa HTTP otrzymuje czas procesora.
 - Równoczesne zapytania o ten sam ISBN (także odpowiednik ISBN-10/13) współdzielą pobranie. Dane dzieł i autorów Open Library są dodatkowo przechowywane do godziny w ograniczonej pamięci procesu. Błędy nie są utrwalane w tym cache.
 - Limity zapytań do każdego dostawcy pozostają zachowane i są wspólne dla wyszukiwania po ISBN i po tytule. Nie przyspieszamy identyfikacji przez pomijanie kontroli konfliktów.

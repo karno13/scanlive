@@ -22,6 +22,7 @@ Właściciel projektu nie handluje w tej chwili. Rozwój koncentruje się na **s
 - Wybór między niszą (dotychczasowe frazy to fantastyka i powieści z uniwersów gier) a szerokim rynkiem jest otwarty — rozstrzygać danymi, nie założeniem.
 - Ręczna weryfikacja może odbywać się codziennie, więc kolejka decyzji jest normalnym trybem pracy, a nie wyjątkiem.
 - Allegro, OLX i (od 17.11.2026) Dedalus nie mają legalnej drogi dostępu ([rozpoznanie](SOURCES-ACCESS-2026-11.md)); nie obchodzimy CAPTCHA ani blokad.
+- Identyfikacja przypisuje tylko na dowodzie ISBN. Jedyny automatyczny wyjątek (doprecyzowanie stanu istniejącego, nie zmiana kierunku): ceny odniesienia Empiku, oferta bez ISBN o tytule pasującym ≥ 0,9 do jednego dzieła trafia do „wydania nieustalonego” tego dzieła, odwracalnie (opis: `PRODUCTION-CATALOG.md`, „Zasady integralności”).
 - Praca nad kodem ma być prosta i tania: bez frameworka, bundlera i zależności produkcyjnych; nowe narzędzie tylko wtedy, gdy wyraźnie coś oszczędza.
 
 ## Główne procesy
