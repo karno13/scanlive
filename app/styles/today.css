@@ -227,7 +227,22 @@
   white-space: nowrap;
 }
 .today-plan-card li a {
+  display: block;
+  overflow: hidden;
   color: inherit;
+  text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  /* Phone: a line of the plan is a 44 px tap target, the ellipsis stays. */
+  .today-plan-card li {
+    padding: 0;
+  }
+  .today-plan-card li a {
+    padding: 13px 0;
+  }
+  .today-sources .today-sources-ok > details > summary {
+    min-height: 44px;
+  }
 }
 .today-plan-card .button {
   align-self: flex-start;

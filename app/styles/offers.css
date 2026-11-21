@@ -660,6 +660,9 @@ body.density-compact .work-row .cover-md {
 .market-search {
   flex: 1 1 260px;
 }
+.backtest-panel > div {
+  overflow-x: auto;
+}
 .backtest-table {
   width: 100%;
   border-collapse: collapse;
@@ -784,6 +787,13 @@ body.density-compact .work-row .cover-md {
 }
 .deal-copy small .link-button {
   font-weight: 400;
+}
+@media (max-width: 900px) {
+  .deal-copy small a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 .deal-demand.is-high {
   color: var(--good);
@@ -977,6 +987,10 @@ body.density-compact .work-row .cover-md {
   }
   .market-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .backtest-table th,
+  .backtest-table td {
+    padding: 6px 5px;
   }
   .market-numbers {
     justify-items: start;

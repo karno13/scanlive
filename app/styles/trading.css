@@ -471,6 +471,12 @@ body.trading-mode section.trading-only {
     margin-bottom: 6px;
   }
 }
+@media (max-width: 600px) {
+  /* Five tabs of "Okazje" do not fit one row: wrap instead of hiding the last one off-screen. */
+  .subtabs {
+    flex-wrap: wrap;
+  }
+}
 /* Z obszaru „Powłoka”, po regułach tego pliku (kaskada). */
 @media (min-width: 901px) and (max-width: 1440px) {
   .sidebar {

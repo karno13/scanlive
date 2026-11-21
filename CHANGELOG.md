@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (192) — Poprawki układu na telefonie (po audycie w przeglądarce)
+
+- Nowe ekrany obejrzane po raz pierwszy na danych testowych (telefon 390 px i komputer 1280 px, jasny i ciemny motyw; ok. 100 zrzutów). **Błąd:** zakładki Okazji („Snajper”) były ucięte — teraz zawijają się do drugiego wiersza. **Błąd:** tabela „Jak trafne są wyceny” wystawała poza ekran — teraz przewija się w panelu. **Błąd:** pasek sum w Łowcy z „Kupiłem zaznaczone” chował się pod dolnym paskiem nawigacji (poprawka nie oglądana w działaniu). **Błąd:** długa etykieta przy książce nachodziła na liczbę wydań i ofert. Zapas: znacznik obniżki wyróżniony kolorem, tytuł sztuki wyrównany. Telefon: linki planu dnia i „ogłoszenie ↗”, „Obniżyłem cenę” i podsumowania „bez legalnego dostępu” oraz „Centrum skanowania” mają co najmniej 44 px. Koniec z błędem 404 przy ładowaniu ikony strony.
+- Nie naprawione: przyciski „×” i etykiety przy okładkach na telefonie mają 28 px; w trybie Etykiety katalog nadal pokazuje filtry listy, które tam nic nie robią. Porównanie stylów (`css-snapshot`) przejrzano tylko częściowo (pierwsze 60 różnic, wszystkie w zmienionych selektorach); ciemny motyw i tryb handlowy poza zakresem. Karta „Ostatnie 7 dni” była zwinięta, więc jej zawartości nie obejrzano.
+
 ## 2026-11-22 (191) — Okładki sortowane według tomów etykiety
 
 - W widoku **Okładki**, gdy w filtrach wybrana jest etykieta, książki układają się w kolejności tej etykiety (tom 1, 2, 3 — tak, jak ułożyłeś je w Etykietach), a nie alfabetycznie. W liście „Sortowanie katalogu” jest też opcja **Kolejność etykiety (tomy)** do ręcznego wyboru (działa także w widoku listy). Wybranie innego sortowania ręcznie zostaje; nowa etykieta zaczyna znów od własnej kolejności. Bez wybranej etykiety (albo przy „Bez etykiety”) opcja działa jak A–Z. Nie oglądane w przeglądarce.

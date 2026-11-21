@@ -512,6 +512,11 @@ input:focus {
 #scanInsightsFold > summary {
   padding: 0;
 }
+@media (max-width: 900px) {
+  #scanInsightsFold > summary {
+    min-height: 44px;
+  }
+}
 /* Z obszaru „Kolejka”, po regułach tego pliku (kaskada). */
 .proposal-list .button {
   flex: none;

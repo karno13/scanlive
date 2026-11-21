@@ -188,6 +188,12 @@
     grid-template-columns: 1fr;
   }
 }
+@media (max-width: 900px) {
+  /* Phone: the sticky total sits above the fixed bottom navigation, not under it. */
+  .hunter-session-bar {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
 /* Zapas (podwidok Łowcy): trzy kolumny stanów, na telefonie jedna pod drugą. */
 .stock-board {
   display: grid;
@@ -214,6 +220,7 @@
   color: var(--muted);
 }
 .stock-title {
+  padding-left: 0;
   text-align: left;
   font-weight: 650;
 }
@@ -229,6 +236,10 @@
   align-items: center;
   gap: 6px;
 }
+.stock-aging small {
+  color: var(--warn);
+  font-weight: 600;
+}
 .stock-dropped {
   margin-top: 16px;
 }
@@ -239,6 +250,7 @@
   .stock-board {
     grid-template-columns: 1fr;
   }
+  .stock-aging .deal-triage-button,
   .stock-actions .deal-triage-button {
     min-height: 44px;
     padding: 0 12px;
