@@ -264,6 +264,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `.claude/agents/scanner-specialist.md` | Specjalista skanera i źródeł |
 | `.claude/agents/catalog-specialist.md` | Specjalista katalogu, ISBN i weryfikacji |
 | `.claude/agents/ui-ux-specialist.md` | Specjalista interfejsu: spójność wizualna, UX przepływów, responsywność, dostępność |
+| `.claude/agents/product-innovator.md` | Niezależny wizjoner produktu: nowe możliwości, funkcje, AI, kwestionowanie wizji; pisze tylko do `docs/pomysly/` |
 | `.claude/agents/qa-reviewer.md` | Niezależny przegląd zmian, domyślnie tylko do odczytu |
 
 ### Dokumentacja

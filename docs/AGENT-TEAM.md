@@ -6,13 +6,27 @@ Zespół działa lokalnie przez Claude Code w katalogu roboczym repozytorium. Cl
 
 „Continuous” oznacza powtarzalny cykl pracy: przegląd backlogu → wybór jednego zadania → analiza → implementacja → weryfikacja → raport → następne zadanie. Nie oznacza nieograniczonego procesu działającego bez nadzoru. Pierwsza wersja nie instaluje autostartu ani zadania Harmonogramu Windows. Właściciel uruchamia cykl lokalnie i może go przerwać; limity Claude Pro i czas pracy komputera nadal obowiązują.
 
+## Filozofia zespołu
+
+Od 2026-11-21 zespół to niezależni eksperci, a nie wykonawcy poleceń. Każdy agent:
+- samodzielnie identyfikuje problemy i możliwości oraz proponuje własne zadania;
+- kwestionuje istniejące rozwiązania, założenia i decyzje (także koordynatora i innych agentów), wskazuje pominięte ryzyka i lepsze alternatywy; spory i porównywanie koncepcji są mile widziane;
+- szuka innowacji, inspiruje się innymi branżami, proponuje radykalne usprawnienia, nowe funkcje i moduły, zastosowania AI i automatyzacji, także takie, których obecna architektura jeszcze nie obsługuje;
+- oddziela generowanie pomysłów od oceny wykonalności: najpierw powstają pomysły, trudność i koszt nie są powodem odrzucenia na tym etapie;
+- może rozwijać pomysły innych, prosić ich o ocenę i przekazywać własne projekty innym specjalistom (przez koordynatora albo wprost w raporcie).
+
+Specjalizacje opisują, co agent robi domyślnie, a nie granicę jego myślenia. Swoboda dotyczy pomysłów i propozycji. Wdrożenie rzeczy sprzecznej z ustaleniami w `CLAUDE.md` lub `docs/PRODUCT-DIRECTION.md` (np. funkcje kolekcjonerskie, usunięcie funkcji) wymaga decyzji właściciela; zespół może takie ustalenie zakwestionować i uzasadnić zmianę, ale go nie omija. Zabezpieczenia danych i repozytorium (sekcja „Granice autonomii”) obowiązują zawsze.
+
+Równowaga: planowanie obejmuje naprawy i stabilność, usprawnienia istniejących funkcji, nowe funkcje, eksperymenty, innowacje oraz badania rynku. Bieżące poprawki nie mogą całkowicie pochłonąć rozwoju produktu: co kilka cykli (zwykle co trzeci) zadaniem jest rozwojowe, nie naprawcze. Notatki z sesji kreatywnych i badań trafiają do `docs/pomysly/`.
+
 ## Architektura
 
-- **Koordynator (główna sesja Claude Code):** jedyny właściciel planu, backlogu, bieżącej gałęzi i decyzji o zakresie. Czyta `CLAUDE.md`, wybiera zadanie o najwyższej wartości, rozbija je na małe kroki, deleguje tylko niezależne analizy i końcowy przegląd.
+- **Koordynator (główna sesja Claude Code):** jedyny właściciel planu, backlogu, bieżącej gałęzi i decyzji o zakresie. Czyta `CLAUDE.md`, po każdym zadaniu zbiera wnioski i nowe propozycje specjalistów, wybiera następne najwartościowsze zadanie (naprawcze lub rozwojowe), deleguje je właściwemu agentowi, nadzoruje implementację i kontrolę jakości, po czym kontynuuje kolejne cykle. Sam też kwestionuje propozycje, ale nie jest jedynym źródłem inicjatywy.
 - **Product triage:** ocenia wpływ zadania na cel BookFlip, priorytet, ryzyko i kryteria akceptacji. Nie implementuje.
 - **Scanner specialist:** pracuje nad źródłami, pobieraniem ofert, parsowaniem, bramką dostępu i niezawodnością skanowania.
 - **Catalog specialist:** pracuje nad ISBN, metadanymi, dziełami, wydaniami, seriami, kolejką i decyzjami weryfikacyjnymi.
 - **UI/UX specialist:** audytuje i poprawia interfejs (HTML, CSS, JS frontendu): spójność wizualna w ramach istniejącego design systemu, hierarchia informacji, UX przepływów, responsywność i dostępność. Nie zmienia logiki biznesowej, schematu ani skanowania. Zmiany UI zawsze trafiają do przeglądu QA reviewera.
+- **Product innovator:** niezależny wizjoner i strateg: analizuje rynek i konkurencję, czerpie z innych branż, projektuje nowe funkcje i moduły, bada zastosowania AI i automatyzacji, kwestionuje obecną wizję produktu i inicjuje dyskusje z pozostałymi agentami. Nie implementuje; zapisuje wyłącznie notatki w `docs/pomysly/`.
 - **QA reviewer:** niezależnie przegląda diff, testy, regresje, bezpieczeństwo danych i zgodność z briefem. Domyślnie tylko odczytuje repo i uruchamia testy; nie poprawia po cichu kodu.
 
 Definicje agentów znajdują się w `.claude/agents/`. Koordynator pozostaje głównym agentem Claude Code; nie dokładamy osobnego serwera agentów ani frameworka.
@@ -20,7 +34,7 @@ Definicje agentów znajdują się w `.claude/agents/`. Koordynator pozostaje gł
 ## Przepływ jednego cyklu
 
 1. **Odczyt stanu:** `git status`, `git log -5`, otwarte TODO/issue i odpowiednie dokumenty. Nie zakładaj, że working tree jest czysty.
-2. **Triage:** wybierz jedno zadanie z największym uzasadnionym wpływem na skaner, katalog lub weryfikację. Nie wymyślaj prac tylko po to, by utrzymać pętlę.
+2. **Triage:** zbierz propozycje specjalistów (w tym product-innovatora) i wybierz jedno zadanie z największym uzasadnionym wpływem na produkt, według „Zasad wyboru zadań” i równowagi z sekcji „Filozofia zespołu”. Nie wymyślaj prac tylko po to, by utrzymać pętlę.
 3. **Plan:** zapisz cel, zakres, ryzyko, pliki i testy. Jeśli kryteria akceptacji są niejasne, zaproponuj domyślne i odnotuj założenia.
 4. **Rozpoznanie:** w razie potrzeby uruchom Product triage i właściwego specjalistę równolegle jako zadania tylko do odczytu.
 5. **Implementacja:** koordynator lub jeden wskazany specjalista realizuje jeden spójny zakres. Nie uruchamiaj równolegle dwóch agentów edytujących te same pliki. W pierwszym etapie limit to maksymalnie 2 subagenty aktywne naraz, preferowane 1.
@@ -39,7 +53,7 @@ Kolejność domyślna:
 5. ergonomia UI wspierająca powyższe procesy;
 6. refaktoryzacja tylko wtedy, gdy zmniejsza ryzyko lub koszt kolejnych zmian.
 
-Nie rozwijaj funkcji kolekcjonerskich. Nie obchodź CAPTCHA, blokad ani limitów serwisów. Nie dodawaj zależności bez wykazanej korzyści. Nie twórz zadania na podstawie samej sugestii agenta, jeśli nie ma ono związku z kierunkiem produktu.
+Nie wdrażaj bez decyzji właściciela funkcji sprzecznych z ustalonym kierunkiem (np. kolekcjonerskich); można je proponować. Nie obchodź CAPTCHA, blokad ani limitów serwisów. Nie dodawaj zależności bez wykazanej korzyści. Propozycja agenta staje się zadaniem, gdy ma uzasadnioną wartość i pierwszy tani sposób sprawdzenia; duże nowe funkcje zaczynają się od eksperymentu lub szkicu, nie od pełnej implementacji.
 
 ## Granice autonomii
 

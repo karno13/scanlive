@@ -5,6 +5,8 @@ UI text, docs and changelog are **Polish**; code, comments and commit messages a
 
 ## Settled — do not re-ask or re-propose
 
+Since 2026-11-21 the owner wants the agent team to think freely (`docs/AGENT-TEAM.md`, „Filozofia zespołu”): any item below may be challenged with arguments and alternatives are welcome, but implementing something that contradicts it needs the owner's decision.
+
 - **What it is:** a local Windows app for one person (the owner). Node (no framework, no bundler, no runtime dependencies) + `node:sqlite` + vanilla ES-module frontend, opened at `http://127.0.0.1:4317`. Not a service: no multi-user, hosting, accounts or cloud.
 - **Purpose:** find used books for resale as a personal side income. Resale channel is Vinted, so Vinted prices are the reference; Polish editions only by default. Niche vs. broad market is still open — measure with data, do not assume.
 - **Current focus (since 2026-11-07):** scanner, catalogue, verification. Trading features (profit, costs, ledger, alerts) are parked and hidden behind `body.trading-mode` (localStorage `bookflip.tradingMode=1`). Exception since 2026-11-15, asked for by the owner: the „Okazje” tab (`deals.mjs`) lists buyable offers clearly below the market valuation of their edition — a price-against-valuation comparison only, no costs or profit. No collector features, ever (`docs/PRODUCT-DIRECTION.md`).
