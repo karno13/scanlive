@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (155) — Narzędzie: pomiar ofert bez ISBN (na kopii bazy)
+
+- Nowy skrypt `node scripts/measure-isbnless.mjs <kopia.sqlite>` (tylko odczyt; odmawia pracy na folderze danych właściciela, więc najpierw `node scripts/backup-catalog.mjs <kopia.sqlite>`) podaje, ile ofert w każdym źródle nie ma ISBN i ile z nich ma jednoznacznego kandydata po tytule (dokładnie jedno dzieło), oraz jak często taka podpowiedź zgadza się z wydaniem potwierdzonym przez Ciebie ręcznie. Werdykt: poniżej 30 potwierdzonych ofert „za mała próba”, od 99% trafności „tylko podpowiedź w polu ISBN”, inaczej „zostaje ISBN-only”. Nic nie zmienia w aplikacji ani w przypisaniach. Nie był uruchamiany na Twoich danych.
+
 ## 2026-11-21 (154) — Weryfikacja: sortowanie „Odblokowują najwięcej ofert”
 
 - W „Do weryfikacji” doszło sortowanie „Odblokowują najwięcej ofert”: decyzje z największą liczbą ofert pod spodem (oferty z tym samym ISBN to jedna decyzja) idą pierwsze, potem tańsze, remis rozstrzyga stabilnie. Domyślne sortowanie bez zmian; zmiana na liście rozwijanej „Sortowanie”. Wygląd nie był oglądany w przeglądarce (to jedna opcja listy). Z karty „decyzje, które odblokowują najwięcej” z sesji kreatywnej.

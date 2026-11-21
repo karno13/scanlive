@@ -255,6 +255,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `scripts/ux-review-acceptance.mjs`                                   | Kontrola układu przy 390, 1100, 1440 i 1920 px                                |
 | `scripts/ux-review-contact.mjs`                                      | Zestawienia zrzutów do kontroli wizualnej                                     |
 | `scripts/measure-quick-tab.mjs`                                      | Liczba akcji w zakładce „Szybkie” (na kopii bazy)                             |
+| `scripts/measure-isbnless.mjs`                                        | Pomiar ofert bez ISBN i precyzji podpowiedzi po tytule (tylko odczyt, na kopii bazy; odmawia folderu danych właściciela) |
 | `scripts/measure-network.mjs`                                        | Zapytania i bajty interfejsu przy starcie i po przejściu widoków              |
 | `scripts/page-settle.mjs`                                            | Czekanie na ciszę w sieci z pominięciem `/api/events`                         |
 
