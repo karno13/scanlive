@@ -41,6 +41,39 @@ export function rowKeyAction(key, index, length) {
   return { index, press: null };
 }
 
+/**
+ * Queue-wide shortcuts that need no DOM: '?' opens the shortcut help, 'U' presses the "Cofnij" of
+ * the last toast. Neither decides anything about an offer. Blocked while typing, with a dialog open
+ * or with Ctrl/Meta/Alt held (browser and screen-reader combinations stay untouched).
+ */
+export function queueShortcutAction({ key, ctrlKey = false, metaKey = false, altKey = false, shiftKey = false }, { typing = false, dialogOpen = false } = {}) {
+  if (typing || dialogOpen || ctrlKey || metaKey || altKey) return null;
+  if (key === '?') return 'help';
+  if (!shiftKey && (key === 'u' || key === 'U')) return 'undo';
+  return null;
+}
+
+/**
+ * The button 'U' presses: the newest toast button that says exactly "Cofnij" (toasts append, so
+ * the last one is the latest). "Cofnij partię" and other labels are a different undo and stay out.
+ * @param {{ textContent: string | null }[]} buttons in document order
+ */
+export function pickUndoButton(buttons) {
+  return buttons.filter((button) => (button.textContent ?? '').trim() === 'Cofnij').at(-1) ?? null;
+}
+
+/** Rows of the shortcut help; the decision keys are listed as they already exist, none is new. */
+export const QUEUE_SHORTCUT_HELP = [
+  ['↑ ↓ lub K J', 'poprzednia / następna pozycja'],
+  ['Enter', 'akcja proponowana na pozycji (w Weryfikacji zatwierdza propozycję)'],
+  ['X', 'odrzuć / nie interesuje mnie'],
+  ['S', 'pomiń'],
+  ['1–9', 'wybór propozycji w Weryfikacji'],
+  ['U', 'cofnij ostatnią decyzję, gdy widać przycisk „Cofnij”'],
+  ['?', 'ta pomoc'],
+  ['Esc', 'zamknij pomoc'],
+];
+
 export function installQueue({ $, json, escapeHtml, showView, state }) {
   const bar = document.createElement('nav');
   bar.className = 'queue-types rv-tabs';
@@ -53,7 +86,7 @@ export function installQueue({ $, json, escapeHtml, showView, state }) {
     bar.innerHTML = QUEUE_TYPES.map((type) => {
       const count = counts[type.id];
       return `<button type="button" class="rv-tab${type.id === active ? ' is-active' : ''}" data-queue-type="${type.id}" aria-pressed="${type.id === active}" title="${escapeHtml(type.hint)}">${escapeHtml(type.label)}${count == null ? '' : ` <span>${count}</span>`}</button>`;
-    }).join('') + '<small class="queue-keys" aria-hidden="true">↑↓ wybór · Enter akcja · X odrzuć · S pomiń</small>';
+    }).join('') + '<small class="queue-keys" aria-hidden="true">↑↓ wybór · Enter akcja · X odrzuć · S pomiń · U cofnij · ? skróty</small>';
   }
 
   bar.addEventListener('click', (event) => {
@@ -118,6 +151,35 @@ export function installQueue({ $, json, escapeHtml, showView, state }) {
       ? row?.querySelector('[data-action="review"], [data-merge-group]')
       : row?.querySelector('[data-action="confirm"]');
     if (button && !button.disabled) button.click();
+  });
+
+  // '?' help and 'U' undo, in every queue view (review and sets keep their own decision keys).
+  let help = null;
+  document.addEventListener('keydown', (event) => {
+    if (!QUEUE_VIEWS.some((view) => { const section = $('#view-' + view); return section && !section.hidden; })) return;
+    const action = queueShortcutAction(event, {
+      typing: Boolean(event.target?.closest?.('input,select,textarea,[contenteditable="true"]')),
+      dialogOpen: Boolean(document.querySelector('dialog[open]')),
+    });
+    if (!action) return;
+    if (action === 'undo') {
+      const undo = pickUndoButton([...document.querySelectorAll('#toastRegion .toast button:not(:disabled)')]);
+      if (!undo) return;
+      event.preventDefault();
+      undo.click();
+      return;
+    }
+    event.preventDefault();
+    if (!help) {
+      help = document.createElement('dialog');
+      help.className = 'palette';
+      help.setAttribute('aria-label', 'Skróty klawiaturowe kolejki');
+      help.innerHTML = '<form method="dialog" class="palette-form"><div class="palette-results"><div class="palette-group">Skróty klawiaturowe kolejki</div>'
+        + QUEUE_SHORTCUT_HELP.map(([keys, text]) => `<div class="palette-item"><span></span><span class="palette-copy"><b>${escapeHtml(text)}</b></span><kbd>${escapeHtml(keys)}</kbd></div>`).join('')
+        + '</div><p class="palette-hint">Skróty nie działają w polach tekstowych. <kbd>Esc</kbd> zamyka.</p><button class="button secondary" type="submit">Zamknij</button></form>';
+      document.body.append(help);
+    }
+    help.showModal();
   });
 
   return { attach, refreshCounts, current: () => state.queueType };

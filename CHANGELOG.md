@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (139) — Kolejka: pomoc skrótów („?”) i cofnięcie klawiszem „U”
+
+- W widokach kolejki (Weryfikacja, Zestawy i pozostałe) klawisz „?” otwiera okno z listą skrótów, a „U” naciska widoczny przycisk „Cofnij” z ostatniego komunikatu (tylko dokładnie „Cofnij”, nie „Cofnij partię”). Skróty nie działają w polach tekstowych, przy otwartym oknie ani z Ctrl/Alt/Meta. Żaden nowy skrót nie zatwierdza ani nie odrzuca. Uwaga: istniejący Enter w Weryfikacji zatwierdza propozycję (bez zmian); jeśli wolisz potwierdzenie, to osobna decyzja.
+
 ## 2026-11-21 (138) — Rozliczenie prognoz okazji
 
 - Nowy odczyt `GET /api/deal-forecasts` (bez zmian w bazie i bez interfejsu): dla okazji ogłoszonych co najmniej 30 dni temu pokazuje, jaki odsetek sprzedał się w 30 dni (wg stanu zapisanego przez skany), na tle ofert z tych samych tygodni, które nigdy nie były okazją, oraz średnią prognozowaną szansę i wynik Briera (z wynikiem „zawsze średnia” do porównania). Odpowiada na pytanie, czy ranking „oszczędność × szansa” coś przewiduje. Dziś zwykle puste: snajper działa od 20.11, więc pierwsze okazje rozliczą się po 30 dniach. Obie grupy liczone są od pierwszego zobaczenia oferty i tylko dla ofert z aktywnym przypisaniem; oferty, których wynik nie jest znany (niesprzedane i niesprawdzone po 30 dniach), są liczone osobno jako „nierozstrzygnięte”. Liczby czytaj jako różnicę, nie wartości bezwzględne: okazja jest z definicji tańsza, a tańsze egzemplarze sprzedają się szybciej, więc wyższy odsetek sprzedaży może wynikać z samej ceny (w odpowiedzi znacznik `caveat`). Pomysł z sesji kreatywnej.

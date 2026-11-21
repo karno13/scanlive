@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { QUEUE_TYPES, queueTypeOf, rowKeyAction } from '../app/views/queue.js';
+import { QUEUE_TYPES, queueShortcutAction, queueTypeOf, rowKeyAction } from '../app/views/queue.js';
 import { batchCardFacts, batchPayload } from '../app/views/review-batch.js';
 import { ruleRequest, suggestedPhrase } from '../app/views/reject-rule.js';
 
@@ -33,6 +33,19 @@ test('shared keys over a list of rows: ↑/↓ and J/K move, S skips, Enter acts
   assert.deepEqual(rowKeyAction('x', -1, 3), { index: 0, press: 'dismiss' });
   assert.deepEqual(rowKeyAction('q', 1, 3), { index: 1, press: null });
   assert.deepEqual(rowKeyAction('Enter', 0, 0), { index: -1, press: null });
+});
+
+test('queue shortcuts: ? help and U undo only when nothing blocks them', () => {
+  assert.equal(queueShortcutAction({ key: '?', shiftKey: true }), 'help');
+  assert.equal(queueShortcutAction({ key: 'u' }), 'undo');
+  assert.equal(queueShortcutAction({ key: 'u', shiftKey: true }), null);
+  assert.equal(queueShortcutAction({ key: 'u', ctrlKey: true }), null);
+  assert.equal(queueShortcutAction({ key: 'u', altKey: true }), null);
+  assert.equal(queueShortcutAction({ key: '?' }, { typing: true }), null);
+  assert.equal(queueShortcutAction({ key: 'u' }, { dialogOpen: true }), null);
+  // No shortcut approves or rejects: decisions keep their own handlers and buttons.
+  for (const key of ['Enter', 'x', 'r', 'n', 'z', 'j', 'k'])
+    assert.equal(queueShortcutAction({ key }), null);
 });
 
 test('the batch sends exactly what one-by-one decisions would', () => {
@@ -92,4 +105,17 @@ test('the queue is wired: navigation, batch grid in review, rules in settings, s
   assert.match(sets, /data-set-dismiss="/);
   assert.match(sets, /x: \(\) => activeId && !active\(\)\?\.dismissedAt && dismiss\(activeId\)/);
   assert.match(controls, /Cofnij całą partię/);
+});
+
+test('U presses the newest plain "Cofnij" and ignores other undo labels', async () => {
+  const { pickUndoButton } = await import('./../app/views/queue.js');
+  const older = { textContent: 'Cofnij' };
+  const newer = { textContent: ' Cofnij ' };
+  assert.equal(pickUndoButton([older, newer]), newer);
+  assert.equal(pickUndoButton([older, { textContent: 'Cofnij partię' }]), older);
+  assert.equal(
+    pickUndoButton([{ textContent: 'Cofnij usunięcie' }, { textContent: 'Zamknij' }]),
+    null,
+  );
+  assert.equal(pickUndoButton([]), null);
 });
