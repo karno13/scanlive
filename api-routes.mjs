@@ -5,6 +5,7 @@ import { recentRelistDecisions, undoRelist } from './offer-status.mjs';
 import { listScanProfiles } from './scan-profiles-api.mjs';
 import { groupedPriceStats } from './price-stats.mjs';
 import { listDeals, removeDealVerdict, saveDealVerdict } from './deals.mjs';
+import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
 import { dataHealth } from './data-health.mjs';
@@ -572,6 +573,15 @@ export const apiRoutes = createRouter()
     removeDealVerdict(repo, params.offerId),
   )
   // "Nowe okazje" (deal-alerts.mjs) and the sniper that looks for them (scan-schedule.mjs).
+  // „Skrzynka okazji”: seen / snoozed (until an ISO time, default a day) / dismissed; only visibility.
+  .add('PUT', '/api/deals/:offerId/triage', ({ repo, input, params }) =>
+    setDealTriage(repo, params.offerId, String(input?.state ?? ''), {
+      until: input?.until ?? null,
+    }),
+  )
+  .add('DELETE', '/api/deals/:offerId/triage', ({ repo, params }) =>
+    clearDealTriage(repo, params.offerId),
+  )
   .add('GET', '/api/deals/alerts', ({ repo }) => listDealAlerts(repo))
   .add('POST', '/api/deals/alerts/seen', ({ repo }) => markDealAlertsSeen(repo))
   .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))

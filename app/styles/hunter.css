@@ -1,0 +1,97 @@
+/* „Łowca”: check a book by ISBN in the field (phone first, one column). */
+.hunter-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  max-width: 720px;
+}
+.hunter-form input:not([type='checkbox']):not([type='radio']) {
+  min-height: 48px;
+  font-size: 18px;
+}
+.hunter-form .button {
+  min-height: 48px;
+}
+.hunter-result {
+  margin-top: 16px;
+  max-width: 720px;
+}
+.hunter-card {
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  padding: 16px;
+}
+.hunter-card h3 {
+  margin: 0;
+}
+.hunter-meta,
+.hunter-hint {
+  margin: 0;
+  color: var(--muted);
+}
+.hunter-fact {
+  margin: 0;
+}
+.hunter-fact span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hunter-fact b {
+  font-size: 1.4rem;
+}
+.hunter-verdict {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 2px solid currentColor;
+  border-radius: var(--radius-xs);
+  padding: 14px 16px;
+}
+.hunter-verdict strong {
+  display: block;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+.hunter-verdict small {
+  font-size: 13px;
+}
+.hunter-verdict-icon {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.hunter-verdict.is-good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.hunter-verdict.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.hunter-verdict.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.hunter-message {
+  margin: 0;
+  border-radius: var(--radius-xs);
+  padding: 10px 12px;
+}
+.hunter-message.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.hunter-message.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+@media (max-width: 600px) {
+  .hunter-form {
+    grid-template-columns: 1fr;
+  }
+}

@@ -12,6 +12,7 @@ import {
 } from './market-valuation.mjs';
 import { proxiedImage } from './offer-images.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
+import { reactionMedianMinutes, triageRows, triageView } from './deal-triage.mjs';
 
 /**
  * How fast the deal's edition sells (market-index.mjs) and the expected gain: the saving times
@@ -113,6 +114,7 @@ export function listDeals(repository, { at = Date.now() } = {}) {
     )
     .all(JSON.stringify(rows.map((row) => String(row.id)))))
     priceBefore.set(String(row.offerId), Number(row.earlier));
+  const triage = triageRows(repository);
   const verdicts = new Map(
     database
       .prepare('SELECT offer_id, verdict FROM deal_verdicts')
@@ -176,11 +178,23 @@ export function listDeals(repository, { at = Date.now() } = {}) {
           }
         : null,
       verdict: verdicts.get(String(row.id)) ?? null,
+      triage: triageView(triage.get(String(row.id)), price, at),
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     });
   }
   items.sort((a, b) => b.expected - a.expected || b.saving - a.saving);
-  return { items, verdicts: dealVerdictSummary(repository) };
+  // Visibility only: the ranking above is untouched. A deal with no state, or one that came back
+  // (snooze over, price fell below the price it was set aside at), counts as new.
+  const hidden = (/** @type {any} */ item) => Boolean(item.triage && !item.triage.visible);
+  const counts = { new: 0, snoozed: 0, seen: 0, dismissed: 0 };
+  for (const item of items)
+    if (!hidden(item)) counts.new += 1;
+    else counts[item.triage.state] += 1;
+  return {
+    items: items.map((item) => ({ ...item, hidden: hidden(item) })),
+    verdicts: dealVerdictSummary(repository),
+    triage: { counts, reactionMedianMinutes: reactionMedianMinutes(repository) },
+  };
 }
 
 /**

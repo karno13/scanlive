@@ -17,6 +17,7 @@ import {
 } from '../catalog-series.mjs';
 import { catalogPersons, personWorks } from '../catalog-bibliography.mjs';
 import { marketIndex } from '../market-index.mjs';
+import { hunterLookup } from '../hunter.mjs';
 import {
   buyback,
   getBuyback,
@@ -116,6 +117,18 @@ export function addCatalogRoutes(routes, { getProductionCatalog, identificationC
         ),
       ),
     )
+    // „Łowca”: an ISBN (and the shelf price in zł) against the catalogue; no network request.
+    .add('GET', '/api/hunter', async ({ catalog, response, url }) => {
+      const zloty = Number(String(url.searchParams.get('price') ?? '').replace(',', '.'));
+      const price = Number.isFinite(zloty) && zloty > 0 ? Math.round(zloty * 100) : null;
+      return send(
+        response,
+        200,
+        JSON.stringify(
+          hunterLookup(catalog.repository, url.searchParams.get('isbn') ?? '', { price }),
+        ),
+      );
+    })
     .add('GET', '/api/catalog/persons', async ({ catalog, request, response, url, params }) => {
       return send(
         response,

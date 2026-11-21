@@ -721,6 +721,14 @@ body.density-compact .work-row .cover-md {
   color: var(--text);
   font-weight: 600;
 }
+.deal-numbers .deal-price-drop {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
 .deal-copy .deal-liquidity.is-fast {
   color: var(--good);
   font-weight: 600;

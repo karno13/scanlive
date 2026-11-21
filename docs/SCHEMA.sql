@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 139_labels_and_own_series.sql applied to an empty database.
+-- All migrations up to 140_deal_triage.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -68,6 +68,16 @@ CREATE TABLE deal_alerts (
   seen_at TEXT
 ) STRICT;
 CREATE INDEX idx_deal_alerts_unseen ON deal_alerts(alerted_at) WHERE seen_at IS NULL;
+
+-- deal_triage
+CREATE TABLE deal_triage (
+  offer_id TEXT PRIMARY KEY REFERENCES offers(id) ON DELETE CASCADE,
+  state TEXT NOT NULL CHECK (state IN ('seen','snoozed','dismissed')),
+  until TEXT,
+  price_at INTEGER NOT NULL CHECK (price_at > 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
 
 -- deal_verdicts
 CREATE TABLE deal_verdicts (

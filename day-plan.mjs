@@ -21,7 +21,7 @@ export function dayPlan(repository, { at = Date.now(), entries = CARD_ENTRIES } 
 
   // 1. Deals worth a look now: clear saving, a valuation that can be trusted, not rated yet.
   const deals = listDeals(repository, { at }).items.filter(
-    (deal) => deal.confidence !== 'low' && !deal.suspicious && !deal.verdict,
+    (deal) => deal.confidence !== 'low' && !deal.suspicious && !deal.verdict && !deal.hidden,
   );
   if (deals.length)
     cards.push({

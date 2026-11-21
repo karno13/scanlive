@@ -10,6 +10,7 @@ import { installQueue, QUEUE_TYPES, QUEUE_VIEWS } from './views/queue.js';
 import { mountRuleSettings } from './views/reject-rule.js';
 import { installSources } from './views/sources.js';
 import { installDeals } from './views/deals.js';
+import { installHunter } from './views/hunter.js';
 import { installSniper } from './views/sniper.js';
 import { installMarket } from './views/market.js';
 import { installLabelFilter } from './views/labels.js';
@@ -168,7 +169,7 @@ const viewScroll = new Map();
 function showView(name, options = {}) {
   // "Kolejka" opens the queue type used last (review, sets or one of the catalogue checks).
   if (name === 'queue') name = QUEUE_TYPES.find((type) => type.id === state.queueType)?.view || 'review';
-  if (!['today', 'scanner', 'review', 'checks', 'catalog', 'sets', 'offers', 'deals', 'settings'].includes(name)) name = 'today';
+  if (!['today', 'scanner', 'review', 'checks', 'catalog', 'sets', 'offers', 'deals', 'hunter', 'settings'].includes(name)) name = 'today';
   if (hasUnsavedChanges()) {
     // Ask without blocking the page; the switch continues only after the user agrees.
     void confirmDiscard().then((ok) => { if (ok) showView(name, options); });
@@ -219,6 +220,7 @@ function showView(name, options = {}) {
     void dealsView?.refresh();
     void sniperView?.refresh();
   }
+  if (name === 'hunter') hunterView?.focus();
   if (name === 'settings') { renderSettings(); void tradingControls?.refreshSettings(); void ruleSettings?.refresh(); }
   if (name === 'sets') void setsView.refreshSets().catch(error => toast(error.message));
   return true;
@@ -1095,6 +1097,7 @@ const queue = installQueue({ $, json, escapeHtml, showView, state });
 const ruleSettings = mountRuleSettings({ $, json, toast, escapeHtml });
 const sourcesView = installSources({ $, json, escapeHtml, openOffers });
 const openWorkPage = (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); };
+const hunterView = installHunter({ $, json, escapeHtml, money });
 const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage });
 const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#dealsPane').hidden });
 const marketView = installMarket({ $, json, escapeHtml, openWork: openWorkPage });

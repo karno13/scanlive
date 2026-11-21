@@ -39,6 +39,7 @@ export function installCommandPalette({ $, json, escapeHtml, money, showView, op
     ['catalog', 'Książki', 'Dzieła, wydania i serie'],
     ['offers', 'Oferty', 'Wszystkie zebrane ogłoszenia'],
     ['deals', 'Okazje', 'Oferty wyraźnie poniżej wyceny wydania'],
+    ['hunter', 'Łowca', 'Sprawdź książkę po ISBN w terenie'],
     ['scanner', 'Źródła', 'Stan źródeł i nowy skan'],
     ['sets', 'Zestawy', 'Kolejka: oferty z wieloma książkami'],
     ['settings', 'Ustawienia', 'Interfejs, reguły odrzucania, kopie'],

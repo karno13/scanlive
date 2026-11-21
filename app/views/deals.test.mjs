@@ -45,6 +45,16 @@ test('low-confidence deals are hidden unless asked for, and the order follows th
   );
 });
 
+test('a price drop shows a badge with the old price in title and aria-label', () => {
+  const none = dealMarkup(deal(), { escapeHtml, money });
+  assert.doesNotMatch(none, /deal-price-drop/);
+  const row = dealMarkup(deal({ priceDrop: { from: 2500, percent: 20 } }), { escapeHtml, money });
+  assert.match(row, /class="deal-price-drop"/);
+  assert.match(row, />obniżka −20%</);
+  assert.match(row, /title="Sprzedawca obniżył cenę z 25 zł do 20 zł/);
+  assert.match(row, /aria-label="Sprzedawca obniżył cenę z 25 zł do 20 zł/);
+});
+
 test('a deal row shows price, worth, saving and the links; a suspicious one warns', () => {
   const row = dealMarkup(deal(), { escapeHtml, money });
   assert.match(row, /warta ~40 zł/);

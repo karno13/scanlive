@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (159) — „Łowca” (widok) i znaczek obniżki w Okazjach
+
+- Nowa zakładka **Łowca** (też w dolnej nawigacji telefonu): wpisz ISBN książki ze sklepu lub kiermaszu i cenę z półki, a zobaczysz duży werdykt (warto / raczej tak / na granicy / drogo — kolorem, tekstem i znakiem), wycenę z zakresem i wiarygodnością, szansę sprzedaży w 30 dni, ile ofert jest teraz i najtańszą. Przy niepewnej wycenie jest ostrzeżenie; nieznany ISBN i błędny numer mają osobne komunikaty. Pola mają co najmniej 44 px wysokości, układ jednokolumnowy na telefonie. Enter wysyła; dane z katalogu, bez kosztów.
+- W „Okazjach” oferta z obniżką ceny ma znaczek „obniżka −NN%”; poprzednia cena jest w podpowiedzi i etykiecie dla czytnika ekranu.
+
+## 2026-11-21 (158) — Skrzynka okazji (stan pracy) i Łowca (odczyt)
+
+- **Skrzynka okazji** (migracja 140): przy okazji można ustawić stan „Obejrzane”, „Odłóż” (do wybranego czasu, domyślnie doba) albo „Nie dla mnie” — `PUT /api/deals/:offerId/triage`, `DELETE` cofa. Stan zmienia tylko widoczność (`hidden`), ranking okazji zostaje bez zmian. Obejrzana lub odrzucona okazja wraca, gdy cena spadnie poniżej ceny z chwili ustawienia stanu („obniżka po odrzuceniu”); odłożona wraca dokładnie o ustawionej godzinie. Stan znika razem z ofertą. Karta „Okazje do obejrzenia” w planie dnia pomija ukryte. `/api/deals` zwraca `triage.counts` (nowe / odłożone / obejrzane / odrzucone) i `triage.reactionMedianMinutes` — medianę czasu od ogłoszenia okazji do pierwszego spojrzenia. Interfejs przycisków dojdzie osobnym wpisem.
+- **Łowca**: `GET /api/hunter?isbn=…&price=15,00` sprawdza ISBN (dowolny zapis) w katalogu i zwraca wydanie, wycenę z zakresem i pewnością, szansę sprzedaży w 30 dni, ile ofert jest teraz i najtańszą, oraz werdykt ceny z półki wobec wyceny (warto / raczej tak / na granicy / drogo). Bez sieci, bez kosztów i zysku. Widok Łowcy opisuje wpis 159.
+
 ## 2026-11-21 (157) — Dziś: „Plan dnia” i sygnał obniżki ceny
 
 - Na górze „Dziś” pojawił się **Plan dnia**: kilka kart w kolejności pracy, z trzema wpisami i przyciskiem „Otwórz”: (1) okazje do obejrzenia (wiarygodna wycena, bez ocenionych i podejrzanie tanich), (2) decyzje, które odblokowują najwięcej kolejki (otwiera Weryfikację posortowaną „Odblokowują najwięcej ofert”), (3) szybko schodzące książki, których nikt teraz nie wystawia na Vinted. Karty bez niczego do zrobienia znikają; gdy nic nie czeka, jest jedna linia „Na dziś nic nie czeka.” Dane: nowe pole `plan` w `/api/today` (`day-plan.mjs`), tylko odczyt, bez kosztów i zysku. Wygląd nie był oglądany w przeglądarce.
