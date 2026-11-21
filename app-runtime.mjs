@@ -19,13 +19,16 @@ export function getBuyback() {
   buyback ||= createBuybackService(catalog.repository, createSkupksiazekClient());
   return buyback;
 }
-export async function readJson(request) {
+/** Plans and bulk approvals carry up to 500 {jobId, editionId} pairs (about 120 bytes each). */
+export const BATCH_BODY_LIMIT = 512 * 1024;
+/** @param {any} request @param {{ limit?: number }} [options] */
+export async function readJson(request, { limit = 32768 } = {}) {
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > 32768) throw Object.assign(Error('REQUEST_TOO_LARGE'), { statusCode: 413 });
+    if (size > limit) throw Object.assign(Error('REQUEST_TOO_LARGE'), { statusCode: 413 });
     chunks.push(buffer);
   }
   let value;

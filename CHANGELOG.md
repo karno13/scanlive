@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (145) — Zatwierdzanie hurtowe: większa partia nie kończy się błędem
+
+- **Błąd:** zatwierdzenie w „Szybkich” (i w planie pewnych decyzji) kilkuset pozycji naraz kończyło się błędem 413 „żądanie za duże”, bo limit ciała żądania wynosił 32 KB, a pozycja zajmuje ok. 120 bajtów (granica wypadała przy ok. 270-330 pozycjach). Teraz trasy planów i zatwierdzania partii przyjmują do 512 KB; pozostałe trasy mają dotychczasowy limit. Serwer nadal przetwarza najwyżej 500 pozycji naraz.
+
 ## 2026-11-21 (144) — Ciało żądania, które nie jest obiektem, to błąd 400
 
 - **Błąd:** żądanie zapisu z ciałem JSON `null`, tablicą, liczbą lub tekstem kończyło się błędem 500 (`LOCAL_APP_ERROR`), jakby zawiódł serwer. Teraz dostaje 400 `JSON_OBJECT_REQUIRED`; puste ciało nadal jest traktowane jak `{}`. Aplikacja wysyła wyłącznie obiekty, więc jej działanie się nie zmienia.
