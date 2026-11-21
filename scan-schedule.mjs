@@ -372,7 +372,8 @@ export function createScanScheduler({
           ...fresh.sniper,
           lastRunAt: new Date(now()).toISOString(),
           lastResult: result,
-          cursor,
+          // A failed scan must not skip the phrases it did not check.
+          cursor: result === 'ok' ? cursor : schedule.sniper.cursor,
           lastPhrases: phrases,
         },
       },

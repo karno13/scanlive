@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (131) — Powtórna identyfikacja przywraca zastąpione dopasowanie; nieudany skan snajpera nie pomija fraz
+
+- **Błąd:** gdy automat przypisał ofertę do wydania, właściciel przeniósł ją ręcznie gdzie indziej, a potem usunął to ręczne przypisanie, ponowna identyfikacja zgłaszała sukces, ale oferta zostawała bez aktywnego dopasowania (stare, zastąpione dopasowanie automatu nie wracało). Teraz takie dopasowanie (tylko automatyczne, tylko zastąpione, nigdy odrzucone ani przy aktywnym ręcznym) staje się znowu aktywne.
+- **Błąd:** snajper przesuwał kursor fraz także po nieudanym skanie (np. HTTP 503 z Vinted), więc najlepsze frazy były pomijane do końca kółka. Teraz kursor przesuwa się tylko po udanym skanie.
+
 ## 2026-11-21 (130) — Dostępność: listy Okazji i Rynku nie są odczytywane w całości
 
 - Listy „Okazje” i „Rynek” przestały być regionem `aria-live`, więc czytnik ekranu nie odczytuje całej zawartości po każdym odświeżeniu; zmiany zapowiadają krótkie podsumowania nad listami (`role=status`).

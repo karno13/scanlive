@@ -394,8 +394,39 @@ export class SqliteCatalogRepository extends CatalogRepository {
       status = options.status || 'active';
     return this.transaction(() => {
       const existing = this.database.prepare('SELECT * FROM offer_matches WHERE id=?').get(id);
-      if (existing) return { ...existing, created: false };
       const timestamp = iso(options.at || this.now());
+      if (existing) {
+        // A deterministic automatic match that was only superseded (e.g. by a manual assignment the
+        // owner has since removed) becomes the active one again; rejected rows stay rejected.
+        if (
+          status === 'active' &&
+          existing.status === 'superseded' &&
+          existing.offer_id === offerId &&
+          existing.edition_id === editionId &&
+          !MANUAL_METHODS.includes(String(existing.method))
+        ) {
+          const manual = this.database
+            .prepare(
+              `SELECT id FROM offer_matches WHERE offer_id=? AND status='active' AND method IN ('manual','legacy_manual') LIMIT 1`,
+            )
+            .get(offerId);
+          if (manual && options.createdBy !== 'local_user')
+            throw new Error('MANUAL_ASSIGNMENT_CONFLICT');
+          this.database
+            .prepare(
+              `UPDATE offer_matches SET status='superseded',valid_to=? WHERE offer_id=? AND status='active'`,
+            )
+            .run(timestamp, offerId);
+          this.database
+            .prepare(`UPDATE offer_matches SET status='active',valid_to=NULL WHERE id=?`)
+            .run(id);
+          return {
+            ...this.database.prepare('SELECT * FROM offer_matches WHERE id=?').get(id),
+            created: false,
+          };
+        }
+        return { ...existing, created: false };
+      }
       // Last line of defence: an automatic active assignment never supersedes a manual one.
       // The owner (local_user) and writes that are themselves manual (imports, tools) may.
       if (

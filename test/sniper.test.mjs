@@ -124,3 +124,27 @@ test('GET and PUT /api/sniper', async () => {
     repo.close();
   }
 });
+
+test('a failed sniper scan does not move the cursor past phrases it did not check', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 20 });
+    let status = 503;
+    let clock = Date.parse('2026-11-20T12:00:00Z');
+    const scheduler = createScanScheduler({
+      getRepository: () => repo,
+      runScan: async () => status,
+      getTargets: () => targets,
+      now: () => clock,
+    });
+    const failed = await scheduler.tick();
+    assert.equal(failed.result, 'http-503');
+    assert.equal(getScanSchedule(repo).sniper.cursor, 0);
+    status = 200;
+    clock += 20 * 60_000;
+    assert.equal((await scheduler.tick()).result, 'ok');
+    assert.equal(getScanSchedule(repo).sniper.cursor, SNIPER_BATCH);
+  } finally {
+    repo.close();
+  }
+});
