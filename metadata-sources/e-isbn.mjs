@@ -28,13 +28,15 @@ const BINDINGS = { BB: 'twarda', BC: 'miękka' };
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decode = (text) =>
   String(text ?? '')
-    .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, code) =>
-      code[0] === '#'
-        ? String.fromCodePoint(
-            code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1)),
-          )
-        : ENTITIES[code.toLowerCase()],
-    )
+    .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, code) => {
+      if (code[0] !== '#') return ENTITIES[code.toLowerCase()];
+      const point =
+        code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+      // Broken publisher data (&#1114112;, a lone surrogate) stays as written instead of throwing.
+      return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+        ? String.fromCodePoint(point)
+        : entity;
+    })
     .replace(/\s+/g, ' ')
     .trim();
 const blocks = (xml, tag) =>

@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (152) — Metadane: timeout ciała odpowiedzi i zepsuta encja w e-ISBN
+
+- **Błąd:** gdy serwer metadanych odpowiedział nagłówkami 200, a ciało zawiesił, timeout był liczony jako „zepsuty JSON” i oferta trafiała do ręcznej kolejki (`metadata_invalid_or_incomplete`) zamiast do ponowienia. Teraz to błąd tymczasowy: próba jest ponawiana, a po wyczerpaniu zapisuje się `temporary_error`.
+- **Błąd:** rekord e-ISBN z niepoprawną encją liczbową (np. `&#1114112;`) przerywał identyfikację całego ISBN wyjątkiem. Teraz zepsuta encja zostaje w tekście, a reszta rekordu jest czytana.
+
 ## 2026-11-21 (151) — Snajper i szybki skan: błąd źródła to „częściowo”; „Dziś” opisuje pełny skan
 
 - **Błąd:** gdy snajper albo szybki skan dostał odpowiedź 200, ale źródło zawiodło w środku skanu (np. blokada Vinted), przebieg był zapisywany jako „ok”, a snajper przesuwał kursor fraz, więc nigdy nie sprawdzone frazy czekały do następnego kółka. Teraz taki przebieg jest „częściowy” i kursor zostaje na miejscu (jak przy pełnym skanie).

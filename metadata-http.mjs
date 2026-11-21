@@ -160,6 +160,8 @@ export function createJsonRequester({
             url: response.url || url,
           };
         } catch (error) {
+          // A timeout while the body is read is a network problem (retried), not broken JSON.
+          if (temporaryNetworkError(error)) throw error;
           return {
             status: 'invalid_response',
             httpStatus: status,

@@ -149,3 +149,10 @@ test('the e-ISBN record carries the publisher series statement', () => {
   );
   repo.close();
 });
+
+test('an out-of-range numeric entity in e-ISBN data does not throw', () => {
+  const product =
+    '<Product><DescriptiveDetail><TitleDetail><TitleType>01</TitleType><TitleElement><TitleElementLevel>01</TitleElementLevel><TitleText>A &#1114112; B &#xD800; C &#65;</TitleText></TitleElement></TitleDetail></DescriptiveDetail></Product>';
+  const parsed = parseOnixProduct(product);
+  assert.equal(parsed.title, 'A &#1114112; B &#xD800; C A');
+});
