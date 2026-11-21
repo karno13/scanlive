@@ -6,6 +6,7 @@
 import { upgradeCatalogBibliography } from './catalog-bibliography.mjs';
 import { mergeWorkGroup } from './api-routes.mjs';
 import { findDuplicateWorkGroups } from './work-grouping.mjs';
+import { backupBeforeIrreversible } from './safety-backup.mjs';
 import { reviewAutomaticBundleMatches } from './bundle-detection.mjs';
 import { ensureStarterProfiles } from './starter-profiles.mjs';
 import {
@@ -76,7 +77,10 @@ export function moveLabelsOfMergedWorks(repository) {
   return { moved };
 }
 
-function mergeAutomaticDuplicates(repository) {
+export function mergeAutomaticDuplicates(
+  repository,
+  { env = process.env, now = () => new Date() } = {},
+) {
   const manual = new Set(
     repository.database
       .prepare("SELECT id FROM works WHERE verification_status='manual'")
@@ -84,8 +88,20 @@ function mergeAutomaticDuplicates(repository) {
       .map((row) => row.id),
   );
   let merged = 0;
-  for (const group of findDuplicateWorkGroups(repository)) {
-    if (group.works.some((work) => manual.has(work.id))) continue;
+  const groups = findDuplicateWorkGroups(repository).filter(
+    (group) => !group.works.some((work) => manual.has(work.id)),
+  );
+  // A merge cannot be undone: take a copy first, and do not merge without one (unless the owner
+  // switched backups off with BOOKFLIP_AUTO_BACKUP=0).
+  if (groups.length && String(env.BOOKFLIP_AUTO_BACKUP ?? '1') !== '0') {
+    try {
+      backupBeforeIrreversible(repository, { reason: 'merge', now: now() });
+    } catch (error) {
+      console.error('SAFETY_BACKUP_FAILED_MERGE_SKIPPED', error?.message ?? error);
+      return 0;
+    }
+  }
+  for (const group of groups) {
     try {
       const sources = group.works.map((work) => work.id).filter((id) => id !== group.targetId);
       merged += mergeWorkGroup(repository, group.targetId, sources).merged.length;
@@ -106,7 +122,7 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   // Once (own flag inside): editions upgraded from their stored BN MARC records; the clean titles
   // reveal reprints that the glued BN titles hid, which are joined right after the upgrade.
   const upgrade = upgradeCatalogBibliography(repository, { now });
-  if (!upgrade.skipped) report.merged = mergeAutomaticDuplicates(repository);
+  if (!upgrade.skipped) report.merged = mergeAutomaticDuplicates(repository, { env, now });
   // Once per rule version (own flags inside): automatic matches of set listings back to review.
   report.bundles = reviewAutomaticBundleMatches(repository, { now });
   // Once: automatic repeat-rejections of the first rule version (8.11) that the fixed rule does not

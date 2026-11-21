@@ -40,7 +40,7 @@ Jedyna pełna lista zmiennych środowiskowych (README tylko tu odsyła). Wartoś
 | `BOOKFLIP_E_ISBN=0` | Wyłączenie źródła e-ISBN |
 | `BOOKFLIP_EDITION_GAPS=0` | Bez uzupełniania wydawcy i roku wydań ze źródeł metadanych (`edition-gaps.mjs`, co 10 minut po 6 wydań) |
 | `BOOKFLIP_GOOGLE_BOOKS_KEY` | Klucz Google Books (bez klucza źródło jest pomijane) |
-| `BOOKFLIP_AUTO_BACKUP=0`, `BOOKFLIP_BACKUP_DIR` | Wyłączenie codziennej kopii; drugi katalog kopii |
+| `BOOKFLIP_AUTO_BACKUP=0`, `BOOKFLIP_BACKUP_DIR` | Wyłączenie codziennej kopii (i kopii przed automatycznym scaleniem duplikatów przy starcie); drugi katalog kopii |
 | `BOOKFLIP_CATALOG_SEEDS=0` | Bez zasilania katalogu z BN w tle |
 | `BOOKFLIP_STARTER_PROFILES=0` | Bez profili startowych skanera |
 | `BOOKFLIP_BUYBACK_AUTO=0` | Bez automatycznego pobierania cen skupu |
