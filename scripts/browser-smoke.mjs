@@ -255,6 +255,18 @@ try {
     /Dobry/,
     'listing card description carries the chosen condition',
   );
+  // „Kupuję do”: a price with a comma is saved as grosze and shown back as the state line.
+  await page.locator('.target-panel .target-input').fill('15,5');
+  await page.locator('.target-panel [data-target-save]').click();
+  await page
+    .locator('.target-panel .target-status')
+    .filter({ hasText: /Cel: 15,50.*aktywny/ })
+    .waitFor({ timeout: 6000 });
+  await page.locator('.target-panel [data-target-toggle]').click();
+  await page
+    .locator('.target-panel .target-status')
+    .filter({ hasText: /wyłączony/ })
+    .waitFor({ timeout: 6000 });
   await page.locator('#backToWork').click();
   await page.locator('#catalogDetail [data-edition-detail]').first().waitFor();
   await page.unrouteAll({ behavior: 'wait' });

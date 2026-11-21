@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (169) — „Kupuję do … zł” w interfejsie
+
+- W szczegółach **wydania** i **książki** (dzieło: „Dla polskich wydań tej książki”) jest sekcja **Kupuję do (zł)**: pole ceny (przecinek lub kropka, 0,01–9999,99), „Zapisz”, „Wyłącz / Włącz” i linia stanu („Cel: 15,00 zł — aktywny” / „Brak celu”). „Zapisz” na wyłączonym celu zmienia tylko cenę, cel zostaje wyłączony, dopóki nie klikniesz „Włącz”. W **Okazjach** oferta z celem ma znaczek „Twoja cena ≤ X zł”, a nad listą jest zwijana lista „Moje ceny docelowe” z wyłączaniem. Przeszedł test przeglądarkowy (Edge, pusta baza, z krokiem ustawienia celu); wygląd chipa i listy na prawdziwych okazjach, na telefonie i w ciemnym motywie nie był oglądany.
+
+## 2026-11-21 (168) — Paczki sprzedawców (odczyt)
+
+- Nowy odczyt `GET /api/seller-bundles`: sprzedawcy Vinted, którzy mają co najmniej 3 dostępne książki o wiarygodnej wycenie (wysoka lub średnia pewność), z sumą ich cen, sumą wartości, różnicą i listą ofert od największej oszczędności; sprzedawcy od największej sumy. Nie liczą się: sprzedane i niedostępne, zestawy, oferty oznaczone przez Ciebie jako „zła zgodność” i oferty bez numeru sprzedawcy (nie łączą się w paczkę). Tylko porównanie ceny z wyceną, bez kosztów i zysku, bez kontaktu ze sprzedawcą. Nie mierzone na Twoich danych: roadmapa zakładała, że funkcja odpada, jeśli mniej niż 15% oszczędności leży w paczkach, więc po podłączeniu widoku warto to sprawdzić. Karta w „Okazjach” dojdzie osobnym wpisem.
+
 ## 2026-11-21 (167) — Przycisk „Wystaw”: karta wystawienia w szczegółach wydania
 
 - W szczegółach wydania (Książki) przycisk **Wystaw** rozwija panel: wybór stanu (Nowa / Bardzo dobry / Dobry / Zadowalający), trzy ceny (szybka sprzedaż / środek / cierpliwie) z orientacyjną szansą sprzedaży w 30 dni, zdanie o konkurencji („N ofert teraz, najtańsza …, mediana …”), gotowy tytuł i opis do Vinted z przyciskami „Kopiuj tytuł” i „Kopiuj opis” (gdy schowek odmówi, tekst zostaje zaznaczony do ręcznego skopiowania). Przy za małej liczbie ofert zamiast ceny jest „Za mało ofert tego wydania, żeby podać cenę”. Obejrzane w teście przeglądarkowym na pustej bazie (głównie wariant „za mało ofert”); układ na prawdziwych danych nie był oglądany.

@@ -11,6 +11,7 @@ import { sniperTargets } from './market-index.mjs';
 import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
 import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
+import { sellerBundles } from './seller-bundles.mjs';
 import { listPriceTargets, setPriceTarget, setPriceTargetActive } from './price-targets.mjs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -604,6 +605,8 @@ export const apiRoutes = createRouter()
   .add('PUT', '/api/price-targets/:id/active', ({ repo, input, params }) =>
     setPriceTargetActive(repo, params.id, input?.active !== false),
   )
+  // „Paczki sprzedawców”: sellers with several valued books, total price against total worth.
+  .add('GET', '/api/seller-bundles', ({ repo }) => sellerBundles(repo))
   .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))
   .add('GET', '/api/deal-forecasts', ({ repo }) => dealForecasts(repo))
   .add('GET', '/api/sniper', ({ repo }) => sniperStatus(repo))

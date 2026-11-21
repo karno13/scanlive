@@ -2487,6 +2487,26 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   color: var(--muted);
   font-size: 12px;
 }
+/* „Kupuję do” (strona wydania i książki) */
+.target-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.target-row label {
+  font-weight: 600;
+}
+.target-row .target-input {
+  min-height: 44px;
+  width: 140px;
+}
+.target-row .button {
+  min-height: 44px;
+}
+.target-panel .target-status {
+  margin: 8px 0 0;
+}
 @media (max-width: 600px) {
   .listing-tiers {
     grid-template-columns: 1fr;

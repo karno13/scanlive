@@ -11,6 +11,7 @@ import { mountRuleSettings } from './views/reject-rule.js';
 import { installSources } from './views/sources.js';
 import { installDeals } from './views/deals.js';
 import { installHunter } from './views/hunter.js';
+import { installTargetsList } from './views/price-targets.js';
 import { installPhrases } from './views/phrases.js';
 import { installSniper } from './views/sniper.js';
 import { installMarket } from './views/market.js';
@@ -220,6 +221,7 @@ function showView(name, options = {}) {
   if (name === 'deals') {
     void dealsView?.refresh();
     void sniperView?.refresh();
+    void targetsView?.refresh();
   }
   if (name === 'hunter') hunterView?.focus();
   if (name === 'phrases') void phrasesView?.refresh();
@@ -1102,6 +1104,7 @@ const openWorkPage = (id) => { if (showView('catalog')) void catalogView.openCat
 const hunterView = installHunter({ $, json, escapeHtml, money });
 const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, toast });
 const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast });
+const targetsView = installTargetsList({ $, json, escapeHtml, money, toast, onChange: () => void dealsView.refresh() });
 const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#dealsPane').hidden });
 const marketView = installMarket({ $, json, escapeHtml, openWork: openWorkPage });
 // „Okazje” and „Rynek” share the view; the market is read when first shown.
