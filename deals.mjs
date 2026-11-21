@@ -243,7 +243,8 @@ export function listDeals(repository, { at = Date.now() } = {}) {
     items.push(added);
   }
   items.sort((a, b) => b.expected - a.expected || b.saving - a.saving);
-  // Visibility only: the ranking above is untouched. A deal with no state, or one that came back
+  // Visibility only: the order of the deals above is untouched (an owner-price deal joins the same
+  // ranking by its expected gain). A deal with no state, or one that came back
   // (snooze over, price fell below the price it was set aside at), counts as new.
   const hidden = (/** @type {any} */ item) => Boolean(item.triage && !item.triage.visible);
   const counts = { new: 0, snoozed: 0, seen: 0, dismissed: 0 };

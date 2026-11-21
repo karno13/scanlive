@@ -4,7 +4,12 @@
 // worth and the difference, with the offers. Read only (SELECT); the seller's identity is the
 // marketplace's own seller id (an offer without one joins no bundle). Price against valuation only.
 import { proxiedImage } from './offer-images.mjs';
-import { CONDITION_FACTOR, marketValuations } from './market-valuation.mjs';
+import {
+  CONDITION_FACTOR,
+  estimateValue,
+  marketObservations,
+  valuationOptions,
+} from './market-valuation.mjs';
 
 /** A seller with fewer valued books than this is not a bundle. */
 export const MIN_BOOKS = 3;
@@ -35,14 +40,21 @@ export function sellerBundles(
     )
     .all();
   const editionIds = [...new Set(rows.map((row) => String(row.editionId)))];
-  const valuations = marketValuations(database, 'edition', editionIds, at);
+  const observations = marketObservations(database, 'edition', editionIds);
+  const options = valuationOptions(database);
   /** @type {Map<string, any>} */
   const sellers = new Map();
   for (const row of rows) {
-    const valuation = valuations.get(String(row.editionId));
+    // As in "Okazje": the offer is not part of the market that values it, and new-book shops alone
+    // say nothing about a used copy.
+    const others = (observations.get(String(row.editionId)) ?? []).filter(
+      (item) => item.offerId !== row.offerId,
+    );
+    if (!others.some((item) => item.kind !== 'new_shop' && item.state !== 'gone')) continue;
+    const valuation = estimateValue(others, at, options);
     if (
-      !valuation ||
       valuation.estimate == null ||
+      valuation.sold + valuation.live < 2 ||
       !['high', 'medium'].includes(valuation.confidence)
     )
       continue;

@@ -537,6 +537,48 @@ body.density-compact .work-row .cover-md {
 .target-item .button {
   min-height: 44px;
 }
+.bundle-card {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.bundle-card h4,
+.bundle-card p {
+  margin: 0;
+}
+.bundle-summary {
+  color: var(--muted);
+}
+.bundle-offers {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bundle-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 44px;
+}
+.bundle-offer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.bundle-offer small {
+  color: var(--muted);
+}
+.bundle-card .button {
+  justify-self: start;
+  min-height: 44px;
+}
 .sniper-alerts {
   display: grid;
   gap: 2px;

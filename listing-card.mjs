@@ -93,6 +93,8 @@ export function listingCard(repository, editionId, { condition = null, at = Date
       `SELECT o.current_price AS price FROM offer_matches m JOIN offers o ON o.id=m.offer_id
        WHERE m.edition_id=? AND m.status='active' AND o.source='Vinted'
          AND o.availability IN ('available','unconfirmed') AND o.current_price>0 AND o.current_price<1000000
+         AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
+         AND NOT EXISTS (SELECT 1 FROM deal_verdicts v WHERE v.offer_id=o.id AND v.verdict='wrong_match')
        ORDER BY o.current_price`,
     )
     .all(editionId)
@@ -114,7 +116,8 @@ export function listingCard(repository, editionId, { condition = null, at = Date
         id: tier.id,
         label: tier.label,
         price,
-        chance: chanceAtPrice(liquidity.chance, worth, price),
+        // No sales of its own for the edition: no chance rather than a made-up 0%.
+        chance: liquidity.basis === 'market' ? null : chanceAtPrice(liquidity.chance, worth, price),
       };
     });
   }

@@ -12,7 +12,7 @@ export const CONDITIONS = [
 /** "orientacyjnie 42% szans na sprzedaż w 30 dni" */
 export function chanceLabel(chance) {
   const value = Number(chance);
-  if (!Number.isFinite(value)) return 'brak oszacowania szans';
+  if (chance == null || !Number.isFinite(value)) return 'brak oszacowania szans (za mało sprzedaży tego wydania)';
   return `orientacyjnie ${Math.round(Math.min(1, Math.max(0, value)) * 100)}% szans na sprzedaż w 30 dni`;
 }
 

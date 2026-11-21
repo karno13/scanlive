@@ -119,3 +119,31 @@ test('GET /api/editions/:id/listing-card answers over HTTP', async () => {
     repository.close();
   }
 });
+
+test('an edition with no sales of its own gets prices but no made-up chance', () => {
+  const { repository, editionId } = shop({ offers: false });
+  try {
+    for (let i = 0; i < 3; i++) {
+      repository.upsertOffer({
+        id: `x${i}`,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/x${i}`,
+        originalTitle: 'Mort',
+        currentPrice: 4000 + i * 100,
+        conditionClass: 'good',
+        availability: 'available',
+        firstSeenAt: daysAgo(20),
+        favouriteCount: 3,
+      });
+      repository.assignOfferToEdition(`x${i}`, editionId, {
+        id: `mx${i}`,
+        method: 'manual',
+        status: 'active',
+      });
+    }
+    const card = listingCard(repository, editionId, { at: AT });
+    if (card.tiers) for (const tier of card.tiers) assert.equal(tier.chance, null);
+  } finally {
+    repository.close();
+  }
+});

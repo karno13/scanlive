@@ -44,11 +44,11 @@ function world() {
 test('a seller with enough valued books is a bundle, with the sums and the offers by saving', () => {
   const { repository, add } = world();
   try {
-    add('A', 1500);
-    add('A', 2000);
-    add('A', 2500);
-    add('B', 1500); // only two books: not a bundle
-    add('B', 1500);
+    add('A', 3000);
+    add('A', 3200);
+    add('A', 3400);
+    add('B', 3000); // only two books: not a bundle
+    add('B', 3000);
     const result = sellerBundles(repository, { at: AT });
     assert.equal(result.minBooks, MIN_BOOKS);
     assert.deepEqual(
@@ -57,13 +57,13 @@ test('a seller with enough valued books is a bundle, with the sums and the offer
     );
     const [bundle] = result.items;
     assert.equal(bundle.count, 3);
-    assert.equal(bundle.totalPrice, 6000);
-    assert.equal(bundle.totalSaving, bundle.totalWorth - 6000);
-    assert.ok(bundle.totalWorth > 6000);
+    assert.equal(bundle.totalPrice, 9600);
+    assert.equal(bundle.totalSaving, bundle.totalWorth - 9600);
+    assert.ok(bundle.totalWorth > 9600);
     // Offers are listed with the biggest saving first.
     assert.deepEqual(
       bundle.offers.map((offer) => offer.price),
-      [1500, 2000, 2500],
+      [3000, 3200, 3400],
     );
   } finally {
     repository.close();
@@ -73,11 +73,11 @@ test('a seller with enough valued books is a bundle, with the sums and the offer
 test('sold or unavailable books, wrong matches and sellers without an id do not count', () => {
   const { repository, add } = world();
   try {
-    add('C', 1500);
-    add('C', 1600);
-    add('C', 1700, { availability: 'unavailable' }); // gone: not a book of the bundle
+    add('C', 3000);
+    add('C', 3100);
+    add('C', 3200, { availability: 'unavailable' }); // gone: not a book of the bundle
     assert.deepEqual(sellerBundles(repository, { at: AT }).items, []);
-    const third = add('C', 1700);
+    const third = add('C', 3200);
     assert.equal(sellerBundles(repository, { at: AT }).items.length, 1);
     // The owner marked one as a wrong match: it leaves the bundle, which falls below three books.
     repository.database
@@ -85,9 +85,9 @@ test('sold or unavailable books, wrong matches and sellers without an id do not 
       .run(third, 'wrong_match', daysAgo(0));
     assert.deepEqual(sellerBundles(repository, { at: AT }).items, []);
     // Offers with no seller id never join a bundle.
-    add(null, 1500);
-    add(null, 1500);
-    add(null, 1500);
+    add(null, 3000);
+    add(null, 3000);
+    add(null, 3000);
     assert.deepEqual(sellerBundles(repository, { at: AT }).items, []);
   } finally {
     repository.close();
@@ -97,12 +97,42 @@ test('sold or unavailable books, wrong matches and sellers without an id do not 
 test('bundles are ordered by the total saving', () => {
   const { repository, add } = world();
   try {
-    for (const price of [3000, 3000, 3000]) add('small', price);
-    for (const price of [1000, 1000, 1000, 1000]) add('big', price);
+    for (const price of [3400, 3400, 3400]) add('small', price);
+    for (const price of [3000, 3000, 3000, 3000]) add('big', price);
     assert.deepEqual(
       sellerBundles(repository, { at: AT }).items.map((bundle) => bundle.sellerId),
       ['big', 'small'],
     );
+  } finally {
+    repository.close();
+  }
+});
+
+test('a seller own listings are not the market that values them', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    repository.createWork({ id: 'w', title: 'Mort', authors: ['Pratchett, Terry'] });
+    repository.createEdition({ id: 'e', workId: 'w', title: 'Mort' });
+    // Three books by one seller and no other copy of the edition anywhere: nothing to value them by.
+    for (let i = 0; i < 3; i++) {
+      repository.upsertOffer({
+        id: `o${i}`,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/o${i}`,
+        originalTitle: 'Mort',
+        currentPrice: 1000 + i,
+        conditionClass: 'good',
+        availability: 'available',
+        firstSeenAt: daysAgo(5),
+        sellerId: 'solo',
+      });
+      repository.assignOfferToEdition(`o${i}`, 'e', {
+        id: `m${i}`,
+        method: 'manual',
+        status: 'active',
+      });
+    }
+    assert.deepEqual(sellerBundles(repository, { at: AT }).items, []);
   } finally {
     repository.close();
   }

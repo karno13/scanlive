@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (170) — Karta „Paczki sprzedawców” w Okazjach; poprawki po przeglądzie
+
+- W **Okazjach**, pod „Moje ceny docelowe”, jest zwijana sekcja **Paczki sprzedawców (N)**: sprzedawca, liczba książek, razem cena, wycena i oszczędność, trzy pierwsze oferty z linkami (przycisk „Pokaż wszystkie”); przy braku paczek jedna linia. Tylko cena wobec wyceny. Wygląd na prawdziwych paczkach nie był oglądany.
+- **Błąd (paczki):** wycena oferty w paczce uwzględniała samą tę ofertę, więc sprzedawca z kilkoma tanimi książkami „poprawiał” własną próbkę. Teraz wycena liczona jest bez własnej oferty, jak w Okazjach.
+- **Błąd (cele cenowe):** ponowne zapisanie ceny celu bez pola „active” po cichu włączało wyłączony cel. Teraz edycja ceny zachowuje stan.
+- **Błąd (karta wystawienia):** przy wydaniu bez własnej sprzedaży wszystkie trzy ceny miały „0% szans”; teraz „brak oszacowania szans”. Konkurencja pomija zestawy i oferty oznaczone jako „zła zgodność”.
+
 ## 2026-11-21 (169) — „Kupuję do … zł” w interfejsie
 
 - W szczegółach **wydania** i **książki** (dzieło: „Dla polskich wydań tej książki”) jest sekcja **Kupuję do (zł)**: pole ceny (przecinek lub kropka, 0,01–9999,99), „Zapisz”, „Wyłącz / Włącz” i linia stanu („Cel: 15,00 zł — aktywny” / „Brak celu”). „Zapisz” na wyłączonym celu zmienia tylko cenę, cel zostaje wyłączony, dopóki nie klikniesz „Włącz”. W **Okazjach** oferta z celem ma znaczek „Twoja cena ≤ X zł”, a nad listą jest zwijana lista „Moje ceny docelowe” z wyłączaniem. Przeszedł test przeglądarkowy (Edge, pusta baza, z krokiem ustawienia celu); wygląd chipa i listy na prawdziwych okazjach, na telefonie i w ciemnym motywie nie był oglądany.

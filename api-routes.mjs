@@ -599,7 +599,7 @@ export const apiRoutes = createRouter()
       editionId: input?.editionId,
       workId: input?.workId,
       maxPrice: Number(input?.maxPrice),
-      active: input?.active !== false,
+      active: typeof input?.active === 'boolean' ? input.active : undefined,
     }),
   )
   .add('PUT', '/api/price-targets/:id/active', ({ repo, input, params }) =>

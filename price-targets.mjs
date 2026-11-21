@@ -18,7 +18,7 @@ const fail = (code, status = 400) => {
 /**
  * Sets (or changes) the target of an edition or a work; maxPrice in grosze.
  * @param {{ database: any }} repository
- * @param {{ editionId?: string, workId?: string, maxPrice: number, active?: boolean }} input
+ * @param {{ editionId?: string, workId?: string, maxPrice: number, active?: boolean | undefined }} input
  * @param {{ now?: () => Date }} [options]
  */
 export function setPriceTarget(repository, input, { now = () => new Date() } = {}) {
@@ -37,10 +37,13 @@ export function setPriceTarget(repository, input, { now = () => new Date() } = {
   const existing = database
     .prepare(`SELECT id FROM price_targets WHERE ${editionId ? 'edition_id' : 'work_id'}=?`)
     .get(editionId ?? workId);
-  const active = input.active === false ? 0 : 1;
+  // Without "active" an edit keeps the state the target has; a new target starts active.
+  const active = input.active === undefined ? null : input.active === false ? 0 : 1;
   if (existing)
     database
-      .prepare('UPDATE price_targets SET max_price=?, active=?, updated_at=? WHERE id=?')
+      .prepare(
+        'UPDATE price_targets SET max_price=?, active=coalesce(?, active), updated_at=? WHERE id=?',
+      )
       .run(maxPrice, active, at, existing.id);
   else
     database
@@ -53,11 +56,14 @@ export function setPriceTarget(repository, input, { now = () => new Date() } = {
         editionId,
         workId,
         maxPrice,
-        active,
+        active ?? 1,
         at,
         at,
       );
-  return { editionId, workId, maxPrice, active: Boolean(active) };
+  const state = database
+    .prepare(`SELECT active FROM price_targets WHERE ${editionId ? 'edition_id' : 'work_id'}=?`)
+    .get(editionId ?? workId);
+  return { editionId, workId, maxPrice, active: Boolean(state?.active) };
 }
 
 /** Switches a target off (kept, with its alerts) or on again. */

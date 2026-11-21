@@ -137,3 +137,59 @@ test('targets validate their input and go with their edition', () => {
     repository.close();
   }
 });
+
+test('editing the price keeps a target switched off; the API keeps the state when "active" is absent', async () => {
+  const { repository } = world();
+  try {
+    setPriceTarget(repository, { editionId: 'epl', maxPrice: 1500 });
+    const [target] = listPriceTargets(repository);
+    setPriceTargetActive(repository, target.id, false);
+    // Only the price changes: the target stays off.
+    const edited = setPriceTarget(repository, {
+      editionId: 'epl',
+      maxPrice: 1700,
+      active: undefined,
+    });
+    assert.equal(edited.active, false);
+    assert.deepEqual(
+      listPriceTargets(repository).map((row) => [row.maxPrice, row.active]),
+      [[1700, false]],
+    );
+    // An explicit "active" does switch it.
+    assert.equal(
+      setPriceTarget(repository, { editionId: 'epl', maxPrice: 1700, active: true }).active,
+      true,
+    );
+    // A new target starts active.
+    assert.equal(setPriceTarget(repository, { workId: 'w', maxPrice: 900 }).active, true);
+  } finally {
+    repository.close();
+  }
+});
+
+test('an offer that is already a deal only gets the target mark and the order of the others is unchanged', () => {
+  const { repository, add } = world();
+  try {
+    // A market around 40 zł makes the 18 zł copy a deal on its own.
+    for (let i = 0; i < 5; i++) {
+      const id = add('epl', 4000 + i * 100);
+      if (i < 3)
+        repository.database
+          .prepare("UPDATE offers SET availability='sold', availability_changed_at=? WHERE id=?")
+          .run(hoursAgo(24 * (10 - i)), id);
+    }
+    const deal = add('epl', 1800);
+    const before = listDeals(repository, { at: AT }).items;
+    const orderBefore = before.map((item) => item.offerId);
+    assert.ok(orderBefore.includes(deal));
+    setPriceTarget(repository, { editionId: 'epl', maxPrice: 2000 });
+    const after = listDeals(repository, { at: AT }).items;
+    assert.equal(after.find((item) => item.offerId === deal).target.maxPrice, 2000);
+    assert.deepEqual(
+      after.filter((item) => orderBefore.includes(item.offerId)).map((item) => item.offerId),
+      orderBefore,
+    );
+  } finally {
+    repository.close();
+  }
+});
