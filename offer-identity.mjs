@@ -1,3 +1,4 @@
+// @ts-check
 const trackingParameters = new Set([
   'fbclid',
   'gclid',

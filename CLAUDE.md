@@ -83,5 +83,5 @@ Other docs: `docs/DATA-MIGRATION.md` (updating, migrations, legacy tools), `docs
 ## Open items (known, not decided)
 
 - 24 test files still read the source text of `app/` files; replacing them needs a DOM harness.
-- 45 backend modules (root, `routes/`, `metadata-sources/`) have no `// @ts-check` yet (mostly default-parameter typing).
+- 42 backend modules (root, `routes/`, `metadata-sources/`) have no `// @ts-check` yet (mostly default-parameter typing).
 - Root modules could move to `src/`; it would change the start command in the `.cmd` launchers.
