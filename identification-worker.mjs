@@ -171,6 +171,34 @@ export class IdentificationWorker {
       };
     } catch (error) {
       if (error.message === 'JOB_LEASE_LOST') throw error;
+      if (error.message === 'MANUAL_ASSIGNMENT_CONFLICT') {
+        // A manual assignment appeared between the check and the write. That is a human decision,
+        // not a failure: park the job for review, write no automatic decision and do not retry.
+        const now = this.now();
+        const result = {
+          decision: 'review_required',
+          reason: ['manual_assignment_conflicts_with_candidate'],
+          evidence: {},
+          workId: null,
+          editionId: null,
+          offerMatchId: null,
+        };
+        const saved = this.repository.database
+          .prepare(
+            `UPDATE identification_jobs
+        SET status='review_required',run_after=NULL,lease_token=NULL,lease_expires_at=NULL,last_error=NULL,result_json=?,updated_at=?
+        WHERE id=? AND status='running' AND lease_token=?`,
+          )
+          .run(JSON.stringify(result), now.toISOString(), job.id, job.lease_token);
+        if (Number(saved.changes) !== 1) throw new Error('JOB_LEASE_LOST');
+        return {
+          job: this.repository.database
+            .prepare('SELECT * FROM identification_jobs WHERE id=?')
+            .get(job.id),
+          result,
+          reused: false,
+        };
+      }
       const retryable =
         error.retryable === true ||
         [408, 425, 429].includes(Number(error.status)) ||

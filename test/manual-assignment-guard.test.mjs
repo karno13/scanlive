@@ -79,3 +79,48 @@ test('without an active manual match automation assigns as before', () => {
     repo.close();
   }
 });
+
+test('legacy_manual counts as an active manual assignment', () => {
+  const { repo, one, two, offer } = setup();
+  try {
+    repo.assignOfferToEdition(offer.id, one.id, { method: 'legacy_manual', createdBy: 'import' });
+    assert.throws(() => repo.assignOfferToEdition(offer.id, two.id, { method: 'metadata' }), {
+      message: 'MANUAL_ASSIGNMENT_CONFLICT',
+    });
+    assert.equal(active(repo, offer.id)[0].edition_id, one.id);
+  } finally {
+    repo.close();
+  }
+});
+
+test('the default createdBy (system) does not bypass the guard', () => {
+  const { repo, one, two, offer } = setup();
+  try {
+    repo.assignOfferToEdition(offer.id, one.id, { method: 'manual', createdBy: 'local_user' });
+    assert.throws(() => repo.assignOfferToEdition(offer.id, two.id), {
+      message: 'MANUAL_ASSIGNMENT_CONFLICT',
+    });
+    assert.equal(active(repo, offer.id).length, 1);
+  } finally {
+    repo.close();
+  }
+});
+
+test('local_user may assign with a metadata method over a manual match; an existing id is not an error', () => {
+  const { repo, one, two, offer } = setup();
+  try {
+    repo.assignOfferToEdition(offer.id, one.id, { method: 'manual', createdBy: 'local_user' });
+    repo.assignOfferToEdition(offer.id, two.id, {
+      id: 'same',
+      method: 'metadata',
+      status: 'active',
+      createdBy: 'local_user',
+    });
+    assert.equal(active(repo, offer.id)[0].edition_id, two.id);
+    // Same id again: returned as already existing, the guard is not consulted.
+    repo.assignOfferToEdition(offer.id, one.id, { id: 'same', method: 'metadata' });
+    assert.equal(active(repo, offer.id).length, 1);
+  } finally {
+    repo.close();
+  }
+});

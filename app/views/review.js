@@ -512,6 +512,7 @@ function renderReviewDetail() {
         manual_unassigned: 'Przypisanie odłączono ręcznie w katalogu. Wybierz właściwe wydanie albo oznacz ofertę.',
         operator_rejected_edition: 'ISBN wskazuje wydanie, które ręcznie odłączono od tej oferty. Wybierz inne wydanie albo potwierdź ISBN ręcznie.',
         possible_bundle: 'Ogłoszenie wygląda na zestaw kilku książek, a ISBN dotyczy jednej. Oznacz jako zestaw (Z) albo potwierdź ISBN ręcznie.',
+        manual_assignment_conflicts_with_candidate: 'Oferta ma już ręczne przypisanie do innego wydania. Zostawiono je bez zmian.',
       };
       output.textContent = response.reason?.map((code) => reasons[code] || code).join(' · ')
         || 'Nie można bezpiecznie dopasować. Wybierz wydanie ręcznie.';

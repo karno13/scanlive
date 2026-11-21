@@ -20,6 +20,7 @@ export function createScanInsights({ $, json, escapeHtml }) {
     possible_bundle: 'Możliwy zestaw kilku książek',
     manual_unassigned: 'Odłączono ręcznie',
     operator_rejected_edition: 'Wydanie odrzucone ręcznie',
+    manual_assignment_conflicts_with_candidate: 'Ręczne przypisanie do innego wydania',
   };
   function refreshIsbn(data) {
     if (!data.enabled) {
