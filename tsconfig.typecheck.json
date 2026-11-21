@@ -14,6 +14,7 @@
     "skipLibCheck": true
   },
   "files": [
+    "review-unlock.mjs",
     "deal-forecasts.mjs",
     "data-health.mjs",
     "isbn-lookups.mjs",

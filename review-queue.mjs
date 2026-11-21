@@ -24,7 +24,7 @@ import {
 export const REVIEW_BUCKETS = ['quick', 'add', 'noisbn', 'bundle', 'games', 'other', 'reference'];
 export const GAME_REASONS = ['game_rulebook', 'foreign_edition'];
 export const ADD_REASONS = ['isbn_not_found_in_metadata_sources', 'multiple_metadata_records'];
-const REASON_SQL =
+export const REASON_SQL =
   "json_extract(CASE WHEN json_valid(j.result_json) THEN j.result_json ELSE '{}' END,'$.reason[0]')";
 // Review reasons that are about the ISBN itself: every offer with that ISBN follows one decision.
 export const FOLLOWS_SAME_ISBN = [
