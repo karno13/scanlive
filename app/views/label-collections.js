@@ -1,8 +1,9 @@
 // Katalog → „Etykiety”: the owner's labels as collections (label-collections.mjs). The list shows
-// every label with its number of books and „Nowa etykieta”; inside a label the books stand in the
-// owner's order with a volume number, ↑ ↓ (keyboard) or dragging to reorder, a book search to add
-// books, × to take one out; a label can be renamed (a name that exists asks to merge) or deleted
-// (its books stay in the catalogue). Organisation only, never identification evidence.
+// every label with its number of books, „Układaj okładki” and „Nowa etykieta”; inside a label: the
+// order is arranged on the covers (cover-order.js, opened by „Układaj okładki”), here stay a folded
+// list of the books with volume numbers and ×, „Ułóż według tomów”, a book search to add books; a label
+// can be renamed (a name that exists asks to merge) or deleted (its books stay in the catalogue).
+// Organisation only, never identification evidence.
 // „Rynek” (label-market.mjs): the cheapest buyable Polish offer per book, gaps in the owner's own
 // volume numbers, „Skanuj brakujące” (puts phrases into the scan field, never starts a scan) and one
 // „Kupuję do … zł” for every book of the label. For buying, not a list of missing volumes.
@@ -19,26 +20,6 @@ export function booksWord(n) {
   return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'książki' : 'książek';
 }
 
-/** The ids with `id` moved one place up (-1) or down (+1); unchanged at the ends. Pure (tested). */
-export function moved(ids, id, delta) {
-  const from = ids.indexOf(id);
-  const to = from + delta;
-  if (from < 0 || to < 0 || to >= ids.length) return ids;
-  const next = [...ids];
-  next.splice(to, 0, next.splice(from, 1)[0]);
-  return next;
-}
-
-/** The ids with `id` dropped onto the place of `target`. Pure (tested). */
-export function droppedOn(ids, id, target) {
-  const from = ids.indexOf(id);
-  const to = ids.indexOf(target);
-  if (from < 0 || to < 0 || from === to) return ids;
-  const next = [...ids];
-  next.splice(to, 0, next.splice(from, 1)[0]);
-  return next;
-}
-
 /** Books by their volume number (without one: after them, in the present order). Pure (tested). */
 export function idsByVolume(works) {
   return works
@@ -51,17 +32,17 @@ export function idsByVolume(works) {
 export function collectionsMarkup(items, escapeHtml) {
   return `<div class="label-bar"><button type="button" class="button secondary compact" data-label-new>Nowa etykieta</button><form class="label-form" data-label-form hidden><label class="field"><span>Nazwa etykiety</span><input name="name" maxlength="60" required placeholder="np. Duchy Gaunta"></label><button type="submit" class="button primary compact">Utwórz</button><button type="button" class="button ghost compact" data-label-cancel>Anuluj</button></form></div>${
     items.length
-      ? `<ul class="label-collections">${items.map((item) => `<li><button type="button" class="label-card" data-label-open="${escapeHtml(item.label)}"><strong>${escapeHtml(item.label)}</strong><small>${item.works} ${booksWord(item.works)}</small></button></li>`).join('')}</ul>`
+      ? `<ul class="label-collections">${items.map((item) => `<li class="label-item"><button type="button" class="label-card" data-label-open="${escapeHtml(item.label)}"><strong>${escapeHtml(item.label)}</strong><small>${item.works} ${booksWord(item.works)}</small></button>${item.works > 1 ? `<button type="button" class="button ghost compact label-arrange" data-label-arrange="${escapeHtml(item.label)}" title="Otwiera katalog w widoku Okładki z tą etykietą">Układaj okładki</button>` : ''}</li>`).join('')}</ul>`
       : '<p class="inline-note">Nie ma jeszcze etykiet. „Nowa etykieta” tworzy pustą kolekcję, książki dodasz w jej środku.</p>'
   }`;
 }
 
 /** One book of a collection. Pure (tested). */
-export function bookRowMarkup(work, index, count, escapeHtml) {
+export function bookRowMarkup(work, index, escapeHtml) {
   const id = escapeHtml(work.id);
   const title = escapeHtml(work.title);
   const authors = (work.authors || []).length ? `<small>${escapeHtml(work.authors.join(', '))}</small>` : '';
-  return `<li class="label-book" data-label-row="${id}"><span class="label-drag" draggable="true" title="Przeciągnij, aby zmienić miejsce" aria-hidden="true">⠿</span><span class="label-position" title="Miejsce w kolejności">${index + 1}</span><span class="label-book-title"><button type="button" class="link-button" data-label-book="${id}">${title}</button>${authors}</span><label class="label-volume"><span>Tom</span><input type="number" min="1" max="10000" inputmode="numeric" value="${work.volume ?? ''}" data-label-volume="${id}" aria-label="Numer tomu: ${title}"></label><button type="button" class="button ghost compact" data-label-move="-1" data-id="${id}" aria-label="Przesuń w górę: ${title}"${index === 0 ? ' disabled' : ''}>↑</button><button type="button" class="button ghost compact" data-label-move="1" data-id="${id}" aria-label="Przesuń w dół: ${title}"${index === count - 1 ? ' disabled' : ''}>↓</button><button type="button" class="button ghost compact" data-label-remove="${id}" aria-label="Usuń z etykiety: ${title}" title="Usuń z etykiety (książka zostaje w katalogu)">×</button></li>`;
+  return `<li class="label-book" data-label-row="${id}"><span class="label-position" title="Miejsce w kolejności">${index + 1}</span><span class="label-book-title"><button type="button" class="link-button" data-label-book="${id}">${title}</button>${authors}</span><label class="label-volume"><span>Tom</span><input type="number" min="1" max="10000" inputmode="numeric" value="${work.volume ?? ''}" data-label-volume="${id}" aria-label="Numer tomu: ${title}"></label><button type="button" class="button ghost compact" data-label-remove="${id}" aria-label="Usuń z etykiety: ${title}" title="Usuń z etykiety (książka zostaje w katalogu)">×</button></li>`;
 }
 
 /** Books of the label that have no buyable offer now, as in the market answer. Pure (tested). */
@@ -97,12 +78,12 @@ export function marketMarkup(market, escapeHtml) {
 }
 
 /** The inside of one label; `market` (the answer of /market, or { error }) opens the „Rynek” panel. Pure (tested). */
-export function collectionMarkup(data, escapeHtml, market) {
+export function collectionMarkup(data, escapeHtml, market, { listOpen = false } = {}) {
   const name = escapeHtml(data.label);
   const works = data.works;
-  return `<div class="label-head"><button type="button" class="link-button" data-label-back>← Wszystkie etykiety</button><h3>${name}</h3><small>${works.length} ${booksWord(works.length)}</small><span class="label-head-actions"><button type="button" class="button ghost compact" data-label-rename>Zmień nazwę</button>${works.length > 1 ? '<button type="button" class="button ghost compact" data-label-by-volume title="Ułóż książki rosnąco według numerów tomów">Ułóż według tomów</button>' : ''}<button type="button" class="button ghost compact" data-label-market-toggle aria-pressed="${market ? 'true' : 'false'}" title="Najtańsze oferty i luki w numeracji">${market ? 'Ukryj rynek' : 'Rynek'}</button><button type="button" class="button ghost compact" data-label-delete>Usuń etykietę</button></span></div><form class="label-form" data-label-rename-form hidden><label class="field"><span>Nazwa etykiety</span><input name="name" maxlength="60" required value="${name}"></label><button type="submit" class="button primary compact">Zapisz</button><button type="button" class="button ghost compact" data-label-rename-cancel>Anuluj</button></form><div class="label-add"><label class="field"><span>Dodaj książkę do etykiety</span><input type="search" data-label-search placeholder="Szukaj: tytuł, autor lub ISBN" autocomplete="off"></label><ul class="label-add-results" data-label-results aria-live="polite"></ul></div>${
+  return `<div class="label-head"><button type="button" class="link-button" data-label-back>← Wszystkie etykiety</button><h3>${name}</h3><small>${works.length} ${booksWord(works.length)}</small><span class="label-head-actions">${works.length > 1 ? `<button type="button" class="button primary compact" data-label-arrange="${name}" title="Otwiera katalog w widoku Okładki: przeciągasz okładki, aby zmienić kolejność">Układaj okładki</button>` : ''}<button type="button" class="button ghost compact" data-label-rename>Zmień nazwę</button>${works.length > 1 ? '<button type="button" class="button ghost compact" data-label-by-volume title="Ułóż książki rosnąco według numerów tomów">Ułóż według tomów</button>' : ''}<button type="button" class="button ghost compact" data-label-market-toggle aria-pressed="${market ? 'true' : 'false'}" title="Najtańsze oferty i luki w numeracji">${market ? 'Ukryj rynek' : 'Rynek'}</button><button type="button" class="button ghost compact" data-label-delete>Usuń etykietę</button></span></div><form class="label-form" data-label-rename-form hidden><label class="field"><span>Nazwa etykiety</span><input name="name" maxlength="60" required value="${name}"></label><button type="submit" class="button primary compact">Zapisz</button><button type="button" class="button ghost compact" data-label-rename-cancel>Anuluj</button></form><div class="label-add"><label class="field"><span>Dodaj książkę do etykiety</span><input type="search" data-label-search placeholder="Szukaj: tytuł, autor lub ISBN" autocomplete="off"></label><ul class="label-add-results" data-label-results aria-live="polite"></ul></div>${
     works.length
-      ? `<ol class="label-books">${works.map((work, index) => bookRowMarkup(work, index, works.length, escapeHtml)).join('')}</ol>`
+      ? `<details class="label-books-folded" data-label-books-details${listOpen ? ' open' : ''}><summary>Książki i numery tomów (${works.length})</summary><ol class="label-books">${works.map((work, index) => bookRowMarkup(work, index, escapeHtml)).join('')}</ol></details>`
       : '<p class="inline-note">Ta etykieta jest pusta. Wyszukaj książkę powyżej i dodaj ją; kolejne trafiają na koniec.</p>'
   }${market ? marketMarkup(market, escapeHtml) : ''}`;
 }
@@ -112,10 +93,11 @@ export function candidateMarkup(work, inLabel, escapeHtml) {
   return `<li><span>${escapeHtml(work.title)}${(work.authors || []).length ? ` <small>${escapeHtml(work.authors.join(', '))}</small>` : ''}</span>${inLabel ? '<small>już w tej etykiecie</small>' : `<button type="button" class="button secondary compact" data-label-add="${escapeHtml(work.id)}">Dodaj</button>`}</li>`;
 }
 
-export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
+export function createLabelCollections({ json, toast, escapeHtml, openBook, arrange = () => {} }) {
   let open = null; // the name of the label that is open, or null for the list
   let loadedAt = 0;
   let data = null;
+  let listOpen = false; // the folded list of books is open
   let market = null; // the answer of /market while „Rynek” is open, { error } when it failed
   let marketOf = null; // the label the panel was opened for
   let view = null; // { list } of the current render
@@ -155,7 +137,7 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
       const needle = document.querySelector('#catalogSearch')?.value.trim().toLocaleLowerCase('pl') || '';
       list.innerHTML = `<div class="label-root">${
         open
-          ? collectionMarkup(data, escapeHtml, market)
+          ? collectionMarkup(data, escapeHtml, market, { listOpen })
           : collectionsMarkup(
               labels.items.filter((item) => !needle || item.label.toLocaleLowerCase('pl').includes(needle)).sort((a, b) => a.label.localeCompare(b.label, 'pl')),
               escapeHtml,
@@ -170,14 +152,10 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
   const redraw = () => view && render(view.list);
   const base = () => `/api/catalog/labels/${enc(open)}`;
 
-  async function save(ids, focus) {
+  async function save(ids) {
     try {
       data = await write(`${base()}/order`, 'PUT', { workIds: ids });
       await redraw();
-      if (focus) {
-        const target = [...view.list.querySelectorAll('[data-label-move]')].find((b) => b.dataset.id === focus.id && b.dataset.labelMove === focus.delta && !b.disabled);
-        (target || [...view.list.querySelectorAll('[data-label-move]')].find((b) => b.dataset.id === focus.id && !b.disabled))?.focus();
-      }
     } catch (error) {
       fail('Nie zapisano kolejności', error);
     }
@@ -209,9 +187,12 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
     list.querySelectorAll('[data-label-open]').forEach((button) =>
       button.addEventListener('click', () => {
         open = button.dataset.labelOpen;
+        listOpen = false;
         void redraw();
       }),
     );
+    // The order is arranged on the covers: the catalogue opens in „Okładki” with this label.
+    list.querySelectorAll('[data-label-arrange]').forEach((button) => button.addEventListener('click', () => arrange(button.dataset.labelArrange)));
     if (!open) return;
     // --- inside a label ---
     show('[data-label-back]').addEventListener('click', () => {
@@ -220,9 +201,7 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
     });
     const ids = () => data.works.map((work) => work.id);
     list.querySelectorAll('[data-label-book]').forEach((button) => button.addEventListener('click', () => openBook(button.dataset.labelBook)));
-    list.querySelectorAll('[data-label-move]').forEach((button) =>
-      button.addEventListener('click', () => void save(moved(ids(), button.dataset.id, Number(button.dataset.labelMove)), { id: button.dataset.id, delta: button.dataset.labelMove })),
-    );
+    show('[data-label-books-details]')?.addEventListener('toggle', (event) => (listOpen = event.currentTarget.open));
     show('[data-label-market-toggle]').addEventListener('click', () => {
       market = market ? null : { books: [] };
       marketOf = open;
@@ -249,24 +228,6 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
       }
     });
     show('[data-label-by-volume]')?.addEventListener('click', () => void save(idsByVolume(data.works)));
-    // Dragging: the handle starts it, any row takes the drop.
-    let dragged = null;
-    list.querySelectorAll('.label-drag').forEach((handle) => {
-      handle.addEventListener('dragstart', (event) => {
-        dragged = handle.closest('[data-label-row]').dataset.labelRow;
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', dragged);
-      });
-    });
-    list.querySelectorAll('[data-label-row]').forEach((row) => {
-      row.addEventListener('dragover', (event) => dragged && event.preventDefault());
-      row.addEventListener('drop', (event) => {
-        event.preventDefault();
-        const id = dragged;
-        dragged = null;
-        if (id) void save(droppedOn(ids(), id, row.dataset.labelRow));
-      });
-    });
     list.querySelectorAll('[data-label-volume]').forEach((input) =>
       input.addEventListener('change', async () => {
         const id = input.dataset.labelVolume;

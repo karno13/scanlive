@@ -61,13 +61,17 @@ export function installPreferences({ $, $$, onTradingChange, onCatalogViewChange
     $$('[data-catalog-view]').forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.catalogView === document.body.dataset.catalogView)),
     );
+  const setCatalogView = (view) => {
+    write(KEYS.catalogView, ['grid', 'labels'].includes(view) ? view : '');
+    applyPreferences();
+    syncViewButtons();
+  };
   $$('[data-catalog-view]').forEach((button) =>
     button.addEventListener('click', () => {
-      write(KEYS.catalogView, ['grid', 'labels'].includes(button.dataset.catalogView) ? button.dataset.catalogView : '');
-      applyPreferences();
-      syncViewButtons();
+      setCatalogView(button.dataset.catalogView);
       onCatalogViewChange?.();
     }),
   );
   syncViewButtons();
+  return { setCatalogView };
 }

@@ -1176,6 +1176,84 @@
   overflow: hidden;
   font-size: 14px;
 }
+/* Okładki z etykietą: kolejność przez przeciąganie (cover-order.js). */
+.catalog-order-note {
+  margin: 0;
+  padding: 10px 16px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.catalog-order-note[hidden] {
+  display: none;
+}
+.catalog-row-wrap.is-orderable {
+  cursor: grab;
+}
+.catalog-row-wrap.is-dragged {
+  opacity: 0.45;
+}
+.catalog-row-wrap.is-drop-target .cover {
+  outline: 3px dashed var(--brand);
+  outline-offset: 2px;
+}
+.cover-place {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: 6px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--brand-fill);
+  color: var(--on-brand);
+  font: 700 13px/28px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+.cover-order-buttons {
+  position: absolute;
+  z-index: 1;
+  top: 40px;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.catalog-row-wrap:hover .cover-order-buttons,
+.catalog-row-wrap:focus-within .cover-order-buttons {
+  opacity: 1;
+}
+.cover-move {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: 700 16px/1 var(--font-ui);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+.cover-move:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+@media (hover: none), (pointer: coarse) {
+  .cover-order-buttons {
+    opacity: 1;
+  }
+  .cover-move {
+    width: 40px;
+    height: 40px;
+  }
+}
 .edition-line {
   display: flex !important;
   align-items: center;
@@ -2164,6 +2242,20 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   padding: 0;
   list-style: none;
 }
+.label-item {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.label-item .label-arrange {
+  justify-self: start;
+}
+.label-books-folded > summary {
+  margin: 0 0 8px;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}
 .label-card {
   display: grid;
   gap: 2px;
@@ -2245,11 +2337,6 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
   background: var(--surface);
-}
-.label-drag {
-  color: var(--faint);
-  cursor: grab;
-  user-select: none;
 }
 .label-position {
   min-width: 2ch;

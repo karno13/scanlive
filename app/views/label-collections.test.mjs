@@ -7,31 +7,13 @@ import {
   candidateMarkup,
   collectionMarkup,
   collectionsMarkup,
-  droppedOn,
   idsByVolume,
-  moved,
 } from './label-collections.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 test('Polish plural of books', () => {
   assert.deepEqual([0, 1, 2, 5, 12, 22, 25].map(booksWord), ['książek', 'książka', 'książki', 'książek', 'książek', 'książki', 'książek']);
-});
-
-test('moving a book one place up or down; the ends stay', () => {
-  assert.deepEqual(moved(['a', 'b', 'c'], 'b', -1), ['b', 'a', 'c']);
-  assert.deepEqual(moved(['a', 'b', 'c'], 'b', 1), ['a', 'c', 'b']);
-  const ids = ['a', 'b'];
-  assert.equal(moved(ids, 'a', -1), ids);
-  assert.equal(moved(ids, 'b', 1), ids);
-  assert.equal(moved(ids, 'x', 1), ids);
-});
-
-test('dropping a book on another one takes its place', () => {
-  assert.deepEqual(droppedOn(['a', 'b', 'c'], 'a', 'c'), ['b', 'c', 'a']);
-  assert.deepEqual(droppedOn(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']);
-  const ids = ['a', 'b'];
-  assert.equal(droppedOn(ids, 'a', 'a'), ids);
 });
 
 test('ordering by volume: numbered first, the rest keep their order', () => {
@@ -55,7 +37,13 @@ test('the list of labels: names escaped, counts, „Nowa etykieta”, the empty 
   assert.match(collectionsMarkup([], escapeHtml), /Nie ma jeszcze etykiet/);
 });
 
-test('inside a label: numbered rows with keyboard-reachable move buttons, volume field, remove', () => {
+test('the list of labels offers „Układaj okładki” for a label with at least two books', () => {
+  const markup = collectionsMarkup([{ label: 'Duo', works: 2 }, { label: 'Solo', works: 1 }], escapeHtml);
+  assert.match(markup, /data-label-arrange="Duo"/);
+  assert.doesNotMatch(markup, /data-label-arrange="Solo"/);
+});
+
+test('inside a label: arranging moved to the covers, the rest stays (rename, volumes, remove, add, market)', () => {
   const data = {
     label: 'Cykl',
     works: [
@@ -64,17 +52,21 @@ test('inside a label: numbered rows with keyboard-reachable move buttons, volume
     ],
   };
   const markup = collectionMarkup(data, escapeHtml);
+  assert.match(markup, /data-label-arrange="Cykl"/, 'opens the covers view');
+  assert.doesNotMatch(markup, /data-label-move|label-drag|draggable/, 'no ↑ ↓ or dragging in the list any more');
   assert.match(markup, /data-label-rename/);
+  assert.match(markup, /data-label-delete/);
   assert.match(markup, /data-label-by-volume/);
-  assert.match(markup, /data-label-move="-1" data-id="a"[^>]*disabled/, 'the first book cannot go up');
-  assert.match(markup, /data-label-move="1" data-id="b"[^>]*disabled/, 'the last book cannot go down');
-  assert.match(markup, /aria-label="Przesuń w dół: Alfa"/);
+  assert.match(markup, /data-label-search/);
+  assert.match(markup, /data-label-market-toggle/);
+  assert.match(markup, /<details class="label-books-folded" data-label-books-details>/, 'the book list is folded');
+  assert.match(collectionMarkup(data, escapeHtml, null, { listOpen: true }), /data-label-books-details open>/);
   assert.match(markup, /value="1" data-label-volume="a"/);
   assert.match(markup, /value="" data-label-volume="b"/);
   assert.match(markup, /data-label-remove="b"/);
   assert.match(collectionMarkup({ label: 'Pusta', works: [] }, escapeHtml), /Ta etykieta jest pusta/);
-  assert.doesNotMatch(collectionMarkup({ label: 'Pusta', works: [] }, escapeHtml), /data-label-by-volume/);
-  assert.match(bookRowMarkup({ id: '<x>', title: '<b>', volume: null }, 0, 1, escapeHtml), /&#60;b&#62;/);
+  assert.doesNotMatch(collectionMarkup({ label: 'Pusta', works: [] }, escapeHtml), /data-label-by-volume|data-label-arrange/);
+  assert.match(bookRowMarkup({ id: '<x>', title: '<b>', volume: null }, 0, escapeHtml), /&#60;b&#62;/);
 });
 
 test('a found book offers „Dodaj” unless it is already in the label', () => {

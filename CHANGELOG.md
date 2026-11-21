@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (193) — Okładki: przeciąganie i poprawka kolejności etykiety
+
+- **Błąd:** w widoku Okładki z wybraną etykietą książki szły alfabetycznie zamiast w kolejności etykiety, jeśli nazwa etykiety zawierała małą literę „s” (np. „Kroniki szeptów”) — nazwa była źle normalizowana (błąd z wpisu 191). **Błąd:** przełączenie z Listy na Okładki nie odświeżało listy, więc po wyborze etykiety w Liście zostawała stara kolejność. Oba naprawione, z testem.
+- **Okładki:** przy wybranej etykiecie przeciągnij okładkę na inną, aby **zamienić je miejscami** (zapis w kolejności etykiety, z „Cofnij”). Klawiatura: Ctrl+←/→ na okładce; telefon: przyciski ←/→; każda okładka ma numer miejsca, zmiany ogłasza czytnik ekranu. Gdy przeciąganie jest wyłączone (brak etykiety, inne sortowanie, aktywne filtry), nad okładkami jest zdanie wyjaśnienia. Działa tylko, gdy załadowana jest cała etykieta.
+- **Etykiety:** w liście etykiet i wewnątrz etykiety jest „Układaj okładki” (otwiera katalog w widoku Okładki z tą etykietą). Lista książek etykiety z ↑↓ i przeciąganiem zniknęła; numer tomu i usuwanie książki z etykiety są w zwiniętej sekcji „Książki i numery tomów”, reszta (nazwa, „Ułóż według tomów”, Rynek, cel zbiorczy, dodawanie) bez zmian. Sprawdzone w Edge na izolowanej bazie (przeciąganie, klawiatura, cofnięcie, błąd zapisu, emulacja dotyku 390 px); prawdziwy dotyk, czytnik ekranu i `css-snapshot` nie. Przycisk „Układaj okładki” na liście etykiet wygląda na luźno przypięty pod kartą.
+
 ## 2026-11-22 (192) — Poprawki układu na telefonie (po audycie w przeglądarce)
 
 - Nowe ekrany obejrzane po raz pierwszy na danych testowych (telefon 390 px i komputer 1280 px, jasny i ciemny motyw; ok. 100 zrzutów). **Błąd:** zakładki Okazji („Snajper”) były ucięte — teraz zawijają się do drugiego wiersza. **Błąd:** tabela „Jak trafne są wyceny” wystawała poza ekran — teraz przewija się w panelu. **Błąd:** pasek sum w Łowcy z „Kupiłem zaznaczone” chował się pod dolnym paskiem nawigacji (poprawka nie oglądana w działaniu). **Błąd:** długa etykieta przy książce nachodziła na liczbę wydań i ofert. Zapas: znacznik obniżki wyróżniony kolorem, tytuł sztuki wyrównany. Telefon: linki planu dnia i „ogłoszenie ↗”, „Obniżyłem cenę” i podsumowania „bez legalnego dostępu” oraz „Centrum skanowania” mają co najmniej 44 px. Koniec z błędem 404 przy ładowaniu ikony strony.

@@ -6,7 +6,7 @@ import { proxiedImage } from './offer-images.mjs';
 import { marketValuations } from './market-valuation.mjs';
 import { variantsOfWork } from './edition-variants.mjs';
 import { authorWorkIds } from './catalog-authors.mjs';
-import { NO_LABEL, labelKey, labelWorkIds, labelsOfWorks } from './catalog-labels.mjs';
+import { NO_LABEL, clean, labelKey, labelWorkIds, labelsOfWorks } from './catalog-labels.mjs';
 
 export const json = (value, fallback = null) => {
   try {
@@ -220,7 +220,7 @@ export function listCatalogWorks(repository, options = {}) {
   // sort=label with a label filter: the owner's own order of that label (volumes), see label-collections.mjs.
   const labelOrder =
     options.sort === 'label' && options.label !== NO_LABEL && String(options.label ?? '').trim()
-      ? labelKey(String(options.label).replace(/s+/g, ' ').trim())
+      ? labelKey(clean(options.label))
       : null;
   const total = Number(
     database.prepare(`SELECT count(*) AS count FROM works w ${where}`).get(...params).count,

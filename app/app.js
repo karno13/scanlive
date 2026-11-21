@@ -1146,7 +1146,8 @@ $('#reviewList').addEventListener('scroll', async (event) => {
 const loadAllReviewRows = () => loadAllCatalogPages('jobs');
 const reloadReview = () => scheduleGlobalCatalogSearch('jobs');
 const reviewView = createReviewView({ state, $, $$, json, toast, money, date, escapeHtml, reviewOffers, loadCatalogData, renderCatalog, openCatalogForReview, loadAllReviewRows, reloadReview, loadCatalogPage });
-const catalogView = createCatalogView({ state, $, $$, json, money, escapeHtml, visibleCatalogRows, openOfferDrawer, loadCatalogData, toast, showView });
+const catalogView = createCatalogView({ state, $, $$, json, money, escapeHtml, visibleCatalogRows, openOfferDrawer, loadCatalogData, toast, showView, arrangeCovers, reloadWorks });
+function reloadWorks() { scheduleGlobalCatalogSearch('works'); }
 installLabelFilter({ $, json, toast, escapeHtml });
 for (const id of ['catalogConflicts', 'catalogDuplicates']) {
   const panel = document.getElementById(id);
@@ -1268,11 +1269,35 @@ connectLive({
 
 installDetailNavigation();
 installCoverFallback();
-installPreferences({
+const preferences = installPreferences({
   $, $$,
   onTradingChange: () => { renderOffers(); void tradingControls?.refreshSettings(); },
-  onCatalogViewChange: () => renderCatalog(),
+  onCatalogViewChange: () => {
+    renderCatalog();
+    // The covers view with a label asks for the label's own order (catalogSortFor), the list does not: a switch reloads the books.
+    if (JSON.stringify(catalogFilters('works')) !== JSON.stringify(state.catalogPages.works.filters || null)) scheduleGlobalCatalogSearch('works');
+  },
 });
+// „Układaj okładki” in Katalog → Etykiety: the catalogue in the covers view, only this label, its own order.
+function arrangeCovers(name) {
+  preferences.setCatalogView('grid');
+  const filter = $('#catalogLabel');
+  if (![...filter.options].some((option) => option.value === name)) {
+    const added = document.createElement('option');
+    added.value = added.textContent = name;
+    filter.append(added);
+  }
+  filter.value = name;
+  for (const selector of ['#catalogSearch', '#catalogAuthor', '#catalogLanguage', '#catalogPublisher', '#catalogYear', '#catalogBinding']) $(selector).value = '';
+  $('#catalogSort').value = 'title';
+  $('#catalogIncompleteOnly').checked = false;
+  state.catalogGap = '';
+  state.catalogSortTouched = false;
+  renderCatalog();
+  loadCatalogPage('works', { reset: true })
+    .then((changed) => { if (changed) renderCatalog(); })
+    .catch((error) => { if (error.name !== 'AbortError') toast('Nie wczytano okładek: ' + error.message); });
+}
 $('#catalogIncompleteOnly')?.addEventListener('change', () => renderCatalog());
 const entitySearch = installEntitySearch({ $, json, escapeHtml, money });
 installCommandPalette({

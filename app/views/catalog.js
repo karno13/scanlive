@@ -14,6 +14,7 @@ import { mountSeriesEditor, readSeries, seriesSummary } from './series.js';
 import { confirmDialog } from '../core/dialogs.js';
 import { labelChipsMarkup, mountWorkLabels, fillNameLists, installRowLabels } from './labels.js';
 import { createLabelCollections } from './label-collections.js';
+import { createCoverOrder, coverOrderMarkup } from './cover-order.js';
 import { mountWorkRemoval, removeWork } from './removed-works.js';
 import { coverMarkup, isbnCover, tidyWorkTitle, parseBnPeople, splitBnTitle, cleanPublisher } from '../core/bibliography.js';
 
@@ -31,7 +32,7 @@ function missingFacts(work) {
   return missing;
 }
 // catalog workspace, preserving existing behavior while isolating its implementation.
-export function createCatalogView({ state, $, $$, json, money, escapeHtml, visibleCatalogRows, openOfferDrawer, loadCatalogData, toast, showView }) {
+export function createCatalogView({ state, $, $$, json, money, escapeHtml, visibleCatalogRows, openOfferDrawer, loadCatalogData, toast, showView, arrangeCovers, reloadWorks }) {
 function catalogRows() {
   // Preserve the ordering and full-dataset filters returned by the server.
   return [...state.catalogWorks];
@@ -156,7 +157,8 @@ $('#catalogGaps')?.addEventListener('click', (event) => {
   // The same path as typing in the search field: reloads the works list from the server.
   $('#catalogSort').dispatchEvent(new Event('change'));
 });
-const labelCollections = createLabelCollections({ json, toast, escapeHtml, openBook: (id) => openCatalogDetail(id) });
+const labelCollections = createLabelCollections({ json, toast, escapeHtml, openBook: (id) => openCatalogDetail(id), arrange: arrangeCovers });
+const coverOrder = createCoverOrder({ state, $, json, toast, render: () => renderCatalog(), reload: reloadWorks });
 installRowLabels({ list: $('#catalogList'), json, toast, escapeHtml, findRow: (id) => state.catalogWorks?.find((row) => row.id === id) });
 function renderCatalog() {
   if (!state.history) return;
@@ -166,6 +168,7 @@ function renderCatalog() {
   const labelsMode = document.body.dataset.catalogView === 'labels';
   $('#catalogList').classList.toggle('is-labels', labelsMode);
   if (labelsMode) {
+    coverOrder.sync();
     $('#catalogList').classList.remove('is-grid');
     void labelCollections.render($('#catalogList'), { background: true });
     return;
@@ -175,11 +178,14 @@ function renderCatalog() {
   const onlyIncomplete = $('#catalogIncompleteOnly')?.checked;
   const rows = catalogRows().filter((row) => !onlyIncomplete || missingFacts(row).length);
   $('#catalogList').classList.toggle('is-grid', document.body.dataset.catalogView === 'grid');
+  // Covers of a label in its own order: each gets its place and the ← → buttons (cover-order.js).
+  const arranging = coverOrder.sync().enabled;
+  const places = arranging ? new Map(rows.map((row, index) => [row.id, index + 1])) : null;
   $('#catalogList').innerHTML = rows.length
     ? visibleCatalogRows('works', rows)
         .map(
           (row) =>
-            catalogRowMarkup(row),
+            catalogRowMarkup(row, places && { place: places.get(row.id), count: rows.length }),
         )
         .join('')
     : queryEmptyMarkup();
@@ -204,7 +210,7 @@ function renderCatalog() {
 
 const editionsLabel = (n) => `${n} ${n === 1 ? 'wydanie' : pluralForm(n) === 'few' ? 'wydania' : 'wydań'}`;
 
-function catalogRowMarkup(row) {
+function catalogRowMarkup(row, order = null) {
   const title = tidyWorkTitle(row.title);
   const parts = splitBnTitle(row.title);
   const single = row.editionCount === 1 ? row.editions[0] : null;
@@ -213,7 +219,8 @@ function catalogRowMarkup(row) {
     : editionsLabel(row.editionCount);
   const missing = missingFacts(row);
   // „×” removes the book straight from the list (no confirmation; „Cofnij” in the toast restores it).
-  return `<div class="catalog-row-wrap"><button type="button" class="catalog-row-remove" data-remove-work="${escapeHtml(row.id)}" title="Usuń z katalogu (cofniesz w powiadomieniu)" aria-label="Usuń z katalogu: ${escapeHtml(title)}">×</button><button type="button" class="catalog-row-labels${row.labels?.length ? ' has-labels' : ''}" data-row-labels="${escapeHtml(row.id)}" title="Etykiety" aria-label="Etykiety: ${escapeHtml(title)}" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></button><button class="catalog-row work-row ${row.id === state.selectedCatalogId ? 'active' : ''}" type="button" data-catalog-id="${escapeHtml(row.id)}" title="${escapeHtml(row.title)}"><span class="catalog-book-title">${coverMarkup(workCover(row), title, { size: 'md', escapeHtml })}<span class="catalog-book-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(workAuthors(row) || 'Autor nieznany')}</small><small class="work-meta">${escapeHtml(meta)}${parts.series ? ` · ${escapeHtml(parts.series)}${parts.volume ? ' ' + parts.volume : ''}` : ''}</small>${valuationLineMarkup(row.valuation, escapeHtml)}${missing.length ? `<small class="missing-facts">${missing.map((item) => `<span>brak: ${escapeHtml(item)}</span>`).join('')}</small>` : ''}${labelChipsMarkup(row.labels, escapeHtml)}</span></span><span>${row.editionCount}</span><span data-plural="${pluralForm(row.offerCount)}">${row.offerCount}</span><span>${['manual', 'verified'].includes(row.verificationStatus) ? '' : `<span class="status-pill warning">${escapeHtml(statusLabel(row.verificationStatus))}</span>`}</span></button></div>`;
+  const orderAttrs = order ? ` data-cover-wrap="${escapeHtml(row.id)}" draggable="true"` : '';
+  return `<div class="catalog-row-wrap${order ? ' is-orderable' : ''}"${orderAttrs}><button type="button" class="catalog-row-remove" data-remove-work="${escapeHtml(row.id)}" title="Usuń z katalogu (cofniesz w powiadomieniu)" aria-label="Usuń z katalogu: ${escapeHtml(title)}">×</button><button type="button" class="catalog-row-labels${row.labels?.length ? ' has-labels' : ''}" data-row-labels="${escapeHtml(row.id)}" title="Etykiety" aria-label="Etykiety: ${escapeHtml(title)}" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></button><button class="catalog-row work-row ${row.id === state.selectedCatalogId ? 'active' : ''}" type="button" data-catalog-id="${escapeHtml(row.id)}" title="${escapeHtml(row.title)}"><span class="catalog-book-title">${coverMarkup(workCover(row), title, { size: 'md', escapeHtml })}<span class="catalog-book-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(workAuthors(row) || 'Autor nieznany')}</small><small class="work-meta">${escapeHtml(meta)}${parts.series ? ` · ${escapeHtml(parts.series)}${parts.volume ? ' ' + parts.volume : ''}` : ''}</small>${valuationLineMarkup(row.valuation, escapeHtml)}${missing.length ? `<small class="missing-facts">${missing.map((item) => `<span>brak: ${escapeHtml(item)}</span>`).join('')}</small>` : ''}${labelChipsMarkup(row.labels, escapeHtml)}</span></span><span>${row.editionCount}</span><span data-plural="${pluralForm(row.offerCount)}">${row.offerCount}</span><span>${['manual', 'verified'].includes(row.verificationStatus) ? '' : `<span class="status-pill warning">${escapeHtml(statusLabel(row.verificationStatus))}</span>`}</span></button>${order ? coverOrderMarkup({ id: row.id, title, ...order }, escapeHtml) : ''}</div>`;
 }
 
 function renderSeriesSummary() {

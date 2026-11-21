@@ -50,6 +50,25 @@ test('sort=label lists the books of a label filter in the owner order, not alpha
   }
 });
 
+test('sort=label finds the order of a label whose name has the letter s or repeated spaces', () => {
+  // Regression: the filter was normalised with /s+/ (the letter) instead of /\s+/, so any name with a
+  // lower-case "s" lost its order and fell back to the alphabet.
+  const repository = catalogue();
+  try {
+    createLabel(repository, { name: 'Kroniki szeptów' });
+    addToLabel(repository, 'Kroniki szeptów', { workIds: ['c', 'a', 'b'] });
+    for (const label of ['Kroniki szeptów', 'kroniki  szeptów', ' Kroniki szeptów ']) {
+      assert.deepEqual(titles(listCatalogWorks(repository, { label, sort: 'label' })), [
+        'Gamma',
+        'Alfa',
+        'Beta',
+      ]);
+    }
+  } finally {
+    repository.close();
+  }
+});
+
 test('sort=label without a real label filter falls back to the title order', () => {
   const repository = catalogue();
   try {
