@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (118) — Cofnięta decyzja automatyczna nie wraca
+
+- **Błąd:** po cofnięciu automatycznej decyzji w „Ostatnich decyzjach” późniejsze ponowienie identyfikacji mogło przypisać ofercie to samo wydanie. Teraz cofnięcie zapisuje to wydanie jako odrzucone dla tej oferty i oferta zostaje w „Do weryfikacji”. Dotyczy decyzji zapisanych przez automat i tylko gdy oferta miała jeszcze aktywne przypisanie. Cofnięcie Twojej własnej decyzji lub paczki, ręczne przypisania i zestawy nie są zmieniane.
+
 ## 2026-11-21 (117) — Filtr „Bez etykiety”
 
 - W „Filtrach katalogu” → „Etykieta” jest opcja **„Bez etykiety”**: lista pokazuje tylko książki, którym jeszcze nie nadałeś etykiety. Książki z etykietą są ukryte.

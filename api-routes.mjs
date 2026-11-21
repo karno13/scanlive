@@ -158,6 +158,22 @@ export function reopenReviewDecision(repo, id) {
         now,
         active.id,
       );
+    // An undone automatic assignment is not repeated: record the edition as rejected for this offer
+    // (the row operatorRejectedEditions reads). Only decisions made by automation (created_by other than
+    // 'local_user', e.g. a batch the owner undoes to review) and never manual assignments, which stay as is.
+    if (
+      active &&
+      decision.created_by !== 'local_user' &&
+      !['manual', 'legacy_manual'].includes(active.method)
+    )
+      repo.assignOfferToEdition(decision.offer_id, active.edition_id, {
+        id: `reopen_rejected_${id}`,
+        method: 'metadata',
+        status: 'rejected',
+        reason: 'Cofnięta decyzja automatyczna.',
+        createdBy: 'local_user',
+        at: now,
+      });
     db.prepare('INSERT INTO review_revisions VALUES(?,?,?)').run(randomUUID(), id, now);
     db.prepare(
       "UPDATE identification_jobs SET status='review_required',result_json=?,lease_token=NULL,lease_expires_at=NULL,run_after=NULL,updated_at=? WHERE id=?",
