@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 // @ts-check
 // A set is one marketplace offer containing several catalog editions.
 // Price and inventory remain associated with the offer, not its members.
@@ -55,12 +56,46 @@ export function markOfferAsSet(repository, offerId) {
     db.prepare(
       'INSERT INTO offer_sets(offer_id,created_at,updated_at) VALUES(?,?,?) ON CONFLICT(offer_id) DO UPDATE SET updated_at=excluded.updated_at',
     ).run(offerId, now, now);
+    // What the offer had before is kept, so that unmarking the set gives it back instead of
+    // forgetting an owner's decision ("nie książka", wykluczona) or a manual assignment.
+    let job = db
+      .prepare('SELECT result_json FROM identification_jobs WHERE offer_id=? LIMIT 1')
+      .get(offerId);
+    if (!job) {
+      // An offer with no identification job still needs a place for the snapshot.
+      db.prepare(
+        "INSERT INTO identification_jobs(id,offer_id,job_type,status,attempt_count,created_at,updated_at) VALUES(?,?,'identify_edition','completed',0,?,?)",
+      ).run(randomUUID(), offerId, now, now);
+      job = { result_json: null };
+    }
+    const active = db
+      .prepare("SELECT id,method FROM offer_matches WHERE offer_id=? AND status='active'")
+      .get(offerId);
+    let previous = null;
+    try {
+      const parsed = job?.result_json ? JSON.parse(String(job.result_json)) : null;
+      // Marked twice: the first snapshot is the one to restore.
+      previous =
+        parsed?.decision === 'manual_set'
+          ? (parsed.previous ?? null)
+          : {
+              result: job?.result_json ?? null,
+              matchId:
+                active && ['manual', 'legacy_manual'].includes(String(active.method))
+                  ? active.id
+                  : null,
+            };
+    } catch {}
     db.prepare(
       "UPDATE offer_matches SET status='superseded',valid_to=? WHERE offer_id=? AND status='active'",
     ).run(now, offerId);
     db.prepare(
       "UPDATE identification_jobs SET status='completed',run_after=NULL,lease_token=NULL,lease_expires_at=NULL,result_json=?,updated_at=? WHERE offer_id=?",
-    ).run(JSON.stringify({ decision: 'manual_set', reason: ['offer_is_set'] }), now, offerId);
+    ).run(
+      JSON.stringify({ decision: 'manual_set', reason: ['offer_is_set'], previous }),
+      now,
+      offerId,
+    );
     return { offerId, status: 'set' };
   });
 }
@@ -110,11 +145,40 @@ export function dismissOfferSet(
 export function unmarkOfferSet(repository, offerId) {
   return repository.transaction(() => {
     const db = repository.database;
+    const job = db
+      .prepare('SELECT result_json FROM identification_jobs WHERE offer_id=? LIMIT 1')
+      .get(offerId);
     const result = db.prepare('DELETE FROM offer_sets WHERE offer_id=?').run(offerId);
     if (!result.changes) throw Object.assign(Error('SET_NOT_FOUND'), { statusCode: 404 });
-    db.prepare(
-      "UPDATE identification_jobs SET status='queued',run_after=NULL,result_json=NULL,updated_at=? WHERE offer_id=?",
-    ).run(new Date().toISOString(), offerId);
+    const now = new Date().toISOString();
+    /** @type {{ result?: string | null, matchId?: string | null } | null} */
+    let previous = null;
+    try {
+      previous = job?.result_json ? (JSON.parse(String(job.result_json)).previous ?? null) : null;
+    } catch {}
+    let manualDecision = null;
+    try {
+      manualDecision = previous?.result ? JSON.parse(previous.result).manualDecision : null;
+    } catch {}
+    // The owner's earlier exclusion stays; anything else goes back to identification.
+    if (previous?.result && ['excluded', 'not_book'].includes(manualDecision))
+      db.prepare(
+        "UPDATE identification_jobs SET status='completed',run_after=NULL,result_json=?,updated_at=? WHERE offer_id=?",
+      ).run(previous.result, now, offerId);
+    else
+      db.prepare(
+        "UPDATE identification_jobs SET status='queued',run_after=NULL,result_json=NULL,updated_at=? WHERE offer_id=?",
+      ).run(now, offerId);
+    // A manual assignment superseded by marking the set comes back, unless the offer has a new one.
+    if (previous?.matchId && manualDecision == null) {
+      const has = db
+        .prepare("SELECT 1 FROM offer_matches WHERE offer_id=? AND status='active'")
+        .get(offerId);
+      if (!has)
+        db.prepare(
+          "UPDATE offer_matches SET status='active',valid_to=NULL WHERE id=? AND offer_id=? AND status='superseded'",
+        ).run(previous.matchId, offerId);
+    }
     return { offerId, status: 'queued' };
   });
 }

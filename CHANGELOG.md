@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (140) — Zestawy: cofnięcie zestawu oddaje wcześniejszą decyzję
+
+- **Błąd:** oznaczenie oferty jako zestaw, a potem cofnięcie tego oznaczenia, zapominało wcześniejszą decyzję: oferta oznaczona „nie książka” albo wykluczona wracała do identyfikacji, a ręczne przypisanie przepadało. Teraz oznaczenie zapamiętuje poprzedni stan (także przy ponownym oznaczeniu), a cofnięcie przywraca wykluczenie i ręczne przypisanie (o ile oferta nie dostała w międzyczasie nowego aktywnego). Oferty bez zadania identyfikacji dostają je przy oznaczeniu jako miejsce na migawkę.
+
 ## 2026-11-21 (139) — Kolejka: pomoc skrótów („?”) i cofnięcie klawiszem „U”
 
 - W widokach kolejki (Weryfikacja, Zestawy i pozostałe) klawisz „?” otwiera okno z listą skrótów, a „U” naciska widoczny przycisk „Cofnij” z ostatniego komunikatu (tylko dokładnie „Cofnij”, nie „Cofnij partię”). Skróty nie działają w polach tekstowych, przy otwartym oknie ani z Ctrl/Alt/Meta. Żaden nowy skrót nie zatwierdza ani nie odrzuca. Uwaga: istniejący Enter w Weryfikacji zatwierdza propozycję (bez zmian); jeśli wolisz potwierdzenie, to osobna decyzja.
