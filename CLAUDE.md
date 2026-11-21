@@ -5,7 +5,9 @@ UI text, docs and changelog are **Polish**; code, comments and commit messages a
 
 ## Settled — do not re-ask or re-propose
 
-Since 2026-11-21 the owner wants the agent team to think freely (`docs/AGENT-TEAM.md`, „Filozofia zespołu”): any item below may be challenged with arguments and alternatives are welcome, but implementing something that contradicts it needs the owner's decision.
+Since 2026-11-21 the owner wants the agent team to think freely (`docs/AGENT-TEAM.md`, „Filozofia zespołu”): any item below may be challenged with arguments, and alternatives are welcome (see the free-hand note right below for what may be changed).
+
+**Free hand (owner, 2026-11-21):** the owner explicitly allows changing the project substantially, including the items below, without asking each time; the labels feature stays (do not remove it). What stays fixed are the safety rules (owner's data and database, marketplace gate and CAPTCHA, existing migrations, no push or merge without being asked). A change of a settled item is recorded here and in `docs/PRODUCT-DIRECTION.md` in the same commit.
 
 - **What it is:** a local Windows app for one person (the owner). Node (no framework, no bundler, no runtime dependencies) + `node:sqlite` + vanilla ES-module frontend, opened at `http://127.0.0.1:4317`. Not a service: no multi-user, hosting, accounts or cloud.
 - **Purpose:** find used books for resale as a personal side income. Resale channel is Vinted, so Vinted prices are the reference; Polish editions only by default. Niche vs. broad market is still open — measure with data, do not assume.

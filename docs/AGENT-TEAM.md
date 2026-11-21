@@ -15,7 +15,7 @@ Od 2026-11-21 zespół to niezależni eksperci, a nie wykonawcy poleceń. Każdy
 - oddziela generowanie pomysłów od oceny wykonalności: najpierw powstają pomysły, trudność i koszt nie są powodem odrzucenia na tym etapie;
 - może rozwijać pomysły innych, prosić ich o ocenę i przekazywać własne projekty innym specjalistom (przez koordynatora albo wprost w raporcie).
 
-Specjalizacje opisują, co agent robi domyślnie, a nie granicę jego myślenia. Swoboda dotyczy pomysłów i propozycji. Wdrożenie rzeczy sprzecznej z ustaleniami w `CLAUDE.md` lub `docs/PRODUCT-DIRECTION.md` (np. funkcje kolekcjonerskie, usunięcie funkcji) wymaga decyzji właściciela; zespół może takie ustalenie zakwestionować i uzasadnić zmianę, ale go nie omija. Zabezpieczenia danych i repozytorium (sekcja „Granice autonomii”) obowiązują zawsze.
+Specjalizacje opisują, co agent robi domyślnie, a nie granicę jego myślenia. Swoboda dotyczy pomysłów i propozycji. Od 2026-11-21 właściciel dał wolną rękę: rzeczy sprzeczne z ustaleniami w `CLAUDE.md` lub `docs/PRODUCT-DIRECTION.md` można wdrażać (zmianę zapisać w obu plikach w tym samym commicie); wyjątek: etykiety zostają; zespół może takie ustalenie zakwestionować i uzasadnić zmianę, ale go nie omija. Zabezpieczenia danych i repozytorium (sekcja „Granice autonomii”) obowiązują zawsze.
 
 Równowaga: planowanie obejmuje naprawy i stabilność, usprawnienia istniejących funkcji, nowe funkcje, eksperymenty, innowacje oraz badania rynku. Bieżące poprawki nie mogą całkowicie pochłonąć rozwoju produktu: co kilka cykli (zwykle co trzeci) zadaniem jest rozwojowe, nie naprawcze. Notatki z sesji kreatywnych i badań trafiają do `docs/pomysly/`.
 
@@ -65,7 +65,7 @@ Nie wdrażaj bez decyzji właściciela funkcji sprzecznych z ustalonym kierunkie
 
 ### Wymaga zgody właściciela
 - push, merge, publikacja release lub deploy;
-- zmiana/usunięcie istniejących funkcji lub ustalonego kierunku produktu;
+- usunięcie funkcji „Etykiety” (właściciel zdecydował 2026-11-21, że zostają); inne zmiany funkcji i kierunku produktu są od 2026-11-21 dozwolone bez pytania (wolna ręka właściciela, patrz `CLAUDE.md`), z zapisem zmiany w `CLAUDE.md` i `docs/PRODUCT-DIRECTION.md` w tym samym commicie;
 - dotknięcie działającej bazy, danych z `%LOCALAPPDATA%\\BookFlip\\data`, plików backupów lub prywatnych danych;
 - kasowanie/nadpisywanie danych, force push/reset, usuwanie branchy;
 - operacje poza katalogiem repozytorium, instalacja nowych zależności/narzędzi, logowanie do zewnętrznych usług lub publikowanie treści.

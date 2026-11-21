@@ -1,5 +1,7 @@
 # Kierunek produktu BookFlip — handel książkami, nie kolekcjonerstwo
 
+> **2026-11-21:** właściciel dał zespołowi wolną rękę w zmienianiu projektu, także tego kierunku (funkcja „Etykiety” zostaje). Zmiany kierunku zapisujemy tutaj i w `CLAUDE.md`.
+
 ## Decyzja produktowa
 
 **BookFlip to narzędzie do handlu książkami: wyszukiwania okazji, oceny ryzyka i opłacalności, zakupu z myślą o odsprzedaży oraz monitorowania ofert i cen. Nie budujemy aplikacji do zarządzania prywatną kolekcją książek.**
