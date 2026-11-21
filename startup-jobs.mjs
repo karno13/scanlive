@@ -20,15 +20,60 @@ import { loadUniverses } from './universes.mjs';
 import { clearImplausiblePrices } from './offer-ingest.mjs';
 import { repairPromotionalShippingCosts } from './shipping-backfill.mjs';
 
-/** Runs `job` once per `key`; the flag stores what it reported. */
+/**
+ * Runs `job` once per `key`; the flag stores what it reported. The job and the flag are one
+ * transaction: a failure or an interrupted process leaves neither, so the job is not half done
+ * and not marked done. The job must be synchronous (all current ones are, none reads the network).
+ */
 export function runOnce(repository, key, job, { now = () => new Date() } = {}) {
   const db = repository.database;
-  if (db.prepare('SELECT 1 FROM app_preferences WHERE key=?').get(key)) return { skipped: true };
-  const report = job() ?? {};
-  db.prepare(
-    'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at',
-  ).run(key, JSON.stringify(report), now().toISOString());
-  return report;
+  const done = () => db.prepare('SELECT 1 FROM app_preferences WHERE key=?').get(key);
+  // Checked before the transaction so an already done job takes no write lock at start.
+  if (done()) return { skipped: true };
+  return repository.transaction(() => {
+    if (done()) return { skipped: true };
+    const report = job() ?? {};
+    db.prepare(
+      'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at',
+    ).run(key, JSON.stringify(report), now().toISOString());
+    return report;
+  });
+}
+
+/**
+ * Labels left on works that were merged into another one before merges moved them: they belong to
+ * the final target of the alias chain. A label the target already has keeps the target's spelling.
+ */
+export function moveLabelsOfMergedWorks(repository) {
+  const db = repository.database;
+  const target = new Map(
+    db
+      .prepare('SELECT source_id, target_id FROM catalog_work_merges')
+      .all()
+      .map((r) => [r.source_id, r.target_id]),
+  );
+  const finalTarget = (id) => {
+    const seen = new Set([id]);
+    let current = id;
+    while (target.has(current)) {
+      current = target.get(current);
+      if (seen.has(current)) return null;
+      seen.add(current);
+    }
+    return current === id ? null : current;
+  };
+  const copy = db.prepare(
+    'INSERT OR IGNORE INTO work_labels(work_id,label,normalized_label,created_at) SELECT ?,label,normalized_label,created_at FROM work_labels WHERE work_id=?',
+  );
+  const drop = db.prepare('DELETE FROM work_labels WHERE work_id=?');
+  let moved = 0;
+  for (const source of target.keys()) {
+    const to = finalTarget(source);
+    if (!to) continue;
+    moved += copy.run(to, source).changes;
+    drop.run(source);
+  }
+  return { moved };
 }
 
 function mergeAutomaticDuplicates(repository) {
@@ -114,6 +159,10 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
     'vinted_promo_shipping_v2',
     () => repairPromotionalShippingCosts(repository, { now }),
     { now },
+  );
+  // Once: labels that earlier merges left on the hidden source works.
+  report.mergedLabels = runOnce(repository, 'merged_work_labels_v1', () =>
+    moveLabelsOfMergedWorks(repository),
   );
   // Not here any more: cycle and volume from listing titles (edition-series.mjs) are recomputed
   // every ten minutes by the server, the first time right after start.

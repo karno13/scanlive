@@ -5,6 +5,7 @@
 // that of an offer the operator rejected is rejected too, with a decision that names the original
 // (and can be reopened in "Ostatnie decyzje i poprawianie pomyłek" like any other).
 
+import { randomUUID } from 'node:crypto';
 import { normalizeISBN } from './isbn-normalization.mjs';
 import { universeWords } from './universes.mjs';
 
@@ -96,7 +97,14 @@ export function rejectAsRepeat(repository, offerId, original, at) {
   db.prepare(
     `INSERT INTO review_decisions(id,job_id,offer_id,edition_id,action,reason,created_by,created_at)
      VALUES(?,?,?,NULL,'excluded',?,?,?)`,
-  ).run(`auto_reject_${job.id}_${at}`, job.id, offerId, reason, AUTO_REJECT_AUTHOR, at);
+  ).run(
+    `auto_reject_${job.id}_${at}_${randomUUID()}`,
+    job.id,
+    offerId,
+    reason,
+    AUTO_REJECT_AUTHOR,
+    at,
+  );
   db.prepare(
     `UPDATE identification_jobs SET status='completed', run_after=NULL, lease_token=NULL, lease_expires_at=NULL,
        last_error=NULL, result_json=?, updated_at=? WHERE id=?`,
@@ -172,7 +180,7 @@ export function undoUnconfirmedRepeatRejections(repository, { now = () => new Da
       db.prepare(
         `INSERT INTO review_decisions(id,job_id,offer_id,edition_id,action,reason,created_by,created_at) VALUES(?,?,?,NULL,'requeued',?,?,?)`,
       ).run(
-        `auto_reject_undo_${row.job_id}_${at}`,
+        `auto_reject_undo_${row.job_id}_${at}_${randomUUID()}`,
         row.job_id,
         row.id,
         'Cofnięto automatyczne odrzucenie: poprawiona reguła powtórek go nie potwierdza.',

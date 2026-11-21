@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (128) — Scalanie książek zachowuje etykiety; zabezpieczenia danych
+
+- **Błąd:** scalenie dwóch książek zostawiało etykiety książki źródłowej przypięte do ukrytego aliasu, więc znikały z list i filtrów. Teraz etykiety, których cel nie ma, przechodzą na książkę docelową (bez duplikatów); ręczne przypisania i zestawy nie są ruszane. Etykiety zostawione na ukrytych aliasach przez wcześniejsze scalenia przeniesie jednorazowo pierwszy start po aktualizacji (na książkę na końcu łańcucha scaleń).
+- Zabezpieczenie: jednorazowe naprawy przy starcie wykonywane przez `runOnce` i zapis ich flagi są jedną transakcją, więc przerwanie w trakcie nie powtarza ani nie zostawia połowy takiego zadania. Pozostałe kroki startu (m.in. aktualizacja bibliografii z automatycznym scalaniem duplikatów) mają własne flagi, jak dotąd.
+- Zabezpieczenie: identyfikatory automatycznych decyzji „jak odrzucona oferta” i ich cofnięcia są unikalne także przy identycznym znaczniku czasu (prefiks `auto_reject_` bez zmian).
+
 ## 2026-11-21 (127) — Zabezpieczenie: zdjęcia i okładki
 
 - **Błąd:** obca strona otwarta w przeglądarce mogła przez `<img src>` wywołać trasy zdjęć (`/api/image`, `/api/cover`, `/api/offers/:id/image`), które pobierają dane z sieci i zapisują cache lub adres zdjęcia oferty. Teraz takie żądanie z nagłówkiem `Sec-Fetch-Site` innym niż `same-origin`/`none` dostaje 403 (`FORBIDDEN_CROSS_SITE`); własna aplikacja działa bez zmian. Brak tego nagłówka (starsze przeglądarki, curl) nadal przechodzi.
