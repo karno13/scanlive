@@ -6,7 +6,7 @@ import { proxiedImage } from './offer-images.mjs';
 import { marketValuations } from './market-valuation.mjs';
 import { variantsOfWork } from './edition-variants.mjs';
 import { authorWorkIds } from './catalog-authors.mjs';
-import { labelWorkIds, labelsOfWorks } from './catalog-labels.mjs';
+import { NO_LABEL, labelWorkIds, labelsOfWorks } from './catalog-labels.mjs';
 
 export const json = (value, fallback = null) => {
   try {
@@ -188,8 +188,10 @@ export function listCatalogWorks(repository, options = {}) {
     conditions.push('w.id IN (SELECT value FROM json_each(?))');
     params.push(JSON.stringify(authorWorkIds(repository, String(options.author))));
   }
-  // The owner's own label (catalog-labels.mjs), any spelling.
-  if (String(options.label ?? '').trim()) {
+  // The owner's own label (catalog-labels.mjs), any spelling; or books without any label.
+  if (options.label === NO_LABEL) {
+    conditions.push('NOT EXISTS (SELECT 1 FROM work_labels l WHERE l.work_id = w.id)');
+  } else if (String(options.label ?? '').trim()) {
     conditions.push('w.id IN (SELECT value FROM json_each(?))');
     params.push(JSON.stringify(labelWorkIds(repository, String(options.label))));
   }

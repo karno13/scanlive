@@ -16,6 +16,8 @@ export function withLabel(labels, label) {
 export const withoutLabel = (labels, label) => labels.filter((item) => item !== label);
 
 let knownLabels = [];
+/** Filter value for books without a label; the same as NO_LABEL in catalog-labels.mjs. */
+export const NO_LABEL = '__none__';
 
 const option = (value, note, escapeHtml) => `<option value="${escapeHtml(value)}">${escapeHtml(note)}</option>`;
 
@@ -45,8 +47,8 @@ async function fillLabelLists({ json, escapeHtml }) {
     const filter = document.querySelector('#catalogLabel');
     if (filter?.tagName === 'SELECT') {
       const chosen = filter.value;
-      filter.innerHTML = '<option value="">Wszystkie</option>' + labels.items.map((item) => `<option value="${escapeHtml(item.label)}">${escapeHtml(item.label)} (${item.works})</option>`).join('');
-      filter.value = knownLabels.includes(chosen) ? chosen : '';
+      filter.innerHTML = `<option value="">Wszystkie</option><option value="${NO_LABEL}">Bez etykiety</option>` + labels.items.map((item) => `<option value="${escapeHtml(item.label)}">${escapeHtml(item.label)} (${item.works})</option>`).join('');
+      filter.value = chosen === NO_LABEL || knownLabels.includes(chosen) ? chosen : '';
       if (filter.value !== chosen) filter.dispatchEvent(new Event('input'));
     }
   } catch {}
@@ -66,7 +68,7 @@ export function installLabelFilter({ $, json, toast, escapeHtml, onCreated = () 
   const button = $('#labelToSeries');
   if (!input || !button) return;
   const write = (url, body) => json(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const sync = () => (button.hidden = !input.value.trim());
+  const sync = () => (button.hidden = !input.value.trim() || input.value === NO_LABEL);
   input.addEventListener('input', sync);
   input.addEventListener('change', sync);
   button.addEventListener('click', async () => {
@@ -189,6 +191,11 @@ export function installRowLabels({ list, json, toast, escapeHtml, findRow }) {
       void fillNameLists({ json, escapeHtml });
       const wrap = wrapOf(id);
       if (!wrap) return;
+      // Filtered to „Bez etykiety”: a book that got one leaves the list.
+      if (saved.labels.length && document.querySelector('#catalogLabel')?.value === NO_LABEL) {
+        wrap.classList.add('is-removing');
+        setTimeout(() => wrap.remove(), 600);
+      }
       const copy = wrap.querySelector('.catalog-book-copy');
       copy?.querySelector('.work-labels')?.remove();
       copy?.insertAdjacentHTML('beforeend', labelChipsMarkup(saved.labels, escapeHtml));

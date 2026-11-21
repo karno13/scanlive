@@ -95,6 +95,9 @@ export function setWorkLabels(repository, workId, labels, { now = () => new Date
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
  * @param {string} label
  */
+/** The filter value for books without any label („Bez etykiety”). */
+export const NO_LABEL = '__none__';
+
 export function labelWorkIds(repository, label) {
   const key = labelKey(clean(label));
   if (!key) return [];

@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (117) — Filtr „Bez etykiety”
+
+- W „Filtrach katalogu” → „Etykieta” jest opcja **„Bez etykiety”**: lista pokazuje tylko książki, którym jeszcze nie nadałeś etykiety. Książki z etykietą są ukryte.
+- Gdy ten filtr jest włączony i nadasz książce etykietę z listy, wiersz od razu znika z listy. Można tak przejść po kolei cały katalog.
+
 ## 2026-11-21 (116) — Etykiety z listy książek
 
 - **Etykieta bez wchodzenia w książkę:** w widoku „Lista” i „Okładki” pod „×” jest przycisk z ikoną metki. Otwiera listę rozwijaną Twoich etykiet: wybierasz i etykieta od razu jest zapisana. „+ Nowa etykieta…” pozwala wpisać nową. W tym samym okienku × przy etykiecie ją zdejmuje. Esc albo kliknięcie obok zamyka okienko.

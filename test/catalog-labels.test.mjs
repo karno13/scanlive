@@ -3,7 +3,13 @@ import test from 'node:test';
 
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
-import { labelWorkIds, listLabels, setWorkLabels, workLabels } from '../catalog-labels.mjs';
+import {
+  NO_LABEL,
+  labelWorkIds,
+  listLabels,
+  setWorkLabels,
+  workLabels,
+} from '../catalog-labels.mjs';
 import { listCatalogWorks } from '../catalog-api.mjs';
 import {
   addToSeries,
@@ -52,6 +58,8 @@ test('labels: any text, one mark whatever the case, listed with counts, filter t
     assert.deepEqual(labelWorkIds(repository, 'gaunt').sort(), ['first', 'ghost']);
     assert.deepEqual(ids(listCatalogWorks(repository, { label: 'Gaunt' })), ['first', 'ghost']);
     assert.deepEqual(ids(listCatalogWorks(repository, { label: 'nic' })), []);
+    // „Bez etykiety”: only the books without any label.
+    assert.deepEqual(ids(listCatalogWorks(repository, { label: NO_LABEL })), ['mort', 'third']);
     const row = listCatalogWorks(repository, { label: 'Gaunt' }).items.find(
       (item) => item.id === 'first',
     );
@@ -235,4 +243,9 @@ test('a series made from a label takes every book with it; again, the books join
   } finally {
     repository.close();
   }
+});
+
+test('the client and the server agree on the „Bez etykiety” value', async () => {
+  const client = await import('../app/views/labels.js');
+  assert.equal(client.NO_LABEL, NO_LABEL);
 });
