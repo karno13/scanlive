@@ -75,3 +75,26 @@ test('a third work with the same key brings the group back (not every pair is di
     repository.close();
   }
 });
+
+test('a merge never joins two works marked as different, even inside a larger group', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    twoWorks(repository);
+    repository.createWork({
+      id: 'w3',
+      title: 'Nemezis',
+      authors: ['James Swallow'],
+      verificationStatus: 'verified',
+    });
+    repository.createEdition({ id: 'ew3', workId: 'w3', title: 'Nemezis' });
+    markDistinct(repository, ['w1', 'w2']);
+    assert.equal(findDuplicateWorkGroups(repository).length, 1);
+    assert.throws(() => mergeWorkGroup(repository, 'w1', ['w2', 'w3']), /MARKED_DISTINCT/);
+    assert.equal(
+      repository.database.prepare('SELECT count(*) n FROM catalog_work_merges').get().n,
+      0,
+    );
+  } finally {
+    repository.close();
+  }
+});

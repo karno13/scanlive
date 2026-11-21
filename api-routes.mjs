@@ -14,7 +14,13 @@ import { backupCatalog } from './scripts/backup-catalog.mjs';
 import { findDuplicateWorkGroups } from './work-grouping.mjs';
 import { catalogGaps } from './catalog-insights.mjs';
 import { listGapFillBatches, undoGapFills } from './edition-gaps.mjs';
-import { listDistinctDecisions, markDistinct, undoDistinct } from './distinct-works.mjs';
+import {
+  distinctPairs,
+  listDistinctDecisions,
+  markDistinct,
+  pairKey,
+  undoDistinct,
+} from './distinct-works.mjs';
 import { findTitleConflicts, resolveTitleConflict } from './title-consistency.mjs';
 import {
   applyRejectionRules,
@@ -439,6 +445,12 @@ export function mergeWorkGroup(repo, targetId, sourceIds) {
   const allowed = new Set(group?.works.map((work) => work.id) ?? []);
   if (!allowed.has(targetId) || sourceIds.some((id) => !allowed.has(id) || id === targetId))
     fail('NOT_A_DUPLICATE_GROUP', 409);
+  // A merge cannot be undone: never join works the operator marked as different books.
+  const distinct = distinctPairs(repo);
+  const ids = [targetId, ...sourceIds];
+  for (let i = 0; i < ids.length; i += 1)
+    for (let j = i + 1; j < ids.length; j += 1)
+      if (distinct.has(pairKey(ids[i], ids[j]))) fail('MARKED_DISTINCT', 409);
   return repo.transaction(() => ({
     merged: sourceIds.map((id) => mergeCatalogWorks(repo, id, targetId, true)),
   }));

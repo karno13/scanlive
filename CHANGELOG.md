@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (134) — Scalanie grupy duplikatów szanuje „To różne książki”
+
+- **Błąd:** scalenie grupy duplikatów (przycisk i automatyczne scalanie przy starcie) mogło połączyć dwie książki, które oznaczyłeś jako różne, gdy w grupie był trzeci egzemplarz z tym samym kluczem (grupa znikała z listy tylko wtedy, gdy każda para była oznaczona). Scalenie jest nieodwracalne, więc teraz taka grupa dostaje 409 `MARKED_DISTINCT` i nic się nie scala.
+
 ## 2026-11-21 (133) — Niezgodny tytuł nie cofa ręcznego przypisania
 
 - **Błąd:** akcja „do weryfikacji” przy niezgodnym tytule ogłoszenia (`/api/catalog/title-conflicts/resolve`) mogła wycofać przypisanie ręczne oferty, choć lista takich przypadków pomija ręczne. Teraz takie żądanie dostaje 409 `MANUAL_ASSIGNMENT_PROTECTED`, a przypisanie zostaje aktywne.
