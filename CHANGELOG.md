@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (130) — Dostępność: listy Okazji i Rynku nie są odczytywane w całości
+
+- Listy „Okazje” i „Rynek” przestały być regionem `aria-live`, więc czytnik ekranu nie odczytuje całej zawartości po każdym odświeżeniu; zmiany zapowiadają krótkie podsumowania nad listami (`role=status`).
+
 ## 2026-11-21 (129) — Dostępność: cele dotykowe i fokus palety
 
 - Na telefonie (do 900 px) chipy oceny okazji i linki w nagłówkach źródeł skanera mają cel dotykowy 44 px (wcześniej ok. 22 i 28 px). Desktop bez zmian.
