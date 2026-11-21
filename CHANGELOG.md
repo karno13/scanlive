@@ -2,6 +2,18 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (179) — Szukaj sprzedawców, autorów i serii
+
+- Nowe pole **Szukaj** u góry (klawisz `/`, także w palecie poleceń) znajduje sprzedawców, autorów i serie wydawnicze bez względu na wielkość liter i polskie znaki. Karta sprzedawcy: aktywne oferty z wycenami, ile zniknęło w 30 dni, mediana odchylenia ceny od wyceny (oferty bez wiarygodnej wyceny są na liście, ale poza medianą). Karta autora lub serii: obrót wg indeksu rynku, liczba żywych ofert, mediana ceny. Tylko odczyt, bez kosztów i zysku, bez list brakujących tomów. Migracja 144 (indeks sprzedawców). Na 100 tys. ofert ok. 30–50 ms, zimny start ok. 60 ms. Wygląd panelu i klawisz `/` nie były oglądane w przeglądarce; wynik na Twojej bazie nie był sprawdzany.
+
+## 2026-11-21 (178) — Zapas: poprawki po przeglądzie
+
+- „Wystawiłem” bez czekającej sztuki nie liczy sztucznego 0 dni do mediany kupno → wystawienie. „Cofnij” w komunikacie cofa dokładnie tę zmianę; jeśli sztuka została przesunięta, nic się nie cofa i widać komunikat. Cofnięcie zakupu ukrywa sztukę (dziennik zostaje), ofertę można kupić ponownie; przyciski blokują się na czas żądania. „Sprzedane w 30 dni” nie liczy odpuszczonych bez sprzedaży. **Błąd:** podwójne cofnięcie przy sztuce dodanej przez „Wystawiłem”. Stare sztuki dodane tą drogą przed poprawką nadal mają zaniżoną medianę.
+
+## 2026-11-21 (177) — Etykiety jako własne kolekcje (zastępują widok „Serie”)
+
+- Katalog → **Etykiety**: lista Twoich etykiet z liczbą książek, „Nowa etykieta” (pusta kolekcja), zmiana nazwy (istniejącą nazwę scalasz po potwierdzeniu) i usuwanie (książki zostają w katalogu). Wewnątrz etykiety układasz książki w swojej kolejności: ↑ ↓ z klawiatury lub przeciąganie, numer tomu, „Ułóż według tomów”, dodawanie z wyszukiwarki katalogu, × usuwa z etykiety. Migracja 143. Dotychczasowe własne serie zostały raz skopiowane do etykiet w kolejności tomów (oryginały zostają w bazie, ale nie widać ich w interfejsie). Skan „Szukaj po serii” bez zmian (stałe listy). To świadome odstępstwo od „bez funkcji kolekcjonerskich” na Twoją prośbę; etykiety to organizacja, nigdy dowód ISBN. Przeciąganie, telefon i prawdziwa baza nie były sprawdzane.
+
 ## 2026-11-21 (176) — Raport „Ostatnie 7 dni” w Dziś
 
 - W „Dziś” jest rozwijana karta z podsumowaniem ostatnich 7 pełnych dni (czas warszawski): skany, nowe oferty ze źródeł, okazje ogłoszone i obejrzane z medianą reakcji, skrzynka okazji, źródła z cichym spadkiem lub błędami, szumiące frazy, rozliczone prognozy i zapas (gdy coś się w nim działo). Strzałka zmiany względem poprzedniego tygodnia tylko wtedy, gdy ten tydzień ma dane; sekcje bez danych są pomijane, nie pokazują zer. Wersja tekstowa z „Kopiuj tekst” (`GET /api/report/week?to=RRRR-MM-DD`); w poniedziałek karta jest otwarta, dopóki jej raz nie przeczytasz. Tylko odczyt. Nie oglądane na prawdziwych danych ani na telefonie; brak sekcji „świeżość kopii”.

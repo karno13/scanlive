@@ -15,6 +15,7 @@
   },
   "files": [
     "inflow-profile.mjs",
+    "entity-search.mjs",
     "exports.mjs",
     "backup-verify.mjs",
     "routes/export-routes.mjs",
@@ -56,6 +57,7 @@
     "catalog-authors.mjs",
     "catalog-bibliography.mjs",
     "catalog-labels.mjs",
+    "label-collections.mjs",
     "catalog-data-location.mjs",
     "catalog-insights.mjs",
     "catalog-migrations.mjs",

@@ -39,6 +39,7 @@ Właściciel projektu nie handluje w tej chwili. Rozwój koncentruje się na **s
 ## Czego świadomie nie rozwijamy
 
 - Inwentarza prywatnej biblioteczki, półek, osobistych zbiorów i „posiadam/chcę mieć” jako celu samego w sobie.
+- Wyjątek (2026-11-21, prośba właściciela): „Etykiety” jako ręczne kolekcje właściciela — własne nazwy, ręczna kolejność książek i numer tomu (`label-collections.mjs`, migracja 143); zastępują widok „Serie” w katalogu. To organizacja, nie dowód ISBN; reszta tej listy pozostaje w mocy.
 - List brakujących tomów przygotowywanych dla kolekcjonera, kompletowania serii do własnego użytku i rankingów kompletności kolekcji.
 - Funkcji czytelniczych: postęp czytania, recenzje, oceny lektur, rekomendacje do czytania, biblioteczka życzeń.
 - Kolekcjonerskich osiągnięć, odznak i personalizacji niezwiązanej z wynikami handlowymi.

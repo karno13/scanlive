@@ -43,6 +43,7 @@ import { readSavedSearch, validateCatalogPage } from './frontend-utils.js';
 import { installCoverFallback, coverMarkup, tidyOfferTitle } from './core/bibliography.js';
 import { installPreferences } from './core/preferences.js';
 import { installCommandPalette } from './views/palette.js';
+import { installEntitySearch } from './views/entity-search.js';
 import { installSubtabs } from './views/subtabs.js';
 import { NAV_VIEWS, MOBILE_MORE, groupOf, tabById, tabForView, defaultTab, rememberTab } from './core/nav-groups.js';
 const $ = (selector) => document.querySelector(selector);
@@ -1263,6 +1264,7 @@ installPreferences({
   onCatalogViewChange: () => renderCatalog(),
 });
 $('#catalogIncompleteOnly')?.addEventListener('change', () => renderCatalog());
+const entitySearch = installEntitySearch({ $, json, escapeHtml, money });
 installCommandPalette({
   $, json, escapeHtml, money, showView, openOfferDrawer,
   openWork: (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); },
@@ -1287,6 +1289,7 @@ installCommandPalette({
     }
   },
   actions: [
+    { label: 'Szukaj sprzedawcy, autora, serii', hint: 'Pole „Szukaj” u góry (klawisz /)', run: () => entitySearch.focus() },
     { label: 'Rozpocznij skan', hint: 'Frazy i źródła z formularza skanera', run: () => { showView('scanner'); $('#startSearch')?.click(); } },
     { label: 'Następna oferta do weryfikacji', hint: 'Otwiera kolejkę na pierwszej pozycji', run: () => { showView('review'); document.querySelector('#reviewList [data-review-id]')?.click(); } },
     { label: 'Dodaj książkę do katalogu', hint: 'Przez ISBN albo ręcznie', run: () => $('#openCatalogForm')?.click() },

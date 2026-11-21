@@ -26,7 +26,7 @@ export function applyPreferences(root = document.documentElement, body = documen
   if (theme) root.dataset.theme = theme;
   else delete root.dataset.theme;
   body.classList.toggle('density-compact', read(KEYS.density) === 'compact');
-  body.dataset.catalogView = read(KEYS.catalogView) || 'list';
+  body.dataset.catalogView = { series: 'labels' }[read(KEYS.catalogView)] || read(KEYS.catalogView) || 'list';
 }
 
 /** Wires the Settings → Interfejs controls and catalog view switch. */
@@ -63,7 +63,7 @@ export function installPreferences({ $, $$, onTradingChange, onCatalogViewChange
     );
   $$('[data-catalog-view]').forEach((button) =>
     button.addEventListener('click', () => {
-      write(KEYS.catalogView, ['grid', 'series'].includes(button.dataset.catalogView) ? button.dataset.catalogView : '');
+      write(KEYS.catalogView, ['grid', 'labels'].includes(button.dataset.catalogView) ? button.dataset.catalogView : '');
       applyPreferences();
       syncViewButtons();
       onCatalogViewChange?.();

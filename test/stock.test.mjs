@@ -69,9 +69,14 @@ test('allowed moves, journal and undo of the last change', () => {
       (e) => status(e) === 400,
     );
     assert.equal(undoStock(repository, id).status, 'bought');
-    // Undoing the purchase removes the copy; nothing is left to undo afterwards.
+    // Undoing the purchase hides the copy; the journal stays and nothing is left to undo.
     assert.equal(undoStock(repository, id).removed, true);
     assert.equal(listStock(repository).items.length, 0);
+    assert.equal(
+      repository.database.prepare('SELECT count(*) AS n FROM stock_events WHERE item_id=?').get(id)
+        .n,
+      4,
+    );
     assert.throws(
       () => undoStock(repository, id),
       (e) => status(e) === 404,
@@ -144,8 +149,9 @@ test('medians and "sold in 30 days" on a known set; no data is null, not 0', () 
     assert.deepEqual(report.counts, { bought: 1, listed: 1, sold: 2, dropped: 1 });
     // To listing: 2, 4, 6, 2 -> median 3. To sale: 10 and 50 -> median 30.
     assert.deepEqual(report.medians, { boughtToListed: 3, listedToSold: 30 });
-    // Listed >= 30 days ago or sold: a, b, c (60-6=54 days), e (58 days) -> 4; sold within 30: only a.
-    assert.deepEqual(report.soldIn30, { sold: 1, of: 4 });
+    // Listed >= 30 days ago or sold: a, b, c (60-6=54 days) -> 3; e was dropped unsold, so it is no
+    // try. Sold within 30: only a.
+    assert.deepEqual(report.soldIn30, { sold: 1, of: 3 });
     assert.equal(median([]), null);
     assert.equal(median([4]), 4);
     assert.equal(median([1, 2, 9]), 2);
@@ -177,7 +183,7 @@ test('HTTP-style routes: create, move, undo, and 400 for a forbidden move', asyn
   }
 });
 
-test('"Wystawiłem" on an edition lists the waiting copy, or adds one; undo steps back', () => {
+test('"Wystawiłem" on an edition lists the waiting copy, or adds one; undo hides the added copy', () => {
   const { repository } = world();
   try {
     const waiting = addStock(repository, { editionId: 'e' }, { now: clock(0) });
@@ -192,8 +198,99 @@ test('"Wystawiłem" on an edition lists the waiting copy, or adds one; undo step
       (e) => status(e) === 404,
     );
     undoStock(repository, second.id);
-    undoStock(repository, second.id);
     assert.equal(listStock(repository, { now: clock(5) }).items.length, 1);
+  } finally {
+    repository.close();
+  }
+});
+
+test('a copy added by "Wystawiłem" is not a purchase: no artificial 0 in the median', () => {
+  const { repository } = world();
+  try {
+    const bought = addStock(repository, { editionId: 'e' }, { now: clock(0) });
+    moveStock(repository, bought.id, 'listed', { now: clock(4) });
+    const direct = listEdition(repository, 'e', { now: clock(5) });
+    assert.equal(direct.created, true);
+    const report = listStock(repository, { now: clock(6) });
+    assert.equal(report.counts.listed, 2);
+    assert.equal(report.medians.boughtToListed, 4);
+    const item = report.items.find((i) => i.id === direct.id);
+    assert.equal(item.boughtKnown, false);
+    assert.equal(item.ageDays, 1);
+    // Only such copies: the median has no data.
+    const second = world();
+    try {
+      listEdition(second.repository, 'e', { now: clock(1) });
+      assert.equal(listStock(second.repository).medians.boughtToListed, null);
+    } finally {
+      second.repository.close();
+    }
+  } finally {
+    repository.close();
+  }
+});
+
+test('undo with expectedEventId: 409 and no change when the copy moved on', () => {
+  const { repository } = world();
+  try {
+    const listed = listEdition(repository, 'e', { now: clock(1) });
+    moveStock(repository, listed.id, 'sold', { now: clock(2) });
+    assert.throws(
+      () => undoStock(repository, listed.id, { expectedEventId: listed.eventId }),
+      (e) => e.message === 'STOCK_CHANGED' && status(e) === 409,
+    );
+    let item = listStock(repository, { now: clock(3) }).items[0];
+    assert.equal(item.status, 'sold');
+    assert.equal(item.lastEventId > listed.eventId, true);
+    // The route passes it on; the matching id undoes exactly that change.
+    const found = apiRoutes.match('POST', `/api/stock/${listed.id}/undo`);
+    const call = (input) =>
+      found.handler({ repo: repository, method: 'POST', input, params: found.params });
+    assert.throws(
+      () => call({ expectedEventId: listed.eventId }),
+      (e) => status(e) === 409,
+    );
+    assert.equal(call({ expectedEventId: item.lastEventId }).status, 'listed');
+    item = listStock(repository, { now: clock(3) }).items[0];
+    assert.equal(item.status, 'listed');
+  } finally {
+    repository.close();
+  }
+});
+
+test('an undone purchase is hidden, keeps its journal, frees the offer and stays out of the week report', async () => {
+  const { weekReport } = await import('../week-report.mjs');
+  const { repository, offer } = world();
+  try {
+    offer('mine', 'e');
+    const now = Date.parse('2026-10-08T12:00:00Z');
+    const created = addStock(
+      repository,
+      { offerId: 'mine' },
+      { now: () => new Date(now - 2 * DAY) },
+    );
+    const stockLine = () =>
+      weekReport(repository, { now: () => now, to: '2026-10-07' }).sections.find(
+        (section) => section.id === 'stock',
+      )?.lines[0].text;
+    assert.match(stockLine(), /Kupione: 1/);
+    undoStock(repository, created.id, { expectedEventId: created.eventId });
+    assert.equal(listStock(repository).items.length, 0);
+    assert.equal(listStock(repository).counts.bought, 0);
+    assert.equal(stockLine(), undefined);
+    assert.equal(
+      repository.database
+        .prepare('SELECT count(*) AS n FROM stock_events WHERE item_id=?')
+        .get(created.id).n,
+      1,
+    );
+    assert.throws(
+      () => moveStock(repository, created.id, 'listed'),
+      (e) => status(e) === 404,
+    );
+    // The offer can be bought again; the hidden copy does not block it.
+    assert.equal(addStock(repository, { offerId: 'mine' }).status, 'bought');
+    assert.equal(listStock(repository).items.length, 1);
   } finally {
     repository.close();
   }

@@ -1,19 +1,20 @@
 // @ts-check
 // Etykiety: the owner's own marks on a book ("Gaunt", "do sprawdzenia", "komplet"). Any text, up to
 // 20 per book; one label is one mark whatever the case or accents ("Gaunt" = "gaunt"). The works
-// list filters by a label (catalog-api.mjs) and a label can become a series (work-series-api.mjs).
-// Display and organisation only: never identification evidence.
+// list filters by a label (catalog-api.mjs). Since migration 143 a label is also a collection (see
+// label-collections.mjs): it exists on its own (table `labels`) and keeps its books in the owner's
+// order (`work_labels.position`). Display and organisation only: never identification evidence.
 import { fold } from './title-proposals.mjs';
 
-const MAX_LABELS = 20;
-const MAX_LENGTH = 60;
-const fail = (code, statusCode = 400) => {
+export const MAX_LABELS = 20;
+export const MAX_LENGTH = 60;
+export const fail = (code, statusCode = 400) => {
   throw Object.assign(Error(code), { statusCode });
 };
 
 /** "  Duchy   Gaunta " → "Duchy Gaunta"; the key ignores case and accents. */
 export const labelKey = (label) => fold(label).slice(0, MAX_LENGTH);
-const clean = (label) =>
+export const clean = (label) =>
   String(label ?? '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -25,9 +26,13 @@ const clean = (label) =>
 export function listLabels(repository) {
   const rows = repository.database
     .prepare(
-      `SELECT normalized_label AS key, label, count(*) AS works FROM work_labels l
-       WHERE NOT EXISTS (SELECT 1 FROM removed_works rw WHERE rw.work_id=l.work_id)
-       GROUP BY normalized_label ORDER BY works DESC, label`,
+      `SELECT k.key, k.label, count(l.work_id) AS works FROM (
+         SELECT normalized_label AS key, label FROM labels
+         UNION SELECT normalized_label, min(label) FROM work_labels
+           WHERE normalized_label NOT IN (SELECT normalized_label FROM labels) GROUP BY normalized_label
+       ) k LEFT JOIN work_labels l ON l.normalized_label=k.key
+         AND NOT EXISTS (SELECT 1 FROM removed_works rw WHERE rw.work_id=l.work_id)
+       GROUP BY k.key ORDER BY works DESC, k.label`,
     )
     .all();
   return {
@@ -45,6 +50,21 @@ export function workLabels(repository, workId) {
     .prepare('SELECT label FROM work_labels WHERE work_id=? ORDER BY created_at, label')
     .all(workId)
     .map((row) => String(row.label));
+}
+
+/** Puts a label on a book, at the end of the label's order; the label is registered if new. */
+export function attach(database, workId, label, key, at, volume = null) {
+  database
+    .prepare('INSERT OR IGNORE INTO labels(normalized_label, label, created_at) VALUES (?,?,?)')
+    .run(key, label, at);
+  const next = database
+    .prepare('SELECT coalesce(max(position),0)+1 AS n FROM work_labels WHERE normalized_label=?')
+    .get(key);
+  database
+    .prepare(
+      'INSERT INTO work_labels(work_id, label, normalized_label, created_at, position, volume) VALUES (?,?,?,?,?,?)',
+    )
+    .run(workId, label, key, at, Number(next.n), volume);
 }
 
 /**
@@ -66,7 +86,7 @@ export function setWorkLabels(repository, workId, labels, { now = () => new Date
   }
   if (wanted.size > MAX_LABELS) fail('TOO_MANY_LABELS');
   const spelling = database.prepare(
-    'SELECT label FROM work_labels WHERE normalized_label=? LIMIT 1',
+    'SELECT label FROM labels WHERE normalized_label=? UNION ALL SELECT label FROM work_labels WHERE normalized_label=? LIMIT 1',
   );
   const at = now().toISOString();
   repository.transaction(() => {
@@ -81,11 +101,9 @@ export function setWorkLabels(repository, workId, labels, { now = () => new Date
         database
           .prepare('DELETE FROM work_labels WHERE work_id=? AND normalized_label=?')
           .run(workId, key);
-    const insert = database.prepare(
-      'INSERT INTO work_labels(work_id, label, normalized_label, created_at) VALUES (?,?,?,?)',
-    );
     for (const [key, label] of wanted)
-      if (!kept.has(key)) insert.run(workId, String(spelling.get(key)?.label ?? label), key, at);
+      if (!kept.has(key))
+        attach(database, workId, String(spelling.get(key, key)?.label ?? label), key, at);
   });
   return { workId, labels: workLabels(repository, workId) };
 }

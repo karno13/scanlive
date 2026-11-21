@@ -101,8 +101,15 @@ export function mountListingCard({ after, editionId, json, toast, escapeHtml, mo
     void load();
   });
   panel.addEventListener('click', async (event) => {
-    if (event.target.closest('[data-listing-stock]')) {
-      await recordListing({ json, toast, editionId });
+    const stockButton = event.target.closest('[data-listing-stock]');
+    if (stockButton) {
+      if (stockButton.disabled) return;
+      stockButton.disabled = true; // one request per click
+      try {
+        await recordListing({ json, toast, editionId });
+      } finally {
+        stockButton.disabled = false;
+      }
       return;
     }
     const copy = event.target.closest('[data-listing-copy]');

@@ -37,3 +37,18 @@ test('a purchase of an unassigned offer tells the owner to verify it first', asy
   assert.equal(ok.id, 'n');
   assert.equal(messages[1], 'Cofnij');
 });
+
+test('the toast undo sends the event id, a 409 gives a message; the card carries the last event', async () => {
+  const calls = [];
+  const messages = [];
+  const json = async (url, options) => { calls.push([url, options?.body]); return { id: 'n', eventId: 7, created: true }; };
+  const { recordListing } = await import('./stock.js');
+  let action;
+  await recordListing({ json, toast: (m, a) => { messages.push(m); action = a || action; }, editionId: 'e' });
+  await action.onClick();
+  assert.deepEqual(calls.at(-1), ['/api/stock/n/undo', JSON.stringify({ expectedEventId: 7 })]);
+  action.onError(Error('STOCK_CHANGED'));
+  assert.match(messages.at(-1), /zmieniła się/);
+  assert.match(stockBoardMarkup({ items: [item({ lastEventId: 9 })] }, escapeHtml), /data-stock-undo="i1" data-event="9"/);
+  assert.doesNotMatch(stockBoardMarkup({ items: [item({ boughtKnown: false, listedAt: '2026-11-02T10:00:00Z', status: 'listed' })] }, escapeHtml), /kupiona/);
+});

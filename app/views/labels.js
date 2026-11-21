@@ -54,49 +54,8 @@ async function fillLabelLists({ json, escapeHtml }) {
   } catch {}
 }
 
-/** "Utworzono serię „Gaunt”: 5 książek. 1 jest już w innej serii — została tam." Pure (tested). */
-export function seriesFromLabelMessage(name, result, existed = false) {
-  const head = existed ? `Dodano do serii „${name}”: ${result.added}` : `Utworzono serię „${name}”: ${result.added}`;
-  const word = result.added === 1 ? 'książka' : [2, 3, 4].includes(result.added % 10) && ![12, 13, 14].includes(result.added % 100) ? 'książki' : 'książek';
-  const other = result.inOtherSeries?.length;
-  return `${head} ${word}.${other ? ` ${other} ${other === 1 ? 'jest' : 'są'} już w innej serii — ${other === 1 ? 'została' : 'zostały'} tam.` : ''} Seria jest w widoku „Serie”.`;
-}
-
-/** Katalog → Filtry → „Etykieta”: with a label chosen, „Utwórz serię z tych książek”. */
-export function installLabelFilter({ $, json, toast, escapeHtml, onCreated = () => {} }) {
-  const input = $('#catalogLabel');
-  const button = $('#labelToSeries');
-  if (!input || !button) return;
-  const write = (url, body) => json(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const sync = () => (button.hidden = !input.value.trim() || input.value === NO_LABEL);
-  input.addEventListener('input', sync);
-  input.addEventListener('change', sync);
-  button.addEventListener('click', async () => {
-    const typed = input.value.trim();
-    if (!typed) return;
-    // The series takes the label's own spelling, not the one typed in the filter ("gaunt" → "Gaunt").
-    const label =
-      [...document.querySelectorAll('#labelNames option')].map((option) => option.value).find((value) => value.toLocaleLowerCase('pl') === typed.toLocaleLowerCase('pl')) || typed;
-    button.disabled = true;
-    try {
-      let result;
-      let existed = false;
-      try {
-        result = await write('/api/catalog/my-series', { name: label, label });
-      } catch (error) {
-        if (error.message !== 'SERIES_EXISTS') throw error;
-        existed = true;
-        result = await write(`/api/catalog/my-series/${encodeURIComponent(label)}/works`, { label });
-      }
-      toast(seriesFromLabelMessage(label, result, existed));
-      void fillNameLists({ json, escapeHtml });
-      onCreated();
-    } catch (error) {
-      toast('Nie utworzono serii: ' + error.message);
-    } finally {
-      button.disabled = false;
-    }
-  });
+/** Katalog → Filtry → „Etykieta”: fills the label suggestions and the filter drop-down. */
+export function installLabelFilter({ json, escapeHtml }) {
   void fillNameLists({ json, escapeHtml });
 }
 

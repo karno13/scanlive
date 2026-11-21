@@ -13,6 +13,7 @@ import { dealForecasts } from './deal-forecasts.mjs';
 import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
 import { addStock, listEdition, listStock, moveStock, undoStock } from './stock.mjs';
 import { sellerBundles } from './seller-bundles.mjs';
+import { searchEntities } from './entity-search.mjs';
 import { weekReport } from './week-report.mjs';
 import { listPriceTargets, setPriceTarget, setPriceTargetActive } from './price-targets.mjs';
 import { readdir, stat } from 'node:fs/promises';
@@ -52,6 +53,16 @@ import { getPolishOnly, setPolishOnly } from './language-policy.mjs';
 import { listNames, mergeNames, removeNameAlias } from './name-aliases.mjs';
 import { catalogAuthors } from './catalog-authors.mjs';
 import { listLabels, setWorkLabels, workLabels } from './catalog-labels.mjs';
+import {
+  addToLabel,
+  createLabel,
+  deleteLabel,
+  labelBooks,
+  removeFromLabel,
+  renameLabel,
+  reorderLabel,
+  setLabelVolume,
+} from './label-collections.mjs';
 import {
   addToSeries,
   createOwnSeries,
@@ -617,9 +628,12 @@ export const apiRoutes = createRouter()
   .add('POST', '/api/stock/:id/move', ({ repo, input, params }) =>
     moveStock(repo, params.id, String(input?.to ?? '')),
   )
-  .add('POST', '/api/stock/:id/undo', ({ repo, params }) => undoStock(repo, params.id))
+  .add('POST', '/api/stock/:id/undo', ({ repo, input, params }) =>
+    undoStock(repo, params.id, { expectedEventId: input?.expectedEventId ?? null }),
+  )
   // „Paczki sprzedawców”: sellers with several valued books, total price against total worth.
   .add('GET', '/api/seller-bundles', ({ repo }) => sellerBundles(repo))
+  .add('GET', '/api/search/entities', ({ repo, query }) => searchEntities(repo, query?.q ?? ''))
   .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))
   .add('GET', '/api/deal-forecasts', ({ repo }) => dealForecasts(repo))
   // „Ostatnie 7 dni” in „Dziś”: read-only report of seven full Warsaw days ending at `to` (default: yesterday).
@@ -668,6 +682,27 @@ export const apiRoutes = createRouter()
   }))
   .add('PUT', '/api/catalog/works/:id/labels', ({ repo, input, params }) =>
     setWorkLabels(repo, params.id, input?.labels),
+  )
+  // Etykiety as collections (label-collections.mjs).
+  .add('POST', '/api/catalog/labels', ({ repo, input }) => createLabel(repo, input ?? {}))
+  .add('PUT', '/api/catalog/labels/:name', ({ repo, input, params }) =>
+    renameLabel(repo, params.name, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/labels/:name', ({ repo, params }) => deleteLabel(repo, params.name))
+  .add('GET', '/api/catalog/labels/:name/works', ({ repo, params }) =>
+    labelBooks(repo, params.name),
+  )
+  .add('POST', '/api/catalog/labels/:name/works', ({ repo, input, params }) =>
+    addToLabel(repo, params.name, input ?? {}),
+  )
+  .add('PUT', '/api/catalog/labels/:name/order', ({ repo, input, params }) =>
+    reorderLabel(repo, params.name, input ?? {}),
+  )
+  .add('PUT', '/api/catalog/labels/:name/works/:workId', ({ repo, input, params }) =>
+    setLabelVolume(repo, params.name, params.workId, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/labels/:name/works/:workId', ({ repo, params }) =>
+    removeFromLabel(repo, params.name, params.workId),
   )
   .add('GET', '/api/catalog/my-series', ({ repo }) => listOwnSeries(repo))
   .add('POST', '/api/catalog/my-series', ({ repo, input }) => createOwnSeries(repo, input ?? {}))
@@ -827,8 +862,8 @@ function sniperStatus(repo) {
   };
 }
 
-export async function apiRoute({ repo, method, path, input }) {
+export async function apiRoute({ repo, method, path, input, query = {} }) {
   const found = apiRoutes.match(method, path);
   if (!found?.handler) return undefined;
-  return found.handler({ repo, method, input, params: found.params });
+  return found.handler({ repo, method, input, query, params: found.params });
 }

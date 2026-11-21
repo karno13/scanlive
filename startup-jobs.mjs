@@ -17,6 +17,7 @@ import { rejectForeignEditions } from './language-policy.mjs';
 import { normalizeStoredPublishers, PUBLISHER_RULES_VERSION } from './publisher-names.mjs';
 import { applyNameAliases, loadNameAliases } from './name-aliases.mjs';
 import { backfillConditionsFromEnrichment } from './offer-observations.mjs';
+import { copySeriesToLabels } from './label-collections.mjs';
 import { loadUniverses } from './universes.mjs';
 import { clearImplausiblePrices } from './offer-ingest.mjs';
 import { repairPromotionalShippingCosts } from './shipping-backfill.mjs';
@@ -198,6 +199,10 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   // Once: labels that earlier merges left on the hidden source works.
   report.mergedLabels = runOnce(repository, 'merged_work_labels_v1', () =>
     moveLabelsOfMergedWorks(repository),
+  );
+  // Once: the owner's own series become labels (collections) in volume order; the series stay.
+  report.seriesToLabels = runOnce(repository, 'own_series_to_labels_v1', () =>
+    copySeriesToLabels(repository, { now }),
   );
   // Not here any more: cycle and volume from listing titles (edition-series.mjs) are recomputed
   // every ten minutes by the server, the first time right after start.

@@ -24,6 +24,7 @@ const ERRORS = {
   OFFER_NOT_FOUND: 'Nie znaleziono oferty.',
   STOCK_NOT_FOUND: 'Tej sztuki już nie ma w zapasie.',
   NOTHING_TO_UNDO: 'Nie ma czego cofać.',
+  STOCK_CHANGED: 'Ta sztuka zmieniła się w międzyczasie — nic nie cofnięto. Odśwież widok Zapas.',
 };
 
 export const stockErrorMessage = (error) => ERRORS[error?.message] || 'Nie udało się zapisać w zapasie.';
@@ -47,7 +48,7 @@ const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
 /** One copy: title (opens the edition), dates, age and the buttons its state allows. */
 export function stockCardMarkup(item, escapeHtml) {
   const dates = [
-    item.boughtAt && `kupiona ${day(item.boughtAt)}`,
+    item.boughtAt && item.boughtKnown !== false && `kupiona ${day(item.boughtAt)}`,
     item.listedAt && `wystawiona ${day(item.listedAt)}`,
     item.soldAt && `sprzedana ${day(item.soldAt)}`,
     item.droppedAt && `odpuszczona ${day(item.droppedAt)}`,
@@ -59,7 +60,7 @@ export function stockCardMarkup(item, escapeHtml) {
     )
     .join('');
   const undo = item.canUndo
-    ? `<button type="button" class="link-button" data-stock-undo="${escapeHtml(item.id)}" title="Cofa ostatnią zmianę tej sztuki">Cofnij</button>`
+    ? `<button type="button" class="link-button" data-stock-undo="${escapeHtml(item.id)}" data-event="${item.lastEventId ?? ''}" title="Cofa ostatnią zmianę tej sztuki">Cofnij</button>`
     : '';
   const age = item.ageDays == null ? '' : ` · ${daysLabel(item.ageDays)}`;
   return `<article class="stock-card" data-stock-id="${escapeHtml(item.id)}"><button type="button" class="link-button stock-title" data-stock-open="${escapeHtml(item.editionId)}" title="Otwórz wydanie">${escapeHtml(item.workTitle || item.editionTitle)}</button><small>${escapeHtml(dates.join(' · '))}${age}</small>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}<div class="stock-actions">${moves}${undo}</div></article>`;
@@ -85,18 +86,23 @@ export const addToStock = (json, body) =>
   json('/api/stock', { method: 'POST', headers, body: JSON.stringify(body) });
 export const moveStock = (json, id, to) =>
   json(`/api/stock/${encodeURIComponent(id)}/move`, { method: 'POST', headers, body: JSON.stringify({ to }) });
-export const undoStock = (json, id) =>
-  json(`/api/stock/${encodeURIComponent(id)}/undo`, { method: 'POST', headers, body: '{}' });
+/** expectedEventId: undo only that change; if the copy moved on since, the server answers 409. */
+export const undoStock = (json, id, expectedEventId = null) =>
+  json(`/api/stock/${encodeURIComponent(id)}/undo`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(expectedEventId == null ? {} : { expectedEventId }),
+  });
 
-/** "Wystawiłem" on the edition page; the undo takes back the added copy too when there was none waiting. */
+/** "Wystawiłem" on the edition page; the toast undo takes back exactly this change (409 if the copy moved on). */
 export async function recordListing({ json, toast, editionId }) {
   try {
     const result = await json('/api/stock/listed', { method: 'POST', headers, body: JSON.stringify({ editionId }) });
-    const undo = async () => {
-      await undoStock(json, result.id);
-      if (result.created) await undoStock(json, result.id);
-    };
-    toast('Zapisano w zapasie jako wystawione.', { label: 'Cofnij', onClick: undo, onError: () => toast('Nie udało się cofnąć.') });
+    toast('Zapisano w zapasie jako wystawione.', {
+      label: 'Cofnij',
+      onClick: () => undoStock(json, result.id, result.eventId),
+      onError: (error) => toast(error?.message === 'STOCK_CHANGED' ? stockErrorMessage(error) : 'Nie udało się cofnąć.'),
+    });
     return result;
   } catch (error) {
     toast(stockErrorMessage(error));
@@ -108,7 +114,7 @@ export async function recordListing({ json, toast, editionId }) {
 export async function recordPurchase({ json, toast, body, label = 'Dodano do zapasu.' }) {
   try {
     const created = await addToStock(json, body);
-    toast(label, { label: 'Cofnij', onClick: () => undoStock(json, created.id), onError: () => toast('Nie udało się cofnąć.') });
+    toast(label, { label: 'Cofnij', onClick: () => undoStock(json, created.id, created.eventId), onError: (error) => toast(error?.message === 'STOCK_CHANGED' ? stockErrorMessage(error) : 'Nie udało się cofnąć.') });
     return created;
   } catch (error) {
     toast(stockErrorMessage(error));
@@ -142,9 +148,12 @@ export function installStock({ $, json, escapeHtml, toast = () => {} }) {
       return;
     }
     if (!move && !undo) return;
+    const button = move || undo;
+    if (button.disabled) return;
+    button.disabled = true; // a double click must not send the request twice
     try {
       if (move) await moveStock(json, move.dataset.stockMove, move.dataset.to);
-      else await undoStock(json, undo.dataset.stockUndo);
+      else await undoStock(json, undo.dataset.stockUndo, undo.dataset.event || null);
     } catch (error) {
       toast(stockErrorMessage(error));
     }

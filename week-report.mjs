@@ -82,7 +82,7 @@ const median = (values) => {
  * The counts of one window.
  * @param {{ database: any }} repository
  * @param {{ from: number, end: number }} window
- * @param {{ stock: boolean }} has
+ * @param {{ stock: boolean, stockEvents: boolean }} has
  */
 function countWindow(repository, { from, end }, has) {
   const database = repository.database;
@@ -138,10 +138,20 @@ function countWindow(repository, { from, end }, has) {
 
   let stock = null;
   if (has.stock) {
+    // Copies whose purchase was undone are hidden; a copy added by "Wystawiłem" has no "bought" event.
+    const hidden = has.stockEvents
+      ? ' AND NOT EXISTS (SELECT 1 FROM stock_events v WHERE v.item_id=stock_items.id AND v.from_status IS NULL AND v.undone_at IS NOT NULL)'
+      : '';
     const count = (/** @type {string} */ column) =>
       Number(
         database
-          .prepare(`SELECT count(*) AS n FROM stock_items WHERE ${column} >= ? AND ${column} < ?`)
+          .prepare(
+            `SELECT count(*) AS n FROM stock_items WHERE ${column} >= ? AND ${column} < ?${hidden}${
+              column === 'bought_at' && has.stockEvents
+                ? " AND EXISTS (SELECT 1 FROM stock_events v WHERE v.item_id=stock_items.id AND v.to_status='bought')"
+                : ''
+            }`,
+          )
           .get(a, b)?.n ?? 0,
       );
     stock = { bought: count('bought_at'), listed: count('listed_at'), sold: count('sold_at') };
@@ -198,9 +208,13 @@ export function weekReport(repository, { to = null, now = () => Date.now() } = {
   const lastDay = to || addDays(warsawDay(at), -1);
   const window = weekWindow(lastDay);
   const previousWindow = weekWindow(lastDay, 1);
-  const has = { stock: false };
+  const has = { stock: false, stockEvents: false };
   const stockColumns = columnsOf(repository, 'stock_items');
   has.stock = ['bought_at', 'listed_at', 'sold_at'].every((name) => stockColumns.has(name));
+  const eventColumns = columnsOf(repository, 'stock_events');
+  has.stockEvents = ['item_id', 'from_status', 'to_status', 'undone_at'].every((name) =>
+    eventColumns.has(name),
+  );
 
   const current = countWindow(repository, window, has);
   const previousCounts = countWindow(repository, previousWindow, has);

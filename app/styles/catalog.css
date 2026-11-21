@@ -1249,8 +1249,8 @@ body[data-catalog-view='grid'] #view-catalog .catalog-table-header {
   background: transparent;
   box-shadow: none;
 }
-/* v5.24 — catalogue series view: universe → cycle → shelf of volumes */
-#view-catalog #catalogList.is-series {
+/* Katalog → „Etykiety”: kolekcje etykiet (label-collections.js) */
+#view-catalog #catalogList.is-labels {
   display: block;
   padding: 8px 16px 20px;
 }
@@ -1405,20 +1405,20 @@ body[data-catalog-view='grid'] #view-catalog .catalog-table-header {
   font-size: 28px;
   font-weight: 700;
 }
-body[data-catalog-view='series'] #view-catalog#view-catalog .catalog-layout {
+body[data-catalog-view='labels'] #view-catalog#view-catalog .catalog-layout {
   grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
 }
-body[data-catalog-view='series'] #view-catalog .catalog-table-header,
-body[data-catalog-view='series'] #view-catalog .catalog-load-more {
+body[data-catalog-view='labels'] #view-catalog .catalog-table-header,
+body[data-catalog-view='labels'] #view-catalog .catalog-load-more {
   display: none;
 }
 /* Nothing selected yet: the shelves take the whole width. */
-body[data-catalog-view='series']
+body[data-catalog-view='labels']
   #view-catalog#view-catalog
   .catalog-layout:has(.catalog-detail > .empty-detail) {
   grid-template-columns: minmax(0, 1fr);
 }
-body[data-catalog-view='series'] #view-catalog#view-catalog #catalogDetail:has(> .empty-detail) {
+body[data-catalog-view='labels'] #view-catalog#view-catalog #catalogDetail:has(> .empty-detail) {
   display: none;
 }
 /* v5.26 Braki w seriach */
@@ -1732,37 +1732,37 @@ body[data-catalog-view='series'] #view-catalog#view-catalog #catalogDetail:has(>
 #view-catalog {
   position: relative;
 }
-#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-series) .work-row {
+#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .work-row {
   grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: 0 8px;
   padding: 4px 10px;
   min-height: 70px;
   padding-block: 3px;
 }
-#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-series) .catalog-book-title {
+#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .catalog-book-title {
   grid-column: 1 / -1;
   grid-row: 1 / 4;
   padding-right: 0;
   gap: 10px;
 }
-#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-series) .catalog-book-copy {
+#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .catalog-book-copy {
   display: block;
   min-width: 0;
   flex: 1;
   padding-right: 0;
 }
-#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-series) .catalog-book-copy > strong {
+#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .catalog-book-copy > strong {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-series) .catalog-book-copy > small {
+#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .catalog-book-copy > small {
   display: block;
   line-height: 1.4;
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .catalog-book-copy
   > .work-meta {
   width: 100%;
@@ -1771,13 +1771,13 @@ body[data-catalog-view='series'] #view-catalog#view-catalog #catalogDetail:has(>
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-series) .cover {
+#view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .cover {
   flex: 0 0 36px;
   width: 36px;
   height: 52px;
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(3) {
   grid-row: 3;
@@ -1786,7 +1786,7 @@ body[data-catalog-view='series'] #view-catalog#view-catalog #catalogDetail:has(>
   grid-column: 3;
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(2) {
   grid-row: 3;
@@ -1795,51 +1795,51 @@ body[data-catalog-view='series'] #view-catalog#view-catalog #catalogDetail:has(>
   grid-column: 2;
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(4) {
   grid-column: 4;
   grid-row: 1 / 3;
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(2)::before {
   content: '';
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(2)::after {
   content: ' wyd.';
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(3)::before {
   content: '';
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(3)::after {
   content: ' ofert';
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(3)[data-plural='one']::after {
   content: ' oferta';
 }
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row
   > span:nth-child(3)[data-plural='few']::after {
   content: ' oferty';
 }
 /* The status pill and the counts lie over the right edge of the copy: keep the text clear of them. */
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row:has(.status-pill)
   .catalog-book-copy
   > strong {
@@ -1847,11 +1847,11 @@ body[data-catalog-view='series'] #view-catalog#view-catalog #catalogDetail:has(>
 }
 /* Phone: the pill spans the two count columns, so the counts end at the right edge under it. */
 @media (max-width: 600px) {
-  #view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-series) .work-row {
+  #view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .work-row {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
   #view-catalog#view-catalog
-    #catalogList:not(.is-grid):not(.is-series)
+    #catalogList:not(.is-grid):not(.is-labels)
     .work-row
     > span:nth-child(4) {
     grid-column: 2 / 4;
@@ -1859,19 +1859,19 @@ body[data-catalog-view='series'] #view-catalog#view-catalog #catalogDetail:has(>
 }
 /* The counts stand beside the edition line (which leaves room for them), above the "brak:" chips. */
 #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row:has(.missing-facts)
   > span:is(:nth-child(2), :nth-child(3)) {
   margin-bottom: 16px;
 }
 body.density-compact
   #view-catalog#view-catalog
-  #catalogList:not(.is-grid):not(.is-series)
+  #catalogList:not(.is-grid):not(.is-labels)
   .work-row {
   min-height: 60px;
   padding-block: 3px;
 }
-body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-series) .cover {
+body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .cover {
   height: 44px;
   width: 30px;
   flex-basis: 30px;
@@ -2342,14 +2342,11 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   background: transparent;
   font-size: 13px;
 }
-.label-to-series {
-  align-self: end;
-}
-/* Own series (own-series.js): „Nowa seria”, „Dodaj książki”, rename, × out of the series. */
-.own-series-bar {
+/* Etykiety jako kolekcje (label-collections.js): lista etykiet, wnętrze etykiety z kolejnością książek. */
+.label-bar {
   margin: 0 0 12px;
 }
-.own-series-form {
+.label-form {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -2360,37 +2357,77 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
-.own-series-form[hidden] {
+.label-form[hidden] {
   display: none;
 }
-.own-series-form .field {
+.label-form .field {
   flex: 1 1 220px;
   margin: 0;
 }
-.series-cycle.is-own .series-cycle-head h4::after {
-  content: ' · Twoja seria';
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
+.label-collections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.series-add-box {
-  margin: 0 0 10px;
+.label-card {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.label-card:hover,
+.label-card:focus-visible {
+  border-color: var(--line-strong);
+}
+.label-card small {
+  color: var(--muted);
+}
+.label-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 0 0 12px;
+}
+.label-head h3 {
+  margin: 0;
+}
+.label-head small {
+  color: var(--muted);
+}
+.label-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.label-add {
+  margin: 0 0 12px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
-.series-add-box input {
+.label-add input {
   width: 100%;
 }
-.series-add-results {
+.label-add-results {
   display: grid;
   gap: 2px;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
-.series-add-results li {
+.label-add-results li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2398,27 +2435,63 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   padding: 4px 0;
   border-bottom: 1px solid var(--line-soft);
 }
-.series-add-results li small {
+.label-add-results li small {
   color: var(--muted);
 }
-.shelf-slot-actions {
+.label-books {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.label-book {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 8px 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
-.shelf-remove {
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
+.label-drag {
+  color: var(--faint);
+  cursor: grab;
+  user-select: none;
+}
+.label-position {
+  min-width: 2ch;
   color: var(--muted);
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
-.shelf-remove:hover,
-.shelf-remove:focus-visible {
-  color: var(--bad);
+.label-book-title {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.label-book-title small {
+  color: var(--muted);
+}
+.label-volume {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#view-catalog#view-catalog .label-volume input {
+  width: 7ch;
+  min-width: 0;
+}
+.label-book-title .link-button {
+  justify-self: start;
+  text-align: left;
+}
+@media (max-width: 600px) {
+  .label-book {
+    flex-wrap: wrap;
+  }
 }
 
 /* Karta wystawienia (strona wydania) */

@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 142_stock.sql applied to an empty database.
+-- All migrations up to 144_offers_seller_name_index.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -277,6 +277,13 @@ CREATE TABLE identification_jobs (
 CREATE INDEX idx_identification_jobs_claim
   ON identification_jobs(status, run_after, lease_expires_at, created_at);
 
+-- labels
+CREATE TABLE labels (
+  normalized_label TEXT PRIMARY KEY CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  label TEXT NOT NULL CHECK (length(trim(label)) BETWEEN 1 AND 60),
+  created_at TEXT NOT NULL
+) STRICT;
+
 -- metadata_evidence
 CREATE TABLE metadata_evidence (
   id TEXT PRIMARY KEY,
@@ -516,6 +523,7 @@ CREATE TABLE offers (
 CREATE INDEX idx_offers_first_seen ON offers(first_seen_at);
 CREATE INDEX idx_offers_lifecycle ON offers(availability, availability_checked_at, last_seen_at);
 CREATE INDEX idx_offers_seller ON offers(source, seller_id) WHERE seller_id IS NOT NULL;
+CREATE INDEX idx_offers_seller_name ON offers(source, seller_id, seller_name) WHERE seller_id IS NOT NULL;
 CREATE UNIQUE INDEX uq_offers_source_external
   ON offers(source, external_offer_id) WHERE external_offer_id IS NOT NULL;
 CREATE UNIQUE INDEX uq_offers_source_url
@@ -778,7 +786,7 @@ CREATE TABLE work_labels (
   work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
   label TEXT NOT NULL CHECK (length(trim(label)) BETWEEN 1 AND 60),
   normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
-  created_at TEXT NOT NULL,
+  created_at TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, volume INTEGER CHECK (volume IS NULL OR volume BETWEEN 1 AND 10000),
   PRIMARY KEY (work_id, normalized_label)
 ) STRICT;
 CREATE INDEX idx_work_labels_label ON work_labels(normalized_label);
