@@ -34,6 +34,22 @@ export const FOLLOWS_SAME_ISBN = [
   'metadata_isbn_mismatch',
 ];
 
+// One decision: offers with the same ISBN whose reason is about that ISBN follow one decision.
+const DECISION_KEY_SQL = `(CASE WHEN coalesce(o.observed_isbn,'')<>'' AND ${REASON_SQL} IN (${FOLLOWS_SAME_ISBN.map((reason) => `'${reason}'`).join(',')})
+  THEN 'isbn:'||replace(replace(upper(o.observed_isbn),'-',''),' ','') ELSE 'job:'||j.id END)`;
+
+/** Offers under each decision of the queue, as { decisionKey: offers } (Empik is not in the queue). */
+export function decisionSizes(repository) {
+  const rows = repository.database
+    .prepare(
+      `SELECT ${DECISION_KEY_SQL} AS k, count(*) AS n
+       FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
+       WHERE j.status='review_required' AND o.source<>'Empik' GROUP BY k`,
+    )
+    .all();
+  return Object.fromEntries(rows.map((row) => [String(row.k), Number(row.n)]));
+}
+
 // The global manual queue counts decisions, including temporarily skipped offers.
 // Empik jobs belong to reference enrichment, not to the operator's queue.
 export function reviewQueueSummary(repository) {
@@ -377,12 +393,18 @@ export function listIdentificationJobs(repository, options = {}) {
             ]
           : options.sort === 'proposal'
             ? [`${rank},p.best_score DESC,j.id`, rankParams]
-            : options.sort === 'newest'
-              ? ['coalesce(o.first_seen_at,o.last_seen_at) DESC,j.id', []]
-              : [
-                  "CASE j.status WHEN 'review_required' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,j.updated_at DESC,j.id",
-                  [],
-                ];
+            : options.sort === 'unlock'
+              ? [
+                  // The decisions with the most offers under them first (sizes passed as one JSON object).
+                  `coalesce(json_extract(?, '$."' || ${DECISION_KEY_SQL} || '"'),1) DESC,o.current_price IS NULL,o.current_price DESC,j.id`,
+                  [JSON.stringify(decisionSizes(repository))],
+                ]
+              : options.sort === 'newest'
+                ? ['coalesce(o.first_seen_at,o.last_seen_at) DESC,j.id', []]
+                : [
+                    "CASE j.status WHEN 'review_required' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,j.updated_at DESC,j.id",
+                    [],
+                  ];
   const columns = `j.*,o.source,o.original_title,o.current_price,o.currency,o.normalized_url,o.observed_isbn,o.last_seen_at,o.availability,o.image_url,o.matched_queries_json,o.first_seen_at,
       p.confidence AS proposal_confidence,p.best_isbn AS proposal_isbn,p.best_score AS proposal_score`;
   const from =

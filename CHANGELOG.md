@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (154) — Weryfikacja: sortowanie „Odblokowują najwięcej ofert”
+
+- W „Do weryfikacji” doszło sortowanie „Odblokowują najwięcej ofert”: decyzje z największą liczbą ofert pod spodem (oferty z tym samym ISBN to jedna decyzja) idą pierwsze, potem tańsze, remis rozstrzyga stabilnie. Domyślne sortowanie bez zmian; zmiana na liście rozwijanej „Sortowanie”. Wygląd nie był oglądany w przeglądarce (to jedna opcja listy). Z karty „decyzje, które odblokowują najwięcej” z sesji kreatywnej.
+
 ## 2026-11-21 (153) — Vinted: polskie tytuły z obcym słowem, polubienia, pusty wynik
 
 - **Błąd:** oferty Vinted z tytułem zaczynającym się od obcego słowa, np. „Germania” Tacyta, były odrzucane jako obcojęzyczne (wzorzec `german` bez granic słowa) i znikały po cichu. Teraz „german” nie dopasowuje już polskich „Germania”, „Germanowie”, „Germanie”; „Deutsch…”, „Italiano…”, „Français…”, „Español…” i „Germanic” nadal odpadają jak dotąd.

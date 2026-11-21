@@ -153,3 +153,32 @@ test('ties go to the dearer decision, then to the key; a group is offered while 
     repo.close();
   }
 });
+
+test('the review list can be sorted by the decisions that clear the most offers', async () => {
+  const { listIdentificationJobs } = await import('../review-queue.mjs');
+  const rows = [];
+  for (let i = 0; i < 3; i++) rows.push([`big${i}`, '9780306406157', 100, SAME]);
+  for (let i = 0; i < 2; i++) rows.push([`mid${i}`, '9788301160425', 900, SAME]);
+  rows.push(['solo', '9781234567897', 5000, SAME]);
+  rows.push(['plain', null, 100, 'weak_title_match']);
+  const { repo } = queue(rows);
+  try {
+    const list = listIdentificationJobs(repo, {
+      status: 'review_required',
+      view: 'list',
+      sort: 'unlock',
+      limit: 50,
+    });
+    // One row per decision, the biggest first: 3 offers, then 2, then the single ones by price.
+    assert.deepEqual(
+      list.items.map((item) => item.offerId),
+      ['big0', 'mid0', 'solo', 'plain'],
+    );
+    assert.deepEqual(
+      list.items.map((item) => item.sameIsbnCount),
+      [3, 2, 1, 1],
+    );
+  } finally {
+    repo.close();
+  }
+});
