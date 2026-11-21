@@ -14,7 +14,10 @@ test('settled deals are compared with never-announced offers of the same weeks',
     repo.createWork({ id: 'w', title: 'Mort', authors: ['Pratchett, Terry'] });
     repo.createEdition({ id: 'e', workId: 'w', title: 'Mort' });
     let n = 0;
-    const add = (age, { soldAfterDays = null, alert = null } = {}) => {
+    const add = (
+      age,
+      { soldAfterDays = null, alert = undefined, checked = true, active = true } = {},
+    ) => {
       const id = `o${n++}`;
       repo.upsertOffer({
         id,
@@ -29,13 +32,22 @@ test('settled deals are compared with never-announced offers of the same weeks',
         repo.database
           .prepare('UPDATE offers SET availability_changed_at=? WHERE id=?')
           .run(daysAgo(age - soldAfterDays), id);
-      repo.assignOfferToEdition(id, 'e', { id: `m${id}`, method: 'manual', status: 'active' });
-      if (alert)
+      if (checked && soldAfterDays == null)
+        repo.database
+          .prepare('UPDATE offers SET availability_checked_at=? WHERE id=?')
+          .run(daysAgo(age - 36), id);
+      repo.assignOfferToEdition(id, 'e', {
+        id: `m${id}`,
+        method: 'manual',
+        status: active ? 'active' : 'superseded',
+      });
+      if (alert !== undefined)
         repo.database
           .prepare(
             'INSERT INTO deal_alerts(offer_id, price, worth, saving, chance, alerted_at) VALUES (?,?,?,?,?,?)',
           )
           .run(id, 2000, 4000, 2000, alert, daysAgo(age));
+      return id;
     };
     // Four deals announced 40 days ago: three sold within a week, one still listed.
     add(40, { soldAfterDays: 3, alert: 0.6 });
@@ -49,13 +61,20 @@ test('settled deals are compared with never-announced offers of the same weeks',
     add(40, { soldAfterDays: 35 });
     // A deal announced yesterday is not settled yet and is left out.
     add(1, { alert: 0.5 });
+    // Edge cases: a sale on day 31 does not count; an offer never re-checked is unresolved; a deal
+    // whose assignment was withdrawn and a deal without a forecast chance behave as documented.
+    add(40, { soldAfterDays: 31, alert: 0.6 });
+    add(40, { alert: 0.6, checked: false });
+    add(40, { soldAfterDays: 2, alert: 0.6, active: false });
+    add(40, { soldAfterDays: 2, alert: null });
     const report = dealForecasts(repo, { at: NOW });
-    assert.deepEqual(report.announced, { n: 4, sold: 3, soldRate: 0.75 });
-    assert.deepEqual(report.control, { n: 10, sold: 2, soldRate: 0.2 });
+    // 4 first deals + day 31 + unchecked + chance=null (the withdrawn one is left out).
+    assert.deepEqual(report.announced, { n: 7, sold: 4, unresolved: 1, soldRate: 0.571 });
+    assert.deepEqual(report.control, { n: 10, sold: 2, unresolved: 0, soldRate: 0.2 });
+    assert.equal(report.caveat, 'price_correlated_control');
+    // Six forecasts of 0.6: three sold, one sold on day 31 and one unchecked count as not sold.
     assert.equal(report.meanForecast, 0.6);
-    // (0.4^2 * 3 + 0.6^2) / 4 = 0.21
-    assert.equal(report.brier, 0.21);
-    assert.equal(report.baselineBrier, 0.188);
+    assert.equal(report.brier, Math.round(((3 * 0.16 + 3 * 0.36) / 6 + 0) * 1000) / 1000);
   } finally {
     repo.close();
   }

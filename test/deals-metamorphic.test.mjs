@@ -58,7 +58,7 @@ test('the ranking does not depend on the order the offers were saved in', () => 
   const forward = build();
   const reversed = build({ reverse: true });
   try {
-    assert.ok(ranking(forward).length >= 2);
+    assert.equal(ranking(forward).length, 2);
     assert.ok(ranking(forward).every((id) => typeof id === 'string'));
     assert.deepEqual(ranking(forward), ranking(reversed));
   } finally {
@@ -75,13 +75,14 @@ test('a cheaper price never lowers the saving of a deal', () => {
       const deal = listDeals(repository, { at: AT }).items.find(
         (item) => item.offerId === `mort_${dealPrice}`,
       );
-      savings.push(deal?.saving ?? 0);
+      assert.ok(deal, `no deal found at ${dealPrice}`);
+      savings.push(deal.saving);
     } finally {
       repository.close();
     }
   }
   for (let i = 1; i < savings.length; i++)
-    assert.ok(savings[i] >= savings[i - 1], `savings ${savings.join(', ')}`);
+    assert.ok(savings[i] > savings[i - 1], `savings ${savings.join(', ')}`);
   assert.ok(savings.at(-1) > 0);
 });
 

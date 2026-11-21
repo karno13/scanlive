@@ -21,7 +21,7 @@ export function dataHealth(repository, { now = Date.now() } = {}) {
       `SELECT source,
          count(*) AS total,
          sum(observed_isbn IS NULL) AS withoutIsbn,
-         sum(current_price IS NULL) AS withoutPrice,
+         sum(current_price IS NULL OR current_price >= 1000000) AS withoutPrice,
          sum(first_seen_at >= ?) AS recent,
          sum(first_seen_at >= ? AND first_seen_at < ?) AS previous
        FROM offers GROUP BY source ORDER BY source`,
@@ -43,7 +43,8 @@ export function dataHealth(repository, { now = Date.now() } = {}) {
         withoutPrice: share(Number(row.withoutPrice ?? 0), total),
         newLast7d: recent,
         newPrevious7d: previous,
-        // A silent drop: far fewer new offers than the week before.
+        // Far fewer new offers than the week before. It also fires when the app simply did not scan
+        // for a week (computer off, sniper off): read it as "no new offers", then check the scans.
         suspectedDrop: previous >= MIN_BASELINE && recent < previous * DROP_RATIO,
       };
     }),
