@@ -63,6 +63,20 @@ test('an incomplete scan never marks anything, and a re-seen offer returns to un
   assert.equal(status(repo, 1), 'unconfirmed');
 });
 
+test('a scan that dropped offers with unreadable language is not complete; known foreign ones are fine', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  offer(repo, 1, ['Warcraft'], T1);
+  const unknown = { ...complete, rejected: { language_unknown: 1 } };
+  assert.equal(completeResults([unknown]).length, 0);
+  assert.equal(markUnseenOffers(repo.database, [unknown], T2), 0);
+  assert.equal(status(repo, 1), 'unconfirmed');
+  const foreign = { ...complete, rejected: { language: 3 } };
+  assert.equal(completeResults([foreign]).length, 1);
+  assert.equal(completeResults([complete]).length, 1);
+  assert.equal(markUnseenOffers(repo.database, [foreign], T2), 1);
+  assert.equal(status(repo, 1), 'not_seen');
+});
+
 test('the offer list filters by listing state: active, sold, unseen', async () => {
   const { listCatalogOffers } = await import('../catalog-api.mjs');
   const repo = new SqliteCatalogRepository(':memory:');

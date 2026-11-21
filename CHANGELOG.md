@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (126) — Oferta bez rozpoznanego języka nie znika z aktywnych
+
+- **Błąd:** gdy przy skanie Vinted (tylko polskie wydania) nie udało się odczytać języka oferty zapisanej wcześniej, oferta była odrzucana z listy, a skan uznawał ją za zniknięty i oznaczał „nie widziana”, choć nadal była wystawiona. Teraz skan z takimi ofertami nie jest uznawany za kompletny i niczego nie oznacza jako zniknięte. Oferty rozpoznane jako obcojęzyczne nadal nie wpływają na kompletność skanu.
+
 ## 2026-11-21 (125) — Skan przerywa stronicowanie, gdy źródło powtarza tę samą stronę
 
 - **Błąd:** gdy źródło ignorowało numer strony i dalej zapowiadało następną, skan czytał do 50 identycznych stron jednej frazy. Teraz druga identyczna strona (ten sam skrót lub te same adresy ofert) przerywa stronicowanie tej frazy: oferty nie są dublowane, fraza jest raportowana jako niepełna („powtarzające się strony”), źródło nie jest oznaczane jako zablokowane, a oferty nie są uznawane za zniknięte. Limit 50 stron bez zmian. Strony, na których filtry odrzuciły wszystkie oferty, nie są uznawane za powtórzone, więc skan czyta dalej.

@@ -8,6 +8,9 @@ export function completeResults(results = []) {
     (result) =>
       result?.status === 'ok' &&
       result.pagination?.state === 'end' &&
+      // Offers whose language could not be read were dropped from the list: they may still be
+      // listed, so the scan cannot prove that anything is gone.
+      !(result.rejected?.language_unknown > 0) &&
       result.source &&
       result.query,
   );
