@@ -1,3 +1,4 @@
+// @ts-check
 // Katalog → "Wydawcy i serie": every publisher and publisher / universe series name with the
 // number of editions, and the operator's merges of variant spellings ("Discworld series" →
 // "Świat Dysku", "Insignis Media" → "Insignis"). A merge renames the stored editions and is kept
@@ -102,6 +103,7 @@ export function listNames(repository) {
 }
 
 /** Joins `from` into `into` (both existing names): stores the alias and renames the editions. */
+/** @param {any} repository @param {{ kind?: string, from?: any, into?: any }} [names] @param {{ now?: () => Date }} [options] */
 export function mergeNames(repository, { kind, from, into } = {}, { now = () => new Date() } = {}) {
   if (!KINDS.has(kind)) throw Object.assign(Error('INVALID_NAME_KIND'), { statusCode: 400 });
   const source = String(from ?? '').trim();
@@ -136,6 +138,7 @@ export function mergeNames(repository, { kind, from, into } = {}, { now = () => 
 }
 
 /** Removes a variant spelling (future editions keep their own spelling again). */
+/** @param {any} repository @param {{ kind?: string, alias?: any }} [names] */
 export function removeNameAlias(repository, { kind, alias } = {}) {
   if (!KINDS.has(kind)) throw Object.assign(Error('INVALID_NAME_KIND'), { statusCode: 400 });
   const result = repository.database

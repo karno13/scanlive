@@ -1,3 +1,4 @@
+// @ts-check
 import { isbnCandidates } from './metadata-record.mjs';
 import { isbnKeys } from './isbn-normalization.mjs';
 
@@ -18,6 +19,7 @@ function distinctEditions(values, max = 3) {
 
 // This is discovery only. Never create or assign editions from a title search:
 // the same work can have many editions, translations and ISBNs.
+/** @param {string} rawTitle @param {{ requestBn?: Function, requestOpenLibrary?: Function }} [options] */
 export async function findTitleIsbnCandidates(rawTitle, { requestBn, requestOpenLibrary } = {}) {
   const title = String(rawTitle ?? '')
     .trim()

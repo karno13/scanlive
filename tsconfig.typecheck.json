@@ -14,6 +14,10 @@
     "skipLibCheck": true
   },
   "files": [
+    "isbn-lookups.mjs",
+    "catalog-title-isbn.mjs",
+    "local-scan.mjs",
+    "name-aliases.mjs",
     "offer-kinds.mjs",
     "marketplace-gate.mjs",
     "offer-identity.mjs",

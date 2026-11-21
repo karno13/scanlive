@@ -1,3 +1,4 @@
+// @ts-check
 // Background lookup on lubimyczytac.pl for offers waiting in review with an ISBN that BN, Open
 // Library and e-ISBN do not know. A found record (same ISBN) fills the "Utwórz wydanie z
 // ogłoszenia" draft with the real title, author, publisher, year and cycle; the operator still
@@ -61,6 +62,8 @@ function save(repository, isbn, status, record, at) {
 /**
  * Looks up a few unknown ISBNs. `draftOf(jobId)` gives the title and authors from the listings
  * (offerEditionDraft); `find` is findLcRecord (replaceable in tests).
+ * @param {any} repository
+ * @param {{ draftOf?: Function, find?: Function, limit?: number, now?: () => Date }} [options]
  */
 export async function lookupUnknownIsbns(
   repository,
