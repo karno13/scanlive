@@ -669,7 +669,9 @@ function parseBookstore(html, book, source) {
       currency !== 'PLN'
     )
       return;
-    const amount = Number(String(price).replace(/\s/g, '').replace(',', '.'));
+    // "1.234,56": dots are thousands separators when a decimal comma follows.
+    const text = String(price).replace(/\s/g, '');
+    const amount = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text);
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) return;
     url.search = '';
     url.hash = '';
@@ -816,7 +818,7 @@ function parseBookstore(html, book, source) {
     if (micro) price = micro[1];
     if (price == null) {
       const match = textOnly(segment).match(
-        /(?:^|\s)(\d{1,5}(?:[\s\u00a0]\d{3})*(?:[,.]\d{2})?)\s*(?:zł|PLN)(?:\s|$)/i,
+        /(?:^|\s)(\d{1,3}(?:[\s\u00a0]\d{3})+(?:[,.]\d{2})?|\d{1,6}(?:[,.]\d{2})?)\s*(?:zł|PLN)(?:\s|$)/i,
       );
       if (match) price = match[1];
     }

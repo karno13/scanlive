@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (141) — Ceny: rok przed ceną nie psuje kwoty
+
+- **Błąd:** w ogólnym czytniku kart sklepów (bez JSON-LD i bez `itemprop=price`) liczba stojąca tuż przed ceną, np. rok wydania, była sklejana z kwotą jako „grupa tysięcy”: „Wydanie 2019 159,00 zł” dawało 2 019 159 zł i oferta po cichu znikała. Teraz grupa tysięcy wymaga początkowej grupy 1-3 cyfr, więc wychodzi 159,00 zł. Cena z kropką tysięcy i przecinkiem dziesiętnym (`1.234,56`) jest czytana poprawnie zamiast dawać NaN. Znana niejednoznaczność zostaje: „Tom 2 150,00 zł” czyta się jako 2150 zł.
+
 ## 2026-11-21 (140) — Zestawy: cofnięcie zestawu oddaje wcześniejszą decyzję
 
 - **Błąd:** oznaczenie oferty jako zestaw, a potem cofnięcie tego oznaczenia, zapominało wcześniejszą decyzję: oferta oznaczona „nie książka” albo wykluczona wracała do identyfikacji, a ręczne przypisanie przepadało. Teraz oznaczenie zapamiętuje poprzedni stan (także przy ponownym oznaczeniu), a cofnięcie przywraca wykluczenie i ręczne przypisanie (o ile oferta nie dostała w międzyczasie nowego aktywnego). Oferty bez zadania identyfikacji dostają je przy oznaczeniu jako miejsce na migawkę.

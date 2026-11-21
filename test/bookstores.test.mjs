@@ -230,3 +230,17 @@ test('Empik searches the Polish books category and pages on full result pages', 
   const last = await scan(page(12));
   assert.notEqual(last.pagination.state, 'more');
 });
+
+test('a year or volume number before the price is not part of the price', () => {
+  const card = (href, title, priceText) =>
+    `<div><a href="${href}" title="${title}"><img src="https://tezeusz.pl/i.jpg" alt="${title}"></a><span>${priceText}</span></div>`;
+  const html =
+    '<html><body>' +
+    card('/ksiazka/warhammer-a', 'Warhammer Wichry wojny', 'Wydanie 2019 159,00 zł') +
+    card('/ksiazka/warhammer-b', 'Warhammer Czarna Biblioteka', '1 299,00 zł') +
+    '</body></html>';
+  const rows = parseMarketplace(html, task('Tezeusz.pl'));
+  const prices = Object.fromEntries(rows.map((row) => [row.url.split('/').pop(), row.price]));
+  assert.equal(prices['warhammer-a'], 15900);
+  assert.equal(prices['warhammer-b'], 129900);
+});
