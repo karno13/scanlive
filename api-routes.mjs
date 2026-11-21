@@ -11,6 +11,7 @@ import { sniperTargets } from './market-index.mjs';
 import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
 import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
+import { listPriceTargets, setPriceTarget, setPriceTargetActive } from './price-targets.mjs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { backupCatalog } from './scripts/backup-catalog.mjs';
@@ -589,6 +590,19 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/phrases', ({ repo }) => phraseStats(repo))
   .add('PUT', '/api/phrases/disabled', ({ repo, input }) =>
     setPhraseDisabled(repo, String(input?.phrase ?? ''), input?.disabled !== false),
+  )
+  // „Kupuję do … zł”: the owner's price for an edition or a work (grosze in, grosze out).
+  .add('GET', '/api/price-targets', ({ repo }) => ({ items: listPriceTargets(repo) }))
+  .add('PUT', '/api/price-targets', ({ repo, input }) =>
+    setPriceTarget(repo, {
+      editionId: input?.editionId,
+      workId: input?.workId,
+      maxPrice: Number(input?.maxPrice),
+      active: input?.active !== false,
+    }),
+  )
+  .add('PUT', '/api/price-targets/:id/active', ({ repo, input, params }) =>
+    setPriceTargetActive(repo, params.id, input?.active !== false),
   )
   .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))
   .add('GET', '/api/deal-forecasts', ({ repo }) => dealForecasts(repo))

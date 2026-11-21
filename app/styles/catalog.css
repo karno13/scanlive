@@ -2420,3 +2420,75 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .shelf-remove:focus-visible {
   color: var(--bad);
 }
+
+/* Karta wystawienia (strona wydania) */
+.listing-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.listing-condition {
+  display: grid;
+  gap: 4px;
+  max-width: 360px;
+}
+.listing-condition select,
+.listing-field input,
+.listing-field textarea {
+  min-height: 44px;
+  width: 100%;
+}
+.listing-card .button {
+  min-height: 44px;
+}
+.listing-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.listing-tier {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--tile-line);
+  border-radius: var(--radius);
+  background: var(--tile);
+}
+.listing-tier.is-key {
+  border-color: var(--brand);
+}
+.listing-tier small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.listing-tier strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.listing-empty {
+  padding: 12px 14px;
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+}
+.listing-competition {
+  margin: 0;
+}
+.listing-field {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.listing-field label {
+  font-weight: 600;
+}
+.listing-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .listing-tiers {
+    grid-template-columns: 1fr;
+  }
+}

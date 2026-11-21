@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 140_deal_triage.sql applied to an empty database.
+-- All migrations up to 141_price_targets.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -554,6 +554,22 @@ CREATE TABLE persons (
   normalized_name TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL
 ) STRICT;
+
+-- price_targets
+CREATE TABLE price_targets (
+  id TEXT PRIMARY KEY,
+  scope TEXT NOT NULL CHECK (scope IN ('edition','work')),
+  edition_id TEXT REFERENCES editions(id) ON DELETE CASCADE,
+  work_id TEXT REFERENCES works(id) ON DELETE CASCADE,
+  max_price INTEGER NOT NULL CHECK (max_price > 0 AND max_price < 1000000),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK ((scope='edition' AND edition_id IS NOT NULL AND work_id IS NULL)
+      OR (scope='work' AND work_id IS NOT NULL AND edition_id IS NULL))
+) STRICT;
+CREATE UNIQUE INDEX uq_price_targets_edition ON price_targets(edition_id) WHERE edition_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_price_targets_work ON price_targets(work_id) WHERE work_id IS NOT NULL;
 
 -- rejection_rules
 CREATE TABLE rejection_rules (

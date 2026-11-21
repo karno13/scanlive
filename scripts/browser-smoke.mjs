@@ -246,6 +246,15 @@ try {
         error.message,
     );
   }
+  // Listing card: the panel opens, a condition can be chosen, and the card shows tiles or the too-few-offers note.
+  await page.locator('[data-listing-open]').click();
+  await page.locator('#listingCondition').selectOption('good');
+  await page.locator('#listingTitle').waitFor({ state: 'visible', timeout: 6000 });
+  assert.match(
+    await page.locator('#listingDescription').inputValue(),
+    /Dobry/,
+    'listing card description carries the chosen condition',
+  );
   await page.locator('#backToWork').click();
   await page.locator('#catalogDetail [data-edition-detail]').first().waitFor();
   await page.unrouteAll({ behavior: 'wait' });

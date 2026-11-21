@@ -13,6 +13,7 @@ import {
 import { proxiedImage } from './offer-images.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import { reactionMedianMinutes, triageRows, triageView } from './deal-triage.mjs';
+import { activeTargets } from './price-targets.mjs';
 
 /**
  * How fast the deal's edition sells (market-index.mjs) and the expected gain: the saving times
@@ -121,6 +122,7 @@ export function listDeals(repository, { at = Date.now() } = {}) {
       .all()
       .map((row) => [String(row.offer_id), String(row.verdict)]),
   );
+  /** @type {any[]} */
   const items = [];
   for (const row of rows) {
     const others = (observations.get(String(row.editionId)) ?? []).filter(
@@ -181,6 +183,64 @@ export function listDeals(repository, { at = Date.now() } = {}) {
       triage: triageView(triage.get(String(row.id)), price, at),
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     });
+  }
+  // "Kupuję do … zł" (price-targets.mjs): an offer at or below the owner's price is a deal whatever
+  // the valuation says. An offer that is already a deal only gets the mark; one that is not is added,
+  // with the owner's price as its worth.
+  const targetFor = activeTargets(repository);
+  const known = new Map(items.map((item) => [item.offerId, item]));
+  for (const row of rows) {
+    const price = Number(row.price);
+    const target = targetFor(String(row.editionId), String(row.workId), price);
+    if (!target) continue;
+    const existing = known.get(String(row.id));
+    if (existing) {
+      existing.target = { maxPrice: target.maxPrice };
+      continue;
+    }
+    const saving = target.maxPrice - price;
+    const added = {
+      offerId: String(row.id),
+      title: String(row.title),
+      source: String(row.source),
+      url: String(row.url),
+      image: row.image ? proxiedImage(String(row.image)) : null,
+      price,
+      condition: String(row.condition),
+      firstSeenAt: row.firstSeenAt,
+      editionId: String(row.editionId),
+      editionTitle: String(row.editionTitle),
+      workId: String(row.workId),
+      workTitle: String(row.workTitle),
+      worth: target.maxPrice,
+      worthLow: target.maxPrice,
+      worthHigh: target.maxPrice,
+      saving,
+      discount: Math.round((saving / target.maxPrice) * 100),
+      suspicious: false,
+      confidence: 'high',
+      confidenceLabel: 'Twoja cena (cel z ustawień)',
+      sold: 0,
+      live: 0,
+      reasons: ['owner_target'],
+      favourites: row.favourites == null ? null : Number(row.favourites),
+      demand: null,
+      priceDrop: priceBefore.has(String(row.id))
+        ? {
+            from: priceBefore.get(String(row.id)),
+            percent: Math.round(
+              ((Number(priceBefore.get(String(row.id))) - price) /
+                Number(priceBefore.get(String(row.id)))) *
+                100,
+            ),
+          }
+        : null,
+      verdict: verdicts.get(String(row.id)) ?? null,
+      triage: triageView(triage.get(String(row.id)), price, at),
+      target: { maxPrice: target.maxPrice },
+      ...dealLiquidity(liquidity, String(row.editionId), saving),
+    };
+    items.push(added);
   }
   items.sort((a, b) => b.expected - a.expected || b.saving - a.saving);
   // Visibility only: the ranking above is untouched. A deal with no state, or one that came back

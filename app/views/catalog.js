@@ -1,5 +1,6 @@
 import { mountOfferAssignment } from './offer-assignment.js';
 import { mountEditionHistory } from './edition-history.js';
+import { mountListingCard } from './listing-card.js';
 import { mountWorkPrices, editionVariantSelect, wireEditionVariantSelects } from './work-prices.js';
 import { mountEditionBuyback, annotateEditionLines, isbn13Of, buybackQuotes, checkBuyback } from './buyback.js';
 import { bookTilesMarkup, bookOffersMarkup, bookActionsMarkup, bestBuyback, toggleBookPane } from './book-page.js';
@@ -900,6 +901,7 @@ async function openEditionDetail(id) {
         .join(', ') || 'brak',
     )}</small></span><span><b>Wydawca</b><small>${escapeHtml(row.publisher || '-')}</small></span><span><b>Rok</b><small>${escapeHtml(row.publicationYear || '-')}</small></span><span><b>Język / oprawa</b><small>${escapeHtml([row.language, row.binding].filter(Boolean).join(' / ') || '-')}</small></span></div>${bibliographyMarkup(row)}</section><section class="detail-section"><h4>Ceny zapisanych ofert</h4>${offerPriceSummaryMarkup(row.offers)}</section><section class="detail-section"><h4>Powiązane oferty</h4><div class="price-list">${row.offers.map((item) => `<div class="edition-offer-row"><button class="link-button" type="button" data-edition-offer="${escapeHtml(item.id)}"><span>${escapeHtml(item.title)}<small>${escapeHtml(item.source)} · wykryto ${escapeHtml(item.lastSeenAt || 'brak daty')} · ${escapeHtml(availabilityLabel(item))}</small></span><b>${money(item.currentPrice)}</b></button><button type="button" class="link-button edition-offer-manage" data-manage-offer="${escapeHtml(item.id)}" aria-expanded="false">Zmień lub odłącz</button><div data-offer-assign="${escapeHtml(item.id)}"></div></div>`).join('') || '<p>Brak ofert.</p>'}</div></section>`;
     detail.querySelectorAll('[data-edition-offer]').forEach(button=>button.addEventListener('click',()=>openOfferDrawer(button.dataset.editionOffer)));
+    mountListingCard({ after: detail.firstElementChild, editionId: row.id, json, toast, escapeHtml, money });
     mountPersonSearch(detail);
     // Per offer: change the edition or remove the assignment (mounted on first use).
     detail.querySelectorAll('[data-manage-offer]').forEach((button) =>

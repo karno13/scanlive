@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (167) — Przycisk „Wystaw”: karta wystawienia w szczegółach wydania
+
+- W szczegółach wydania (Książki) przycisk **Wystaw** rozwija panel: wybór stanu (Nowa / Bardzo dobry / Dobry / Zadowalający), trzy ceny (szybka sprzedaż / środek / cierpliwie) z orientacyjną szansą sprzedaży w 30 dni, zdanie o konkurencji („N ofert teraz, najtańsza …, mediana …”), gotowy tytuł i opis do Vinted z przyciskami „Kopiuj tytuł” i „Kopiuj opis” (gdy schowek odmówi, tekst zostaje zaznaczony do ręcznego skopiowania). Przy za małej liczbie ofert zamiast ceny jest „Za mało ofert tego wydania, żeby podać cenę”. Obejrzane w teście przeglądarkowym na pustej bazie (głównie wariant „za mało ofert”); układ na prawdziwych danych nie był oglądany.
+
+## 2026-11-21 (166) — „Kupuję do … zł”: cena docelowa (backend)
+
+- Nowa tabela `price_targets` (migracja 141) i moduł `price-targets.mjs`: dla wydania albo dla dzieła (wtedy obejmuje jego polskie wydania, nigdy obce) można ustawić najwyższą cenę, jaką jesteś gotów zapłacić — `PUT /api/price-targets` `{editionId | workId, maxPrice w groszach}`, `GET /api/price-targets`, `PUT /api/price-targets/:id/active` (wyłączenie zostawia cel i wszystkie ogłoszone alerty). Oferta w tej cenie lub niższej, dostępna, trafia do okazji z etykietą „Twoja cena (cel z ustawień)” **niezależnie od wyceny rynkowej** (wartość = Twoja cena, oszczędność = różnica), więc działa dla książek bez rynku; oferta, która już jest okazją, dostaje tylko znacznik `target`. Ogłoszenie (alert, skrzynka, plan dnia) idzie raz, jak przy innych okazjach; cena od 10 000 zł i nieznana nie liczy się. To porównanie ceny z liczbą, którą wybrałeś; bez kosztów i zysku. Pole „Kupuję do” w interfejsie dojdzie osobnym wpisem.
+
 ## 2026-11-21 (165) — Po obejrzeniu w przeglądarce: dolna nawigacja i Łowca
 
 - **Błąd:** po dodaniu zakładek Łowca i Frazy dolna nawigacja na telefonie zawijała się do dwóch rzędów i zasłaniała dół strony (w teście przeglądarkowym przycisk kolejki był pod nią). Teraz to jeden rząd, który przewija się w bok, gdy pozycji jest więcej.
