@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (120) — Powtarzające się 403 blokuje źródło w skanie
+
+- **Błąd:** źródło odpowiadające 403 (inne niż CAPTCHA) było pytane dla każdej kolejnej frazy i strony, bo uznawano to za chwilową odmowę. Teraz po drugim 403 z rzędu w jednym skanie źródło jest oznaczone jako zablokowane (jak przy CAPTCHA): pozostałe frazy są pomijane bez zapytań i źródło widać jako zablokowane. Pojedyncze 403 nadal jest ponawiane, nie częściej niż dotąd. W teście z 3 frazami źródło dostaje 2 zapytania zamiast 9. 429 i CAPTCHA działają jak wcześniej. Dotyczy odczytu list wyników; strony szczegółów ogłoszeń Vinted nadal są ponawiane jak dotąd.
+
 ## 2026-11-21 (119) — Automatyczne przypisania ISBN w „Ostatnich decyzjach”
 
 - Gdy automat sam przypisze ofertę do wydania na podstawie ISBN i zgodnego kontekstu oferty, w „Ostatnich decyzjach” pojawia się wiersz z etykietą **„Automat (ISBN)”**. Można go cofnąć przyciskiem „Popraw decyzję”; wydanie jest wtedy odrzucone dla tej oferty i ponowienie go nie powtórzy.

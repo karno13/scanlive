@@ -152,6 +152,27 @@ export async function searchOffers(
     newest = mode === 'newest',
     results = [],
     languageCache = detailCache;
+  // A source that answers 403 twice in a row within one scan is treated as blocking it: no more
+  // retries and no more requests to it in this scan. A single 403 may still be retried once.
+  const forbidden = new Map(),
+    rawScanner = scanner;
+  scanner = async (task, options) => {
+    const key = task.source;
+    if ((forbidden.get(key) || 0) >= 2)
+      throw Object.assign(Error('SOURCE_HTTP_403'), { status: 403, blocked: true });
+    try {
+      const value = await rawScanner(task, options);
+      forbidden.delete(key);
+      return value;
+    } catch (error) {
+      if (error?.status === 403 && error?.blocked !== true) {
+        const count = (forbidden.get(key) || 0) + 1;
+        forbidden.set(key, count);
+        if (count >= 2) throw Object.assign(error, { blocked: true, retryable: false });
+      } else if (error?.status !== 403) forbidden.delete(key);
+      throw error;
+    }
+  };
   await Promise.all(
     sources.map(async (source) => {
       if (isCategorySource(source)) {
