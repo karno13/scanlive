@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { deviationText, entityResultsMarkup, sellerCardMarkup } from './entity-search.js';
+import { createLatest, deviationText, entityResultsMarkup, sellerCardMarkup } from './entity-search.js';
+
+test('latest wins: an older answer and a cancelled one are dropped', () => {
+  const latest = createLatest();
+  const first = latest.next();
+  const second = latest.next();
+  assert.equal(latest.isCurrent(first), false);
+  assert.equal(latest.isCurrent(second), true);
+  latest.cancel(); // panel closed (Esc, fewer than two characters) while the request is in flight
+  assert.equal(latest.isCurrent(second), false);
+  assert.equal(latest.isCurrent(latest.next()), true);
+});
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const money = (grosze) => `${Math.round(grosze / 100)} zł`;

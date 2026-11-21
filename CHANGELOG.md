@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (181) — Zapas: przypomnienie o obniżce i kalibracja szansy
+
+- Sztuka wystawiona dłużej, niż wynosi mediana czasu sprzedaży wydania w indeksie rynku, dostaje w Zapasie znacznik „leży N dni, przewidywane M; sugerowana obniżka do X zł” (cena z progu „szybka sprzedaż” karty wystawienia; tylko podpowiedź, nic nie jest liczone jako zysk ani koszt). „Obniżyłem cenę” zapisuje samą datę i wycisza przypomnienie na 7 dni, „Zostaw” wycisza je do zmiany ceny rynkowej; bez wiarygodnej wyceny widać „za mało ofert”. W nagłówku Zapasu „twoja szansa sprzedaży w 30 dni vs indeks” z przedziałem i liczbą prób — dopiero po 20 sprzedanych sztukach (wcześniej „za mało danych”). Migracja 145. Wygląd znacznika nie był oglądany; cena sztuki nie jest przechowywana, więc „bieżącą” zastępuje próg środkowy.
+
+## 2026-11-21 (180) — Etykiety i szukanie: poprawki po przeglądzie
+
+- **Błąd:** po scaleniu etykiet z lukami w kolejności dopisane książki mogły wskoczyć w środek, a usunięcie książki z etykiety przez edytor książki zostawiało dziury w numeracji; teraz kolejność to zawsze 1…n, a usunięcie z etykiety jest jedną transakcją. **Błąd:** starsza odpowiedź w „Szukaj” lub w „Etykietach” mogła nadpisać nowszą albo otworzyć panel po jego zamknięciu. **Błąd:** po usunięciu oferty „Szukaj” mógł jeszcze pokazywać jej sprzedawcę. Kopia własnych serii do etykiet nie zlewa po cichu serii różniących się dopiero po 60. znaku (zlania są liczone).
+
 ## 2026-11-21 (179) — Szukaj sprzedawców, autorów i serii
 
 - Nowe pole **Szukaj** u góry (klawisz `/`, także w palecie poleceń) znajduje sprzedawców, autorów i serie wydawnicze bez względu na wielkość liter i polskie znaki. Karta sprzedawcy: aktywne oferty z wycenami, ile zniknęło w 30 dni, mediana odchylenia ceny od wyceny (oferty bez wiarygodnej wyceny są na liście, ale poza medianą). Karta autora lub serii: obrót wg indeksu rynku, liczba żywych ofert, mediana ceny. Tylko odczyt, bez kosztów i zysku, bez list brakujących tomów. Migracja 144 (indeks sprzedawców). Na 100 tys. ofert ok. 30–50 ms, zimny start ok. 60 ms. Wygląd panelu i klawisz `/` nie były oglądane w przeglądarce; wynik na Twojej bazie nie był sprawdzany.

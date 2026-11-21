@@ -67,14 +67,16 @@ export function searchEntities(repository, query, { at = Date.now(), limit = 5 }
 
 /**
  * Every seller with the folded text to search in. Kept per database while no offer was added
- * (highest rowid unchanged): a new seller needs a new offer, and the counts only order the hits.
- * @type {WeakMap<object, { last: number, rows: { source: string, sellerId: string, sellerName: string|null, offers: number, text: string }[] }>}
+ * (highest rowid and number of offers unchanged): a new seller needs a new offer, and the counts only order the hits.
+ * @type {WeakMap<object, { last: string, rows: { source: string, sellerId: string, sellerName: string|null, offers: number, text: string }[] }>}
  */
 const directories = new WeakMap();
 
 /** @param {import('node:sqlite').DatabaseSync} database */
 function sellerDirectory(database) {
-  const last = Number(database.prepare('SELECT max(rowid) AS n FROM offers').get()?.n ?? 0);
+  const stamp = database.prepare('SELECT max(rowid) AS n, count(*) AS c FROM offers').get();
+  // Highest rowid and the count: an added offer moves the first, a deleted one the second.
+  const last = `${Number(stamp?.n ?? 0)}:${Number(stamp?.c ?? 0)}`;
   const cached = directories.get(database);
   if (cached?.last === last) return cached.rows;
   const rows = database

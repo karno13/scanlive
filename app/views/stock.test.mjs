@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { daysLabel, stockBoardMarkup, stockSummaryLabel, stockErrorMessage, recordPurchase } from './stock.js';
+import { calibrationLabel, daysLabel, stockBoardMarkup, stockSummaryLabel, stockErrorMessage, recordPurchase } from './stock.js';
 import { escapeHtml } from '../core/formatters.js';
 
 const item = (extra = {}) => ({ id: 'i1', editionId: 'e1', editionTitle: 'Mort', workTitle: 'Mort', status: 'bought', boughtAt: '2026-11-01T10:00:00Z', listedAt: null, soldAt: null, droppedAt: null, ageDays: 3, next: ['listed', 'dropped'], canUndo: true, ...extra });
@@ -51,4 +51,19 @@ test('the toast undo sends the event id, a 409 gives a message; the card carries
   assert.match(messages.at(-1), /zmieniła się/);
   assert.match(stockBoardMarkup({ items: [item({ lastEventId: 9 })] }, escapeHtml), /data-stock-undo="i1" data-event="9"/);
   assert.doesNotMatch(stockBoardMarkup({ items: [item({ boughtKnown: false, listedAt: '2026-11-02T10:00:00Z', status: 'listed' })] }, escapeHtml), /kupiona/);
+});
+
+test('reminder marker shows days, expected days and the suggested price; calibration hides numbers below 20 sold', () => {
+  const reminder = { itemId: 'i1', daysListed: 34, expectedDays: 20, suggestion: 1700, reason: null };
+  const html = stockBoardMarkup({ items: [item({ status: 'listed', listedAt: '2026-10-01T10:00:00Z', next: ['sold', 'dropped'] })] }, escapeHtml, { i1: reminder });
+  assert.match(html, /leży 34 dni, przewidywane 20 dni; sugerowana obniżka do 17 zł/);
+  assert.match(html, /data-stock-repriced="i1"/);
+  assert.match(html, /data-stock-keep="i1"/);
+  const none = stockBoardMarkup({ items: [item({ status: 'listed', next: ['sold'] })] }, escapeHtml, {});
+  assert.doesNotMatch(none, /stock-aging/);
+  const blind = stockBoardMarkup({ items: [item({ status: 'listed', next: ['sold'] })] }, escapeHtml, { i1: { ...reminder, suggestion: null, reason: 'za_malo_ofert' } });
+  assert.match(blind, /za mało ofert/);
+  assert.match(calibrationLabel({ enough: false }), /za mało danych$/);
+  assert.doesNotMatch(calibrationLabel({ enough: false }), /%|prób/);
+  assert.match(calibrationLabel({ enough: true, own: 0.4, low: 0.2, high: 0.6, tries: 25, index: 0.3 }), /40%.*20%–60%, 25 prób.*30%/);
 });

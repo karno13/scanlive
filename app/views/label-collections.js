@@ -5,6 +5,7 @@
 // (its books stay in the catalogue). Organisation only, never identification evidence.
 import { confirmDialog } from '../core/dialogs.js';
 import { fillNameLists } from './labels.js';
+import { createLatest } from './entity-search.js';
 
 const enc = encodeURIComponent;
 
@@ -84,10 +85,13 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
   const refreshLists = () => void fillNameLists({ json, escapeHtml });
   const fail = (what, error) => toast(`${what}: ${error.message}`);
 
+  const renders = createLatest(); // an older answer never overwrites a newer render
+
   async function render(list, { background = false } = {}) {
     view = { list };
     const editing = list.querySelector('form:not([hidden]), .label-book input:focus, [data-label-search]:focus, .label-add-results li');
     if (background && list.querySelector('.label-root') && (editing || Date.now() - loadedAt < 10000)) return;
+    const request = renders.next();
     const keep = list.querySelector('.label-root') ? null : '<p class="inline-note">Wczytuję etykiety…</p>';
     if (keep) list.innerHTML = keep;
     try {
@@ -100,7 +104,7 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
         }
       }
       const labels = open ? null : await json('/api/catalog/labels');
-      if (document.body.dataset.catalogView !== 'labels') return;
+      if (!renders.isCurrent(request) || document.body.dataset.catalogView !== 'labels') return;
       loadedAt = Date.now();
       const needle = document.querySelector('#catalogSearch')?.value.trim().toLocaleLowerCase('pl') || '';
       list.innerHTML = `<div class="label-root">${
@@ -113,6 +117,7 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook }) {
       }</div>`;
       wire(list);
     } catch (error) {
+      if (!renders.isCurrent(request)) return;
       list.innerHTML = `<p class="inline-note">Nie udało się odczytać etykiet: ${escapeHtml(error.message)}</p>`;
     }
   }

@@ -11,6 +11,7 @@ import { sniperTargets } from './market-index.mjs';
 import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
 import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
+import { agingReport, keepPrice, markRepriced } from './stock-aging.mjs';
 import { addStock, listEdition, listStock, moveStock, undoStock } from './stock.mjs';
 import { sellerBundles } from './seller-bundles.mjs';
 import { searchEntities } from './entity-search.mjs';
@@ -628,6 +629,9 @@ export const apiRoutes = createRouter()
   .add('POST', '/api/stock/:id/move', ({ repo, input, params }) =>
     moveStock(repo, params.id, String(input?.to ?? '')),
   )
+  .add('GET', '/api/stock/aging', ({ repo }) => agingReport(repo))
+  .add('POST', '/api/stock/:id/repriced', ({ repo, params }) => markRepriced(repo, params.id))
+  .add('POST', '/api/stock/:id/keep', ({ repo, params }) => keepPrice(repo, params.id))
   .add('POST', '/api/stock/:id/undo', ({ repo, input, params }) =>
     undoStock(repo, params.id, { expectedEventId: input?.expectedEventId ?? null }),
   )

@@ -41,30 +41,50 @@ export function entityResultsMarkup(data, tools) {
   return parts.length ? parts.join('') : '<p class="inline-note">Brak sprzedawców, autorów i serii o takiej nazwie.</p>';
 }
 
+/** Latest wins: `next()` starts a request, `cancel()` drops every one in flight. Pure (tested). */
+export function createLatest() {
+  let serial = 0;
+  return {
+    next: () => ++serial,
+    cancel: () => void ++serial,
+    isCurrent: (request) => request === serial,
+  };
+}
+
 export function installEntitySearch({ $, json, escapeHtml, money }) {
   const input = $('#entitySearch');
   const panel = $('#entityResults');
   if (!input || !panel) return { focus: () => {} };
   const tools = { escapeHtml, money };
   let timer = null;
-  let serial = 0;
+  const latest = createLatest();
+  function close() {
+    clearTimeout(timer);
+    latest.cancel();
+    panel.hidden = true;
+    panel.innerHTML = '';
+  }
   async function run() {
     const text = input.value.trim();
-    if (text.length < 2) { panel.hidden = true; panel.innerHTML = ''; return; }
-    const request = ++serial;
+    if (text.length < 2) return close();
+    const request = latest.next();
     try {
       const data = await json('/api/search/entities?' + new URLSearchParams({ q: text }));
-      if (request !== serial) return;
+      if (!latest.isCurrent(request)) return;
       panel.innerHTML = entityResultsMarkup(data, tools);
     } catch {
-      if (request !== serial) return;
+      if (!latest.isCurrent(request)) return;
       panel.innerHTML = '<p class="inline-note" role="alert">Nie udało się wyszukać.</p>';
     }
     panel.hidden = false;
   }
-  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => void run(), 250); });
+  input.addEventListener('input', () => {
+    if (input.value.trim().length < 2) return close();
+    clearTimeout(timer);
+    timer = setTimeout(() => void run(), 250);
+  });
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { input.value = ''; panel.hidden = true; input.blur(); }
+    if (event.key === 'Escape') { input.value = ''; close(); input.blur(); }
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;

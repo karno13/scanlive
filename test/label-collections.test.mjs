@@ -125,6 +125,53 @@ test('rename keeps books and order; the same name needs a merge, which appends',
   }
 });
 
+test('merge appends after a target with gaps; the old per-book editor leaves no gaps', () => {
+  const repository = catalogue();
+  try {
+    createLabel(repository, { name: 'Cel' });
+    addToLabel(repository, 'Cel', { workIds: ['a', 'b', 'c'] });
+    // Removing through the per-book editor closes the gap.
+    setWorkLabels(repository, 'b', []);
+    assert.deepEqual(
+      labelBooks(repository, 'Cel').works.map((work) => work.position),
+      [1, 2],
+    );
+    // A gap left some other way (positions 5 and 9) does not put new books in the middle.
+    repository.database
+      .prepare(
+        "UPDATE work_labels SET position=CASE work_id WHEN 'a' THEN 5 ELSE 9 END WHERE normalized_label='cel'",
+      )
+      .run();
+    createLabel(repository, { name: 'Zrodlo' });
+    addToLabel(repository, 'Zrodlo', { workIds: ['d', 'b'] });
+    renameLabel(repository, 'Zrodlo', { name: 'cel', merge: true });
+    assert.deepEqual(order(repository, 'Cel'), ['a', 'c', 'd', 'b']);
+    assert.deepEqual(
+      labelBooks(repository, 'Cel').works.map((work) => work.position),
+      [1, 2, 3, 4],
+    );
+  } finally {
+    repository.close();
+  }
+});
+
+test('series whose names differ only after 60 characters are counted, not merged silently', () => {
+  const repository = catalogue();
+  try {
+    const long = 'S'.repeat(60);
+    updateWorkSeries(repository, 'a', { series: long + 'x', volume: 1 });
+    updateWorkSeries(repository, 'b', { series: long + 'y', volume: 2 });
+    const result = copySeriesToLabels(repository);
+    assert.equal(result.labels, 1);
+    assert.equal(result.merged, 1);
+    assert.deepEqual(order(repository, long), ['a', 'b']);
+    // Idempotent: a second run adds nothing.
+    assert.deepEqual(copySeriesToLabels(repository), { labels: 0, books: 0, merged: 1 });
+  } finally {
+    repository.close();
+  }
+});
+
 test('deleting a label keeps the books; a hidden book does not count', () => {
   const repository = catalogue();
   try {
@@ -153,7 +200,7 @@ test('own series are copied to labels in volume order, once, without touching th
     updateWorkSeries(repository, 'd', { series: 'Z tomu', volume: 1 });
     assert.deepEqual(
       runOnce(repository, 'own_series_to_labels_v1', () => copySeriesToLabels(repository)),
-      { labels: 2, books: 4 },
+      { labels: 2, books: 4, merged: 0 },
     );
     // Numbered first (1, 2), then the one without a number.
     assert.deepEqual(order(repository, 'Cykl'), ['c', 'a', 'b']);

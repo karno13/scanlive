@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 144_offers_seller_name_index.sql applied to an empty database.
+-- All migrations up to 145_stock_repricing.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -733,7 +733,7 @@ CREATE TABLE stock_items (
   note TEXT CHECK (note IS NULL OR length(note) <= 500),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
-) STRICT;
+, repriced_at TEXT, aging_snoozed_at TEXT, aging_snoozed_market INTEGER) STRICT;
 CREATE INDEX idx_stock_items_offer ON stock_items(offer_id) WHERE offer_id IS NOT NULL;
 CREATE INDEX idx_stock_items_status ON stock_items(status);
 

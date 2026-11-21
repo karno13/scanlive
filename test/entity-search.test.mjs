@@ -56,6 +56,22 @@ function world() {
   return { repository, add };
 }
 
+test('the seller directory refreshes after an offer is deleted', () => {
+  const { repository, add } = world();
+  try {
+    const id = add('Zniknie', 3000, { match: false });
+    assert.equal(searchEntities(repository, 'zniknie', { at: AT }).sellers.length, 1);
+    // Same highest rowid is not enough: delete a middle offer and add none.
+    add('Ostatni', 3000, { match: false });
+    searchEntities(repository, 'ostatni', { at: AT });
+    repository.database.prepare('DELETE FROM offers WHERE id=?').run(id);
+    assert.equal(searchEntities(repository, 'zniknie', { at: AT }).sellers.length, 0);
+    assert.equal(searchEntities(repository, 'ostatni', { at: AT }).sellers.length, 1);
+  } finally {
+    repository.close();
+  }
+});
+
 test('seller search ignores case and Polish letters; the card has the 30-day and deviation figures', () => {
   const { repository, add } = world();
   try {

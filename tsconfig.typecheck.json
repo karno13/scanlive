@@ -22,6 +22,7 @@
     "seller-bundles.mjs",
     "price-targets.mjs",
     "stock.mjs",
+    "stock-aging.mjs",
     "listing-card.mjs",
     "phrase-stats.mjs",
     "hunter.mjs",

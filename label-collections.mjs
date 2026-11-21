@@ -92,6 +92,8 @@ export function renameLabel(repository, current, input = {}, { now = () => new D
       return;
     }
     // Merge: the books of the old label that the target lacks follow its last book.
+    // Gaps in the target's order are closed first, so the new books really come last.
+    renumber(database, target.key);
     const have = new Set(members(database, target.key));
     const move = database.prepare(
       'UPDATE work_labels SET label=?, normalized_label=?, position=? WHERE normalized_label=? AND work_id=?',
@@ -189,11 +191,13 @@ export function addToLabel(repository, name, input = {}, { now = () => new Date(
 export function removeFromLabel(repository, name, workId) {
   const database = repository.database;
   const found = need(database, name);
-  const result = database
-    .prepare('DELETE FROM work_labels WHERE work_id=? AND normalized_label=?')
-    .run(workId, found.key);
-  if (!result.changes) fail('NOT_IN_LABEL', 404);
-  renumber(database, found.key);
+  repository.transaction(() => {
+    const result = database
+      .prepare('DELETE FROM work_labels WHERE work_id=? AND normalized_label=?')
+      .run(workId, found.key);
+    if (!result.changes) fail('NOT_IN_LABEL', 404);
+    renumber(database, found.key);
+  });
   return { removed: true };
 }
 
@@ -238,12 +242,18 @@ export function setLabelVolume(repository, name, workId, input = {}) {
 export function copySeriesToLabels(repository, { now = () => new Date() } = {}) {
   const database = repository.database;
   const at = now().toISOString();
+  // One key everywhere: the key of the name as it will be stored (cleaned, at most 60 characters).
+  const keyOf = (raw) => labelKey(clean(raw).slice(0, MAX_LENGTH));
   const names = new Map();
-  for (const row of database.prepare('SELECT name FROM own_series').all())
-    names.set(labelKey(String(row.name)), String(row.name));
+  let merged = 0; // different series whose names share the first 60 characters: one label, counted
+  const note = (raw) => {
+    const key = keyOf(raw);
+    if (!names.has(key)) names.set(key, String(raw));
+    else if (clean(names.get(key)) !== clean(raw)) merged += 1;
+  };
+  for (const row of database.prepare('SELECT name FROM own_series').all()) note(row.name);
   for (const row of database.prepare('SELECT DISTINCT series FROM work_series_annotations').all())
-    if (!names.has(labelKey(String(row.series))))
-      names.set(labelKey(String(row.series)), String(row.series));
+    note(row.series);
   const annotated = database
     .prepare(
       `SELECT a.work_id, a.series, a.volume FROM work_series_annotations a JOIN works w ON w.id=a.work_id
@@ -262,7 +272,7 @@ export function copySeriesToLabels(repository, { now = () => new Date() } = {}) 
         .run(key, name, at);
       labels += 1;
     }
-    for (const row of annotated.filter((item) => labelKey(String(item.series)) === key)) {
+    for (const row of annotated.filter((item) => keyOf(item.series) === key)) {
       const id = String(row.work_id);
       if (
         database
@@ -283,5 +293,5 @@ export function copySeriesToLabels(repository, { now = () => new Date() } = {}) 
       books += 1;
     }
   }
-  return { labels, books };
+  return { labels, books, merged };
 }

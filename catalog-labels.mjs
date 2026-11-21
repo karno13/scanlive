@@ -101,6 +101,19 @@ export function setWorkLabels(repository, workId, labels, { now = () => new Date
         database
           .prepare('DELETE FROM work_labels WHERE work_id=? AND normalized_label=?')
           .run(workId, key);
+    // The labels that lost this book close the gap in their order (positions 1..n).
+    for (const key of kept)
+      if (!wanted.has(key)) {
+        const rest = database
+          .prepare(
+            'SELECT work_id FROM work_labels WHERE normalized_label=? ORDER BY position, created_at, rowid',
+          )
+          .all(key);
+        const set = database.prepare(
+          'UPDATE work_labels SET position=? WHERE normalized_label=? AND work_id=?',
+        );
+        rest.forEach((row, index) => set.run(index + 1, key, String(row.work_id)));
+      }
     for (const [key, label] of wanted)
       if (!kept.has(key))
         attach(database, workId, String(spelling.get(key, key)?.label ?? label), key, at);
