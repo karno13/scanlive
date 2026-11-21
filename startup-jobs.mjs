@@ -98,6 +98,8 @@ export function mergeAutomaticDuplicates(
       backupBeforeIrreversible(repository, { reason: 'merge', now: now() });
     } catch (error) {
       console.error('SAFETY_BACKUP_FAILED_MERGE_SKIPPED', error?.message ?? error);
+      // The upgrade that found these groups is flagged done: remember that the merge is owed.
+      setMergePending(repository, true, now());
       return 0;
     }
   }
@@ -109,7 +111,23 @@ export function mergeAutomaticDuplicates(
       console.error('AUTOMATIC_WORK_MERGE_SKIPPED', group.key, error?.message ?? error);
     }
   }
+  setMergePending(repository, false, now());
   return merged;
+}
+
+const MERGE_PENDING_KEY = 'startup_merge_pending_v1';
+function mergePending(repository) {
+  return Boolean(
+    repository.database.prepare('SELECT 1 FROM app_preferences WHERE key=?').get(MERGE_PENDING_KEY),
+  );
+}
+function setMergePending(repository, pending, at) {
+  const db = repository.database;
+  if (!pending) db.prepare('DELETE FROM app_preferences WHERE key=?').run(MERGE_PENDING_KEY);
+  else
+    db.prepare(
+      'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET updated_at=excluded.updated_at',
+    ).run(MERGE_PENDING_KEY, '1', at.toISOString());
 }
 
 export function runStartupJobs(repository, { now = () => new Date(), env = process.env } = {}) {
@@ -122,7 +140,8 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   // Once (own flag inside): editions upgraded from their stored BN MARC records; the clean titles
   // reveal reprints that the glued BN titles hid, which are joined right after the upgrade.
   const upgrade = upgradeCatalogBibliography(repository, { now });
-  if (!upgrade.skipped) report.merged = mergeAutomaticDuplicates(repository, { env, now });
+  if (!upgrade.skipped || mergePending(repository))
+    report.merged = mergeAutomaticDuplicates(repository, { env, now });
   // Once per rule version (own flags inside): automatic matches of set listings back to review.
   report.bundles = reviewAutomaticBundleMatches(repository, { now });
   // Once: automatic repeat-rejections of the first rule version (8.11) that the fixed rule does not

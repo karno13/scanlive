@@ -6,7 +6,7 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 
 import { backupBeforeIrreversible } from '../safety-backup.mjs';
-import { mergeAutomaticDuplicates } from '../startup-jobs.mjs';
+import { mergeAutomaticDuplicates, runStartupJobs } from '../startup-jobs.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 
 function inTempDir(run) {
@@ -97,6 +97,61 @@ test('the automatic merge takes a copy first, skips without one, and runs as bef
       assert.equal(mergeAutomaticDuplicates(off, { env: { BOOKFLIP_AUTO_BACKUP: '0' } }), 1);
     } finally {
       off.close();
+    }
+  });
+});
+
+test('a merge skipped for lack of a copy is retried at the next start, and a failed copy leaves no file', () => {
+  inTempDir((directory) => {
+    const repository = new SqliteCatalogRepository(join(directory, 'bookflip-catalog.sqlite'));
+    try {
+      twoDuplicates(repository);
+      // The first start: the copy cannot be written, so nothing is merged but the merge is owed.
+      writeFileSync(join(directory, 'backups'), 'not a folder');
+      const quiet = console.error;
+      console.error = () => {};
+      try {
+        assert.equal(mergeAutomaticDuplicates(repository, { env: {} }), 0);
+      } finally {
+        console.error = quiet;
+      }
+      assert.equal(worksOf(repository), 2);
+      const pending = () =>
+        repository.database
+          .prepare("SELECT count(*) AS n FROM app_preferences WHERE key='startup_merge_pending_v1'")
+          .get().n;
+      assert.equal(pending(), 1);
+      // The next start (the upgrade is flagged done, so only the pending mark brings the merge back).
+      rmSync(join(directory, 'backups'), { force: true });
+      const report = runStartupJobs(repository, { env: {} });
+      assert.equal(report.merged, 1);
+      assert.equal(pending(), 0);
+      // A merge hides the source work behind an alias row; it is recorded in catalog_work_merges.
+      assert.equal(
+        repository.database.prepare('SELECT count(*) AS n FROM catalog_work_merges').get().n,
+        1,
+      );
+      assert.equal(readdirSync(join(directory, 'backups')).length, 1);
+    } finally {
+      repository.close();
+    }
+  });
+  inTempDir((directory) => {
+    const repository = new SqliteCatalogRepository(join(directory, 'bookflip-catalog.sqlite'));
+    try {
+      mkdirSync(join(directory, 'backups'));
+      // A directory where the copy should go makes VACUUM INTO fail: nothing may stay behind.
+      const now = new Date(Date.UTC(2026, 10, 21, 10, 0));
+      const name =
+        'bookflip-catalog-safety-merge-' + now.toISOString().replace(/[:.]/g, '-') + '.sqlite';
+      mkdirSync(join(directory, 'backups', name));
+      assert.throws(() => backupBeforeIrreversible(repository, { reason: 'merge', now }));
+      assert.throws(
+        () => backupBeforeIrreversible(repository, { reason: 'migration' + '_x' }),
+        /REASON_INVALID/,
+      );
+    } finally {
+      repository.close();
     }
   });
 });

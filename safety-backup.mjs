@@ -13,24 +13,29 @@ import { DatabaseSync } from 'node:sqlite';
  * @returns {string | null} the copy, or null for an in-memory catalogue
  */
 export function backupBeforeIrreversible(repository, { reason, now = new Date(), keep = 3 }) {
+  if (!/^[a-z]+$/.test(reason)) throw Error('SAFETY_BACKUP_REASON_INVALID');
   if (repository.path === ':memory:') return null;
   const source = resolve(repository.path);
   const directory = join(dirname(source), 'backups');
   mkdirSync(directory, { recursive: true });
   const base = basename(source, extname(source));
-  const prefix = `${base}-pre-${reason}-`;
+  // "-safety-", not "-pre-": the pre-migration copies are never rotated away.
+  const prefix = `${base}-safety-${reason}-`;
   const target = join(directory, `${prefix}${now.toISOString().replace(/[:.]/g, '-')}.sqlite`);
-  repository.database.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
-  const check = new DatabaseSync(target, { readOnly: true });
   try {
-    if (check.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok')
-      throw Error('SAFETY_BACKUP_INTEGRITY_CHECK_FAILED');
+    repository.database.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+    const check = new DatabaseSync(target, { readOnly: true });
+    try {
+      if (check.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok')
+        throw Error('SAFETY_BACKUP_INTEGRITY_CHECK_FAILED');
+    } finally {
+      check.close();
+    }
   } catch (error) {
-    check.close();
+    // A half-written copy must not stay: it would count among the newest and push good ones out.
     rmSync(target, { force: true });
     throw error;
   }
-  check.close();
   const copies = readdirSync(directory)
     .filter((name) => name.startsWith(prefix) && name.endsWith('.sqlite'))
     .sort();
