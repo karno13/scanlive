@@ -8,6 +8,7 @@ import { getScanSchedule, nextQuickRunAt, nextRunAt } from './scan-schedule.mjs'
 import { sourceStatus } from './source-status.mjs';
 import { hasNoLegalAccess } from './source-blocks.mjs';
 import { todayMeasures } from './catalog-measures.mjs';
+import { dataHealth } from './data-health.mjs';
 
 /**
  * @param {{ database: any }} repository
@@ -51,6 +52,10 @@ export function todaySummary(repository, { since = null, sources }) {
       ? { count: countCatalogOffers(repository, priceFilters), filters: priceFilters }
       : null,
     queue: reviewQueueSummary(repository),
+    // Sources whose new offers fell far below the week before: a hint that a page changed silently.
+    quietSources: dataHealth(repository)
+      .sources.filter((row) => row.suspectedDrop && !hasNoLegalAccess(row.source))
+      .map((row) => row.source),
     measures: todayMeasures(repository),
     sources: sourceStatus(repository, sources),
     lastScan: last

@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (148) — Dziś: ostrzeżenie o źródle, które po cichu przestało dawać nowe oferty
+
+- W „Dziś” pojawia się jedna linia ostrzeżenia, gdy źródło przyniosło w ostatnich 7 dniach mniej niż połowę nowych ofert z tygodnia wcześniej (przy co najmniej 20 w poprzednim): zmiana układu strony zwykle nie wywołuje błędu, tylko po cichu zmniejsza wyniki. Linia zapala się też, gdy skan był wyłączony przez tydzień. Źródła bez legalnego dostępu są pomijane; przy braku problemu nic nie widać. Z pierwszej karty planu dnia z sesji kreatywnej; wygląd nie był oglądany w przeglądarce (używa istniejących klas).
+
 ## 2026-11-21 (147) — Interfejs: czytelny błąd HTTP i ocena okazji nie cofa się po odświeżeniu
 
 - **Błąd:** odpowiedź serwera lub pośrednika bez poprawnego JSON-a (pusta, strona błędu) dawała w komunikatach techniczne „Unexpected end of JSON input” zamiast kodu HTTP (np. `HTTP_502`). Teraz widać kod.

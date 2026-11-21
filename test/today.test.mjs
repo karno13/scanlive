@@ -279,3 +279,27 @@ test('the command palette says "oferta / oferty / ofert" correctly', async () =>
     'ofert',
   ]);
 });
+
+test('Dziś names the sources whose new offers fell far below the week before', async () => {
+  const { quietSourcesNote } = await import('../app/views/today.js');
+  assert.equal(quietSourcesNote({}), null);
+  assert.equal(quietSourcesNote({ quietSources: [] }), null);
+  const note = quietSourcesNote({ quietSources: ['Vinted', 'Empik'] });
+  assert.match(note, /Vinted, Empik/);
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    const DAY = 86_400_000;
+    for (let i = 0; i < 30; i++)
+      repo.upsertOffer({
+        id: `q${i}`,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/q${i}`,
+        originalTitle: 'Mort',
+        firstSeenAt: new Date(Date.now() - 10 * DAY).toISOString(),
+      });
+    const summary = todaySummary(repo, { since: null, sources: ['Vinted'] });
+    assert.deepEqual(summary.quietSources, ['Vinted']);
+  } finally {
+    repo.close();
+  }
+});

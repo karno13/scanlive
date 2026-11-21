@@ -68,6 +68,16 @@ export function measureCards(measures = []) {
  * The one thing the view leads with: the decisions waiting in the queue and how old the oldest is
  * (from the measures). Pure (tested).
  */
+/**
+ * A one-line warning when a source brought far fewer new offers than the week before (a changed
+ * page often fades the results without any error). Nothing when all is well.
+ */
+export function quietSourcesNote(data) {
+  const sources = Array.isArray(data?.quietSources) ? data.quietSources : [];
+  if (!sources.length) return null;
+  return `Mało nowych ofert z: ${sources.join(', ')} — mniej niż połowa tygodnia wcześniej. Sprawdź, czy źródło nadal działa (albo czy skan był wyłączony).`;
+}
+
 export function todayLead(data) {
   const decisions = data.queue?.decisions ?? 0;
   const offers = data.queue?.offers ?? 0;
@@ -174,7 +184,9 @@ export function installTodayView({ $, json, escapeHtml, showView, openOffers }) 
     const measures = measureCards(data.measures)
       .map((card) => `<div class="today-measure is-${card.tone}" data-measure="${escapeHtml(card.id)}"><span class="today-tile-label">${escapeHtml(card.label)}</span><strong>${escapeHtml(card.value)}</strong><small>${escapeHtml(card.note)}</small><small class="today-trend">${escapeHtml(card.trend)}</small></div>`)
       .join('');
-    root.innerHTML = `${scan}<button type="button" class="today-lead${lead.attention ? ' is-attention' : ''}" data-lead><strong>${lead.count || ''}</strong><span>${escapeHtml(lead.label)}</span><small>${escapeHtml(lead.note)}</small>${lead.attention ? '<em>Weryfikuj</em>' : ''}</button><div class="today-tiles">${tiles
+    const quiet = quietSourcesNote(data);
+    const quietRow = quiet ? `<p class="inline-note today-quiet" role="status">${escapeHtml(quiet)}</p>` : '';
+    root.innerHTML = `${scan}${quietRow}<button type="button" class="today-lead${lead.attention ? ' is-attention' : ''}" data-lead><strong>${lead.count || ''}</strong><span>${escapeHtml(lead.label)}</span><small>${escapeHtml(lead.note)}</small>${lead.attention ? '<em>Weryfikuj</em>' : ''}</button><div class="today-tiles">${tiles
       .map(
         (tile, index) =>
           `<button type="button" class="today-tile${tile.attention ? ' is-attention' : ''}${tile.warn ? ' is-warn' : ''}" data-tile="${index}"><span class="today-tile-label">${escapeHtml(tile.label)}</span><strong>${escapeHtml(String(tile.value))}</strong><small>${escapeHtml(tile.note)}</small></button>`,
