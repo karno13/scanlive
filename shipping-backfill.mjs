@@ -61,10 +61,10 @@ export function repairPromotionalShippingCosts(repository, { now = () => new Dat
     'UPDATE offers SET shipping_cost=NULL, shipping_checked_at=NULL WHERE id=?',
   );
   const untouchable = db.prepare(
-    `SELECT 1 WHERE EXISTS (SELECT 1 FROM offer_matches WHERE offer_id=?1 AND status='active' AND method NOT IN ('structured_isbn','metadata'))
-        OR EXISTS (SELECT 1 FROM offer_sets WHERE offer_id=?1)
-        OR EXISTS (SELECT 1 FROM review_decisions WHERE offer_id=?1)`,
-  );
+    `SELECT 1 WHERE EXISTS (SELECT 1 FROM offer_matches WHERE offer_id=? AND status='active' AND method NOT IN ('structured_isbn','metadata'))
+        OR EXISTS (SELECT 1 FROM offer_sets WHERE offer_id=?)
+        OR EXISTS (SELECT 1 FROM review_decisions WHERE offer_id=?)`,
+  ); // plain `?` (not a repeated `?1`): the repeated numbered parameter failed on Node 22.16 in CI
   const supersede = db.prepare(
     "UPDATE offer_matches SET status='superseded', valid_to=? WHERE offer_id=? AND status='active'",
   );
@@ -84,7 +84,7 @@ export function repairPromotionalShippingCosts(repository, { now = () => new Dat
       }
       const language = String(offer.language ?? '').trim();
       if (!language || /^(?:pl|pol|polish|polski|język polski)$/i.test(language)) continue;
-      if (untouchable.get(offer.id)) continue;
+      if (untouchable.get(offer.id, offer.id, offer.id)) continue;
       supersede.run(at, offer.id);
       requeue.run(at, offer.id);
       report.foreign += 1;

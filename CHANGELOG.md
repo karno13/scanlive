@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (124) — Koszt dostawy: zapytanie bez powtórzonego parametru
+
+- **Błąd:** w zapytaniu pomocniczym uzupełniania kosztu dostawy Vinted (`shipping-backfill.mjs`) powtórzony numerowany parametr `?1` powodował w CI na Node 22.16.0 błąd „column index out of range”. Teraz zapytanie używa zwykłych parametrów. Wynik na Node 26 bez zmian (testy przechodzą); na Node 22.16.0 poprawka nie została tu sprawdzona.
+
 ## 2026-11-21 (123) — Konflikt z ręcznym przypisaniem nie psuje zadania identyfikacji
 
 - **Błąd:** gdy ręczne przypisanie oferty pojawiło się tuż przed zapisem automatycznego, zadanie kończyło się błędem (`failed`). Teraz trafia do kolejki przeglądu z powodem `manual_assignment_conflicts_with_candidate`; ręczne przypisanie zostaje bez zmian, nie powstaje wpis „Automat (ISBN)” i zadanie nie jest ponawiane.
