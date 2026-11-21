@@ -14,6 +14,7 @@
     "skipLibCheck": true
   },
   "files": [
+    "data-health.mjs",
     "isbn-lookups.mjs",
     "catalog-title-isbn.mjs",
     "local-scan.mjs",

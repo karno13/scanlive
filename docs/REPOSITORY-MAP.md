@@ -139,6 +139,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `catalog-labels.mjs`   | Etykiety: własne znaczniki na książkach (`work_labels`), lista, filtr katalogu |
 | `catalog-measures.mjs` | Cztery miary ekranu „Dziś” z trendem                                           |
 | `today.mjs`            | Dane ekranu „Dziś” w jednym zapytaniu                                          |
+| `data-health.mjs`            | Wskaźniki zdrowia danych na źródło: nowe oferty tydzień do tygodnia, brak ISBN i ceny, podejrzany spadek (`GET /api/data-health`) |
 
 ### Oferty, zestawy i sygnał sprzedaży
 

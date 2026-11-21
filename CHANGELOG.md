@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (137) — Zdrowie danych: wykrywanie cichego spadku ofert
+
+- Nowy odczyt `GET /api/data-health` (bez zmian w bazie i bez interfejsu): dla każdego źródła liczba nowych ofert z ostatnich 7 dni na tle poprzednich 7, udział ofert bez ISBN i bez ceny oraz znacznik „podejrzany spadek” (mniej niż połowa nowych ofert przy co najmniej 20 w poprzednim tygodniu). Zmiana układu strony zwykle nie wywołuje błędu, tylko po cichu zmniejsza wyniki; to ma ją pokazać. Pomysł z sesji kreatywnej (zdrowie danych).
+
 ## 2026-11-21 (136) — Metadane: dwa ISBN obok siebie nie giną
 
 - **Błąd:** gdy źródło metadanych podawało w jednym polu ISBN-13 i ISBN-10 oddzielone spacją, parser sklejał je w jeden ciąg i odrzucał oba, więc rekord bywał uznany za niezgodny albo pomijany. Teraz oba numery są rozpoznawane osobno (numery niepoprawne nadal odpadają).

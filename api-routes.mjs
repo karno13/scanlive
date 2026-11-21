@@ -7,6 +7,7 @@ import { groupedPriceStats } from './price-stats.mjs';
 import { listDeals, removeDealVerdict, saveDealVerdict } from './deals.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
+import { dataHealth } from './data-health.mjs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { backupCatalog } from './scripts/backup-catalog.mjs';
@@ -572,6 +573,7 @@ export const apiRoutes = createRouter()
   // "Nowe okazje" (deal-alerts.mjs) and the sniper that looks for them (scan-schedule.mjs).
   .add('GET', '/api/deals/alerts', ({ repo }) => listDealAlerts(repo))
   .add('POST', '/api/deals/alerts/seen', ({ repo }) => markDealAlertsSeen(repo))
+  .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))
   .add('GET', '/api/sniper', ({ repo }) => sniperStatus(repo))
   .add('PUT', '/api/sniper', ({ repo, input }) => {
     saveSniper(repo, input);
