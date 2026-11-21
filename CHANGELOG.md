@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (191) — Okładki sortowane według tomów etykiety
+
+- W widoku **Okładki**, gdy w filtrach wybrana jest etykieta, książki układają się w kolejności tej etykiety (tom 1, 2, 3 — tak, jak ułożyłeś je w Etykietach), a nie alfabetycznie. W liście „Sortowanie katalogu” jest też opcja **Kolejność etykiety (tomy)** do ręcznego wyboru (działa także w widoku listy). Wybranie innego sortowania ręcznie zostaje; nowa etykieta zaczyna znów od własnej kolejności. Bez wybranej etykiety (albo przy „Bez etykiety”) opcja działa jak A–Z. Nie oglądane w przeglądarce.
+
 ## 2026-11-21 (190) — Poprawki Przeglądu okazji i backtestu wycen
 
 - Komunikaty akcji w „Przeglądzie” (także błędy i „Nie ma czego cofać”) są widoczne jako toast i nie są zamazywane opisem kolejnej karty. Akcja kończąca się po zamknięciu i ponownym otwarciu Przeglądu nie psuje nowej kolejki. Po wyborze etykiety fokus wraca na panel, Esc działa także z listy etykiet, skróty milczą przy otwartej szufladzie oferty. **Błąd:** backtest wycen czytał historię cen wszystkich ofert i liczył się w kółko; teraz bierze tylko wydania ze sprzedażą w oknie, szuka cen binarnie i jest cache'owany do minuty (3000 ofert: 174 → 101 ms, wynik bez zmian). **Błąd:** oferta sprzedana lub niedostępna bez czasu zmiany liczyła się jako żywa cena; teraz jest pomijana. **Błąd:** profil snajpera zapisany starą metodą jest przeliczany przy najbliższym skanie, nie dopiero po dobie.

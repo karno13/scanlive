@@ -524,9 +524,14 @@ const catalogSearchInputs = {
 function catalogQuery(kind) {
   return $(catalogSearchInputs[kind])?.value?.trim() || '';
 }
+// Covers view with a label filter: the owner's own order of that label (volumes), unless a sort was picked by hand.
+function catalogSortFor(selected, label) {
+  if (selected === 'title' && label && !state.catalogSortTouched && document.body.dataset.catalogView === 'grid') return 'label';
+  return selected;
+}
 function catalogFilters(kind) {
   const query = catalogQuery(kind);
-  if (kind === 'works') return { query, sort: $('#catalogSort').value, author:$('#catalogAuthor').value.trim(), label:$('#catalogLabel').value.trim(), language:$('#catalogLanguage').value.trim(),publisher:$('#catalogPublisher').value.trim(),year:$('#catalogYear').value,binding:$('#catalogBinding').value.trim(),gap:state.catalogGap||'' };
+  if (kind === 'works') return { query, sort: catalogSortFor($('#catalogSort').value, $('#catalogLabel').value.trim()), author:$('#catalogAuthor').value.trim(), label:$('#catalogLabel').value.trim(), language:$('#catalogLanguage').value.trim(),publisher:$('#catalogPublisher').value.trim(),year:$('#catalogYear').value,binding:$('#catalogBinding').value.trim(),gap:state.catalogGap||'' };
   if (kind === 'jobs')
     return {
       query,
@@ -1026,7 +1031,12 @@ document.addEventListener('bookflip-scan-complete', () => {
 for (const selector of ['#reviewSource', '#reviewIsbn', '#reviewSort'])
   $(selector).addEventListener('change', () => scheduleGlobalCatalogSearch('jobs'));
 $('#reviewSearch').addEventListener('input', () => scheduleGlobalCatalogSearch('jobs'));
-$('#catalogSort').addEventListener('change', () => scheduleGlobalCatalogSearch('works'));
+$('#catalogSort').addEventListener('change', (event) => {
+  if (event.isTrusted) state.catalogSortTouched = true;
+  scheduleGlobalCatalogSearch('works');
+});
+// A newly chosen label starts again from its own order; the sort picked by hand applies to the previous filter.
+$('#catalogLabel').addEventListener('input', () => { state.catalogSortTouched = false; });
 $('#catalogSearch').addEventListener('input', () => scheduleGlobalCatalogSearch('works'));
 for (const selector of ['#offerSource', '#offerStatus', '#offerAvailability', '#offerShipping', '#offerSort'])
   $(selector).addEventListener('change', () => scheduleGlobalCatalogSearch('offers'));
