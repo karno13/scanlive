@@ -147,3 +147,23 @@ test('cards: wording, the direction that is good, "trend od jutra" without histo
   );
   assert.equal(cards[3].trend, '= bez zmian od 05.11');
 });
+
+test('an exclusion that was undone or requeued no longer leaves the recognition total', () => {
+  const repository = seed();
+  try {
+    const at = new Date('2026-11-12T12:00:00.000Z');
+    const db = repository.database;
+    assert.equal(measureValues(repository, at).recognition.total, 4);
+    // The operator undoes the "not a book" decision: the offer counts again.
+    db.prepare("INSERT INTO review_revisions VALUES ('rv1','d1','2026-11-10T00:00:00.000Z')").run();
+    assert.equal(measureValues(repository, at).recognition.total, 5);
+    // A later requeue of another exclusion has the same effect.
+    db.prepare("DELETE FROM review_revisions WHERE id='rv1'").run();
+    db.prepare(
+      "INSERT INTO review_decisions (id, offer_id, action, created_by, created_at) VALUES ('d2','excluded','requeued','local_user','2099-01-01T00:00:00.000Z')",
+    ).run();
+    assert.equal(measureValues(repository, at).recognition.total, 5);
+  } finally {
+    repository.close();
+  }
+});

@@ -41,7 +41,15 @@ function rejectForRemoval(db, row, workId, reason, at) {
       at,
       row.match_id,
     );
-  if (!row.job_id) return;
+  if (!row.job_id) {
+    // No identification job yet: create a completed one, so the rejection leaves a decision that
+    // "Usunięte z katalogu" can restore (otherwise the offer would be unassigned without a trace).
+    const id = randomUUID();
+    db.prepare(
+      "INSERT INTO identification_jobs(id,offer_id,job_type,status,attempt_count,created_at,updated_at) VALUES(?,?,'identify_edition','completed',0,?,?)",
+    ).run(id, row.offer_id, at, at);
+    row = { ...row, job_id: id, job_status: 'completed', result_json: null };
+  }
   db.prepare(
     `UPDATE identification_jobs SET status='completed', run_after=NULL, lease_token=NULL,
        lease_expires_at=NULL, last_error=NULL, result_json=?, updated_at=? WHERE id=?`,

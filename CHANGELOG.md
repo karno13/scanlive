@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (143) — Usuwanie dzieła i miary: oferty bez zadania, cofnięte decyzje
+
+- **Błąd:** usunięcie dzieła odpinało oferty, które miały aktywne przypisanie, ale nie miały zadania identyfikacji, bez żadnego zapisu decyzji, więc „Usunięte z katalogu” nie mogło ich przywrócić. Teraz takie oferty dostają zakończone zadanie i decyzję, a przywrócenie dzieła oddaje im przypisanie.
+- **Błąd:** miara „rozpoznawanie” wykluczała z mianownika oferty oznaczone kiedyś „nie książka” albo wykluczone nawet po cofnięciu decyzji lub ponownym zakolejkowaniu, więc liczba nie zgadzała się z listami. Teraz liczą się tylko decyzje, które nie zostały cofnięte ani zakolejkowane na nowo.
+
 ## 2026-11-21 (142) — Oferta z nieczytelną ceną nie jest uznawana za zniknięcie
 
 - **Błąd:** gdy sklep zmienił cenę oferty na zapis, którego nie da się odczytać (np. „0,00 zł” albo nieprawidłowy format), oferta była po cichu pomijana, a następny pełny skan oznaczał ją jako „nie widziana”, choć nadal była wystawiona. Teraz takie pominięcie jest liczone (powód „z nieczytelną ceną” w podsumowaniu skanu), a skan z taką ofertą nie jest uznawany za kompletny i niczego nie oznacza jako zniknięte, tak samo jak przy nieznanym języku. Dotyczy czytnika sklepów; inne źródła mają własne ścieżki.
