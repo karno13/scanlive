@@ -766,6 +766,10 @@ body.density-compact .work-row .cover-md {
   .deals-note {
     display: none;
   }
+  .deal-verdict-chip {
+    min-height: 44px;
+    padding: 0 12px;
+  }
   .deal-row {
     grid-template-columns: auto minmax(0, 1fr);
   }

@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (129) — Dostępność: cele dotykowe i fokus palety
+
+- Na telefonie (do 900 px) chipy oceny okazji i linki w nagłówkach źródeł skanera mają cel dotykowy 44 px (wcześniej ok. 22 i 28 px). Desktop bez zmian.
+- Pole wyszukiwania palety poleceń ma widoczny wskaźnik fokusu z klawiatury (podkreślenie w kolorze marki).
+
 ## 2026-11-21 (128) — Scalanie książek zachowuje etykiety; zabezpieczenia danych
 
 - **Błąd:** scalenie dwóch książek zostawiało etykiety książki źródłowej przypięte do ukrytego aliasu, więc znikały z list i filtrów. Teraz etykiety, których cel nie ma, przechodzą na książkę docelową (bez duplikatów); ręczne przypisania i zestawy nie są ruszane. Etykiety zostawione na ukrytych aliasach przez wcześniejsze scalenia przeniesie jednorazowo pierwszy start po aktualizacji (na książkę na końcu łańcucha scaleń).

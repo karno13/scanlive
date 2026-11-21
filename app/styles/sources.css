@@ -1421,6 +1421,13 @@ input:focus {
   font-size: 12px;
   padding: 0;
 }
+@media (max-width: 900px) {
+  #view-scanner .source-header .link-button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
 #view-scanner#view-scanner .source-grid {
   display: flex;
   flex-wrap: wrap;
