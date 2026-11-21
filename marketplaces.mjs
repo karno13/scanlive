@@ -856,6 +856,9 @@ export function vintedPageInfo(html, task) {
     if (!p) continue;
     const current = p.currentPage ?? p.current_page,
       total = p.totalPages ?? p.total_pages;
+    // A search without results: page 1 of 0 and no listing is the end, not an unknown state.
+    if (Number.isInteger(current) && total === 0 && current === page && !ids.length)
+      return { page, digest, state: 'end', nextPage: null, totalPages: 0 };
     if (Number.isInteger(current) && Number.isInteger(total) && current > 0 && total >= current) {
       if (current !== page) throw Error('VINTED_PAGE_NOT_MATCHED');
       return {

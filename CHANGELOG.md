@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (153) — Vinted: polskie tytuły z obcym słowem, polubienia, pusty wynik
+
+- **Błąd:** oferty Vinted z tytułem zaczynającym się od obcego słowa, np. „Germania” Tacyta, były odrzucane jako obcojęzyczne (wzorzec `german` bez granic słowa) i znikały po cichu. Teraz słowa kluczowe (`german`, `deutsch`, `italiano`, `français`, `español`) muszą stać osobno; oferty „Deutsch …” nadal odpadają.
+- **Błąd:** liczba polubień (`favourite_count`) była gubiona, gdy w obiekcie oferty przed nią stał zagnieżdżony obiekt (np. zdjęcie), więc kolumna i ranking popularności pomijały takie oferty.
+- **Błąd:** pusta strona wyników Vinted (strona 1 z 0) dawała stan „nieznany”, więc skan fazy uznawał zakres za niepełny i nie rozstrzygał, czy oferty zniknęły. Teraz to koniec wyników.
+
 ## 2026-11-21 (152) — Metadane: timeout ciała odpowiedzi i zepsuta encja w e-ISBN
 
 - **Błąd:** gdy serwer metadanych odpowiedział nagłówkami 200, a ciało zawiesił, timeout był liczony jako „zepsuty JSON” i oferta trafiała do ręcznej kolejki (`metadata_invalid_or_incomplete`) zamiast do ponowienia. Teraz to błąd tymczasowy: próba jest ponawiana, a po wyczerpaniu zapisuje się `temporary_error`.

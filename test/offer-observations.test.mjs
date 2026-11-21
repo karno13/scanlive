@@ -328,3 +328,11 @@ test('a foreign Vinted book with free delivery is kept; with paid delivery it is
   );
   assert.equal(paid.summary.rejected.language, 1);
 });
+
+test('Vinted favourite count is read when a nested object stands before it in the item', () => {
+  const id = '9000000777';
+  const url = `https://www.vinted.pl/items/${id}-ksiazka`;
+  const item = `{"item":{"item_id":"${id}","id":"${id}","photo":{"id":1,"url":"https://x.test/1.jpg"},"favourite_count":7}}`;
+  const html = `<script>self.__next_f.push(${JSON.stringify([1, item])})</script>`;
+  assert.equal(parseVintedDetail(html, url).favouriteCount, 7);
+});

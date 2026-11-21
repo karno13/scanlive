@@ -199,7 +199,9 @@ function parseVinted(html, b, checked) {
     );
     if (!o) continue;
     if (
-      /magyar|hungarian|rész|français|francais|deutsch|german|italiano|espa[nñ]ol/i.test(p.title)
+      /magyar|hungarian|rész|\bfran[cç]ais\b|\bdeutsch\b|\bgerman\b|\bitaliano\b|\bespa[nñ]ol\b/i.test(
+        p.title,
+      )
     ) {
       b.reject?.('language');
       continue;

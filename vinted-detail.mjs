@@ -184,7 +184,19 @@ function detailObservation(data, id, candidates) {
   if (photos)
     out.photoCount = new Set(photos.map((photo, index) => photo?.id ?? photo?.url ?? index)).size;
   for (const m of data.matchAll(/"favourite_count"\s*:\s*(\d+)/g)) {
-    const start = data.lastIndexOf('{', m.index);
+    // The object this count belongs to: back to the nearest '{' that is not closed before it
+    // (a nested object such as "photo":{...} may stand in between).
+    let start = -1;
+    for (let i = m.index - 1, depth = 0; i >= 0; i--) {
+      if (data[i] === '}') depth++;
+      else if (data[i] === '{') {
+        if (depth === 0) {
+          start = i;
+          break;
+        }
+        depth--;
+      }
+    }
     const node = start >= 0 ? objectAt(data, start) : null;
     if (node && String(node.item_id) === id) {
       out.favouriteCount = Number(m[1]);

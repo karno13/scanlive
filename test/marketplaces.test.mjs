@@ -482,3 +482,28 @@ test('bot checks are blocks, not rate limits: 429 challenge, CloudFront 403 and 
     (e) => e.message === 'SOURCE_CAPTCHA' && e.blocked === true,
   );
 });
+test('Vinted: a Polish title that merely starts with a foreign word is kept; a foreign edition is not', () => {
+  const base = { url: '/items/12345-a', price: { amount: '42.50', currencyCode: 'PLN' } };
+  const rows = parseMarketplace(
+    rsc([
+      { ...base, title: 'Tacyt Germania książka' },
+      { ...base, url: '/items/12346-b', title: 'Tacyt Deutsch książka' },
+      { ...base, url: '/items/12347-c', title: 'Tacyt Italiano książka' },
+    ]),
+    { ...task('Vinted'), title: 'Tacyt', category: 'Tacyt' },
+  );
+  assert.deepEqual(
+    rows.map((row) => row.title),
+    ['Tacyt Germania książka'],
+  );
+});
+test('Vinted: a search without results (page 1 of 0) is the end, not an unknown state', () => {
+  const t = { ...task('Vinted'), paginationVersion: 1, page: 1 };
+  const page =
+    '<script>self.__next_f.push(' +
+    JSON.stringify([1, JSON.stringify({ pagination: { currentPage: 1, totalPages: 0 } })]) +
+    ')</script>';
+  const info = vintedPageInfo(page, t);
+  assert.equal(info.state, 'end');
+  assert.equal(info.nextPage, null);
+});
