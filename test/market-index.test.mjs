@@ -202,3 +202,20 @@ test('listings that vanished from the scans are not live and stop counting days 
     repository.close();
   }
 });
+
+test('a deal carries the price cut the seller made, from the offer price history', () => {
+  const { repository, add } = market();
+  try {
+    const id = add('mort', 1500, { days: 1 });
+    repository.database
+      .prepare('INSERT INTO offer_price_history(offer_id, price, observed_at) VALUES (?,?,?)')
+      .run(id, 2500, daysAgo(1));
+    const other = add('mort', 1600, { days: 1 });
+    const items = listDeals(repository, { at: AT }).items;
+    const cut = items.find((deal) => deal.offerId === id);
+    assert.deepEqual(cut.priceDrop, { from: 2500, percent: 40 });
+    assert.equal(items.find((deal) => deal.offerId === other).priceDrop, null);
+  } finally {
+    repository.close();
+  }
+});

@@ -2,6 +2,7 @@
 // sources work, the last and the next scan. Every tile opens the list it counts (same filters as
 // the count, from /api/today). Scans run on a schedule; the scan form is its own view.
 import { visitBaseline } from './since-last-visit.js';
+import { money } from '../core/formatters.js';
 
 const plural = (n, one, few, many) =>
   n === 1 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
@@ -98,6 +99,38 @@ export function todayLead(data) {
   };
 }
 
+const percent = (chance) => (typeof chance === 'number' ? Math.round(chance * 100) + '%' : '–');
+
+/** One-line summary of a day-plan entry, as plain text (escaped by the caller). Pure (tested). */
+export function planEntryText(cardId, entry, money) {
+  if (cardId === 'deals')
+    return `${entry.title} · ${money(entry.price)} (warta ${money(entry.worth)}, taniej o ${money(entry.saving)}) · szansa ${percent(entry.chance)} · ${entry.source}`;
+  if (cardId === 'unlock') return `${entry.key} · ${entry.offers} ${plural(entry.offers, 'oferta', 'oferty', 'ofert')}`;
+  if (cardId === 'fast-markets') return `${entry.title} · wycena ${money(entry.value)} · szansa ${percent(entry.chance)}`;
+  return '';
+}
+
+/**
+ * "Plan dnia" markup from /api/today `plan`: a card per kind of work with its top entries and an
+ * "Otwórz" button (data-plan-card = card id). One line when nothing waits. Pure (tested).
+ */
+export function planHtml(plan, money, escapeHtml) {
+  const cards = Array.isArray(plan?.cards) ? plan.cards : [];
+  if (!cards.length) return '<section class="today-plan" aria-labelledby="todayPlanTitle"><h3 id="todayPlanTitle">Plan dnia</h3><p class="inline-note">Na dziś nic nie czeka.</p></section>';
+  const card = (item) => {
+    const entries = (item.entries || [])
+      .map((entry) => {
+        const text = escapeHtml(planEntryText(item.id, entry, money));
+        return item.id === 'deals' && /^https?:\/\//.test(entry.url || '')
+          ? `<li><a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">${text}</a></li>`
+          : `<li>${text}</li>`;
+      })
+      .join('');
+    return `<article class="today-plan-card" data-plan="${escapeHtml(item.id)}"><h4>${escapeHtml(item.title)} <span class="today-plan-count">${escapeHtml(String(item.count))}</span></h4><ul>${entries}</ul><button type="button" class="button secondary" data-plan-card="${escapeHtml(item.id)}">Otwórz</button></article>`;
+  };
+  return `<section class="today-plan" aria-labelledby="todayPlanTitle"><h3 id="todayPlanTitle">Plan dnia</h3><div class="today-plan-cards">${cards.map(card).join('')}</div></section>`;
+}
+
 /**
  * Tiles of the view from the /api/today answer. Pure (tested); `go` names what a tile opens:
  * { offers: filters } | { view: name }.
@@ -192,7 +225,7 @@ export function installTodayView({ $, json, escapeHtml, showView, openOffers }) 
       .join('');
     const quiet = quietSourcesNote(data);
     const quietRow = quiet ? `<p class="inline-note today-quiet" role="status">${escapeHtml(quiet)}</p>` : '';
-    root.innerHTML = `${scan}${quietRow}<button type="button" class="today-lead${lead.attention ? ' is-attention' : ''}" data-lead><strong>${lead.count || ''}</strong><span>${escapeHtml(lead.label)}</span><small>${escapeHtml(lead.note)}</small>${lead.attention ? '<em>Weryfikuj</em>' : ''}</button><div class="today-tiles">${tiles
+    root.innerHTML = `${scan}${quietRow}${planHtml(data.plan, money, escapeHtml)}<button type="button" class="today-lead${lead.attention ? ' is-attention' : ''}" data-lead><strong>${lead.count || ''}</strong><span>${escapeHtml(lead.label)}</span><small>${escapeHtml(lead.note)}</small>${lead.attention ? '<em>Weryfikuj</em>' : ''}</button><div class="today-tiles">${tiles
       .map(
         (tile, index) =>
           `<button type="button" class="today-tile${tile.attention ? ' is-attention' : ''}${tile.warn ? ' is-warn' : ''}" data-tile="${index}"><span class="today-tile-label">${escapeHtml(tile.label)}</span><strong>${escapeHtml(String(tile.value))}</strong><small>${escapeHtml(tile.note)}</small></button>`,
@@ -213,6 +246,18 @@ export function installTodayView({ $, json, escapeHtml, showView, openOffers }) 
     );
     root.querySelectorAll('[data-source]').forEach((button) =>
       button.addEventListener('click', () => openOffers({ source: button.dataset.source, sort: 'newest' })),
+    );
+    root.querySelectorAll('[data-plan-card]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const go = data.plan?.cards?.find((card) => card.id === button.dataset.planCard)?.go;
+        if (!go?.view) return;
+        showView(go.view);
+        const sort = go.sort === 'unlock' && go.view === 'review' ? $('#reviewSort') : null;
+        if (sort && sort.value !== 'unlock') {
+          sort.value = 'unlock';
+          sort.dispatchEvent(new Event('change'));
+        }
+      }),
     );
     root.querySelector('[data-go-view]')?.addEventListener('click', () => showView('scanner'));
     root.querySelector('[data-lead]')?.addEventListener('click', () => showView('review'));

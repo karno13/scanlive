@@ -14,6 +14,7 @@
     "skipLibCheck": true
   },
   "files": [
+    "day-plan.mjs",
     "safety-backup.mjs",
     "review-unlock.mjs",
     "deal-forecasts.mjs",

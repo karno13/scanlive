@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (157) — Dziś: „Plan dnia” i sygnał obniżki ceny
+
+- Na górze „Dziś” pojawił się **Plan dnia**: kilka kart w kolejności pracy, z trzema wpisami i przyciskiem „Otwórz”: (1) okazje do obejrzenia (wiarygodna wycena, bez ocenionych i podejrzanie tanich), (2) decyzje, które odblokowują najwięcej kolejki (otwiera Weryfikację posortowaną „Odblokowują najwięcej ofert”), (3) szybko schodzące książki, których nikt teraz nie wystawia na Vinted. Karty bez niczego do zrobienia znikają; gdy nic nie czeka, jest jedna linia „Na dziś nic nie czeka.” Dane: nowe pole `plan` w `/api/today` (`day-plan.mjs`), tylko odczyt, bez kosztów i zysku. Wygląd nie był oglądany w przeglądarce.
+- Okazje mają nowe pole `priceDrop` (`/api/deals`): jeśli sprzedający obniżył cenę, widać poprzednią cenę i procent obniżki (z historii cen oferty). Na razie bez znaczka w interfejsie.
+- Runner testów (`npm test`) ponawia pliki, które padły wyłącznie z błędem sieci maszyny (zapchane porty lokalne: `EADDRINUSE`, `ETIMEDOUT`…); prawdziwy błąd obok sieciowego blokuje ponowienie.
+
 ## 2026-11-21 (156) — Kopia bazy przed automatycznym scaleniem duplikatów
 
 - Scalanie duplikatów dzieł przy starcie jest nieodwracalne, a dotąd chroniła je tylko codzienna kopia (mogła być sprzed kilku godzin). Teraz tuż przed takim scaleniem powstaje kopia `…-safety-merge-….sqlite` w folderze `backups` (kontrola integralności, 3 najnowsze, codzienna rotacja ich nie rusza). Gdy kopii nie da się zrobić, scalania nie ma, a aplikacja zapamiętuje, że jest „do zrobienia” i ponawia je przy następnym starcie; niedokończony plik kopii jest usuwany. `BOOKFLIP_AUTO_BACKUP=0` wyłącza kopię i scalanie działa jak dotąd. Kopia ma rozmiar bazy.

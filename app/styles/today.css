@@ -187,6 +187,51 @@
 .today-sources .today-sources-ok > details[open] > summary {
   margin-bottom: 2px;
 }
+/* Dziś: "Plan dnia" cards above the tiles. */
+.today-plan h3 {
+  margin: 0 0 8px;
+}
+.today-plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+.today-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.today-plan-card h4 {
+  margin: 0;
+  font-size: 15px;
+}
+.today-plan-count {
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+.today-plan-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: 1;
+}
+.today-plan-card li {
+  overflow: hidden;
+  padding: 3px 0;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.today-plan-card li a {
+  color: inherit;
+}
+.today-plan-card .button {
+  align-self: flex-start;
+}
 /* Dziś: four measures with a trend, under the tiles. */
 /* One panel: the 1px gaps over the line colour draw the dividers between the measures. */
 .today-measures {

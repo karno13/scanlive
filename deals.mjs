@@ -101,6 +101,18 @@ export function listDeals(repository, { at = Date.now() } = {}) {
       favourites: Number(row.favourites),
     });
   }
+  // The seller lowered the price: the highest price the offer had before the current one, from its
+  // price history. A cut is a signal of its own, apart from how far the price is below the worth.
+  const priceBefore = new Map();
+  for (const row of database
+    .prepare(
+      `SELECT h.offer_id AS offerId, max(h.price) AS earlier
+       FROM offer_price_history h JOIN offers o ON o.id=h.offer_id
+       WHERE h.offer_id IN (SELECT value FROM json_each(?)) AND h.price > o.current_price
+       GROUP BY h.offer_id`,
+    )
+    .all(JSON.stringify(rows.map((row) => String(row.id)))))
+    priceBefore.set(String(row.offerId), Number(row.earlier));
   const verdicts = new Map(
     database
       .prepare('SELECT offer_id, verdict FROM deal_verdicts')
@@ -153,6 +165,16 @@ export function listDeals(repository, { at = Date.now() } = {}) {
           .filter((item) => item.offerId !== row.id)
           .map((item) => item.favourites),
       ),
+      priceDrop: priceBefore.has(String(row.id))
+        ? {
+            from: priceBefore.get(String(row.id)),
+            percent: Math.round(
+              ((Number(priceBefore.get(String(row.id))) - price) /
+                Number(priceBefore.get(String(row.id)))) *
+                100,
+            ),
+          }
+        : null,
       verdict: verdicts.get(String(row.id)) ?? null,
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     });

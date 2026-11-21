@@ -5,7 +5,8 @@ import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import { sourceStatus, sourceReason } from '../source-status.mjs';
 import { todaySummary } from '../today.mjs';
 import { listCatalogOffers } from '../catalog-api.mjs';
-import { todayTiles, sourceLine, whenLabel } from '../app/views/today.js';
+import { todayTiles, sourceLine, whenLabel, planHtml, planEntryText } from '../app/views/today.js';
+import { escapeHtml } from '../app/core/formatters.js';
 
 function seed() {
   const repository = new SqliteCatalogRepository(':memory:');
@@ -383,4 +384,59 @@ test('Dziś describes the last full scan, not a newer sniper run; a lone sniper 
   } finally {
     repo.close();
   }
+});
+
+test('plan dnia: karty, skróty wpisów i pusty stan', () => {
+  const money = (value) => (value / 100).toFixed(2).replace('.', ',') + ' zł';
+  assert.match(planHtml({ cards: [] }, money, escapeHtml), /Na dziś nic nie czeka\./);
+  assert.match(planHtml(undefined, money, escapeHtml), /Na dziś nic nie czeka\./);
+  const deal = {
+    offerId: 1,
+    title: 'Ziemia <obiecana>',
+    source: 'Vinted',
+    url: 'https://x.pl/a',
+    price: 1000,
+    worth: 2500,
+    saving: 1500,
+    chance: 0.42,
+  };
+  assert.equal(
+    planEntryText('deals', deal, money),
+    'Ziemia <obiecana> · 10,00 zł (warta 25,00 zł, taniej o 15,00 zł) · szansa 42% · Vinted',
+  );
+  assert.equal(
+    planEntryText('unlock', { key: 'harry potter', offers: 3, price: 0 }, money),
+    'harry potter · 3 oferty',
+  );
+  assert.equal(
+    planEntryText('fast-markets', { title: 'Lalka', value: 3000, chance: 0.3 }, money),
+    'Lalka · wycena 30,00 zł · szansa 30%',
+  );
+  const html = planHtml(
+    {
+      cards: [
+        {
+          id: 'deals',
+          title: 'Okazje do obejrzenia',
+          count: 4,
+          entries: [deal],
+          go: { view: 'deals' },
+        },
+        {
+          id: 'unlock',
+          title: 'Decyzje',
+          count: 2,
+          entries: [{ key: 'a', offers: 1, price: 0 }],
+          go: { view: 'review', sort: 'unlock' },
+        },
+      ],
+    },
+    money,
+    escapeHtml,
+  );
+  assert.match(html, /Ziemia &lt;obiecana&gt;/);
+  assert.doesNotMatch(html, /<obiecana>/);
+  assert.match(html, /href="https:\/\/x\.pl\/a"/);
+  assert.equal((html.match(/data-plan-card="/g) || []).length, 2);
+  assert.match(html, /Okazje do obejrzenia <span class="today-plan-count">4<\/span>/);
 });

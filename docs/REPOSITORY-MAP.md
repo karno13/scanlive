@@ -142,6 +142,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `today.mjs`            | Dane ekranu „Dziś” w jednym zapytaniu                                          |
 | `data-health.mjs`            | Wskaźniki zdrowia danych na źródło: nowe oferty tydzień do tygodnia, brak ISBN i ceny, podejrzany spadek (`GET /api/data-health`) |
 | `review-unlock.mjs`            | Kolejka weryfikacji w ofertach na decyzję: ile ofert odblokowuje top-N decyzji (`queue.unlock` w `/api/today`) |
+| `day-plan.mjs`            | Plan dnia: uporządkowane karty (okazje, decyzje odblokowujące kolejkę, szybkie książki bez podaży) w `plan` z `/api/today` |
 | `deal-forecasts.mjs`            | Rozliczenie prognoz okazji: sprzedaż w 30 dni ogłoszonych okazji vs. grupa kontrolna, Brier (`GET /api/deal-forecasts`) |
 
 ### Oferty, zestawy i sygnał sprzedaży
@@ -233,6 +234,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `test/*.test.mjs`, `test/*.test.js`, `app/**/*.test.mjs`, `scripts/*.test.mjs` | Testy Node (`node:test`); wszystkie testy serwera są w `test/`                                                                                     |
 | `scripts/run-tests.mjs`, `scripts/isolated-runtime.mjs`                        | `npm test`: każdy proces testowy na tymczasowym katalogu danych                                                                                    |
+| `scripts/network-failures.mjs`, `scripts/isolated-runtime.mjs`                        | Rozpoznaje testy, które padły wyłącznie z błędem sieci maszyny (zapchane porty lokalne); `run-tests.mjs` ponawia takie pliki (do 2 razy), prawdziwych błędów nie ukrywa |
 | `sqlite-concurrency-worker.mjs`                                                | Proces pomocniczy testu równoległego zapisu SQLite                                                                                                 |
 | `scripts/verify.mjs`                                                           | `npm run verify`: lint, typy, formatowanie, testy; stop na pierwszym błędzie                                                                       |
 | `eslint.config.mjs`, `tsconfig.typecheck.json`                                 | Reguły lintu (z `no-undef`) i lista plików `// @ts-check`                                                                                          |
