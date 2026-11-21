@@ -16,6 +16,7 @@ import { listPriceTargets, setPriceTarget, setPriceTargetActive } from './price-
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { backupCatalog } from './scripts/backup-catalog.mjs';
+import { verifyBackupInFolder } from './backup-verify.mjs';
 
 import { findDuplicateWorkGroups } from './work-grouping.mjs';
 import { catalogGaps } from './catalog-insights.mjs';
@@ -742,6 +743,10 @@ export const apiRoutes = createRouter()
     mergeCatalogWorks(repo, input?.sourceId, input?.targetId, input?.confirm === true),
   )
   .add('GET', '/api/data/overview', ({ repo }) => dataOverview(repo))
+  .add('POST', '/api/data/backup/verify', async ({ repo, input }) => {
+    if (repo.path === ':memory:') fail('BACKUP_REQUIRES_FILE', 409);
+    return verifyBackupInFolder(repo.path, input?.name);
+  })
   .add('POST', '/api/data/backup', async ({ repo }) => {
     if (repo.path === ':memory:') fail('BACKUP_REQUIRES_FILE', 409);
     const destination = join(

@@ -96,7 +96,8 @@ test('the queue is wired: navigation, batch grid in review, rules in settings, s
     ].map(read),
   );
   assert.match(app, /if \(name === 'queue'\) name = QUEUE_TYPES\.find/);
-  assert.match(app, /const navName = QUEUE_VIEWS\.includes\(name\) \? 'queue' : name;/);
+  // The queue views light the Kolejka entry through the group model (nav-groups.test.mjs lists them).
+  assert.match(app, /const navName = groupOf\(name\);/);
   assert.match(html, /<section class="view" id="view-checks" data-title="Kolejka" hidden>/);
   assert.match(review, /if \(batch\.wanted\(state\.reviewBucket\) && !bulk\.isSelecting\(\)\)/);
   assert.match(review, /r: \(\) => press\('#rejectWithRule'\)/);

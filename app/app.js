@@ -41,6 +41,8 @@ import { readSavedSearch, validateCatalogPage } from './frontend-utils.js';
 import { installCoverFallback, coverMarkup, tidyOfferTitle } from './core/bibliography.js';
 import { installPreferences } from './core/preferences.js';
 import { installCommandPalette } from './views/palette.js';
+import { installSubtabs } from './views/subtabs.js';
+import { NAV_VIEWS, MOBILE_MORE, groupOf, tabById, tabForView, defaultTab, rememberTab } from './core/nav-groups.js';
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -165,6 +167,41 @@ async function restoreItem(view, id) {
   } catch (error) { toast(error.message); }
 }
 
+// The last tab of each group is kept in localStorage; a missing or refusing storage only loses that memory.
+function navStorage() {
+  try { return window.localStorage; } catch { return null; }
+}
+// Sidebar and bottom bar: a group opens the tab used last; Kolejka keeps its own memory (queue type).
+function openGroup(group) {
+  // "Książki" again while a book page is open goes back to the list of books.
+  if (group === 'catalog' && state.activeView === 'catalog') catalogView.closeBookPage();
+  if (group === 'queue') return showView('queue');
+  const tab = defaultTab(group, navStorage());
+  return showView(tab?.view || group, { tab: tab?.id });
+}
+const subtabs = installSubtabs({ $, escapeHtml, onSelect: (id) => { const tab = tabById(id); if (tab) showView(tab.view, { tab: id }); } });
+// Phone: "Więcej" opens a short list of the groups that have no place on the bottom bar.
+function closeMoreSheet() {
+  const sheet = $('#mobileMore');
+  if (!sheet || sheet.hidden) return;
+  sheet.hidden = true;
+  $('[data-more]')?.setAttribute('aria-expanded', 'false');
+}
+function toggleMoreSheet(button) {
+  const sheet = $('#mobileMore');
+  sheet.hidden = !sheet.hidden;
+  button.setAttribute('aria-expanded', String(!sheet.hidden));
+  if (!sheet.hidden) sheet.querySelector('button')?.focus();
+}
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('#mobileMore, [data-more]')) closeMoreSheet();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || $('#mobileMore')?.hidden !== false) return;
+  closeMoreSheet();
+  $('[data-more]')?.focus();
+});
+
 let firstViewRender = true;
 // Returns true when the view was switched, false when the user kept unsaved changes.
 // options.fromHistory: called by popstate, the URL is already correct and must not be touched.
@@ -172,7 +209,7 @@ const viewScroll = new Map();
 function showView(name, options = {}) {
   // "Kolejka" opens the queue type used last (review, sets or one of the catalogue checks).
   if (name === 'queue') name = QUEUE_TYPES.find((type) => type.id === state.queueType)?.view || 'review';
-  if (!['today', 'scanner', 'review', 'checks', 'catalog', 'sets', 'offers', 'deals', 'hunter', 'phrases', 'settings'].includes(name)) name = 'today';
+  if (!NAV_VIEWS.includes(name)) name = 'today';
   if (hasUnsavedChanges()) {
     // Ask without blocking the page; the switch continues only after the user agrees.
     void confirmDiscard().then((ok) => { if (ok) showView(name, options); });
@@ -188,9 +225,13 @@ function showView(name, options = {}) {
     view.classList.toggle('active', !view.hidden);
   });
   if (previous !== name) window.scrollTo({ top: viewScroll.get(name) || 0, behavior: 'instant' });
-  const navName = QUEUE_VIEWS.includes(name) ? 'queue' : name;
+  const navName = groupOf(name);
+  // A view with several tabs opens the one asked for (palette, tab bar) or the one used last.
+  const tab = options.tab && tabById(options.tab)?.view === name ? tabById(options.tab) : tabForView(name, navStorage());
+  if (tab) rememberTab(tab.id, navStorage());
   $$('.nav-item, .mobile-nav-item').forEach((button) => {
-    const active = button.dataset.view === navName;
+    // "Więcej" (no data-view) is lit while one of the views behind it is shown.
+    const active = button.dataset.view ? button.dataset.view === navName : MOBILE_MORE.includes(navName);
     button.classList.toggle('active', active);
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
@@ -211,6 +252,8 @@ function showView(name, options = {}) {
   firstViewRender = false;
   void ensureViewData(name);
   queue?.attach(name);
+  subtabs.attach(name, tab?.id);
+  closeMoreSheet();
   if (name === 'today') {
     void todayView?.refresh();
     refreshWorkflowDashboard?.();
@@ -219,12 +262,7 @@ function showView(name, options = {}) {
   if (name === 'review') { renderReview(); void tradingControls?.refreshDecisions(); }
   if (name === 'catalog') renderCatalog();
   if (name === 'offers') renderOffers();
-  if (name === 'deals') {
-    void dealsView?.refresh();
-    void sniperView?.refresh();
-    void targetsView?.refresh();
-    void bundlesView?.refresh();
-  }
+  if (name === 'deals') showDealsTab(tab);
   if (name === 'hunter') hunterView?.focus();
   if (name === 'phrases') void phrasesView?.refresh();
   if (name === 'settings') { renderSettings(); void tradingControls?.refreshSettings(); void ruleSettings?.refresh(); }
@@ -939,11 +977,12 @@ $('#catalogIsbn').addEventListener('input', () => {
   $('#catalogFormMessage').hidden = true;
 });
 
+$$('#mobileMore [data-view]').forEach((button) => button.addEventListener('click', () => openGroup(button.dataset.view)));
 $$('.nav-item, .mobile-nav-item').forEach((button) =>
   button.addEventListener('click', () => {
-    // "Książki" again while a book page is open goes back to the list of books.
-    if (button.dataset.view === 'catalog' && state.activeView === 'catalog') catalogView.closeBookPage();
-    showView(button.dataset.view);
+    // "Więcej" has no view of its own; the others open their group (openGroup).
+    if (!button.dataset.view) return toggleMoreSheet(button);
+    openGroup(button.dataset.view);
   }),
 );
 $('#retryIdentification').addEventListener('click', async () => {
@@ -1108,22 +1147,23 @@ const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, 
 const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast });
 const targetsView = installTargetsList({ $, json, escapeHtml, money, toast, onChange: () => void dealsView.refresh() });
 const bundlesView = installBundles({ $, json, escapeHtml, money });
-const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#dealsPane').hidden });
+const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#sniperPanel').hidden });
 const marketView = installMarket({ $, json, escapeHtml, openWork: openWorkPage });
-// „Okazje” and „Rynek” share the view; the market is read when first shown.
+// „Okazje” is one section with five panes (deals, bundles, targets, market, sniper); entering a
+// pane reads only that pane's data. The market index is read when first shown.
 let marketLoaded = false;
-$$('[data-deals-pane]').forEach((button) =>
-  button.addEventListener('click', () => {
-    const market = button.dataset.dealsPane === 'market';
-    $$('[data-deals-pane]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
-    $('#dealsPane').hidden = market;
-    $('#marketPane').hidden = !market;
-    if (market && !marketLoaded) {
-      marketLoaded = true;
-      void marketView.refresh();
-    }
-  }),
-);
+function showDealsTab(tab) {
+  const pane = tab?.pane || 'deals';
+  $$('#view-deals [data-pane]').forEach((element) => { element.hidden = element.dataset.pane !== pane; });
+  if (pane === 'deals') void dealsView?.refresh();
+  else if (pane === 'bundles') void bundlesView?.refresh();
+  else if (pane === 'targets') void targetsView?.refresh();
+  else if (pane === 'sniper') void sniperView?.refresh();
+  else if (!marketLoaded) {
+    marketLoaded = true;
+    void marketView.refresh();
+  }
+}
 // The catalogue tools read their data when Katalog is first opened.
 let catalogToolsMounted = false;
 function mountCatalogTools() {

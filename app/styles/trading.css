@@ -467,8 +467,10 @@ body.trading-mode section.trading-only {
   white-space: nowrap;
 }
 /* Z obszaru „Kolejka”, po regułach tego pliku (kaskada). */
-/* Review 11.2026, stage 2: "Kolejka" — type tabs above review, sets and the catalogue checks. */
-.queue-types {
+/* Review 11.2026, stage 2: "Kolejka" — type tabs above review, sets and the catalogue checks;
+   the same bar (.subtabs) shows the tabs of Okazje, Książki and Skan. */
+.queue-types,
+.subtabs {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -477,7 +479,8 @@ body.trading-mode section.trading-only {
   margin: 0 0 8px;
 }
 @media (min-width: 901px) {
-  .queue-types {
+  .queue-types,
+  .subtabs {
     margin-bottom: 6px;
   }
 }

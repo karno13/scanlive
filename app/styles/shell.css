@@ -277,7 +277,8 @@
 .skip-link:focus {
   top: 12px;
 }
-.mobile-bottom-nav {
+.mobile-bottom-nav,
+.mobile-more {
   display: none;
 }
 @media (max-width: 900px) {
@@ -341,6 +342,37 @@
   .mobile-nav-icon {
     font-size: 24px;
     line-height: 1.1;
+  }
+  /* "Więcej": the groups without a place on the bottom bar, in a row above it. */
+  .mobile-more {
+    display: flex;
+    gap: 6px;
+    position: fixed;
+    right: 8px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    z-index: 36;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-up);
+  }
+  .mobile-more-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 76px;
+    min-height: 54px;
+    padding: 3px 8px;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-xs);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
   }
 }
 @media (min-width: 901px) {

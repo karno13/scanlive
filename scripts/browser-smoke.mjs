@@ -9,13 +9,59 @@ import { chromium } from 'playwright';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import { gotoSettled, settle } from './page-settle.mjs';
 
-// Review, sets and the catalogue checks are tabs of "Kolejka" (review 11.2026, stage 2): open the
-// queue from the navigation, then its tab. Returns the navigation button that must be current.
+// Navigation groups (2026-11-21): review, sets and the catalogue checks are tabs of "Kolejka"; Oferty
+// is a tab of "Książki", Frazy of "Skan" (sub-view bar above the content). On the phone the groups
+// Książki, Skan and Ustawienia sit behind "Więcej". Returns the navigation button that must be current.
 const QUEUE_TAB = { review: 'review', sets: 'sets', checks: 'conflicts' };
+const GROUP = {
+  review: 'queue',
+  sets: 'queue',
+  checks: 'queue',
+  offers: 'catalog',
+  phrases: 'scanner',
+};
+const SUBTAB = { catalog: 'catalog', offers: 'offers', scanner: 'scanner', phrases: 'phrases' };
+const PHONE_MORE = ['catalog', 'scanner', 'settings'];
 async function goTo(target, view, nav) {
-  const navView = QUEUE_TAB[view] ? 'queue' : view;
-  const button = target.locator(`${nav} [data-view="${navView}"]`);
-  await button.click();
+  const group = GROUP[view] || view;
+  let button;
+  if (nav === '.mobile-bottom-nav' && PHONE_MORE.includes(group)) {
+    button = target.locator('.mobile-bottom-nav [data-more]');
+    await button.click();
+    await target.locator(`#mobileMore [data-view="${group}"]`).click();
+  } else {
+    button = target.locator(`${nav} [data-view="${group}"]`);
+    await button.click();
+  }
+  if (SUBTAB[view]) {
+    try {
+      await target.locator(`#subTabs [data-subtab="${SUBTAB[view]}"]`).click({ timeout: 4000 });
+    } catch (e) {
+      console.log(
+        'DBG',
+        view,
+        JSON.stringify(
+          await target.evaluate((s) => {
+            const t = document.querySelector(`#subTabs [data-subtab="${s}"]`);
+            const r = t.getBoundingClientRect();
+            const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            const hd = at.closest('.view-heading');
+            return {
+              tab: r.toJSON(),
+              at: at.outerHTML.slice(0, 100),
+              headRect: hd?.getBoundingClientRect().toJSON(),
+              headCls: hd?.className,
+              headPos: hd && getComputedStyle(hd).position,
+              w: innerWidth,
+              active: document.querySelector('.view:not([hidden])').id,
+              bar: t.closest('section').id,
+            };
+          }, SUBTAB[view]),
+        ),
+      );
+      throw e;
+    }
+  }
   if (QUEUE_TAB[view])
     await target.locator(`#queueTypes [data-queue-type="${QUEUE_TAB[view]}"]`).click();
   return button;
@@ -233,7 +279,7 @@ try {
     await pause(1200);
     await route.continue();
   });
-  await page.locator('.sidebar [data-view="catalog"]').click();
+  await goTo(page, 'catalog', '.sidebar');
   await page.locator('#catalogList [data-catalog-id]').first().click();
   await page.locator('#catalogDetail [data-edition-detail]').first().click();
   try {
@@ -271,7 +317,7 @@ try {
   await page.locator('#catalogDetail [data-edition-detail]').first().waitFor();
   await page.unrouteAll({ behavior: 'wait' });
 
-  await page.locator('.sidebar [data-view="offers"]').click();
+  await goTo(page, 'offers', '.sidebar');
   await page
     .locator('#offersTableBody [data-offer-id]')
     .filter({ hasText: 'Solaris' })
@@ -319,7 +365,7 @@ try {
 
   // P1: scanner profiles must be durable across a browser reload.
   await page.locator('#closeOfferDrawer').click();
-  await page.locator('.sidebar [data-view="scanner"]').click();
+  await goTo(page, 'scanner', '.sidebar');
   await page.locator('#queries').fill('Solaris');
   await page.locator('#sourceGrid input[type="checkbox"]').first().check();
   await page.locator('.scan-profiles > summary').click();
@@ -377,9 +423,16 @@ try {
     'phrases',
     'settings',
   ]) {
-    const navView = QUEUE_TAB[view] ? 'queue' : view;
+    const navView = GROUP[view] || view;
+    // Five places only: the bar, or "Więcej" and its list; every view is at most two taps away.
     assert.equal(
-      await page.locator(`.mobile-bottom-nav [data-view="${navView}"]`).isVisible(),
+      await page
+        .locator(
+          PHONE_MORE.includes(navView)
+            ? '.mobile-bottom-nav [data-more]'
+            : `.mobile-bottom-nav [data-view="${navView}"]`,
+        )
+        .isVisible(),
       true,
       `mobile destination ${view} should be reachable`,
     );

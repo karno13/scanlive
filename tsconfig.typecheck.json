@@ -14,6 +14,10 @@
     "skipLibCheck": true
   },
   "files": [
+    "inflow-profile.mjs",
+    "exports.mjs",
+    "backup-verify.mjs",
+    "routes/export-routes.mjs",
     "seller-bundles.mjs",
     "price-targets.mjs",
     "listing-card.mjs",

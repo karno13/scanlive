@@ -1597,12 +1597,14 @@ body.density-compact .rv-item .cover-sm {
   padding: 0;
   list-style: none;
 }
-.queue-types > button {
+.queue-types > button,
+.subtabs > button {
   flex: none;
   white-space: nowrap;
 }
 @media (max-width: 900px) {
-  .queue-types > button {
+  .queue-types > button,
+  .subtabs > button {
     min-height: 44px;
   }
 }

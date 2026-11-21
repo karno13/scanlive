@@ -7,6 +7,7 @@ import { NEWEST_ORDER_SOURCES } from './marketplaces.mjs';
 import { hasNoLegalAccess, scannableSources } from './source-blocks.mjs';
 import { sniperTargets } from './market-index.mjs';
 import { enabledPhrases } from './phrase-stats.mjs';
+import { SLOTS, slotOf, sniperProfile } from './inflow-profile.mjs';
 
 const KEY = 'scan_schedule';
 // Schedule value meaning "every saved profile in turn": one profile per run, alphabetical.
@@ -41,6 +42,14 @@ function sniperSchedule(saved = {}) {
     lastResult: saved.lastResult ?? null,
     cursor: Number.isInteger(saved.cursor) && saved.cursor >= 0 ? saved.cursor : 0,
     lastPhrases: Array.isArray(saved.lastPhrases) ? saved.lastPhrases.map(String) : [],
+    // "Dopasuj do godzin napływu": the interval follows the hours new listings appear in (off by default).
+    adaptive: saved.adaptive === true,
+    profile:
+      saved.profile &&
+      Array.isArray(saved.profile.intervals) &&
+      saved.profile.intervals.length === SLOTS
+        ? saved.profile
+        : null,
   };
 }
 
@@ -156,19 +165,52 @@ export function saveSniper(repository, input, now = Date.now()) {
   const current = getScanSchedule(repository);
   const everyMinutes = Number(input?.everyMinutes ?? current.sniper.everyMinutes);
   if (!SNIPER_MINUTES.includes(everyMinutes)) fail('INVALID_SNIPER_INTERVAL');
+  const adaptive = typeof input?.adaptive === 'boolean' ? input.adaptive : current.sniper.adaptive;
+  // The intervals rest on the base interval: they are worked out again when it or the switch changes.
+  const profile =
+    adaptive && (!current.sniper.adaptive || everyMinutes !== current.sniper.everyMinutes)
+      ? sniperProfile(repository, everyMinutes, { at: now })
+      : adaptive
+        ? current.sniper.profile
+        : null;
   store(
     repository,
-    { ...current, sniper: { ...current.sniper, enabled: input?.enabled === true, everyMinutes } },
+    {
+      ...current,
+      sniper: {
+        ...current.sniper,
+        enabled: input?.enabled === true,
+        everyMinutes,
+        adaptive,
+        profile,
+      },
+    },
     now,
   );
   return getScanSchedule(repository).sniper;
+}
+
+const PROFILE_MAX_AGE = 24 * 3_600_000;
+/** The sniper profile, recomputed when it is a day old; null when the sniper is not adaptive. */
+function refreshedProfile(repository, sniper, now) {
+  if (!sniper.adaptive) return null;
+  const age = sniper.profile ? now - Date.parse(sniper.profile.computedAt) : Infinity;
+  return age < PROFILE_MAX_AGE
+    ? sniper.profile
+    : sniperProfile(repository, sniper.everyMinutes, { at: now });
 }
 
 /** When the next sniper run is due, or null when it is off. */
 export function nextSniperRunAt(schedule) {
   if (!schedule.sniper?.enabled) return null;
   const last = schedule.sniper.lastRunAt ? Date.parse(schedule.sniper.lastRunAt) : 0;
-  return last + schedule.sniper.everyMinutes * 60_000;
+  const intervals = schedule.sniper.adaptive ? schedule.sniper.profile?.intervals : null;
+  // The interval of the hour the last run was in; the fixed one without a profile.
+  const minutes =
+    last && Array.isArray(intervals) && intervals.length === SLOTS
+      ? intervals[slotOf(last)]
+      : schedule.sniper.everyMinutes;
+  return last + minutes * 60_000;
 }
 
 /** The profile after `last` in name order (wrapping), for the rotating schedule. */
@@ -407,6 +449,8 @@ export function createScanScheduler({
           ...fresh.sniper,
           lastRunAt: new Date(now()).toISOString(),
           lastResult: result,
+          // The profile is worked out again once a day (new offers move the busy hours).
+          profile: refreshedProfile(repository, fresh.sniper, now()),
           // A failed scan must not skip the phrases it did not check.
           cursor: result === 'ok' ? cursor : schedule.sniper.cursor,
           lastPhrases: phrases,

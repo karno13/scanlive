@@ -475,9 +475,6 @@ body.density-compact .work-row .cover-md {
   text-underline-offset: 3px;
 }
 /* „Okazje” (deals.mjs): offers clearly below the value of their edition */
-.deals-panes {
-  margin-bottom: 14px;
-}
 .sniper-panel {
   margin-bottom: 16px;
   padding: 14px 16px;
