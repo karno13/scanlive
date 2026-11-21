@@ -140,6 +140,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `catalog-measures.mjs` | Cztery miary ekranu „Dziś” z trendem                                           |
 | `today.mjs`            | Dane ekranu „Dziś” w jednym zapytaniu                                          |
 | `data-health.mjs`            | Wskaźniki zdrowia danych na źródło: nowe oferty tydzień do tygodnia, brak ISBN i ceny, podejrzany spadek (`GET /api/data-health`) |
+| `deal-forecasts.mjs`            | Rozliczenie prognoz okazji: sprzedaż w 30 dni ogłoszonych okazji vs. grupa kontrolna, Brier (`GET /api/deal-forecasts`) |
 
 ### Oferty, zestawy i sygnał sprzedaży
 

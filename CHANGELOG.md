@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (138) — Rozliczenie prognoz okazji
+
+- Nowy odczyt `GET /api/deal-forecasts` (bez zmian w bazie i bez interfejsu): dla okazji ogłoszonych co najmniej 30 dni temu pokazuje, jaki odsetek sprzedał się w 30 dni (wg stanu zapisanego przez skany), na tle ofert z tych samych tygodni, które nigdy nie były okazją, oraz średnią prognozowaną szansę i wynik Briera (z wynikiem „zawsze średnia” do porównania). Odpowiada na pytanie, czy ranking „oszczędność × szansa” coś przewiduje. Dziś zwykle puste: snajper działa od 20.11, więc pierwsze okazje rozliczą się po 30 dniach. Liczby czytaj jako różnicę, nie wartości bezwzględne (częstość skanów jest różna). Pomysł z sesji kreatywnej.
+
 ## 2026-11-21 (137) — Zdrowie danych: wykrywanie cichego spadku ofert
 
 - Nowy odczyt `GET /api/data-health` (bez zmian w bazie i bez interfejsu): dla każdego źródła liczba nowych ofert z ostatnich 7 dni na tle poprzednich 7, udział ofert bez ISBN i bez ceny oraz znacznik „podejrzany spadek” (mniej niż połowa nowych ofert przy co najmniej 20 w poprzednim tygodniu). Zmiana układu strony zwykle nie wywołuje błędu, tylko po cichu zmniejsza wyniki; to ma ją pokazać. Pomysł z sesji kreatywnej (zdrowie danych).
