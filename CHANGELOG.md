@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (142) — Oferta z nieczytelną ceną nie jest uznawana za zniknięcie
+
+- **Błąd:** gdy sklep zmienił cenę oferty na zapis, którego nie da się odczytać (np. „0,00 zł” albo nieprawidłowy format), oferta była po cichu pomijana, a następny pełny skan oznaczał ją jako „nie widziana”, choć nadal była wystawiona. Teraz takie pominięcie jest liczone (powód „z nieczytelną ceną” w podsumowaniu skanu), a skan z taką ofertą nie jest uznawany za kompletny i niczego nie oznacza jako zniknięte, tak samo jak przy nieznanym języku. Dotyczy czytnika sklepów; inne źródła mają własne ścieżki.
+
 ## 2026-11-21 (141) — Ceny: rok przed ceną nie psuje kwoty
 
 - **Błąd:** w ogólnym czytniku kart sklepów (bez JSON-LD i bez `itemprop=price`) liczba stojąca tuż przed ceną, np. rok wydania, była sklejana z kwotą jako „grupa tysięcy”: „Wydanie 2019 159,00 zł” dawało 2 019 159 zł i oferta po cichu znikała. Teraz grupa tysięcy wymaga początkowej grupy 1-3 cyfr, więc wychodzi 159,00 zł. Cena z kropką tysięcy i przecinkiem dziesiętnym (`1.234,56`) jest czytana poprawnie zamiast dawać NaN. Znana niejednoznaczność zostaje: „Tom 2 150,00 zł” czyta się jako 2150 zł.

@@ -672,7 +672,11 @@ function parseBookstore(html, book, source) {
     // "1.234,56": dots are thousands separators when a decimal comma follows.
     const text = String(price).replace(/\s/g, '');
     const amount = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) return;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
+      // Still listed, only the price is unreadable: the scan must not read its absence as a sale.
+      book.reject('price_unknown');
+      return;
+    }
     url.search = '';
     url.hash = '';
     if (seen.has(url.href)) return;

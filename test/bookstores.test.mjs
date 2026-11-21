@@ -244,3 +244,15 @@ test('a year or volume number before the price is not part of the price', () => 
   assert.equal(prices['warhammer-a'], 15900);
   assert.equal(prices['warhammer-b'], 129900);
 });
+
+test('a card whose price cannot be read is counted as price_unknown, not dropped silently', () => {
+  const html =
+    '<html><body><div><a href="/ksiazka/warhammer-z" title="Warhammer Zero"><img src="https://tezeusz.pl/i.jpg" alt="Warhammer Zero"></a><span>0,00 zł</span></div><div><a href="/ksiazka/warhammer-ok" title="Warhammer Dobra"><img src="https://tezeusz.pl/j.jpg" alt="Warhammer Dobra"></a><span>29,90 zł</span></div></body></html>';
+  const rejected = {};
+  const rows = parseMarketplace(html, task('Tezeusz.pl'), undefined, undefined, rejected);
+  assert.deepEqual(
+    rows.map((row) => row.price),
+    [2990],
+  );
+  assert.equal(rejected.price_unknown, 1);
+});

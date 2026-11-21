@@ -11,6 +11,8 @@ export function completeResults(results = []) {
       // Offers whose language could not be read were dropped from the list: they may still be
       // listed, so the scan cannot prove that anything is gone.
       !(result.rejected?.language_unknown > 0) &&
+      // Same for listings dropped because their price could not be read.
+      !(result.rejected?.price_unknown > 0) &&
       result.source &&
       result.query,
   );

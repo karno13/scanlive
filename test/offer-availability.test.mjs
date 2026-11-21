@@ -92,3 +92,12 @@ test('the offer list filters by listing state: active, sold, unseen', async () =
   assert.deepEqual(urls('unseen'), ['T3']);
   assert.equal(urls('').length, 3);
 });
+
+test('a scan that dropped offers with an unreadable price is not complete', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  offer(repo, 1, ['Warcraft'], T1);
+  const unreadable = { ...complete, rejected: { price_unknown: 1 } };
+  assert.equal(completeResults([unreadable]).length, 0);
+  assert.equal(markUnseenOffers(repo.database, [unreadable], T2), 0);
+  assert.equal(status(repo, 1), 'unconfirmed');
+});
