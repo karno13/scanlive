@@ -181,3 +181,31 @@ test('a scan that answers 200 but failed inside keeps the sniper cursor and is p
     repo.close();
   }
 });
+
+test('PUT and GET /api/sniper pass adaptive through and drop the profile when it is switched off', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const put = (body) =>
+      fetch(`${base}/api/sniper`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Origin: base },
+        body: JSON.stringify(body),
+      });
+    assert.equal((await (await fetch(`${base}/api/sniper`)).json()).adaptive, false);
+    const on = await (await put({ enabled: true, everyMinutes: 30, adaptive: true })).json();
+    assert.equal(on.adaptive, true);
+    assert.equal(on.profile.intervals.length, 168);
+    const read = await (await fetch(`${base}/api/sniper`)).json();
+    assert.equal(read.adaptive, true);
+    assert.equal(read.profile.intervals.length, 168);
+    const off = await (await put({ enabled: true, everyMinutes: 30, adaptive: false })).json();
+    assert.equal(off.adaptive, false);
+    assert.equal(off.profile, null);
+  } finally {
+    await new Promise((resolve) => server.close(() => resolve(null)));
+    repo.close();
+  }
+});

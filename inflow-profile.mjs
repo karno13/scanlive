@@ -5,7 +5,13 @@
 // of scans per week never exceeds the fixed interval's: the budget does not grow. With too little data
 // every hour has the base interval, i.e. exactly today's behaviour.
 
+const HOUR = 3_600_000;
 const DAY = 86_400_000;
+/** One calendar hour counts at most this many times the median busy hour (but never less than MIN_HOUR_CAP). */
+const HOUR_CAP_FACTOR = 2;
+const MIN_HOUR_CAP = 5;
+/** Absolute ceiling, so an import that fills most of the history cannot pass for a pattern. */
+const MAX_HOUR_CAP = 50;
 /** Shortest and longest interval between sniper runs, in minutes. */
 export const MIN_INTERVAL = 15;
 export const MAX_INTERVAL = 60;
@@ -35,14 +41,25 @@ export function inflowCounts(repository, { at = Date.now(), days = 28 } = {}) {
       'SELECT first_seen_at AS seen FROM offers WHERE first_seen_at >= ? AND first_seen_at <= ?',
     )
     .all(from, new Date(at).toISOString());
-  const counts = new Array(SLOTS).fill(0);
+  // Offers per calendar hour first: one first big scan or import lands in a single hour, and counted
+  // as it is it would make that hour of the week look like the busiest one.
+  /** @type {Map<number, { slot: number, count: number }>} */
+  const perHour = new Map();
   let earliest = Infinity;
   for (const row of rows) {
     const time = Date.parse(String(row.seen));
     if (!Number.isFinite(time)) continue;
-    counts[slotOf(time)] += 1;
+    const hour = Math.floor(time / HOUR);
+    const entry = perHour.get(hour) ?? { slot: slotOf(time), count: 0 };
+    entry.count += 1;
+    perHour.set(hour, entry);
     earliest = Math.min(earliest, time);
   }
+  const sorted = [...perHour.values()].map((entry) => entry.count).sort((a, b) => a - b);
+  const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+  const cap = Math.min(MAX_HOUR_CAP, Math.max(MIN_HOUR_CAP, HOUR_CAP_FACTOR * median));
+  const counts = new Array(SLOTS).fill(0);
+  for (const { slot, count } of perHour.values()) counts[slot] += Math.min(count, cap);
   const offers = counts.reduce((sum, value) => sum + value, 0);
   return { counts, offers, spanDays: Number.isFinite(earliest) ? (at - earliest) / DAY : 0 };
 }

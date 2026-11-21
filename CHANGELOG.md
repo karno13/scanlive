@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (174) — Snajper dopasowany do godzin napływu i narzędzia danych w Ustawieniach
+
+- W „Okazje → Snajper” jest przełącznik **Dopasuj do godzin napływu**: odstęp między skanami jest krótszy w godzinach, w których zwykle pojawia się najwięcej ogłoszeń, a dłuższy w ciszy (tabela 7×24 pokazuje odstęp dla każdej godziny tygodnia). Przy mniej niż 14 dniach historii albo 200 ofertach snajper działa jak dotąd i mówi o tym wprost.
+- W „Ustawienia → Dane i kopie zapasowe”: **Pobierz CSV okazji**, **Pobierz CSV fraz** i **Sprawdź ostatnią kopię** (rozmiar, liczba tabel i wierszy albo czytelny powód, że kopia jest zła). Nie oglądane w przeglądarce poza testem ładowania widoków; siatka na telefonie i w ciemnym motywie nie była sprawdzana.
+
 ## 2026-11-21 (173) — Nawigacja w grupach z podzakładkami
 
 - Pasek boczny ma 7 grup zamiast 9 pozycji; wewnątrz grupy widać pasek podzakładek, a ostatnio użyta podzakładka jest pamiętana. Etykiety i adresy `?view=…` zostały. Na telefonie dolny pasek ma 5 miejsc, a „Więcej” otwiera listę (Książki, Skan, Ustawienia). Przejście przez „Okazje” nie ładuje już czterech paneli naraz.
@@ -14,6 +19,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 ## 2026-11-21 (171) — Snajper: odstęp dopasowany do godzin napływu ofert (backend)
 
 - `PUT /api/sniper` przyjmuje `adaptive: true` („Dopasuj do godzin napływu”, domyślnie wyłączone). Wtedy odstęp między przebiegami snajpera zależy od godziny tygodnia, w której był poprzedni przebieg: z historii ostatnich 28 dni liczony jest napływ nowych ofert na każdą z 168 godzin (czas lokalny), a odstęp wynosi od 15 min w szczycie do 60 min w nocy, w proporcji do napływu. **Tygodniowa liczba skanów nigdy nie przekracza tej przy stałym odstępie** (gdyby proporcja ją przekraczała, całość zwalnia). Przy mniej niż 14 dniach historii albo mniej niż 200 ofertach każdy odstęp jest bazowy, czyli jak dotąd. Profil odświeża się raz na dobę; wyłączenie go kasuje. Limity i bramka źródeł bez zmian. `GET /api/sniper` zwraca `adaptive` i `profile` (168 odstępów, na czym się opierają). Przełącznik w interfejsie dojdzie osobnym wpisem; działanie na Twoich danych (czy szczyt i noc różnią się co najmniej dwukrotnie) trzeba jeszcze sprawdzić.
+- **Błąd:** profil napływu mógł zostać zdominowany przez jedną godzinę, gdy pierwszy duży skan lub import wpadał w jedną godzinę. Teraz wkład jednej godziny kalendarzowej jest ograniczony (do 2× mediany niepustych godzin, nie więcej niż 50 ofert), a sam import nie wystarcza, by uznać historię za wystarczającą. Budżet skanów tygodniowo nadal nie przekracza stałego odstępu. Dodano testy odświeżania profilu po 24 h, wyłączania trybu adaptacyjnego i `/api/sniper`.
 
 ## 2026-11-21 (170) — Karta „Paczki sprzedawców” w Okazjach; poprawki po przeglądzie
 

@@ -21,6 +21,38 @@ export function sniperStatusLabel(status, now = new Date()) {
   return `Obserwuje ${status.targets} książek, po ${status.batch} na przebieg, co ${status.everyMinutes} min · ${last}${next}`;
 }
 
+const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
+const DAY_NAMES = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
+
+/**
+ * What the adaptive schedule rests on: 'off' (fixed interval), 'flat' (too little data, every hour
+ * as usual) or 'ready' (168 intervals that differ). Pure (tested).
+ */
+export function inflowState(status) {
+  if (!status?.adaptive) return { kind: 'off', text: '' };
+  const intervals = status.profile?.intervals;
+  const valid = Array.isArray(intervals) && intervals.length === 168;
+  if (!valid || !status.profile.enough || intervals.every((value) => value === intervals[0]))
+    return { kind: 'flat', text: 'Za mało danych — odstęp jak zwykle. Profil powstanie, gdy katalog obejmie co najmniej 2 tygodnie skanów i 200 ofert.' };
+  const days = status.profile.spanDays;
+  return { kind: 'ready', text: `Odstęp zależy od godziny: krótszy, gdy zwykle pojawia się dużo ogłoszeń, dłuższy w ciszy. Profil z ${status.profile.offers} ofert z ${days != null ? Math.round(days) : '?'} dni.` };
+}
+
+/** 7 × 24 table of intervals in minutes (Monday first; slot 0 is Sunday 00:00). Pure (tested). */
+export function inflowGridMarkup(intervals, base) {
+  const head = Array.from({ length: 24 }, (_, hour) => `<th scope="col">${hour}</th>`).join('');
+  const rows = DAYS.map((day, row) => {
+    const slotDay = (row + 1) % 7;
+    const cells = Array.from({ length: 24 }, (_, hour) => {
+      const minutes = Number(intervals[slotDay * 24 + hour]);
+      const level = minutes < base ? 'fast' : minutes > base ? 'slow' : 'base';
+      return `<td class="inflow-${level}" title="${DAY_NAMES[row]} ${hour}:00 — co ${minutes} min">${minutes}</td>`;
+    }).join('');
+    return `<tr><th scope="row">${day}</th>${cells}</tr>`;
+  }).join('');
+  return `<table class="inflow-grid"><caption class="sr-only">Odstęp snajpera w minutach według dnia tygodnia i godziny</caption><thead><tr><td></td>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 /** One announced deal. Pure (tested). */
 export function alertMarkup(item, { escapeHtml, money, now = new Date() }) {
   const href = safeOfferHref(item.url);
@@ -45,6 +77,12 @@ export function installSniper({ $, json, escapeHtml, money, toast, openOfferDraw
     $('#sniperEnabled').checked = Boolean(status?.enabled);
     if (status) $('#sniperEvery').value = String(status.everyMinutes);
     $('#sniperStatus').textContent = sniperStatusLabel(status);
+    $('#sniperAdaptive').checked = Boolean(status?.adaptive);
+    const inflow = inflowState(status);
+    $('#sniperInflow').hidden = inflow.kind === 'off';
+    $('#sniperInflowNote').textContent = inflow.text;
+    $('#sniperInflowGrid').hidden = inflow.kind !== 'ready';
+    $('#sniperInflowGrid').innerHTML = inflow.kind === 'ready' ? inflowGridMarkup(status.profile.intervals, status.everyMinutes) : '';
     const list = $('#sniperAlerts');
     // The new ones and the last few; the rest on request, so the deals below stay in sight.
     const shown = showAll ? alerts.items : alerts.items.filter((item, index) => !item.seen || index < ALERTS_SHOWN);
@@ -82,7 +120,7 @@ export function installSniper({ $, json, escapeHtml, money, toast, openOfferDraw
     // Asked when the owner turns it on (a click): notifications when the tab is in the background.
     if (enabled && globalThis.Notification?.permission === 'default') void Notification.requestPermission().catch(() => {});
     try {
-      status = await write('/api/sniper', 'PUT', { enabled, everyMinutes: Number($('#sniperEvery').value) });
+      status = await write('/api/sniper', 'PUT', { enabled, everyMinutes: Number($('#sniperEvery').value), adaptive: $('#sniperAdaptive').checked });
       render();
       toast(enabled ? 'Snajper włączony' : 'Snajper wyłączony');
     } catch {
@@ -110,6 +148,7 @@ export function installSniper({ $, json, escapeHtml, money, toast, openOfferDraw
   }
   $('#sniperEnabled').addEventListener('change', save);
   $('#sniperEvery').addEventListener('change', save);
+  $('#sniperAdaptive').addEventListener('change', save);
   void refresh({ markSeen: false });
   return { refresh, onLive };
 }

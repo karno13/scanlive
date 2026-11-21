@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { alertMarkup, sniperStatusLabel } from './sniper.js';
+import { alertMarkup, inflowGridMarkup, inflowState, sniperStatusLabel } from './sniper.js';
 import { marketRowMarkup, marketSummary } from './market.js';
 import { liquidityLabel } from './deals.js';
 
@@ -53,4 +53,26 @@ test('a market row shows value, range, liquidity, record and turnover', () => {
     marketSummary({ total: 134, market: { listings: 2364, sales: 151, chance: 0.176 } }),
     '134 wydań z wyceną. Na Vinted 2364 ofert tych wydań, 151 sprzedanych — przeciętny egzemplarz ma 18% szans na sprzedaż w 30 dni.',
   );
+});
+
+test('the adaptive switch needs a profile that differs between hours; otherwise it says there is too little data', () => {
+  assert.equal(inflowState({ adaptive: false }).kind, 'off');
+  assert.equal(inflowState({ adaptive: true, profile: null }).kind, 'flat');
+  const flat = { enough: false, offers: 10, spanDays: 2, intervals: Array(168).fill(20) };
+  assert.match(inflowState({ adaptive: true, profile: flat }).text, /Za mało danych — odstęp jak zwykle/);
+  assert.equal(inflowState({ adaptive: true, profile: { ...flat, enough: true } }).kind, 'flat');
+  const intervals = Array.from({ length: 168 }, (_, slot) => (slot % 24 >= 8 ? 15 : 60));
+  const ready = inflowState({ adaptive: true, profile: { enough: true, offers: 900, spanDays: 27.6, intervals } });
+  assert.equal(ready.kind, 'ready');
+  assert.match(ready.text, /900 ofert z 28 dni/);
+});
+
+test('the inflow grid has 7 rows of 24 hours, Monday first, with the interval as text', () => {
+  const intervals = Array.from({ length: 168 }, (_, slot) => (slot === 24 + 9 ? 15 : slot === 0 ? 60 : 20));
+  const html = inflowGridMarkup(intervals, 20);
+  assert.equal((html.match(/<tr>/g) || []).length, 8);
+  assert.equal((html.match(/<td class="inflow-/g) || []).length, 168);
+  assert.match(html, /<th scope="row">Pn<\/th>/);
+  assert.ok(html.includes('<td class="inflow-fast" title="poniedziałek 9:00 — co 15 min">15</td>'));
+  assert.ok(html.includes('<td class="inflow-slow" title="niedziela 0:00 — co 60 min">60</td>'));
 });

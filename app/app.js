@@ -15,6 +15,7 @@ import { installTargetsList } from './views/price-targets.js';
 import { installBundles } from './views/bundles.js';
 import { installPhrases } from './views/phrases.js';
 import { installSniper } from './views/sniper.js';
+import { installDataTools } from './views/data-tools.js';
 import { installMarket } from './views/market.js';
 import { installLabelFilter } from './views/labels.js';
 import { createScanRun } from './views/scan-run.js';
@@ -1188,6 +1189,7 @@ async function changeOfferPage(page) {
 }
 const tradingControls = installTradingControls({state,$,json,toast,showView,loadCatalogData,loadCatalogStatus,openOfferDrawer,
   onOfferFilters:()=>scheduleGlobalCatalogSearch('offers'),onCatalogFilters:()=>scheduleGlobalCatalogSearch('works')});
+installDataTools({ $, json });
 const refreshWorkflowDashboard = installDashboard({ state, showView });
 const todayView = installTodayView({ $, json, escapeHtml, showView, openOffers });
 const startupView = viewFromSearch(location.search);

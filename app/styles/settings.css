@@ -93,6 +93,12 @@
   padding: 18px;
   margin-bottom: 16px;
 }
+.data-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
 /* Z obszaru „Zestawy”, po regułach tego pliku (kaskada). */
 .set-costs {
   display: grid;

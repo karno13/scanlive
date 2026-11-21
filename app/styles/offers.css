@@ -501,6 +501,38 @@ body.density-compact .work-row .cover-md {
 .sniper-panel > .inline-note {
   margin: 6px 0 0;
 }
+.inflow-scroll {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+.inflow-grid {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.inflow-grid th {
+  padding: 2px 4px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+.inflow-grid td {
+  min-width: 26px;
+  padding: 4px 2px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  color: var(--muted);
+  text-align: center;
+}
+.inflow-grid td.inflow-fast {
+  background: var(--brand-soft);
+  color: var(--good);
+  font-weight: 700;
+}
+.inflow-grid td.inflow-slow {
+  background: var(--surface-3);
+}
 .targets-panel > summary {
   display: flex;
   align-items: center;

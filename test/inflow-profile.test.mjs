@@ -10,7 +10,12 @@ import {
   sniperIntervals,
   sniperProfile,
 } from '../inflow-profile.mjs';
-import { getScanSchedule, nextSniperRunAt, saveSniper } from '../scan-schedule.mjs';
+import {
+  createScanScheduler,
+  getScanSchedule,
+  nextSniperRunAt,
+  saveSniper,
+} from '../scan-schedule.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 
 /** Local-time date builder: the profile works in the machine's own hours. */
@@ -121,6 +126,118 @@ test('the next sniper run follows the interval of the hour of the last run; non-
       peak + 20 * 60_000,
     );
     assert.equal(slotOf(local(30, 19, 10)), new Date(local(30, 19, 10)).getDay() * 24 + 19);
+  } finally {
+    repository.close();
+  }
+});
+
+test('one first big scan or import in a single hour does not make that hour the busiest', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    evenings(repository);
+    // 5000 offers first seen within one hour of day 27 (a Friday, 03:xx).
+    for (let i = 0; i < 5000; i++)
+      repository.upsertOffer({
+        id: `imp${i}`,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/imp${i}`,
+        originalTitle: 'Mort',
+        currentPrice: 2000,
+        firstSeenAt: new Date(local(27, 3, i % 60)).toISOString(),
+      });
+    const { counts, offers } = inflowCounts(repository, { at: AT });
+    const slot = slotOf(local(27, 3));
+    assert.ok(counts[slot] < counts[slotOf(local(27, 19))], `import hour ${counts[slot]}`);
+    assert.ok(offers < 500, `the import adds a bounded amount, got ${offers}`);
+    const profile = sniperProfile(repository, 20, { at: AT });
+    assert.equal(profile.intervals[slotOf(local(27, 19))], MIN_INTERVAL);
+    assert.ok(scansPerWeek(profile.intervals) <= SLOTS * (60 / 20) + 1e-9);
+  } finally {
+    repository.close();
+  }
+});
+
+test('an import alone cannot make the history look sufficient', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    for (let i = 0; i < 3000; i++)
+      repository.upsertOffer({
+        id: `only${i}`,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/only${i}`,
+        originalTitle: 'Mort',
+        currentPrice: 2000,
+        firstSeenAt: new Date(local(10, 15, i % 60)).toISOString(),
+      });
+    assert.ok(inflowCounts(repository, { at: AT }).offers < 200);
+    assert.equal(sniperProfile(repository, 20, { at: AT }).enough, false);
+  } finally {
+    repository.close();
+  }
+});
+
+test('saveSniper works the profile out again only when the base interval or the switch changes', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    const first = saveSniper(repository, { enabled: true, everyMinutes: 20, adaptive: true }, AT);
+    assert.equal(first.profile.computedAt, new Date(AT).toISOString());
+    assert.deepEqual(first.profile.intervals, new Array(SLOTS).fill(20), 'no data: fixed interval');
+    // Same interval and switch, later: the stored profile is kept.
+    const same = saveSniper(repository, { enabled: false, adaptive: true }, AT + 3_600_000);
+    assert.equal(same.profile.computedAt, first.profile.computedAt);
+    // New base interval: worked out again.
+    const changed = saveSniper(repository, { everyMinutes: 30 }, AT + 2 * 3_600_000);
+    assert.equal(changed.profile.computedAt, new Date(AT + 2 * 3_600_000).toISOString());
+    assert.deepEqual(changed.profile.intervals, new Array(SLOTS).fill(30));
+    // Off: dropped. On again: worked out again.
+    assert.equal(saveSniper(repository, { adaptive: false }, AT + 3 * 3_600_000).profile, null);
+    const back = saveSniper(repository, { adaptive: true }, AT + 4 * 3_600_000);
+    assert.equal(back.profile.computedAt, new Date(AT + 4 * 3_600_000).toISOString());
+  } finally {
+    repository.close();
+  }
+});
+
+test('the scheduler refreshes the profile after a day, not before, and not when adaptive is off', async () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repository, { enabled: true, everyMinutes: 20, adaptive: true }, AT);
+    const computedAt = () => getScanSchedule(repository).sniper.profile?.computedAt;
+    assert.equal(computedAt(), new Date(AT).toISOString());
+    let clock = AT;
+    const scheduler = createScanScheduler({
+      getRepository: () => repository,
+      runScan: async () => 200,
+      getTargets: () => [{ phrase: 'Mort' }],
+      now: () => clock,
+    });
+    clock = AT + 30 * 60_000;
+    assert.equal((await scheduler.tick()).sniper, true);
+    assert.equal(computedAt(), new Date(AT).toISOString(), 'half an hour: kept');
+    clock = AT + 23 * 3_600_000;
+    assert.equal((await scheduler.tick()).sniper, true);
+    assert.equal(computedAt(), new Date(AT).toISOString(), '23 h: kept');
+    clock = AT + 25 * 3_600_000;
+    assert.equal((await scheduler.tick()).sniper, true);
+    assert.equal(computedAt(), new Date(clock).toISOString(), '25 h: refreshed');
+    // Adaptive off: the next run leaves no profile.
+    saveSniper(repository, { enabled: true, adaptive: false }, clock);
+    clock += 2 * 3_600_000;
+    assert.equal((await scheduler.tick()).sniper, true);
+    assert.equal(getScanSchedule(repository).sniper.profile, null);
+  } finally {
+    repository.close();
+  }
+});
+
+test('sniperProfile reads an in-memory repository', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    const profile = sniperProfile(repository, 60, { at: AT });
+    assert.equal(profile.enough, false);
+    assert.equal(profile.offers, 0);
+    assert.equal(profile.computedAt, new Date(AT).toISOString());
+    assert.deepEqual(profile.intervals, new Array(SLOTS).fill(60));
   } finally {
     repository.close();
   }
