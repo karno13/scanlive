@@ -6,6 +6,7 @@ import { listScanProfiles } from './scan-profiles-api.mjs';
 import { NEWEST_ORDER_SOURCES } from './marketplaces.mjs';
 import { hasNoLegalAccess, scannableSources } from './source-blocks.mjs';
 import { sniperTargets } from './market-index.mjs';
+import { enabledPhrases } from './phrase-stats.mjs';
 
 const KEY = 'scan_schedule';
 // Schedule value meaning "every saved profile in turn": one profile per run, alphabetical.
@@ -241,11 +242,14 @@ export function createScanScheduler({
       else {
         const plan = sourcesToScan(repository, profile.sources, now());
         skipped = plan.skipped;
+        // Phrases the owner switched off ("Frazy") are not scanned by the schedule.
+        const queries = enabledPhrases(repository, profile.queries);
         if (!plan.sources.length) result = 'all-sources-down';
+        else if (!queries.length) result = 'all-phrases-disabled';
         else {
           const startedAt = new Date(now()).toISOString();
           const { status, cancelled } = scanReply(
-            await runScan({ queries: profile.queries, sources: plan.sources }),
+            await runScan({ queries, sources: plan.sources }),
           );
           // A cancelled scan counts as this run: starting it again a minute later would make
           // "Anuluj" useless (2026-11-20: the same profile restarted after every cancel).
@@ -306,10 +310,15 @@ export function createScanScheduler({
       if (!profile) result = 'profile-missing';
       else if (!sortable.length) result = 'no-sortable-source';
       else if (!plan.sources.length) result = 'all-sources-down';
+      else if (!enabledPhrases(repository, profile.queries).length) result = 'all-phrases-disabled';
       else {
         const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
-          await runScan({ queries: profile.queries, sources: plan.sources, mode: 'newest' }),
+          await runScan({
+            queries: enabledPhrases(repository, profile.queries),
+            sources: plan.sources,
+            mode: 'newest',
+          }),
         );
         if (status === 409 && !cancelled) return { skipped: 'scan-running' };
         const success = status >= 200 && status < 300;
@@ -351,7 +360,14 @@ export function createScanScheduler({
     let phrases = [];
     let cursor = schedule.sniper.cursor;
     try {
-      const targets = getTargets(repository);
+      const everyTarget = getTargets(repository);
+      const allowed = new Set(
+        enabledPhrases(
+          repository,
+          everyTarget.map((target) => target.phrase),
+        ),
+      );
+      const targets = everyTarget.filter((target) => allowed.has(target.phrase));
       const plan = sourcesToScan(repository, [SNIPER_SOURCE], now());
       if (!targets.length) result = 'no-targets';
       else if (!plan.sources.length) result = 'source-down';

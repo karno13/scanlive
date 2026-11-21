@@ -90,6 +90,99 @@
   background: var(--bad-soft);
   color: var(--bad);
 }
+.hunter-session {
+  margin-top: 24px;
+  max-width: 720px;
+}
+.hunter-session-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hunter-session-head h3 {
+  margin: 0;
+}
+.hunter-session-head .button,
+.hunter-session-actions .button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.hunter-session-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.hunter-session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  padding: 10px 12px;
+}
+.hunter-session-row.is-taken {
+  border-color: var(--good);
+  background: var(--good-soft);
+}
+.hunter-session-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.hunter-session-main strong {
+  overflow-wrap: anywhere;
+}
+.hunter-session-main small {
+  color: var(--muted);
+}
+.hunter-session-actions {
+  display: flex;
+  gap: 8px;
+}
+.hunter-chip {
+  justify-self: start;
+  border-radius: var(--radius-xs);
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hunter-chip.is-good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.hunter-chip.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.hunter-chip.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.hunter-chip.is-neutral {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.hunter-session-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  padding: 12px 16px;
+  z-index: 1;
+}
 @media (max-width: 600px) {
   .hunter-form {
     grid-template-columns: 1fr;

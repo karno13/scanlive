@@ -14,6 +14,7 @@
     "skipLibCheck": true
   },
   "files": [
+    "phrase-stats.mjs",
     "hunter.mjs",
     "deal-triage.mjs",
     "day-plan.mjs",

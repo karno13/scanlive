@@ -110,11 +110,18 @@ export function planEntryText(cardId, entry, money) {
   return '';
 }
 
+/** "Mediana reakcji na okazję: 12 min (ogłoszona → obejrzana)"; empty unless a number. Pure (tested). */
+export function reactionNote(minutes) {
+  if (typeof minutes !== 'number' || !Number.isFinite(minutes)) return '';
+  const text = minutes < 90 ? `${Math.round(minutes)} min` : `${Math.round(minutes / 6) / 10} godz.`;
+  return `<p class="inline-note today-plan-reaction">Mediana reakcji na okazję: ${text} (ogłoszona → obejrzana)</p>`;
+}
+
 /**
  * "Plan dnia" markup from /api/today `plan`: a card per kind of work with its top entries and an
  * "Otwórz" button (data-plan-card = card id). One line when nothing waits. Pure (tested).
  */
-export function planHtml(plan, money, escapeHtml) {
+export function planHtml(plan, money, escapeHtml, reactionMinutes = null) {
   const cards = Array.isArray(plan?.cards) ? plan.cards : [];
   if (!cards.length) return '<section class="today-plan" aria-labelledby="todayPlanTitle"><h3 id="todayPlanTitle">Plan dnia</h3><p class="inline-note">Na dziś nic nie czeka.</p></section>';
   const card = (item) => {
@@ -128,7 +135,7 @@ export function planHtml(plan, money, escapeHtml) {
       .join('');
     return `<article class="today-plan-card" data-plan="${escapeHtml(item.id)}"><h4>${escapeHtml(item.title)} <span class="today-plan-count">${escapeHtml(String(item.count))}</span></h4><ul>${entries}</ul><button type="button" class="button secondary" data-plan-card="${escapeHtml(item.id)}">Otwórz</button></article>`;
   };
-  return `<section class="today-plan" aria-labelledby="todayPlanTitle"><h3 id="todayPlanTitle">Plan dnia</h3><div class="today-plan-cards">${cards.map(card).join('')}</div></section>`;
+  return `<section class="today-plan" aria-labelledby="todayPlanTitle"><h3 id="todayPlanTitle">Plan dnia</h3>${reactionNote(reactionMinutes)}<div class="today-plan-cards">${cards.map(card).join('')}</div></section>`;
 }
 
 /**
@@ -225,7 +232,7 @@ export function installTodayView({ $, json, escapeHtml, showView, openOffers }) 
       .join('');
     const quiet = quietSourcesNote(data);
     const quietRow = quiet ? `<p class="inline-note today-quiet" role="status">${escapeHtml(quiet)}</p>` : '';
-    root.innerHTML = `${scan}${quietRow}${planHtml(data.plan, money, escapeHtml)}<button type="button" class="today-lead${lead.attention ? ' is-attention' : ''}" data-lead><strong>${lead.count || ''}</strong><span>${escapeHtml(lead.label)}</span><small>${escapeHtml(lead.note)}</small>${lead.attention ? '<em>Weryfikuj</em>' : ''}</button><div class="today-tiles">${tiles
+    root.innerHTML = `${scan}${quietRow}${planHtml(data.plan, money, escapeHtml, data.reactionMedianMinutes)}<button type="button" class="today-lead${lead.attention ? ' is-attention' : ''}" data-lead><strong>${lead.count || ''}</strong><span>${escapeHtml(lead.label)}</span><small>${escapeHtml(lead.note)}</small>${lead.attention ? '<em>Weryfikuj</em>' : ''}</button><div class="today-tiles">${tiles
       .map(
         (tile, index) =>
           `<button type="button" class="today-tile${tile.attention ? ' is-attention' : ''}${tile.warn ? ' is-warn' : ''}" data-tile="${index}"><span class="today-tile-label">${escapeHtml(tile.label)}</span><strong>${escapeHtml(String(tile.value))}</strong><small>${escapeHtml(tile.note)}</small></button>`,

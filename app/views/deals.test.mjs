@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dealMarkup, dealsCountLabel, demandLabel, visibleDeals } from './deals.js';
+import { dealMarkup, dealsCountLabel, demandLabel, triageCountsLabel, triageMarkup, visibleDeals } from './deals.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const money = (grosze) => `${grosze / 100} zł`;
@@ -109,4 +109,25 @@ test('favourites and edition demand are shown and can order the list', () => {
   assert.match(dealMarkup(hot, { escapeHtml, money }), /class="deal-demand is-high"/);
   const items = [deal({ offerId: 'none', saving: 5000 }), deal({ offerId: 'low', demand: { median: 1, offers: 2, level: 'low' } }), hot];
   assert.deepEqual(visibleDeals(items, { sort: 'demand' }).map((item) => item.offerId), ['hot', 'low', 'none']);
+});
+
+test('triage: hidden deals are left out unless asked for, with the count in the label', () => {
+  const items = [deal({ offerId: 'a' }), deal({ offerId: 'b', hidden: true, triage: { state: 'snoozed', visible: false } }), deal({ offerId: 'c', hidden: false, triage: { state: 'dismissed', visible: true, returned: 'price_drop' } })];
+  const ids = (options) => visibleDeals(items, options).map((item) => item.offerId).sort();
+  assert.deepEqual(ids({}), ['a', 'c']);
+  assert.deepEqual(ids({ showHidden: true }), ['a', 'b', 'c']);
+  assert.equal(dealsCountLabel(items, visibleDeals(items)), '2 okazje · 1 odłożona lub odrzucona');
+});
+
+test('triage: counts label and buttons markup', () => {
+  assert.equal(triageCountsLabel(null), '');
+  assert.equal(triageCountsLabel({ counts: { new: 5, snoozed: 2, seen: 0, dismissed: 1 } }), '5 nowe, 2 odłożone, 1 odrzucona');
+  const open = triageMarkup(deal({ offerId: 'x"y', hidden: false, triage: { state: 'seen', visible: true, returned: 'snooze_over' } }), escapeHtml);
+  for (const label of ['Obejrzane', 'Odłóż do jutra', 'Nie dla mnie']) assert.match(open, new RegExp(label));
+  assert.match(open, /data-deal-triage="x&#34;y"/);
+  assert.match(open, /wróciła: koniec odłożenia/);
+  const set = triageMarkup(deal({ hidden: true, triage: { state: 'dismissed', visible: false } }), escapeHtml);
+  assert.match(set, /Odrzucona/);
+  assert.match(set, /data-deal-untriage="o1"/);
+  assert.doesNotMatch(set, /data-deal-triage=/);
 });

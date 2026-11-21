@@ -743,7 +743,8 @@ body.density-compact .work-row .cover-md {
 .deals-verdicts {
   margin: 0 0 12px;
 }
-.deal-verdict {
+.deal-verdict,
+.deal-triage {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -751,7 +752,8 @@ body.density-compact .work-row .cover-md {
   margin-top: 4px;
 }
 /* Rating is secondary to the deal itself: quiet chips, full contrast on hover and focus. */
-.deal-verdict-chip {
+.deal-verdict-chip,
+.deal-triage-button {
   padding: 2px 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
@@ -762,9 +764,22 @@ body.density-compact .work-row .cover-md {
   cursor: pointer;
 }
 .deal-verdict-chip:hover,
-.deal-verdict-chip:focus-visible {
+.deal-verdict-chip:focus-visible,
+.deal-triage-button:hover,
+.deal-triage-button:focus-visible {
   border-color: var(--line-strong);
   color: var(--text);
+}
+.deal-triage-flag {
+  margin-top: 4px;
+}
+.deal-returned {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 650;
 }
 .deals-list > .inline-note {
   margin: 14px;
@@ -774,7 +789,8 @@ body.density-compact .work-row .cover-md {
   .deals-note {
     display: none;
   }
-  .deal-verdict-chip {
+  .deal-verdict-chip,
+  .deal-triage-button {
     min-height: 44px;
     padding: 0 12px;
   }

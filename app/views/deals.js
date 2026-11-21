@@ -46,19 +46,21 @@ const LEVELS = { high: 'wysokiej', medium: 'średniej', low: 'niskiej' };
  * The deals to show: without low-confidence valuations and without rated ones unless asked,
  * in the chosen order. `keep`: offers rated during this visit stay visible, with their undo.
  */
-export function visibleDeals(items, { includeLow = false, showRated = false, sort = 'expected', keep = new Set() } = {}) {
+export function visibleDeals(items, { includeLow = false, showRated = false, showHidden = false, sort = 'expected', keep = new Set() } = {}) {
   return items
-    .filter((item) => keep.has(item.offerId) || ((includeLow || item.confidence !== 'low') && (showRated || !item.verdict)))
+    .filter((item) => keep.has(item.offerId) || ((includeLow || item.confidence !== 'low') && (showRated || !item.verdict) && (showHidden || !item.hidden)))
     .sort(SORTS[sort] || SORTS.expected);
 }
 
 /** "12 okazji · 94 ukryte (niska wiarygodność wyceny) · 5 ocenionych ukrytych". */
 export function dealsCountLabel(items, shown) {
   const visible = new Set(shown.map((item) => item.offerId));
-  const hidden = items.filter((item) => !visible.has(item.offerId));
+  const hiddenItems = items.filter((item) => !visible.has(item.offerId));
+  const boxed = hiddenItems.filter((item) => item.hidden).length;
+  const hidden = hiddenItems.filter((item) => !item.hidden);
   const rated = hidden.filter((item) => item.verdict).length;
   const low = hidden.length - rated;
-  return `${shown.length} ${plural(shown.length, 'okazja', 'okazje', 'okazji')}${low ? ` · ${low} ${plural(low, 'ukryta', 'ukryte', 'ukrytych')} (niska wiarygodność wyceny)` : ''}${rated ? ` · ${rated} ${plural(rated, 'oceniona ukryta', 'ocenione ukryte', 'ocenionych ukrytych')}` : ''}`;
+  return `${shown.length} ${plural(shown.length, 'okazja', 'okazje', 'okazji')}${boxed ? ` · ${boxed} ${plural(boxed, 'odłożona lub odrzucona', 'odłożone lub odrzucone', 'odłożonych lub odrzuconych')}` : ''}${low ? ` · ${low} ${plural(low, 'ukryta', 'ukryte', 'ukrytych')} (niska wiarygodność wyceny)` : ''}${rated ? ` · ${rated} ${plural(rated, 'oceniona ukryta', 'ocenione ukryte', 'ocenionych ukrytych')}` : ''}`;
 }
 
 /** "Ocenione: 12 — trafna 7 (58%) · złe przypisanie 3 … Przy wiarygodności średniej trafne 4 z 6." */
@@ -73,6 +75,40 @@ export function verdictSummaryLabel(summary) {
     .map(([key, label]) => `przy wiarygodności ${label} trafne ${byConfidence[key].good} z ${byConfidence[key].total}`);
   const levels = perLevel.join('; ');
   return `Ocenione: ${total} — ${parts.join(' · ')}${levels ? `. ${levels[0].toUpperCase()}${levels.slice(1)}` : ''}.`;
+}
+
+const TRIAGE_ACTIONS = [
+  ['seen', 'Obejrzane', 'Obejrzałem — chowa okazję z listy'],
+  ['snoozed', 'Odłóż do jutra', 'Wróci za dobę albo wcześniej, gdy sprzedawca obniży cenę'],
+  ['dismissed', 'Nie dla mnie', 'Chowa okazję; wróci tylko, gdy cena spadnie'],
+];
+const TRIAGE_STATE_LABELS = { seen: 'Obejrzana', snoozed: 'Odłożona do jutra', dismissed: 'Odrzucona' };
+const RETURNED_LABELS = { price_drop: 'wróciła: obniżka po odrzuceniu', snooze_over: 'wróciła: koniec odłożenia' };
+
+/** "3 nowe, 2 odłożone"; the other states only when there are some. Empty without counts. */
+export function triageCountsLabel(triage) {
+  const counts = triage?.counts;
+  if (!counts) return '';
+  return [
+    `${counts.new || 0} nowe`,
+    `${counts.snoozed || 0} ${plural(counts.snoozed || 0, 'odłożona', 'odłożone', 'odłożonych')}`,
+    counts.seen ? `${counts.seen} ${plural(counts.seen, 'obejrzana', 'obejrzane', 'obejrzanych')}` : '',
+    counts.dismissed ? `${counts.dismissed} ${plural(counts.dismissed, 'odrzucona', 'odrzucone', 'odrzuconych')}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Three triage buttons of a visible deal, or its state with "Cofnij" when it is set aside. */
+export function triageMarkup(item, escapeHtml) {
+  const id = escapeHtml(item.offerId);
+  const returned = item.triage?.returned && RETURNED_LABELS[item.triage.returned];
+  const badge = returned ? `<span class="deal-returned">${escapeHtml(returned)}</span>` : '';
+  if (item.hidden && item.triage)
+    return `<div class="deal-triage is-set"><small>${escapeHtml(TRIAGE_STATE_LABELS[item.triage.state] || item.triage.state)}</small><button type="button" class="link-button" data-deal-untriage="${id}">Cofnij</button></div>`;
+  return `${badge ? `<div class="deal-triage-flag">${badge}</div>` : ''}<div class="deal-triage" role="group" aria-label="Skrzynka okazji">${TRIAGE_ACTIONS.map(
+    ([state, label, hint]) => `<button type="button" class="deal-triage-button" data-deal-triage="${id}" data-state="${state}" title="${escapeHtml(hint)}">${escapeHtml(label)}</button>`,
+  ).join('')}</div>`;
 }
 
 function verdictMarkup(item, escapeHtml) {
@@ -102,27 +138,31 @@ export function priceDropMarkup(item, { escapeHtml, money }) {
 export function dealMarkup(item, { escapeHtml, money, now = new Date() }) {
   const demand = demandLabel(item);
   const basis = [item.sold ? `${item.sold} ${plural(item.sold, 'sprzedaż', 'sprzedaże', 'sprzedaży')}` : '', item.live ? `${item.live} ${plural(item.live, 'oferta', 'oferty', 'ofert')}` : ''].filter(Boolean).join(', ');
-  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''} · <a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">ogłoszenie ↗</a></small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}${verdictMarkup(item, escapeHtml)}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni">oczekiwany zysk ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}<span>warta ~${zl(item.worth)} <small>(${Math.round(item.worthLow / 100)}–${zl(item.worthHigh)})</small></span><small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div></article>`;
+  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''} · <a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">ogłoszenie ↗</a></small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}${triageMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni">oczekiwany zysk ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}<span>warta ~${zl(item.worth)} <small>(${Math.round(item.worthLow / 100)}–${zl(item.worthHigh)})</small></span><small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div></article>`;
 }
 
-export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork }) {
+export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork, toast = () => {} }) {
   const list = $('#dealsList');
   if (!list) return { refresh: async () => {} };
   let items = [];
   let summary = null;
+  let triage = null;
   const keep = new Set();
   function render() {
-    const shown = visibleDeals(items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, sort: $('#dealsSort').value, keep });
+    const shown = visibleDeals(items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, sort: $('#dealsSort').value, keep });
     $('#dealsCount').textContent = dealsCountLabel(items, shown);
     $('#dealsVerdicts').textContent = verdictSummaryLabel(summary);
+    $('#dealsTriage').textContent = triageCountsLabel(triage);
     const nav = $('#dealsNavCount');
     if (nav) nav.textContent = dealsCountLabel(items, visibleDeals(items)).split(' · ')[0];
     list.innerHTML = shown.length
       ? shown.map((item) => dealMarkup(item, { escapeHtml, money })).join('')
-      : `<p class="inline-note">${items.length ? 'Pozostałe okazje są ukryte (niska wiarygodność wyceny albo już ocenione) — zaznacz pole powyżej, aby je zobaczyć.' : 'Brak okazji: żadna dostępna oferta nie jest wyraźnie poniżej wyceny swojego wydania. Wycena potrzebuje co najmniej dwóch innych cen tego samego wydania.'}</p>`;
+      : `<p class="inline-note">${items.length ? 'Pozostałe okazje są ukryte (niska wiarygodność wyceny, już ocenione albo odłożone) — zaznacz pole powyżej, aby je zobaczyć.' : 'Brak okazji: żadna dostępna oferta nie jest wyraźnie poniżej wyceny swojego wydania. Wycena potrzebuje co najmniej dwóch innych cen tego samego wydania.'}</p>`;
     list.querySelectorAll('[data-deal-open]').forEach((button) => button.addEventListener('click', () => openOfferDrawer(button.dataset.dealOpen)));
     list.querySelectorAll('[data-deal-work]').forEach((button) => button.addEventListener('click', () => openWork(button.dataset.dealWork)));
     list.querySelectorAll('[data-deal-rate]').forEach((button) => button.addEventListener('click', () => rate(button.dataset.dealRate, button.dataset.verdict)));
+    list.querySelectorAll('[data-deal-triage]').forEach((button) => button.addEventListener('click', () => setTriage(button.dataset.dealTriage, button.dataset.state)));
+    list.querySelectorAll('[data-deal-untriage]').forEach((button) => button.addEventListener('click', () => setTriage(button.dataset.dealUntriage, null)));
     list.querySelectorAll('[data-deal-unrate]').forEach((button) => button.addEventListener('click', () => rate(button.dataset.dealUnrate, null)));
   }
   async function rate(offerId, verdict) {
@@ -144,6 +184,22 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     }
     render();
   }
+  // Seen / snoozed / dismissed: the deal leaves the list and a toast offers the undo (DELETE).
+  async function setTriage(offerId, state) {
+    const url = `/api/deals/${encodeURIComponent(offerId)}/triage`;
+    const headers = { 'content-type': 'application/json' };
+    try {
+      if (state) await json(url, { method: 'PUT', headers, body: JSON.stringify({ state }) });
+      else await json(url, { method: 'DELETE', headers });
+    } catch {
+      $('#dealsVerdicts').textContent = 'Nie udało się zapisać decyzji.';
+      return;
+    }
+    await refresh();
+    if (state)
+      toast(`${TRIAGE_STATE_LABELS[state]}.`, { label: 'Cofnij', onClick: () => setTriage(offerId, null), onError: () => toast('Nie udało się cofnąć.') });
+  }
+  $('#dealsShowHidden').addEventListener('change', render);
   $('#dealsIncludeLow').addEventListener('change', render);
   $('#dealsShowRated').addEventListener('change', render);
   $('#dealsSort').addEventListener('change', render);
@@ -154,7 +210,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     try {
       const data = await json('/api/deals');
       if (request !== serial) return;
-      ({ items, verdicts: summary = null } = data);
+      ({ items, verdicts: summary = null, triage = null } = data);
       keep.clear();
     } catch {
       if (request !== serial) return;

@@ -10,6 +10,7 @@ import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
 import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
+import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { backupCatalog } from './scripts/backup-catalog.mjs';
@@ -584,6 +585,11 @@ export const apiRoutes = createRouter()
   )
   .add('GET', '/api/deals/alerts', ({ repo }) => listDealAlerts(repo))
   .add('POST', '/api/deals/alerts/seen', ({ repo }) => markDealAlertsSeen(repo))
+  // „Frazy”: what each scan phrase brings, and the owner's switch for the scheduled scans.
+  .add('GET', '/api/phrases', ({ repo }) => phraseStats(repo))
+  .add('PUT', '/api/phrases/disabled', ({ repo, input }) =>
+    setPhraseDisabled(repo, String(input?.phrase ?? ''), input?.disabled !== false),
+  )
   .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))
   .add('GET', '/api/deal-forecasts', ({ repo }) => dealForecasts(repo))
   .add('GET', '/api/sniper', ({ repo }) => sniperStatus(repo))

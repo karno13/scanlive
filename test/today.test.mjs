@@ -5,7 +5,14 @@ import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import { sourceStatus, sourceReason } from '../source-status.mjs';
 import { todaySummary } from '../today.mjs';
 import { listCatalogOffers } from '../catalog-api.mjs';
-import { todayTiles, sourceLine, whenLabel, planHtml, planEntryText } from '../app/views/today.js';
+import {
+  todayTiles,
+  sourceLine,
+  whenLabel,
+  planHtml,
+  planEntryText,
+  reactionNote,
+} from '../app/views/today.js';
 import { escapeHtml } from '../app/core/formatters.js';
 
 function seed() {
@@ -439,4 +446,19 @@ test('plan dnia: karty, skróty wpisów i pusty stan', () => {
   assert.match(html, /href="https:\/\/x\.pl\/a"/);
   assert.equal((html.match(/data-plan-card="/g) || []).length, 2);
   assert.match(html, /Okazje do obejrzenia <span class="today-plan-count">4<\/span>/);
+});
+
+test('reactionNote shows the median reaction time only when it is a number', () => {
+  assert.equal(reactionNote(null), '');
+  assert.match(reactionNote(12.4), /12 min/);
+  assert.match(reactionNote(180), /3 godz\./);
+  assert.match(
+    planHtml(
+      { cards: [{ id: 'deals', title: 'Okazje', count: 1, entries: [] }] },
+      (v) => String(v),
+      escapeHtml,
+      30,
+    ),
+    /Mediana reakcji/,
+  );
 });

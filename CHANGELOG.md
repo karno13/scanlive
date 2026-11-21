@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-21 (162) — Okazje: przyciski „Obejrzane / Odłóż / Nie dla mnie”, Łowca: sesja w sklepie
+
+- **Okazje:** przy każdej okazji są trzy przyciski. Po kliknięciu pozycja znika z listy, a toast „Cofnij” przywraca ją. Domyślnie ukryte są odłożone, obejrzane i odrzucone (przełącznik „Pokaż ukryte”); okazja, która wróciła po obniżce ceny albo po końcu odłożenia, ma znaczek „wróciła: …”. Nagłówek podaje liczby („5 nowe, 2 odłożone”). Ranking bez zmian. W „Dziś”, pod „Planem dnia”, widać medianę czasu reakcji „ogłoszona → obejrzana”, gdy już jest z czego ją policzyć.
+- **Łowca — sesja w sklepie:** każde sprawdzenie ISBN trafia na listę sesji (tytuł albo ISBN, cena z półki, werdykt, „Biorę”, „Usuń”); ten sam ISBN sprawdzony drugi raz aktualizuje wiersz. Na dole pasek sum: ile książek, ile „Biorę”, suma cen z półki i suma wycen zaznaczonych (z dopiskiem, ile bez wyceny); bez kosztów i zysku. Sesja zapisuje się w przeglądarce (do 200 pozycji), „Nowa sesja” czyści ją po potwierdzeniu. Wygląd (zwłaszcza pasek sum nad dolną nawigacją na telefonie) nie był oglądany w przeglądarce.
+
+## 2026-11-21 (160) — Frazy skanu: statystyki i wyłączanie szumu (odczyt i harmonogram)
+
+- Nowy odczyt `GET /api/phrases`: dla każdej frazy skanu nowe oferty z ostatnich 14 dni, ile z nich to dziś okazje, udział ofert bez ISBN, ostatnie widzenie i werdykt: „szum” (co najmniej 9 nowych ofert i żadnej okazji), „ok” albo „za mało danych” (oferty z mniej niż 3 różnych dni). Szumiące frazy są na początku listy.
+- `PUT /api/phrases/disabled` `{phrase, disabled}` odwracalnie wyłącza frazę: **skany z harmonogramu** (pełny, szybki i snajper) jej nie uruchamiają (snajper uzupełnia partię następnymi celami), a skan wpisany ręcznie zawsze robi to, co wpisano. Gdy wszystkie frazy profilu są wyłączone, przebieg jest pomijany („all-phrases-disabled”). Widok „Frazy” w interfejsie dojdzie osobnym wpisem.
+
 ## 2026-11-21 (159) — „Łowca” (widok) i znaczek obniżki w Okazjach
 
 - Nowa zakładka **Łowca** (też w dolnej nawigacji telefonu): wpisz ISBN książki ze sklepu lub kiermaszu i cenę z półki, a zobaczysz duży werdykt (warto / raczej tak / na granicy / drogo — kolorem, tekstem i znakiem), wycenę z zakresem i wiarygodnością, szansę sprzedaży w 30 dni, ile ofert jest teraz i najtańszą. Przy niepewnej wycenie jest ostrzeżenie; nieznany ISBN i błędny numer mają osobne komunikaty. Pola mają co najmniej 44 px wysokości, układ jednokolumnowy na telefonie. Enter wysyła; dane z katalogu, bez kosztów.

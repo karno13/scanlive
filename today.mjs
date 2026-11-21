@@ -11,6 +11,7 @@ import { todayMeasures } from './catalog-measures.mjs';
 import { dataHealth } from './data-health.mjs';
 import { reviewUnlockPlan } from './review-unlock.mjs';
 import { dayPlan } from './day-plan.mjs';
+import { reactionMedianMinutes } from './deal-triage.mjs';
 
 /**
  * @param {{ database: any }} repository
@@ -66,6 +67,8 @@ export function todaySummary(repository, { since = null, sources }) {
     queue: { ...reviewQueueSummary(repository), unlock: reviewUnlockPlan(repository) },
     // The day in the order of work: deals, the decisions that clear most of the queue, empty fast markets.
     plan: dayPlan(repository),
+    // Median minutes from a deal alert to the first look at it (null until one was looked at).
+    reactionMedianMinutes: reactionMedianMinutes(repository),
     // Sources whose new offers fell far below the week before: a hint that a page changed silently.
     quietSources: dataHealth(repository)
       .sources.filter((row) => row.suspectedDrop && !hasNoLegalAccess(row.source))

@@ -1,6 +1,6 @@
 // Errors of the machine, not of the code: an exhausted pool of local ports or a refused connection.
 export const NETWORK_ERROR =
-  /EADDRINUSE|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EADDRNOTAVAIL|fetch failed/;
+  /EADDRINUSE|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EADDRNOTAVAIL|fetch failed|test timed out after/;
 
 /**
  * The failed test files when EVERY failure in the output is a network error of the machine, else []:

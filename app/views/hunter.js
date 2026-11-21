@@ -70,13 +70,176 @@ export function hunterResultMarkup(result, { escapeHtml, money }) {
   return `<article class="hunter-card">${verdictMarkup(result, escapeHtml)}${caution}<h3>${escapeHtml(edition.title)}</h3><p class="hunter-meta">${meta}</p>${worth}<p class="hunter-fact"><span>Sprzedaż</span>${escapeHtml(chance || 'brak danych')}</p><p class="hunter-fact"><span>Teraz w ofertach</span>${live}</p></article>`;
 }
 
+// --- Shop session: a series of checks kept as a list with a running total (price against valuation only).
+export const SESSION_KEY = 'bookflip.hunterSession.v1';
+export const SESSION_LIMIT = 200;
+
+/** Shelf price text ("15,50") to integer grosze; null when empty or not positive. */
+export function shelfGrosze(text) {
+  const param = shelfPriceParam(text);
+  return param ? Math.round(Number(param.replace(',', '.')) * 100) : null;
+}
+
+/** Session row from a lookup result; null for an invalid ISBN (nothing to keep). */
+export function sessionItemFromResult(result, typedIsbn, priceText) {
+  if (!result || result.found === undefined || (!result.found && result.reason === 'invalid_isbn')) return null;
+  const isbn = String(result.isbn || typedIsbn || '').trim();
+  if (!isbn) return null;
+  const found = result.found === true;
+  return {
+    isbn,
+    title: found ? result.edition?.title || null : null,
+    shelf: result.price ?? shelfGrosze(priceText),
+    estimate: found && Number.isFinite(result.value?.estimate) ? result.value.estimate : null,
+    verdict: found ? result.verdict?.verdict || null : null,
+    take: false,
+  };
+}
+
+/** Add a row, or refresh the one with the same ISBN (keeps its place and its "Biorę"); capped at the limit. */
+export function upsertSessionItem(items, item) {
+  const list = Array.isArray(items) ? items : [];
+  const at = list.findIndex((entry) => entry.isbn === item.isbn);
+  if (at >= 0) return list.map((entry, index) => (index === at ? { ...item, take: entry.take } : entry));
+  return [...list, item].slice(-SESSION_LIMIT);
+}
+
+export function removeSessionItem(items, isbn) {
+  return (items || []).filter((entry) => entry.isbn !== isbn);
+}
+
+export function toggleSessionTake(items, isbn) {
+  return (items || []).map((entry) => (entry.isbn === isbn ? { ...entry, take: !entry.take } : entry));
+}
+
+/** Count, picked count, shelf total and valuation total of the picked rows (valuation only where one exists). */
+export function sessionTotals(items) {
+  const list = items || [];
+  const picked = list.filter((entry) => entry.take);
+  const sum = (rows, key) => rows.reduce((total, entry) => total + (Number.isFinite(entry[key]) ? entry[key] : 0), 0);
+  const valued = picked.filter((entry) => Number.isFinite(entry.estimate));
+  return {
+    count: list.length,
+    picked: picked.length,
+    shelfTotal: sum(picked, 'shelf'),
+    estimateTotal: sum(valued, 'estimate'),
+    withoutEstimate: picked.length - valued.length,
+  };
+}
+
+export function serializeSession(items) {
+  return JSON.stringify((items || []).slice(-SESSION_LIMIT));
+}
+
+/** Rows from stored text; a broken value or wrong shapes give an empty or cleaned list, never a throw. */
+export function parseSession(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  const seen = new Set();
+  const rows = [];
+  for (const raw of data) {
+    if (!raw || typeof raw !== 'object' || typeof raw.isbn !== 'string' || !raw.isbn || seen.has(raw.isbn)) continue;
+    seen.add(raw.isbn);
+    rows.push({
+      isbn: raw.isbn,
+      title: typeof raw.title === 'string' && raw.title ? raw.title : null,
+      shelf: Number.isFinite(raw.shelf) ? raw.shelf : null,
+      estimate: Number.isFinite(raw.estimate) ? raw.estimate : null,
+      verdict: typeof raw.verdict === 'string' ? raw.verdict : null,
+      take: raw.take === true,
+    });
+  }
+  return rows.slice(-SESSION_LIMIT);
+}
+
+/** Session rows; newest first. Outside strings through escapeHtml. */
+export function sessionListMarkup(items, { escapeHtml, money }) {
+  return [...(items || [])]
+    .reverse()
+    .map((entry) => {
+      const style = entry.verdict ? VERDICT_STYLE[entry.verdict] || VERDICT_FALLBACK : null;
+      const tone = style ? style.tone : 'neutral';
+      const verdict = style
+        ? `<span class="hunter-chip is-${tone}"><span aria-hidden="true">${style.icon}</span> ${escapeHtml(style.text)}</span>`
+        : `<span class="hunter-chip is-neutral">${escapeHtml(entry.title ? 'Bez werdyktu' : 'Brak w katalogu')}</span>`;
+      const label = escapeHtml(entry.title || entry.isbn);
+      const isbn = escapeHtml(entry.isbn);
+      const shelf = entry.shelf != null ? escapeHtml(money(entry.shelf)) : 'bez ceny';
+      const worth = entry.estimate != null ? ` · wycena ${escapeHtml(money(entry.estimate))}` : '';
+      return `<li class="hunter-session-row${entry.take ? ' is-taken' : ''}"><div class="hunter-session-main"><strong>${label}</strong><small>${entry.title ? `${isbn} · ` : ''}półka ${shelf}${worth}</small>${verdict}</div><div class="hunter-session-actions"><button class="button${entry.take ? ' primary' : ''}" type="button" data-hunter-take="${isbn}" aria-pressed="${entry.take ? 'true' : 'false'}">Biorę</button><button class="button" type="button" data-hunter-remove="${isbn}" aria-label="Usuń z sesji: ${label}">Usuń</button></div></li>`;
+    })
+    .join('');
+}
+
+/** Sticky total: counts and shelf price against valuation, no costs or profit. */
+export function sessionBarMarkup(items, { escapeHtml, money }) {
+  const totals = sessionTotals(items);
+  const missing = totals.withoutEstimate
+    ? ` <small>(${totals.withoutEstimate} ${plural(totals.withoutEstimate, 'książka', 'książki', 'książek')} bez wyceny)</small>`
+    : '';
+  return `<span>${totals.count} ${plural(totals.count, 'książka', 'książki', 'książek')}</span><span>Biorę: <b>${totals.picked}</b></span><span>Półka: <b>${escapeHtml(money(totals.shelfTotal))}</b></span><span>Wycena: <b>${escapeHtml(money(totals.estimateTotal))}</b>${missing}</span>`;
+}
+
+function loadSession() {
+  try {
+    return parseSession(localStorage.getItem(SESSION_KEY));
+  } catch {
+    return [];
+  }
+}
+
+function saveSession(items) {
+  try {
+    localStorage.setItem(SESSION_KEY, serializeSession(items));
+  } catch {
+    /* storage unavailable: the session lives until the page is closed */
+  }
+}
+
 export function installHunter({ $, json, escapeHtml, money }) {
   const form = $('#hunterForm');
   if (!form) return { focus: () => {} };
   const isbn = $('#hunterIsbn');
   const price = $('#hunterPrice');
   const out = $('#hunterResult');
+  const sessionBox = $('#hunterSession');
+  const sessionList = $('#hunterSessionList');
+  const sessionBar = $('#hunterSessionBar');
+  let session = loadSession();
   let serial = 0;
+  const renderSession = () => {
+    if (!sessionBox) return;
+    sessionBox.hidden = session.length === 0;
+    sessionList.innerHTML = sessionListMarkup(session, { escapeHtml, money });
+    sessionBar.innerHTML = sessionBarMarkup(session, { escapeHtml, money });
+  };
+  const setSession = (next) => {
+    session = next;
+    saveSession(session);
+    renderSession();
+  };
+  sessionList?.addEventListener('click', (event) => {
+    const take = event.target.closest('[data-hunter-take]');
+    const remove = event.target.closest('[data-hunter-remove]');
+    if (take) setSession(toggleSessionTake(session, take.dataset.hunterTake));
+    else if (remove) setSession(removeSessionItem(session, remove.dataset.hunterRemove));
+    else return;
+    // Re-rendering drops focus; hand it back to the same control when it still exists.
+    const key = (take || remove).dataset.hunterTake || (take || remove).dataset.hunterRemove;
+    const attr = take ? 'data-hunter-take' : 'data-hunter-remove';
+    sessionList.querySelector(`[${attr}="${CSS.escape(key)}"]`)?.focus();
+  });
+  $('#hunterSessionReset')?.addEventListener('click', () => {
+    if (session.length && !confirm('Wyczyścić całą sesję w sklepie?')) return;
+    setSession([]);
+    isbn.focus();
+  });
+  renderSession();
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!isbn.value.trim()) {
@@ -90,6 +253,8 @@ export function installHunter({ $, json, escapeHtml, money }) {
       const result = await json(hunterUrl(isbn.value, price.value));
       if (request !== serial) return;
       out.innerHTML = hunterResultMarkup(result, { escapeHtml, money });
+      const item = sessionItemFromResult(result, isbn.value, price.value);
+      if (item) setSession(upsertSessionItem(session, item));
     } catch {
       if (request !== serial) return;
       out.innerHTML = '<p class="hunter-message is-bad" role="alert">Nie udało się sprawdzić książki — spróbuj ponownie.</p>';

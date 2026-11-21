@@ -144,6 +144,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `review-unlock.mjs`            | Kolejka weryfikacji w ofertach na decyzję: ile ofert odblokowuje top-N decyzji (`queue.unlock` w `/api/today`) |
 | `day-plan.mjs`            | Plan dnia: uporządkowane karty (okazje, decyzje odblokowujące kolejkę, szybkie książki bez podaży) w `plan` z `/api/today` |
 | `deal-triage.mjs`            | Skrzynka okazji: stan pracy nad okazją (obejrzane / odłożone / nie dla mnie), powrót po obniżce lub po czasie, mediana czasu reakcji; tylko widoczność, bez wpływu na ranking |
+| `phrase-stats.mjs`            | „Frazy”: co przynosi każda fraza skanu (nowe oferty, okazje, bez ISBN), werdykt szum / ok / za mało danych, odwracalne wyłączanie dla skanów z harmonogramu (`/api/phrases`) |
 | `hunter.mjs`            | „Łowca”: ISBN (i cena z półki) wobec katalogu: wydanie, wycena, szansa sprzedaży, oferty teraz, werdykt ceny (`GET /api/hunter`, bez sieci) |
 | `deal-forecasts.mjs`            | Rozliczenie prognoz okazji: sprzedaż w 30 dni ogłoszonych okazji vs. grupa kontrolna, Brier (`GET /api/deal-forecasts`) |
 

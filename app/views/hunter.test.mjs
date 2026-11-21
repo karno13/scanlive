@@ -67,3 +67,76 @@ test('unknown and invalid ISBN, and outside strings are escaped', () => {
   assert.equal(huntLiquidityLabel(null), '');
   assert.match(huntLiquidityLabel({ chance: 0.1, medianDays: 400, level: 'slow' }), /schodzi wolno · zwykle ponad rok/);
 });
+
+import {
+  SESSION_LIMIT,
+  parseSession,
+  removeSessionItem,
+  serializeSession,
+  sessionBarMarkup,
+  sessionItemFromResult,
+  sessionListMarkup,
+  sessionTotals,
+  shelfGrosze,
+  toggleSessionTake,
+  upsertSessionItem,
+} from './hunter.js';
+
+const row = (isbn, extra) => ({ isbn, title: `T ${isbn}`, shelf: 1500, estimate: 4000, verdict: 'warto', take: false, ...extra });
+const deps = { escapeHtml, money };
+
+test('a lookup becomes a session row; invalid ISBN is not kept; unknown book keeps the typed ISBN and price', () => {
+  assert.deepEqual(sessionItemFromResult(found(), 'x', '15'), { isbn: '9788373196032', title: 'Mort <1>', shelf: 1500, estimate: 4000, verdict: 'warto', take: false });
+  assert.equal(sessionItemFromResult({ found: false, reason: 'invalid_isbn' }, 'abc', '5'), null);
+  assert.deepEqual(sessionItemFromResult({ found: false, reason: 'not_in_catalogue', isbn: '9780306406157' }, '', '12,5'), {
+    isbn: '9780306406157', title: null, shelf: 1250, estimate: null, verdict: null, take: false,
+  });
+  assert.equal(shelfGrosze('15,50'), 1550);
+  assert.equal(shelfGrosze(''), null);
+});
+
+test('same ISBN updates the row in place and keeps "Biorę"; add, remove, toggle; limit', () => {
+  let items = upsertSessionItem([], row('1'));
+  items = upsertSessionItem(items, row('2'));
+  items = toggleSessionTake(items, '1');
+  items = upsertSessionItem(items, row('1', { shelf: 900 }));
+  assert.equal(items.length, 2);
+  assert.deepEqual([items[0].isbn, items[0].shelf, items[0].take], ['1', 900, true]);
+  assert.deepEqual(removeSessionItem(items, '1').map((entry) => entry.isbn), ['2']);
+  assert.equal(toggleSessionTake(items, '2')[1].take, true);
+  let many = [];
+  for (let i = 0; i < SESSION_LIMIT + 5; i += 1) many = upsertSessionItem(many, row(String(i)));
+  assert.equal(many.length, SESSION_LIMIT);
+  assert.equal(many.at(-1).isbn, String(SESSION_LIMIT + 4));
+});
+
+test('totals count only picked rows; valuation sum skips rows without one and says how many', () => {
+  const items = [row('1', { take: true }), row('2', { take: true, estimate: null }), row('3', { shelf: 100 })];
+  assert.deepEqual(sessionTotals(items), { count: 3, picked: 2, shelfTotal: 3000, estimateTotal: 4000, withoutEstimate: 1 });
+  assert.deepEqual(sessionTotals(null), { count: 0, picked: 0, shelfTotal: 0, estimateTotal: 0, withoutEstimate: 0 });
+  const bar = sessionBarMarkup(items, deps);
+  assert.match(bar, /3 książki/);
+  assert.match(bar, /Biorę: <b>2<\/b>/);
+  assert.match(bar, /Półka: <b>30 zł<\/b>/);
+  assert.match(bar, /Wycena: <b>40 zł<\/b>[\s\S]*1 książka bez wyceny/);
+});
+
+test('session survives a round trip and broken storage', () => {
+  const items = [row('1', { take: true }), row('2')];
+  assert.deepEqual(parseSession(serializeSession(items)), items);
+  assert.deepEqual(parseSession('{broken'), []);
+  assert.deepEqual(parseSession(null), []);
+  assert.deepEqual(parseSession('{"a":1}'), []);
+  assert.deepEqual(parseSession(JSON.stringify([null, 5, { isbn: 7 }, { isbn: '9' }, { isbn: '9' }])).map((entry) => entry.isbn), ['9']);
+});
+
+test('session list shows title or ISBN, verdict text with icon, an aria-pressed toggle, and escapes', () => {
+  const html = sessionListMarkup([row('1', { title: '<b>x</b>', take: true }), row('2', { title: null, estimate: null, verdict: null })], deps);
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /aria-pressed="false"/);
+  assert.match(html, /Warto brać/);
+  assert.match(html, /Brak w katalogu/);
+  assert.match(html, /<strong>2<\/strong>/);
+  assert.doesNotMatch(html, /<b>x<\/b>/);
+  assert.match(html, /data-hunter-remove="1"/);
+});

@@ -1098,7 +1098,7 @@ const ruleSettings = mountRuleSettings({ $, json, toast, escapeHtml });
 const sourcesView = installSources({ $, json, escapeHtml, openOffers });
 const openWorkPage = (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); };
 const hunterView = installHunter({ $, json, escapeHtml, money });
-const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage });
+const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast });
 const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#dealsPane').hidden });
 const marketView = installMarket({ $, json, escapeHtml, openWork: openWorkPage });
 // „Okazje” and „Rynek” share the view; the market is read when first shown.
