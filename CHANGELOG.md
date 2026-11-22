@@ -5,8 +5,8 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 ## 2026-11-22 (222) — Okazje: wiarygodniejsza kolejność i znacznik „może nieaktualna”
 
 - **Kolejność:** oczekiwany zysk jest mnożony przez wagę wiarygodności wyceny (wysoka 1, średnia 0,7, niska 0,4, brak 0,2), więc okazja z mniej wiarygodną wyceną nigdy nie wyprzedza okazji z wiarygodniejszą przy tej samej oszczędności i szansie sprzedaży.
-- **Wiek oferty:** na karcie obok „wykryta …” jest „widziana …”; oferta niewidziana przez ponad 48 godzin przed ostatnim odczytem swojego źródła ma znacznik „może nieaktualna”.
-- Na kopii danych: 209 okazji, z tego 120 z niską, 83 ze średnią i 6 z wysoką wiarygodnością wyceny; 21 oznaczonych jako „może nieaktualna”.
+- **Wiek oferty:** na karcie obok „wykryta …” jest „widziana …”; oferta nieodświeżana od ponad 48 godzin, choć inne oferty tej samej książki w tym samym źródle były odświeżone później, ma znacznik „może nieaktualna” (odświeżenie innej książki nie liczy się).
+- Na kopii danych: 209 okazji, z tego 120 z niską, 83 ze średnią i 6 z wysoką wiarygodnością wyceny; 8 oznaczonych jako „może nieaktualna”.
 
 ## 2026-11-22 (221) — Poprawki po przeglądzie wykresów i nowego układu
 
