@@ -316,3 +316,31 @@ Kopia `data/bookflip-catalog.sqlite` (kopia robocza w scratchpad, usunięta po p
 **Najtańszy następny krok (bez nowego filtra):** dla okazji pokazywanych po zaznaczeniu „pokaż niską wiarygodność” zamiast jednej liczby „warta ~X” pokazać zakres min–max żywych ofert tego wydania (dane `livePrices` już są w `listDeals`) z etykietą „do sprawdzenia” i przyciskiem „Kupuję do…” w wierszu (istniejący `price-targets.mjs`). Zmiana tylko wyświetlania w `dealMarkup`, bez zmiany wyceny, rankingu i alertów. Ma to sens głównie dla 62 okazji z n ≤ 3 i flagą „najtańsza” (cena poniżej każdej innej oferty) — to realny sygnał mimo słabej wyceny.
 
 Czego nie sprawdzono: trafności okazji w czasie (brak werdyktów `deal_verdicts` do porównania z pewnością), „uniwersum” rozpoznane po tytule oferty (regex), n po odrzuceniu odstających.
+
+## Napływ ofert w ciągu doby (wieczór nr 7)
+
+Pomiar na kopii `data/bookflip-catalog.sqlite` (usunięta po pomiarze), czas Europe/Warsaw, bez sieci i bez zmian kodu.
+
+**Adaptacja już istnieje.** `inflow-profile.mjs` + tryb `adaptive` sniper'a (`scan-schedule.mjs`) liczą 168 interwałów (dzień tygodnia × godzina) w zakresie 15–60 min, przy budżecie żądań nie większym niż stały interwał. Domyślnie jest **wyłączony** (`adaptive: saved.adaptive === true`), włącza go właściciel w „Okazjach”. Profil liczy się z `first_seen_at` dzielonego przez liczbę godzin faktycznie skanowanych, więc nie powiela pory skanowania właściciela.
+
+**Dane o godzinie wystawienia są bardzo rzadkie.** `listed_at` ma 4231 z 6668 ofert Vinted, ale 99% to „2 mies.”, „roku”… (data = first_seen minus tekst, rozdzielczość dni i więcej). Rozdzielczość godzinową dają tylko teksty „N godz.” / „N min.”: **280 ofert** z 11 dni (10-21.11), w tym **8 okazji**. Skan (scan_runs, 4 tyg.) odbywał się prawie wyłącznie 19-24 (po 5-7 na godzinę) i kilka razy rano, więc próbka jest obciążona porą skanowania: oferty z nocy 0-6 widać tylko ze skanów rano.
+
+| Godziny (Warszawa) | 0-5 | 6-10 | 11-15 | 16-20 | 21-23 |
+|---|---|---|---|---|---|
+| oferty (n=280) | 3 | 44 | 109 | 92 | 32 |
+
+- 8 najlepszych godzin (nie ciągłych) = **62,1%** napływu, najlepsze 8 godzin ciągłych (11-18) = **59,6%**; godziny 0-6 to 3,9%. Kryterium „>= 60% w <= 8 h” jest więc na granicy (spełnione tylko dla 8 dowolnych godzin).
+- Dni tygodnia: sob 66, pt 50, śr 48, czw 33, wt 32, ndz 30, pon 21 (słaba próba).
+- Okazje (n=8): 7 z 8 w piątek, 6 z 8 w godz. 13-19; za mało na wniosek.
+
+**Co dałby profil na tym rozkładzie (symulacja `sniperIntervals`, jednakowy wzorzec każdego dnia):**
+
+| Interwał bazowy | Żądań/dobę adaptacyjnie vs stały | Interwał w szczycie 11-21 | Średnie czekanie na nową ofertę (ważone napływem) |
+|---|---|---|---|
+| 15 min | 72,6 vs 96 | 15 | 8,1 vs 7,5 min |
+| 20 min | 65,1 vs 72 | 15 | 9,0 vs 10 min |
+| 30 min | 48 vs 48 | 15-30 | 12,7 vs 15 min |
+
+Oszczędność żądań jest umiarkowana (10-24% przy bazie 15-20 min, ponieważ interwał nie schodzi poniżej 15 ani nie przekracza 60), czas reakcji w szczycie skraca się z 20 do 15 min (-25%), nie o połowę. Próg „>= 30% żądań albo -50% reakcji” **niespełniony**.
+
+**Werdykt:** nie ma osobnego eksperymentu do zbudowania; mechanizm istnieje, a jego zysk (przy tej, obciążonej próbce) jest mały. Nie zmieniać domyślnego `adaptive` na podstawie 280 ofert z 11 dni. Najtańszy krok: właściciel włącza „adaptacyjny” w „Okazjach” przy bazie 30 min (tam zysk reakcji 15 -> 12,7 min przy tym samym budżecie jest największy względnie, a profil sam zostaje płaski, dopóki skanów jest za mało: <14 dni, <200 ofert, <50% godzin tygodnia pokrytych). Prawdziwy pomiar będzie możliwy dopiero, gdy sniper chodzi całą dobę przez ≥ 2 tygodnie (wtedy `listed_at` z tekstów godzinowych nie będzie obciążone porą skanowania); wtedy powtórzyć to zapytanie.
