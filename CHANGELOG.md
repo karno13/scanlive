@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (224) — Podetykiety: przegląd wizualny
+
+- Przegląd widoku etykiety w Edge (1440 i 390 px, jasny i ciemny motyw): bez przepełnień i poziomego przewijania. **Błąd:** na telefonie przycisk „×” (usuń z etykiety) miał 39 px szerokości; ma teraz co najmniej 44 px.
+
 ## 2026-11-22 (223) — Podetykiety w etykietach
 
 - W widoku etykiety (lista „Książki i numery tomów”) możesz dzielić książki na **podetykiety**: „Dodaj podetykietę”, zmiana nazwy i usunięcie przy nagłówku, a przy każdej książce pole „Podetykieta” do przenoszenia. Książka jest w najwyżej jednej podetykiecie; bez przypisania zostaje na głównej liście. Nagłówki zwijają się; kolejność i numery tomów się nie zmieniają.

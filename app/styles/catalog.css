@@ -2492,6 +2492,9 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   .label-book {
     flex-wrap: wrap;
   }
+  .label-book > .button {
+    min-width: 44px;
+  }
 }
 
 /* Karta wystawienia (strona wydania) */
