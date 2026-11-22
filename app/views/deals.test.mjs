@@ -131,3 +131,12 @@ test('triage: counts label and buttons markup', () => {
   assert.match(set, /data-deal-untriage="o1"/);
   assert.doesNotMatch(set, /data-deal-triage=/);
 });
+
+test('the gauge puts the price against the valuation band on one scale', async () => {
+  const { gaugeMarkup } = await import('./deals.js');
+  const html = gaugeMarkup({ price: 10000, worth: 28400, worthLow: 24200, worthHigh: 32600 }, { escapeHtml, money });
+  assert.match(html, /class="deal-gauge" role="img" aria-label="Cena /);
+  assert.ok(html.includes('deal-gauge-price" data-left="27.9"'), html); // 100 of a max of 358.6
+  assert.ok(html.includes('deal-gauge-band" data-left="67.5" data-width="23.4"'), html);
+  assert.equal(gaugeMarkup({ price: 0, worth: 0 }, { escapeHtml, money }), '');
+});

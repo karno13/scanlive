@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (217) — Okazje: cena na tle widełek wyceny
+
+- Na karcie okazji pasek pokazuje **cenę (czarna kropka) na tle widełek wyceny (zielone pasmo) i samej wyceny (kreska)** na jednej skali — od razu widać, jak daleko cena jest od wartości. Pozycje liczone w przeglądarce (strona nie dopuszcza stylów w atrybutach, więc przechodzą przez `data-*`); czytnik ekranu dostaje opis „Cena …, wycena … (…–…)”. Obejrzane w Edge na kopii bazy (1440 px).
+
 ## 2026-11-22 (216) — „Puls rynku”: pierwsze wykresy w aplikacji
 
 - W „Dziś” trzy wykresy słupkowe z ostatnich 30 dni (dni warszawskie): **nowe oferty w skanach**, **oferty, które zniknęły** (sprzedane lub nieaktualne) i **ogłoszone okazje**. Każdy ma własną skalę (liczby różnią się o rzędy wielkości, więc nie ma wspólnej osi), dużą liczbę zbiorczą, średnią dzienną, podpowiedź po najechaniu (np. „11.11: 104”) i tabelę danych pod spodem. Kolory to stała paleta serii (niebieski, pomarańczowy, morski), działają w jasnym i ciemnym motywie. Na kopii Twojej bazy: 10 469 nowych ofert (wysokie słupki to dni dużych skanów, np. 3354 dnia 20.11, więc to rytm skanowania, nie napływ rynku — napis przy wykresie to mówi), 547 zniknęło (do 97 dziennie), 26 okazji ogłoszonych. Nowy endpoint `GET /api/activity?days=` (7–90 dni), tylko odczyt. Obejrzane w Edge (1440 px jasny i ciemny, telefon 390 px); `css-snapshot` i dotyk nie sprawdzane.

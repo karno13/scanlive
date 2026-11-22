@@ -1273,3 +1273,39 @@ textarea:focus {
     font-size: 26px;
   }
 }
+
+/* ---------- Okazje: cena na tle widełek wyceny ---------- */
+.deal-gauge {
+  position: relative;
+  height: 10px;
+  margin: 8px 0 4px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+.deal-gauge-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 1px var(--focus-muted);
+}
+.deal-gauge-worth {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--brand);
+}
+.deal-gauge-price {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: var(--shadow-card);
+}
