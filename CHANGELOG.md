@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (195) — Zapas: co przyniosło towar
+
+- „Kupiłem” zapisuje teraz, jaka fraza i który sprzedawca przyniósł ofertę (zrzut w sztuce, więc zostaje, gdy oferta zniknie; migracja 146, starsze sztuki uzupełnione z oferty, o ile jeszcze istnieje). W Zapasie zwijana sekcja „Co przyniosło towar”: frazy i sprzedawcy z liczbą kupionych, sprzedanych i medianą dni do sprzedaży; poniżej 5 sztuk w grupie „za mało danych”, bez kwot. Oferta znaleziona kilkoma frazami liczy się do pierwszej z jej listy w chwili „Kupiłem”. Nie oglądane w przeglądarce ani na prawdziwych danych; wartość pojawi się po kilku tygodniach używania Zapasu.
+
 ## 2026-11-22 (194) — Etykiety: bez martwych filtrów; większe przyciski na dotyk
 
 - W widoku katalogu **Etykiety** znikły sortowanie, „Tylko niekompletne” i „Filtry katalogu” (nic tam nie robiły); zostaje wyszukiwarka. Na urządzeniach bez myszy przyciski „×” i etykiety przy książkach mają 44 px (było 28), a menu etykiet jest przesunięte, żeby ich nie zakrywać. Tylko CSS; nie oglądane w przeglądarce ani na prawdziwym dotyku, `css-snapshot` nie uruchamiany.

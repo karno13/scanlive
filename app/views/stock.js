@@ -102,6 +102,22 @@ export function stockBoardMarkup(report, escapeHtml, reminders = {}) {
   return `<div class="stock-board">${columns}</div>${tail}`;
 }
 
+/** „Co przyniosło towar”: per phrase and per seller, counts and days only; small groups give no rate. */
+export function attributionMarkup(report, escapeHtml) {
+  if (!report || !report.total) return '';
+  const table = (title, rows) =>
+    rows.length
+      ? `<h4>${title}</h4><div class="stock-attribution-scroll"><table class="stock-attribution-table"><thead><tr><th>Źródło</th><th>Kupione</th><th>Sprzedane</th><th>Mediana dni od wystawienia do sprzedaży</th></tr></thead><tbody>${rows
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.label)}</td><td>${row.bought}</td>${row.enough ? `<td>${row.sold}</td><td>${row.medianDaysToSold ?? '-'}</td>` : '<td colspan="2"><small>za mało danych (od 5 sztuk)</small></td>'}</tr>`,
+          )
+          .join('')}</tbody></table></div>`
+      : '';
+  const unknown = report.noPhrase ? `<small>${report.noPhrase} z ${report.total} sztuk bez znanej frazy (${report.unknown} bez frazy i sprzedawcy).</small>` : '';
+  return `<details class="stock-attribution"><summary>Co przyniosło towar</summary>${table('Frazy', report.phrases)}${table('Sprzedawcy', report.sellers)}${unknown}</details>`;
+}
+
 export const addToStock = (json, body) =>
   json('/api/stock', { method: 'POST', headers, body: JSON.stringify(body) });
 export const repriceStock = (json, id) => json(`/api/stock/${encodeURIComponent(id)}/repriced`, { method: 'POST', headers, body: '{}' });
@@ -200,17 +216,21 @@ export function installStock({ $, json, escapeHtml, toast = () => {} }) {
     const request = ++serial;
     let report;
     let aging = { reminders: [], calibration: { enough: false } };
+    let attribution = null;
     try {
       report = await json('/api/stock');
       // The reminders are an addition: without them the board still shows.
       aging = await json('/api/stock/aging').catch(() => aging);
+      attribution = await json('/api/stock/attribution').catch(() => null);
     } catch {
       if (request === serial) board.innerHTML = '<p class="inline-note">Nie udało się odczytać zapasu.</p>';
       return;
     }
     if (request !== serial) return;
+    const attributionOpen = Boolean(board.querySelector('.stock-attribution[open]'));
     $('#stockSummary').textContent = `${stockSummaryLabel(report)} · ${calibrationLabel(aging.calibration)}`;
-    board.innerHTML = stockBoardMarkup(report, escapeHtml, Object.fromEntries(aging.reminders.map((entry) => [entry.itemId, entry])));
+    board.innerHTML = stockBoardMarkup(report, escapeHtml, Object.fromEntries(aging.reminders.map((entry) => [entry.itemId, entry]))) + attributionMarkup(attribution, escapeHtml);
+    if (attributionOpen) board.querySelector('.stock-attribution')?.setAttribute('open', '');
   }
   board.addEventListener('click', async (event) => {
     const open = event.target.closest('[data-stock-open]');

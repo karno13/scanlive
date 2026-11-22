@@ -105,13 +105,35 @@ export function addStock(repository, input, { now = () => new Date() } = {}) {
   const note = input?.note == null ? null : String(input.note).trim().slice(0, 500) || null;
   const at = now().toISOString();
   const id = randomUUID();
+  // Where it came from, kept as a snapshot: the offer may disappear (stock-attribution.mjs).
+  const origin = offerId
+    ? database
+        .prepare(
+          `SELECT source, seller_id AS sellerId,
+             CASE WHEN json_valid(matched_queries_json) THEN substr(json_extract(matched_queries_json, '$[0]'), 1, 300) END AS phrase
+           FROM offers WHERE id=?`,
+        )
+        .get(offerId)
+    : null;
   atomic(repository, () => {
     database
       .prepare(
-        `INSERT INTO stock_items(id, edition_id, offer_id, status, bought_at, note, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?)`,
+        `INSERT INTO stock_items(id, edition_id, offer_id, status, bought_at, note, created_at, updated_at, source, source_seller_id, source_phrase)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       )
-      .run(id, editionId, offerId, 'bought', at, note, at, at);
+      .run(
+        id,
+        editionId,
+        offerId,
+        'bought',
+        at,
+        note,
+        at,
+        at,
+        origin?.source ?? null,
+        origin?.sellerId ?? null,
+        origin?.phrase ?? null,
+      );
     database
       .prepare('INSERT INTO stock_events(item_id, from_status, to_status, at) VALUES (?,?,?,?)')
       .run(id, null, 'bought', at);

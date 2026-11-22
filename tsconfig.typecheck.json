@@ -23,6 +23,7 @@
     "price-targets.mjs",
     "stock.mjs",
     "stock-aging.mjs",
+    "stock-attribution.mjs",
     "listing-card.mjs",
     "phrase-stats.mjs",
     "hunter.mjs",

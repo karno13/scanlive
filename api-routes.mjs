@@ -12,6 +12,7 @@ import { valuationBacktest } from './valuation-backtest.mjs';
 import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
 import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
+import { stockAttribution } from './stock-attribution.mjs';
 import { agingReport, keepPrice, markRepriced } from './stock-aging.mjs';
 import {
   addStock,
@@ -640,6 +641,7 @@ export const apiRoutes = createRouter()
   .add('POST', '/api/stock/:id/move', ({ repo, input, params }) =>
     moveStock(repo, params.id, String(input?.to ?? '')),
   )
+  .add('GET', '/api/stock/attribution', ({ repo }) => stockAttribution(repo))
   .add('GET', '/api/stock/aging', ({ repo }) => agingReport(repo))
   .add('POST', '/api/stock/:id/repriced', ({ repo, params }) => markRepriced(repo, params.id))
   .add('POST', '/api/stock/:id/keep', ({ repo, params }) => keepPrice(repo, params.id))
