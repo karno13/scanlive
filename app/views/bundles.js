@@ -1,6 +1,8 @@
 // „Paczki sprzedawców” in „Okazje”: sellers with several valued books on offer (seller-bundles.mjs
 // on the server). Price against valuation only — no costs, no profit, no contact with the seller.
 // Pure helpers (plural, summary, markup) are tested without a DOM; installBundles wires the page.
+import { setWatched } from './deals.js';
+
 const PREVIEW = 3;
 
 /** 1 książka, 2-4 książki, 5+ książek (12-14 książek, 22 książki). */
@@ -46,7 +48,7 @@ export function bundleCardMarkup(bundle, tools, expanded = false) {
     offers.length > PREVIEW
       ? `<button type="button" class="button secondary compact" data-bundle-toggle aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? 'Pokaż mniej' : `Pokaż wszystkie (${offers.length})`}</button>`
       : '';
-  return `<article class="bundle-card" data-bundle="${escapeHtml(bundle.sellerId)}" data-source="${escapeHtml(bundle.source || '')}"><h4>Sprzedawca ${escapeHtml(name)}</h4><p class="bundle-summary">${escapeHtml(bundleSummaryText(bundle, money))}</p><ul class="bundle-offers">${shown.map((offer) => offerRowMarkup(offer, tools)).join('')}</ul>${more}</article>`;
+  return `<article class="bundle-card" data-bundle="${escapeHtml(bundle.sellerId)}" data-source="${escapeHtml(bundle.source || '')}"><h4>Sprzedawca ${escapeHtml(name)} <button type="button" class="link-button" data-bundle-watch="${bundle.watched ? '' : '1'}">${bundle.watched ? 'Przestań obserwować' : 'Obserwuj'}</button></h4><p class="bundle-summary">${escapeHtml(bundleSummaryText(bundle, money))}</p><ul class="bundle-offers">${shown.map((offer) => offerRowMarkup(offer, tools)).join('')}</ul>${more}</article>`;
 }
 
 export function bundlesMarkup(data, tools) {
@@ -58,7 +60,7 @@ export function bundlesMarkup(data, tools) {
 export const loadBundles = (json) => json('/api/seller-bundles');
 
 /** Collapsed „Paczki sprzedawców (N)” section above the deals list. */
-export function installBundles({ $, json, escapeHtml, money }) {
+export function installBundles({ $, json, escapeHtml, money, toast = () => {} }) {
   const body = $('#bundlesBody');
   if (!body) return { refresh: async () => {} };
   const summary = $('#bundlesSummary');
@@ -78,6 +80,14 @@ export function installBundles({ $, json, escapeHtml, money }) {
     body.innerHTML = bundlesMarkup(data, tools);
   }
   body.addEventListener('click', (event) => {
+    const watch = event.target.closest('[data-bundle-watch]');
+    if (watch) {
+      const card = watch.closest('.bundle-card');
+      void setWatched(json, card.dataset.source, card.dataset.bundle, Boolean(watch.dataset.bundleWatch))
+        .then(() => document.dispatchEvent(new CustomEvent('bookflip-watch-changed')))
+        .catch(() => toast('Nie udało się zmienić obserwacji sprzedawcy.'));
+      return;
+    }
     const button = event.target.closest('[data-bundle-toggle]');
     if (!button) return;
     const card = button.closest('.bundle-card');
@@ -86,5 +96,6 @@ export function installBundles({ $, json, escapeHtml, money }) {
     const expanded = button.getAttribute('aria-expanded') !== 'true';
     card.outerHTML = bundleCardMarkup(bundle, tools, expanded);
   });
+  document.addEventListener('bookflip-watch-changed', () => void refresh());
   return { refresh };
 }

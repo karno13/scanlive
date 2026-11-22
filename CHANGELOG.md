@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (196) — Obserwowany sprzedawca
+
+- „Obserwuj sprzedawcę” przy okazji i „Obserwuj” na karcie paczki (migracja 147). Oferta obserwowanego sprzedawcy trafia do listy Okazji już wtedy, gdy jest poniżej dolnej granicy wyceny, choćby mniej niż o 20% i 5 zł (tylko na tej liście: alerty snajpera, plan dnia, statystyki fraz i eksport mają zwykłe progi), z plakietką „obserwowany”; pole „Tylko od obserwowanych sprzedawców” filtruje listę. Obserwacja nie zmienia kolejności innych okazji i nie wysyła żadnych żądań — widać tylko oferty, które skan i snajper i tak pobrały. Oferta bez id sprzedawcy nie ma przycisku. Nie oglądane w przeglądarce; nie zmierzono, czy obserwowanie ma sens (czy sprzedawcy z okazjami wystawiają kolejne) — to wymaga kopii Twojej bazy.
+
 ## 2026-11-22 (195) — Zapas: co przyniosło towar
 
 - „Kupiłem” zapisuje teraz, jaka fraza i który sprzedawca przyniósł ofertę (zrzut w sztuce, więc zostaje, gdy oferta zniknie; migracja 146, starsze sztuki uzupełnione z oferty, o ile jeszcze istnieje). W Zapasie zwijana sekcja „Co przyniosło towar”: frazy i sprzedawcy z liczbą kupionych, sprzedanych i medianą dni do sprzedaży; poniżej 5 sztuk w grupie „za mało danych”, bez kwot. Oferta znaleziona kilkoma frazami liczy się do pierwszej z jej listy w chwili „Kupiłem”. Nie oglądane w przeglądarce ani na prawdziwych danych; wartość pojawi się po kilku tygodniach używania Zapasu.

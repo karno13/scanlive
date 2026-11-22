@@ -14,6 +14,7 @@ import { proxiedImage } from './offer-images.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import { reactionMedianMinutes, triageRows, triageView } from './deal-triage.mjs';
 import { activeTargets } from './price-targets.mjs';
+import { watchedKeys, watchKey } from './watched-sellers.mjs';
 
 /**
  * How fast the deal's edition sells (market-index.mjs) and the expected gain: the saving times
@@ -64,15 +65,15 @@ export const DEAL_VERDICTS = ['good', 'wrong_match', 'condition', 'overvalued'];
 
 /**
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
- * @param {{ at?: number }} [options]
+ * @param {{ at?: number, includeWatched?: boolean }} [options]
  */
-export function listDeals(repository, { at = Date.now() } = {}) {
+export function listDeals(repository, { at = Date.now(), includeWatched = false } = {}) {
   const database = repository.database;
   const rows = database
     .prepare(
       `SELECT o.id, o.source, o.original_title AS title, o.normalized_url AS url, o.image_url AS image,
          o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
-         o.favourite_count AS favourites,
+         o.favourite_count AS favourites, o.seller_id AS sellerId,
          o.first_seen_at AS firstSeenAt, m.edition_id AS editionId, e.title AS editionTitle,
          e.work_id AS workId, w.title AS workTitle
        FROM offer_matches m JOIN offers o ON o.id=m.offer_id
@@ -115,6 +116,9 @@ export function listDeals(repository, { at = Date.now() } = {}) {
     )
     .all(JSON.stringify(rows.map((row) => String(row.id)))))
     priceBefore.set(String(row.offerId), Number(row.earlier));
+  const watchedSellers = watchedKeys(repository);
+  const isWatched = (/** @type {any} */ row) =>
+    Boolean(row.sellerId) && watchedSellers.has(watchKey(String(row.source), String(row.sellerId)));
   const triage = triageRows(repository);
   const verdicts = new Map(
     database
@@ -137,7 +141,15 @@ export function listDeals(repository, { at = Date.now() } = {}) {
     const price = Number(row.price);
     const saving = worth - price;
     const discount = saving / worth;
-    if (discount < DEAL_MIN_DISCOUNT || saving < DEAL_MIN_SAVING || price >= value.low / factor)
+    // A watched seller's offer only has to be below the worth (not 20% and 5 zł below it), but still
+    // below the low end of the range. Only the deals list asks for it (includeWatched): alerts, the
+    // day plan, phrase statistics and the export keep the ordinary thresholds.
+    const watched = isWatched(row);
+    if (price >= value.low / factor) continue;
+    if (
+      (discount < DEAL_MIN_DISCOUNT || saving < DEAL_MIN_SAVING) &&
+      !(includeWatched && watched && saving > 0)
+    )
       continue;
     items.push({
       offerId: String(row.id),
@@ -158,6 +170,8 @@ export function listDeals(repository, { at = Date.now() } = {}) {
       saving,
       discount: Math.round(discount * 100),
       suspicious: discount >= DEAL_SUSPICIOUS_DISCOUNT,
+      sellerId: row.sellerId ?? null,
+      watched,
       confidence: value.confidence,
       confidenceLabel: value.confidenceLabel,
       sold: value.sold,
@@ -218,6 +232,8 @@ export function listDeals(repository, { at = Date.now() } = {}) {
       saving,
       discount: Math.round((saving / target.maxPrice) * 100),
       suspicious: false,
+      sellerId: row.sellerId ?? null,
+      watched: isWatched(row),
       confidence: 'high',
       confidenceLabel: 'Twoja cena (cel z ustawień)',
       sold: 0,

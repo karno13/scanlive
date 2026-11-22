@@ -24,6 +24,7 @@
     "stock.mjs",
     "stock-aging.mjs",
     "stock-attribution.mjs",
+    "watched-sellers.mjs",
     "listing-card.mjs",
     "phrase-stats.mjs",
     "hunter.mjs",

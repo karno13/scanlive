@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 146_stock_attribution.sql applied to an empty database.
+-- All migrations up to 147_watched_sellers.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -769,6 +769,15 @@ CREATE TABLE vinted_detail_cache (
   fetched_at TEXT NOT NULL
 , shipping_cost INTEGER CHECK (shipping_cost IS NULL OR shipping_cost >= 0)) STRICT;
 CREATE INDEX idx_vinted_detail_cache_expiry ON vinted_detail_cache(expires_at);
+
+-- watched_sellers
+CREATE TABLE watched_sellers (
+  source TEXT NOT NULL CHECK (length(source) BETWEEN 1 AND 100),
+  seller_id TEXT NOT NULL CHECK (length(seller_id) BETWEEN 1 AND 100),
+  note TEXT CHECK (note IS NULL OR length(note) <= 200),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (source, seller_id)
+) STRICT;
 
 -- work_keys
 CREATE TABLE work_keys (

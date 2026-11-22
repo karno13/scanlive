@@ -22,6 +22,7 @@ import {
   moveStock,
   undoStock,
 } from './stock.mjs';
+import { listWatched, unwatchSeller, watchSeller } from './watched-sellers.mjs';
 import { sellerBundles } from './seller-bundles.mjs';
 import { searchEntities } from './entity-search.mjs';
 import { weekReport } from './week-report.mjs';
@@ -594,7 +595,7 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/trading-defaults', ({ repo }) => getTradingDefaults(repo))
   .add('PUT', '/api/trading-defaults', ({ repo, input }) => saveTradingDefaults(repo, input))
   .add('GET', '/api/scan-runs', ({ repo }) => ({ items: listScanRuns(repo) }))
-  .add('GET', '/api/deals', ({ repo }) => listDeals(repo))
+  .add('GET', '/api/deals', ({ repo }) => listDeals(repo, { includeWatched: true }))
   .add('PUT', '/api/deals/:offerId/verdict', ({ repo, input, params }) =>
     saveDealVerdict(repo, params.offerId, input?.verdict),
   )
@@ -649,6 +650,11 @@ export const apiRoutes = createRouter()
     undoStock(repo, params.id, { expectedEventId: input?.expectedEventId ?? null }),
   )
   // „Paczki sprzedawców”: sellers with several valued books, total price against total worth.
+  .add('GET', '/api/watched-sellers', ({ repo }) => listWatched(repo))
+  .add('POST', '/api/watched-sellers', ({ repo, input }) => watchSeller(repo, input))
+  .add('DELETE', '/api/watched-sellers/:source/:sellerId', ({ repo, params }) =>
+    unwatchSeller(repo, params.source, params.sellerId),
+  )
   .add('GET', '/api/seller-bundles', ({ repo }) => sellerBundles(repo))
   .add('GET', '/api/search/entities', ({ repo, query }) => searchEntities(repo, query?.q ?? ''))
   .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))

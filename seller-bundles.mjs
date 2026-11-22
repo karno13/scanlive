@@ -4,6 +4,7 @@
 // worth and the difference, with the offers. Read only (SELECT); the seller's identity is the
 // marketplace's own seller id (an offer without one joins no bundle). Price against valuation only.
 import { proxiedImage } from './offer-images.mjs';
+import { watchedKeys, watchKey } from './watched-sellers.mjs';
 import {
   CONDITION_FACTOR,
   estimateValue,
@@ -86,10 +87,12 @@ export function sellerBundles(
       saving: worth - price,
     });
   }
+  const watched = watchedKeys(repository);
   const bundles = [...sellers.values()]
     .filter((seller) => seller.count >= minBooks)
     .map((seller) => ({
       ...seller,
+      watched: watched.has(watchKey(seller.source, seller.sellerId)),
       totalSaving: seller.totalWorth - seller.totalPrice,
       offers: seller.offers.sort((a, b) => b.saving - a.saving),
     }))

@@ -1162,7 +1162,7 @@ const stockView = installStock({ $, json, escapeHtml, toast });
 const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, toast });
 const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast });
 const targetsView = installTargetsList({ $, json, escapeHtml, money, toast, onChange: () => void dealsView.refresh() });
-const bundlesView = installBundles({ $, json, escapeHtml, money });
+const bundlesView = installBundles({ $, json, escapeHtml, money, toast });
 const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#sniperPanel').hidden });
 const marketView = installMarket({ $, json, escapeHtml, openWork: openWorkPage });
 // „Okazje” is one section with five panes (deals, bundles, targets, market, sniper); entering a
