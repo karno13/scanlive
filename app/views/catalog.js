@@ -185,6 +185,7 @@ function renderCatalog() {
   $('#catalogList').classList.toggle('is-labels', labelsMode);
   if (labelsMode) {
     coverOrder.sync();
+    coverOrder.forget(); // sub-labels may change here; the covers read them again
     $('#catalogList').classList.remove('is-grid');
     void labelCollections.render($('#catalogList'), { background: true });
     return;
@@ -196,14 +197,11 @@ function renderCatalog() {
   $('#catalogList').classList.toggle('is-grid', document.body.dataset.catalogView === 'grid');
   // Covers of a label in its own order: each gets its place and the ← → buttons (cover-order.js).
   const arranging = coverOrder.sync().enabled;
-  const places = arranging ? new Map(rows.map((row, index) => [row.id, index + 1])) : null;
+  // With sub-labels the covers stand in sections („Bez podetykiety” + one per sub-label), still one global order.
   $('#catalogList').innerHTML = rows.length
-    ? visibleCatalogRows('works', rows)
-        .map(
-          (row) =>
-            catalogRowMarkup(row, places && { place: places.get(row.id), count: rows.length }),
-        )
-        .join('')
+    ? arranging
+      ? coverOrder.coversHtml(visibleCatalogRows('works', rows), rows, catalogRowMarkup)
+      : visibleCatalogRows('works', rows).map((row) => catalogRowMarkup(row)).join('')
     : queryEmptyMarkup();
   $$('[data-catalog-id]').forEach((button) =>
     button.addEventListener('click', () => openCatalogDetail(button.dataset.catalogId)),

@@ -2,6 +2,17 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (245) — Okładki etykiety: podział na podetykiety i przeciąganie między nimi
+
+- Gdy etykieta ma podetykiety, „Układaj okładki” pokazuje okładki w sekcjach: „Bez podetykiety” i po jednej na każdą podetykietę, w tej samej kolejności i z tymi samymi nazwami co na liście książek. Pusta podetykieta to pole „Upuść tu okładkę”.
+- Przeciągnięcie okładki na okładkę z innej sekcji przenosi ją do tej podetykiety i wstawia przed upuszczoną; upuszczenie na sekcję (lub puste pole) dodaje ją na koniec sekcji. Przeciąganie w obrębie sekcji zamienia miejscami jak dotąd. Kolejność etykiety nadal jest jedna lista, sekcje to tylko widok. „Cofnij” w powiadomieniu przywraca podetykietę i miejsce.
+- Bez myszy: na każdej okładce lista „Przenieś do podetykiety”; strzałki ←/→ (Ctrl+←/→) zamieniają teraz okładkę z sąsiadem w jej sekcji. Błąd zapisu to powiadomienie i ponowny odczyt z serwera. Etykieta bez podetykiet wygląda jak dotąd.
+
+## 2026-11-22 (244) — Okazje: filtr „Tylko najtańsze w wydaniu” i znacznik „najtańsza”
+
+- Każda okazja ma teraz znacznik `cheapestLive`: jej cena jest ściśle niższa niż każda inna kupowalna, świeża (widziana w ciągu 14 dni) oferta tego samego wydania, z dowolnego źródła, niezależnie od stanu egzemplarza i łącznie z ofertami nowych książek ze sklepów (poza ofertami w zestawach); remis nie liczy się, jedyna oferta wydania liczy się. Na kopii bazy to 126 z 202 okazji (62%).
+- W „Okazjach” nowy przełącznik „Tylko najtańsze w wydaniu” (obok „Ukryj zwykle odrzucane”, jak pozostałe filtry niezapamiętywany) i mały znacznik „najtańsza” na karcie. Kolejność i wycena bez zmian.
+
 ## 2026-11-22 (243) — Strażnik nagłego spadku liczby ofert: nie oznaczam zniknięć po podejrzanie pustym odczycie
 
 - Przed oznaczeniem ofert jako „Mogła zniknąć” skan porównuje liczbę kart, które zwrócił pełny odczyt frazy w źródle, z poprzednim pełnym odczytem tej samej pary (z zapisanych podsumowań skanów, bez migracji). Gdy było co najmniej 10 kart, a jest mniej niż 20%, nic nie jest oznaczane dla tej pary, a podsumowanie skanu dostaje problem „Podejrzanie mało ofert: 0 zamiast 214 — możliwa zmiana strony; nie oznaczam zniknięć” (widoczny w statusie źródła). Odczyt z problemem nie jest punktem odniesienia, więc trwała awaria nie „oswaja się”; kolejny normalny odczyt decyduje. Trwałe, prawdziwe zmniejszenie (np. 400 -> 60 kart, bo sklep sprzedał zapas albo fraza została zawężona) staje się nowym poziomem po dwóch kolejnych odczytach w granicach ±20% od siebie: drugi z nich nie jest już oznaczany i zniknięcia liczą się normalnie. Poziom 0 kart nigdy nie jest akceptowany (to znamię zepsutego układu). Do okna 40 skanów liczą się tylko skany seryjne, nie „najnowsze” (snajper). Parser NWS uznaje kartę za rozpoznaną, gdy ma tytuł lub link do oferty (sprzedane egzemplarze bez ceny i zdjęcia nie dają fałszywego błędu).

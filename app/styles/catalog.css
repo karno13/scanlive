@@ -1258,7 +1258,70 @@
   color: var(--faint);
   cursor: default;
 }
+/* Podetykiety w widoku okładek: sekcje na całą szerokość siatki, każda z własną siatką okładek. */
+.cover-section {
+  grid-column: 1 / -1;
+  padding: 10px 12px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.cover-section.is-drop-target {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.cover-section-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.cover-section-title span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.cover-section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 18px 14px;
+  align-items: start;
+}
+@media (max-width: 600px) {
+  .cover-section-grid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+}
+.cover-drop-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 18px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.cover-group-pick {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+  max-width: calc(100% - 56px);
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 12px/1 var(--font-ui);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.catalog-row-wrap:hover .cover-group-pick,
+.catalog-row-wrap:focus-within .cover-group-pick {
+  opacity: 1;
+}
 @media (hover: none), (pointer: coarse) {
+  .cover-group-pick {
+    opacity: 1;
+    height: 36px;
+  }
   .cover-order-buttons {
     opacity: 1;
   }
