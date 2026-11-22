@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (210) — Rewolucja wizualna, cz. 2: szczegóły książki, etykiety, ustawienia
+
+- **Szczegóły książki** mają nagłówek-hero (zielony gradient, duża okładka, tytuł 30 px). **Etykiety** to kolorowe kafle (zielony / niebieski / bursztynowy pasek). W **Ustawieniach** pola zaznaczenia są przełącznikami (jak w telefonie). Obejrzane w Edge na kopii bazy (1280 px); telefon, ciemny motyw i `css-snapshot` nie sprawdzane dla tych elementów.
+
 ## 2026-11-22 (209) — REWOLUCJA wizualna: nowy język wyglądu
 
 - **Nowa warstwa wyglądu** (`app/styles/design.css`, ładowana ostatnia): tło z miękką, kolorową poświatą; **pływający, zaokrąglony panel boczny** (karta z cieniem, nie przyklejony pasek); wyszukiwarka i przyciski jako pigułki; **główny przycisk z zielonym gradientem i poświatą**; pola z miękkim pierścieniem fokusu; zakładki jako pigułki z ciemną aktywną; karty o promieniu 22–28 px z lekkim cieniem zamiast ramek.
