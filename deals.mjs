@@ -38,6 +38,22 @@ function dealLiquidity(model, editionId, saving) {
   };
 }
 
+/**
+ * A valuation of low confidence weighs less in the ranking: the same saving on a low-confidence
+ * valuation always ranks below one on a high-confidence valuation (rank = expected gain × weight).
+ */
+export const CONFIDENCE_WEIGHT = { high: 1, medium: 0.7, low: 0.4, none: 0.2 };
+/** An offer not seen for this long before the latest sighting at its source may be gone already. */
+export const MAYBE_GONE_HOURS = 48;
+
+/** @param {string} confidence @param {number} expected */
+export function dealRank(confidence, expected) {
+  return Math.round(
+    expected *
+      (CONFIDENCE_WEIGHT[/** @type {keyof typeof CONFIDENCE_WEIGHT} */ (confidence)] ?? 0.2),
+  );
+}
+
 /** An offer is a deal from this share below its worth, and at least this many grosze. */
 export const DEAL_MIN_DISCOUNT = 0.2;
 export const DEAL_MIN_SAVING = 500;
@@ -79,21 +95,40 @@ export function listDeals(
   const rows = database
     .prepare(
       `SELECT o.id, o.source, o.original_title AS title, o.normalized_url AS url, o.image_url AS image,
-         o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
-         o.favourite_count AS favourites, o.seller_id AS sellerId, e.publisher AS publisher,
-         o.first_seen_at AS firstSeenAt, o.listed_at AS listedAt, m.edition_id AS editionId, e.title AS editionTitle,
-         e.work_id AS workId, w.title AS workTitle
-       FROM offer_matches m JOIN offers o ON o.id=m.offer_id
-         JOIN editions e ON e.id=m.edition_id JOIN works w ON w.id=e.work_id
-       WHERE m.status='active' AND e.is_unknown=0 AND o.currency='PLN' AND o.current_price>0
-         AND o.availability IN (${BUYABLE.map((value) => `'${value}'`).join(',')})
-         AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
-         AND (o.last_seen_at IS NULL OR o.last_seen_at >= ?)`,
+ o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
+ o.favourite_count AS favourites, o.seller_id AS sellerId, e.publisher AS publisher,
+ o.first_seen_at AS firstSeenAt, o.last_seen_at AS lastSeenAt, o.listed_at AS listedAt, m.edition_id AS editionId, e.title AS editionTitle,
+ e.work_id AS workId, w.title AS workTitle
+   FROM offer_matches m JOIN offers o ON o.id=m.offer_id
+ JOIN editions e ON e.id=m.edition_id JOIN works w ON w.id=e.work_id
+   WHERE m.status='active' AND e.is_unknown=0 AND o.currency='PLN' AND o.current_price>0
+ AND o.availability IN (${BUYABLE.map((value) => `'${value}'`).join(',')})
+ AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
+ AND (o.last_seen_at IS NULL OR o.last_seen_at >= ?)`,
     )
     .all(new Date(at - STALE_DAYS * 86_400_000).toISOString());
   const observations = marketObservations(database, 'edition', [
     ...new Set(rows.map((row) => String(row.editionId))),
   ]);
+  // Per source, the latest time any buyable offer was seen: a scan of that source touched it then.
+  const latestSeen = new Map(
+    database
+      .prepare(
+        `SELECT source, max(last_seen_at) AS latest FROM offers
+ WHERE availability IN (${BUYABLE.map((value) => `'${value}'`).join(',')}) GROUP BY source`,
+      )
+      .all()
+      .map((row) => [String(row.source), Date.parse(String(row.latest ?? ''))]),
+  );
+  const maybeGone = (/** @type {any} */ row) => {
+    const latest = latestSeen.get(String(row.source));
+    const seen = Date.parse(String(row.lastSeenAt ?? ''));
+    return (
+      Number.isFinite(latest) &&
+      Number.isFinite(seen) &&
+      latest - seen > MAYBE_GONE_HOURS * 3_600_000
+    );
+  };
   const options = valuationOptions(database);
   const liquidity = liquidityModel(database, at);
   /** @type {Map<string, { offerId: string, favourites: number }[]>} */
@@ -101,9 +136,9 @@ export function listDeals(
   for (const row of database
     .prepare(
       `SELECT m.edition_id AS editionId, o.id AS offerId, o.favourite_count AS favourites
-       FROM offer_matches m JOIN offers o ON o.id=m.offer_id
-       WHERE m.status='active' AND o.source='Vinted' AND o.favourite_count IS NOT NULL
-         AND m.edition_id IN (SELECT value FROM json_each(?))`,
+   FROM offer_matches m JOIN offers o ON o.id=m.offer_id
+   WHERE m.status='active' AND o.source='Vinted' AND o.favourite_count IS NOT NULL
+ AND m.edition_id IN (SELECT value FROM json_each(?))`,
     )
     .all(JSON.stringify([...observations.keys()]))) {
     const key = String(row.editionId);
@@ -118,9 +153,9 @@ export function listDeals(
   for (const row of database
     .prepare(
       `SELECT h.offer_id AS offerId, max(h.price) AS earlier
-       FROM offer_price_history h JOIN offers o ON o.id=h.offer_id
-       WHERE h.offer_id IN (SELECT value FROM json_each(?)) AND h.price > o.current_price
-       GROUP BY h.offer_id`,
+   FROM offer_price_history h JOIN offers o ON o.id=h.offer_id
+   WHERE h.offer_id IN (SELECT value FROM json_each(?)) AND h.price > o.current_price
+   GROUP BY h.offer_id`,
     )
     .all(JSON.stringify(rows.map((row) => String(row.id)))))
     priceBefore.set(String(row.offerId), Number(row.earlier));
@@ -210,6 +245,8 @@ export function listDeals(
       price,
       condition: String(row.condition),
       firstSeenAt: row.firstSeenAt,
+      lastSeenAt: row.lastSeenAt ?? null,
+      maybeGone: maybeGone(row),
       editionId: String(row.editionId),
       editionTitle: String(row.editionTitle),
       workId: String(row.workId),
@@ -251,6 +288,10 @@ export function listDeals(
       triage: triageView(triage.get(String(row.id)), price, at),
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     });
+    items[items.length - 1].rank = dealRank(
+      items[items.length - 1].confidence,
+      items[items.length - 1].expected,
+    );
     if (nearHint != null) {
       const nearItem = /** @type {any} */ (items.pop());
       nearItem.near = {
@@ -283,6 +324,8 @@ export function listDeals(
       price,
       condition: String(row.condition),
       firstSeenAt: row.firstSeenAt,
+      lastSeenAt: row.lastSeenAt ?? null,
+      maybeGone: maybeGone(row),
       editionId: String(row.editionId),
       editionTitle: String(row.editionTitle),
       workId: String(row.workId),
@@ -318,9 +361,9 @@ export function listDeals(
       target: { maxPrice: target.maxPrice },
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     };
-    items.push(added);
+    items.push({ ...added, rank: dealRank(added.confidence, added.expected) });
   }
-  items.sort((a, b) => b.expected - a.expected || b.saving - a.saving);
+  items.sort((a, b) => b.rank - a.rank || b.expected - a.expected || b.saving - a.saving);
   // Visibility only: the order of the deals above is untouched (an owner-price deal joins the same
   // ranking by its expected gain). A deal with no state, or one that came back
   // (snooze over, price fell below the price it was set aside at), counts as new.
@@ -352,7 +395,7 @@ export function dealVerdictSummary(repository) {
   const rows = repository.database
     .prepare(
       `SELECT verdict, coalesce(confidence,'none') AS confidence, count(*) AS n
-       FROM deal_verdicts GROUP BY 1, 2`,
+   FROM deal_verdicts GROUP BY 1, 2`,
     )
     .all();
   /** @type {Record<string, number>} */
@@ -388,9 +431,9 @@ export function saveDealVerdict(repository, offerId, verdict, { at = Date.now() 
   database
     .prepare(
       `INSERT INTO deal_verdicts(offer_id, verdict, price, worth, confidence, created_at)
-       VALUES (?,?,?,?,?,?)
-       ON CONFLICT(offer_id) DO UPDATE SET verdict=excluded.verdict, price=excluded.price,
-         worth=excluded.worth, confidence=excluded.confidence, created_at=excluded.created_at`,
+   VALUES (?,?,?,?,?,?)
+   ON CONFLICT(offer_id) DO UPDATE SET verdict=excluded.verdict, price=excluded.price,
+ worth=excluded.worth, confidence=excluded.confidence, created_at=excluded.created_at`,
     )
     .run(
       offerId,

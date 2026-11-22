@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (222) — Okazje: wiarygodniejsza kolejność i znacznik „może nieaktualna”
+
+- **Kolejność:** oczekiwany zysk jest mnożony przez wagę wiarygodności wyceny (wysoka 1, średnia 0,7, niska 0,4, brak 0,2), więc okazja z mniej wiarygodną wyceną nigdy nie wyprzedza okazji z wiarygodniejszą przy tej samej oszczędności i szansie sprzedaży.
+- **Wiek oferty:** na karcie obok „wykryta …” jest „widziana …”; oferta niewidziana przez ponad 48 godzin przed ostatnim odczytem swojego źródła ma znacznik „może nieaktualna”.
+- Na kopii danych: 209 okazji, z tego 120 z niską, 83 ze średnią i 6 z wysoką wiarygodnością wyceny; 21 oznaczonych jako „może nieaktualna”.
+
 ## 2026-11-22 (221) — Poprawki po przeglądzie wykresów i nowego układu
 
 - **Mapa rynku:** z klawiatury dostępnych jest tylko 20 kropek o największym obrocie (wcześniej do 200 punktów Tab zatrzymywało fokus przed listą poniżej); mocniejszy kontur fokusu, oś pokazuje też 5 zł, skala nie psuje się przy samych tanich wycenach. **Puls rynku:** odpowiedź `/api/activity` jest przez minutę w pamięci, dopóki dane się nie zmienią (widok „Dziś” pytał o nią przy każdym odświeżeniu), a wolna odpowiedź nie nadpisuje nowszej. **Układ:** wysokość górnej nawigacji i zapas miejsca pod pływającymi przyciskami (170 px zamiast 110, bo dwa przyciski + odstęp to 150 px) są jedną zmienną; usunięta martwa reguła. Nowe testy: brak stylów w atrybutach nowych wykresów (strona ich nie dopuszcza), dzień czasu letniego i okazje w serii aktywności, cache. Nie sprawdzone wizualnie: układ 901–1200 px po tych zmianach.
