@@ -286,3 +286,14 @@
   font-size: 0.85em;
   color: var(--muted);
 }
+
+/* Telefon: przyciski obserwowania sprzedawcy i paczek mają co najmniej 44 px */
+@media (max-width: 900px) {
+  .deal-row [data-deal-watch],
+  .bundle-card [data-bundle-watch],
+  .bundle-card [data-bundle-toggle],
+  [data-bundles-dearer] {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+}

@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (204) — Telefon: większe przyciski obserwowania
+
+- Na telefonie „Obserwuj sprzedawcę”, „Obserwuj” na karcie paczki, „Pokaż wszystkie” i „Pokaż też droższe” mają co najmniej 44 px wysokości. Tylko CSS; nie oglądane na prawdziwym dotyku, `css-snapshot` nie uruchamiany.
+
 ## 2026-11-22 (203) — Okazje: bez ofert, których dawno nie widać
 
 - **Błąd:** oferta „dostępna”, której skan nie widział od ponad 14 dni (np. ze źródła, którego już nie skanujemy), nadal mogła być okazją. W kopii Twojej bazy były to 3 z 202 okazji (2 z Dedalus, 1 z Vinted). Teraz oferty niewidziane 14 dni nie wchodzą do okazji ani do ich alertów.
