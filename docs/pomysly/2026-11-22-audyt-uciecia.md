@@ -29,3 +29,9 @@ Pytanie: czy odczyt może się urwać wcześniej, a stan paginacji mimo to mówi
 ## Pomysł na później
 
 Ten sam strażnik („karty są, a żadna nie ma struktury”) w pozostałych parserach kategorii; teraz zbyt ryzykowny, bo sprzedane egzemplarze (Stara Dobra, Królicza Jama) legalnie nie mają ceny i strona z samymi nimi dałaby fałszywy błąd. Wymaga licznika „kart rozpoznanych strukturalnie” w każdym parserze osobno.
+
+## Strażnik nagłego spadku (CHANGELOG 243)
+
+Ogólna siatka bezpieczeństwa niezależna od parsera: `findSuspiciousDrops` (`offer-availability.mjs`) porównuje sumę kart ze stron pełnego odczytu pary źródło+fraza z poprzednim pełnym odczytem (podsumowania `scan_runs`, ostatnie 40 skanów, odczyty już oznaczone jako podejrzane są pomijane jako punkt odniesienia). Próg: baza >= 10 kart i teraz < 20%.
+
+Odtworzenie na kopii (49 skanów, odczyty pełne, bez szybkich): 2590 porównań, w tym 2214 z bazą >= 10 kart i bez alarmu; najniższy stosunek zdrowego odczytu 0,62 (następne 0,82, 0,89). Alarm odpaliłby 190 razy, wszystkie to NWS (406 -> 0 od 19.11, w skanach 19, 20 i 21.11), 0 fałszywych alarmów. Pary Vinted 1->0 i 2->1 mają bazę < 10 i nie odpalają. Liczy się suma kart ze stron (surowe wyjście parsera), nie `count` wyniku: dla NWS `count` po dopasowaniu frazy spadło tylko z 3 do 0 i próg bazy by go pominął.

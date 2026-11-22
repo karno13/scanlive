@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (243) — Strażnik nagłego spadku liczby ofert: nie oznaczam zniknięć po podejrzanie pustym odczycie
+
+- Przed oznaczeniem ofert jako „Mogła zniknąć” skan porównuje liczbę kart, które zwrócił pełny odczyt frazy w źródle, z poprzednim pełnym odczytem tej samej pary (z zapisanych podsumowań skanów, bez migracji). Gdy było co najmniej 10 kart, a jest mniej niż 20%, nic nie jest oznaczane dla tej pary, a podsumowanie skanu dostaje problem „Podejrzanie mało ofert: 0 zamiast 214 — możliwa zmiana strony; nie oznaczam zniknięć” (widoczny w statusie źródła). Odczyt z problemem nie jest punktem odniesienia, więc trwała awaria nie „oswaja się”; kolejny normalny odczyt decyduje.
+- Progi z odtworzenia na kopii bazy (49 skanów): 2214 porównań przy bazie co najmniej 10 kart, najniższy zdrowy stosunek 0,62; strażnik odpaliłby 190 razy, wszystkie to awaria układu NWS (406 -> 0), 0 fałszywych alarmów.
+
 ## 2026-11-22 (242) — Antykwariat NWS: pusty odczyt po zmianie układu strony nie liczy się jako „koniec”
 
 - **Błąd:** od 19.11.2026 sklep Antykwariat NWS ma nowy układ kart (zdjęcie w `<picture>`), więc parser gubił wszystkie karty: skan czytał 26 stron z 0 ofert i uznawał to za pełny odczyt do końca (wcześniej 28 stron i 5-6 + 11 ofert na ostatnich stronach kategorii). Przez to 3 oferty NWS (Margaret Weis) zostały oznaczone jako „Mogła zniknąć”, choć nic nie wskazuje, że znikły. Parser czyta nowy układ, a strona z kartami bez jednej rozpoznanej karty (zdjęcie, tytuł, cena) kończy się błędem odczytu, nie pustą listą. Przy starcie aplikacja jednorazowo przywraca te oferty do „niepotwierdzona” (na kopii bazy: 3 z 3 ofert NWS w tym stanie). Pozostałe źródła sprawdzone: Skupszop.pl (14 ofert „mogła zniknąć”), Empik, Tezeusz, sklepy-kategorie i Allegro Lokalnie nie mają tego błędu (szczegóły: `docs/pomysly/2026-11-22-audyt-uciecia.md`).

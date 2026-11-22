@@ -103,3 +103,79 @@ test('a source that keeps offering pages never ends in "end" at our page cap', a
     assert.ok(['limit', 'partial'].includes(results[0].pagination.state), source);
   }
 });
+
+// Safety net: a complete read whose card count collapsed does not conclude disappearances.
+import { persistSqliteScan } from '../sqlite-single-store.mjs';
+import { findSuspiciousDrops } from '../offer-availability.mjs';
+import { createProductionCatalog } from '../catalog-production.mjs';
+
+async function dropFixture() {
+  const catalog = createProductionCatalog({ databasePath: ':memory:' });
+  const read = (cards) => ({
+    source: 'Sklep',
+    query: 'Fraza',
+    status: 'ok',
+    pagination: { state: 'end' },
+    pages: [{ page: 1, count: cards }],
+    count: cards,
+  });
+  const scan = (at, cards, offers) =>
+    persistSqliteScan(catalog, {
+      offers,
+      searchedAt: at,
+      scanContext: { queries: ['Fraza'], sources: ['Sklep'], results: [read(cards)] },
+    });
+  const one = [
+    {
+      source: 'Sklep',
+      url: 'https://sklep.example/a',
+      title: 'A',
+      price: 1000,
+      matchedQueries: ['Fraza'],
+    },
+  ];
+  return { catalog, scan, one };
+}
+const stateOf = (catalog) =>
+  catalog.repository.database.prepare('SELECT availability FROM offers').get().availability;
+const lastErrors = (catalog) =>
+  JSON.parse(
+    catalog.repository.database
+      .prepare('SELECT summary_json FROM scan_runs ORDER BY scanned_at DESC LIMIT 1')
+      .get().summary_json,
+  ).errors;
+
+test('drastic drop of a complete read marks nothing and reports a problem', async () => {
+  const { catalog, scan, one } = await dropFixture();
+  await scan('2026-11-10T10:00:00.000Z', 214, one);
+  await scan('2026-11-11T10:00:00.000Z', 0, []);
+  assert.equal(stateOf(catalog), 'unconfirmed');
+  const [problem] = lastErrors(catalog);
+  assert.equal(problem.source, 'Sklep');
+  assert.match(problem.message, /0 zamiast 214/);
+  // the break lasts: the flagged read is not a baseline, so the next empty read is still suspicious
+  await scan('2026-11-12T10:00:00.000Z', 0, []);
+  assert.equal(stateOf(catalog), 'unconfirmed');
+  // a normal read decides again
+  await scan('2026-11-13T10:00:00.000Z', 200, []);
+  assert.equal(stateOf(catalog), 'not_seen');
+});
+
+test('normal variation and a first read conclude disappearances as before', async () => {
+  const { catalog, scan, one } = await dropFixture();
+  await scan('2026-11-10T10:00:00.000Z', 100, one);
+  await scan('2026-11-11T10:00:00.000Z', 70, []);
+  assert.equal(stateOf(catalog), 'not_seen');
+  assert.deepEqual(lastErrors(catalog), []);
+  const first = await dropFixture();
+  await first.scan('2026-11-10T10:00:00.000Z', 100, first.one);
+  assert.deepEqual(
+    findSuspiciousDrops(first.catalog.repository.database, [], '2026-11-11T10:00:00.000Z'),
+    [],
+  );
+  // a small baseline (under 10 cards) may legitimately shrink to nothing
+  const small = await dropFixture();
+  await small.scan('2026-11-10T10:00:00.000Z', 5, small.one);
+  await small.scan('2026-11-11T10:00:00.000Z', 0, []);
+  assert.equal(stateOf(small.catalog), 'not_seen');
+});

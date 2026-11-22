@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { isbnKeys } from './isbn-normalization.mjs';
-import { markUnseenOffers } from './offer-availability.mjs';
+import {
+  dropProblems,
+  findSuspiciousDrops,
+  markUnseenOffers,
+  withoutDrops,
+} from './offer-availability.mjs';
 import { normalizedIsbn } from './offer-history.mjs';
 import { integerPrice } from './offer-ingest.mjs';
 import { sourceOfferId, offerExternalId } from './offer-identity.mjs';
@@ -223,6 +228,12 @@ export function persistSqliteScan(
       else if (changed) priceChanges++;
     } catch {}
   }
+  // A complete read whose card count collapsed (a changed page layout) concludes no disappearance.
+  const drops =
+    scanContext && scanContext.mode !== 'newest'
+      ? findSuspiciousDrops(db, scanContext.results || [], at)
+      : [];
+  if (drops.length) errors = [...errors, ...dropProblems(drops)];
   // rejected: listings left out before saving, by reason ({language, language_unknown, topic, product}).
   const lastScan = {
     at,
@@ -242,7 +253,7 @@ export function persistSqliteScan(
     // Offers absent from a complete scan of their phrase are most likely sold or withdrawn.
     // A quick scan of the newest listings sees one page: it never concludes an offer is gone.
     if (scanContext && scanContext.mode !== 'newest')
-      markUnseenOffers(db, scanContext.results || [], at);
+      markUnseenOffers(db, withoutDrops(scanContext.results || [], drops), at);
     // A listing that left the results while the same seller's copy appeared is a relist, not a sale.
     if (scanContext) detectRelists(catalog.repository, { now: () => new Date(at) });
     if (scanContext) {

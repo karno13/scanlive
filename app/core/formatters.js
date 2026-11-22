@@ -131,6 +131,7 @@ export const SOURCE_PROBLEMS = {
   SOURCE_TIMEOUT: ['brak odpowiedzi', 'Serwis odpowiadał za wolno. Użyj „Ponów chwilowe błędy”.'],
   SOURCE_NOT_HTML: ['nieoczekiwana odpowiedź', 'Serwis zwrócił coś innego niż stronę wyników — możliwa zmiana serwisu.'],
   SOURCE_REQUEST_FAILED: ['błąd połączenia', 'Nie udało się połączyć z serwisem. Sprawdź internet i ponów.'],
+  SOURCE_SUSPICIOUS_DROP: ['podejrzanie mało ofert', 'Odczyt dał dużo mniej ofert niż poprzedni — możliwa zmiana wyglądu strony. Zniknięć nie oznaczam; jeśli się powtarza, źródło wymaga poprawki w programie.'],
   PAGINATION_LOOP: ['powtarzające się strony', 'Serwis podawał w kółko tę samą stronę wyników; zapisano to, co było przed pętlą.'],
 };
 export const problemLabel = (code) => SOURCE_PROBLEMS[code]?.[0] || (code ? String(code).toLowerCase().replace(/^source_/, '').replace(/_/g, ' ') : 'błąd');

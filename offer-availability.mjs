@@ -155,3 +155,92 @@ export function repairEmptyCategoryNotSeen(repository, { now = new Date().toISOS
   }
   return { restored, checked: offers.length };
 }
+
+// Parser-independent safety net. A read that is "complete" (status ok, end of results) can still be
+// wrong: a shop that changed its layout reads as 0 cards on every page with a proper "end" (Antykwariat
+// NWS, 19.11.2026: 406 cards before, 0 after). Before disappearances are concluded for a source+phrase,
+// the number of cards the read returned is compared with the previous complete read of the same pair
+// (from the saved scan summaries, no extra storage). Replay on the 49 scans of the working copy:
+// 2214 comparisons with a baseline of 10 or more cards, lowest legitimate ratio 0.62, all 190 reads
+// below 0.2 were the NWS layout break.
+export const DROP_MIN_BEFORE = 10;
+export const DROP_RATIO = 0.2;
+export const SUSPICIOUS_DROP_CODE = 'SOURCE_SUSPICIOUS_DROP';
+const DROP_LOOKBACK_RUNS = 40;
+
+/** Cards the read returned: the sum over pages (parser output before filtering), else the count. */
+function cardCount(/** @type {any} */ result) {
+  if (Array.isArray(result?.pages) && result.pages.length)
+    return result.pages.reduce(
+      (/** @type {number} */ sum, /** @type {any} */ page) => sum + (Number(page?.count) || 0),
+      0,
+    );
+  return Number(result?.count) || 0;
+}
+
+/**
+ * Complete reads whose card count collapsed against the previous complete read of the same
+ * source+phrase. Reads flagged earlier are skipped as a baseline, so a lasting break stays flagged.
+ * @returns {{ source: string, query: string, before: number, now: number }[]}
+ */
+export function findSuspiciousDrops(database, results, scannedAt) {
+  const wanted = completeResults(results);
+  if (!wanted.length) return [];
+  const todo = new Map(wanted.map((result) => [`${result.source}\u0000${result.query}`, result]));
+  const baseline = new Map();
+  let runs = [];
+  try {
+    runs = database
+      .prepare(
+        'SELECT summary_json FROM scan_runs WHERE scanned_at<? ORDER BY scanned_at DESC LIMIT ?',
+      )
+      .all(scannedAt, DROP_LOOKBACK_RUNS);
+  } catch {
+    return [];
+  }
+  for (const run of runs) {
+    if (baseline.size >= todo.size) break;
+    let summary;
+    try {
+      summary = JSON.parse(run.summary_json);
+    } catch {
+      continue;
+    }
+    if (summary?.context?.mode === 'newest') continue;
+    const flagged = new Set(
+      (summary?.errors ?? [])
+        .filter((/** @type {any} */ e) => e?.code === SUSPICIOUS_DROP_CODE)
+        .map((/** @type {any} */ e) => `${e.source}\u0000${e.query}`),
+    );
+    for (const previous of completeResults(summary?.context?.results ?? [])) {
+      const key = `${previous.source}\u0000${previous.query}`;
+      if (todo.has(key) && !baseline.has(key) && !flagged.has(key))
+        baseline.set(key, cardCount(previous));
+    }
+  }
+  const drops = [];
+  for (const [key, result] of todo) {
+    const before = baseline.get(key);
+    const now = cardCount(result);
+    if (before >= DROP_MIN_BEFORE && now < before * DROP_RATIO)
+      drops.push({ source: result.source, query: result.query, before, now });
+  }
+  return drops;
+}
+
+/** Scan-summary problem entries (shown by scanProblems / the source status) for suspicious drops. */
+export function dropProblems(drops) {
+  return drops.map((drop) => ({
+    source: drop.source,
+    query: drop.query,
+    code: SUSPICIOUS_DROP_CODE,
+    retryable: false,
+    message: `Podejrzanie mało ofert: ${drop.now} zamiast ${drop.before} — możliwa zmiana strony; nie oznaczam zniknięć`,
+  }));
+}
+
+/** The results with the suspicious reads left out: they must not conclude any disappearance. */
+export function withoutDrops(results, drops) {
+  const bad = new Set(drops.map((drop) => `${drop.source}\u0000${drop.query}`));
+  return (results ?? []).filter((result) => !bad.has(`${result?.source}\u0000${result?.query}`));
+}
