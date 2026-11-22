@@ -97,3 +97,25 @@ test('market panel: cheapest offer, no offers, gaps, escaped text, empty label',
   assert.match(inside(data, escapeHtml, { books }), /Ukryj rynek/);
   assert.match(inside(data, escapeHtml), />Rynek</);
 });
+
+test('sub-labels: headings with counts, collapsible, a picker per book, escaped names', async () => {
+  const { booksMarkup } = await import('./label-collections.js');
+  const data = {
+    label: 'Cykl',
+    groups: [{ id: 3, name: '<Część>', works: 1 }, { id: 4, name: 'Pusta', works: 0 }],
+    works: [
+      { id: 'a', title: 'Alfa', authors: [], position: 1, volume: 1, groupId: 3 },
+      { id: 'b', title: 'Beta', authors: [], position: 2, volume: null, groupId: null },
+    ],
+  };
+  const markup = booksMarkup(data, escapeHtml);
+  assert.match(markup, /<details class="label-group" data-label-group-section="3" open>/);
+  assert.match(markup, /&#60;Część&#62; \(1\)/);
+  assert.doesNotMatch(markup, /<Część>/);
+  assert.match(markup, /Bez podetykiety \(1\)/);
+  assert.match(markup, /<option value="3" selected>/);
+  assert.match(markup, /Pusta podetykieta/);
+  assert.doesNotMatch(booksMarkup(data, escapeHtml, new Set([3])).split('data-label-group-section="3"')[1].slice(0, 5), /open/);
+  assert.doesNotMatch(booksMarkup({ ...data, groups: [] }, escapeHtml), /label-group|data-label-assign/);
+  assert.match(collectionMarkup(data, escapeHtml), /data-label-group-form/);
+});

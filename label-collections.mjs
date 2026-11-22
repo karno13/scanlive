@@ -4,6 +4,7 @@
 // organisation only: manual, never identification evidence. A label's books are rows of
 // `work_labels` (position 1..n per label); the registry of names is the table `labels`.
 import { setPriceTarget } from './price-targets.mjs';
+import { labelGroups, moveGroups } from './label-groups.mjs';
 import { attach, clean, fail, labelKey, MAX_LABELS, MAX_LENGTH } from './catalog-labels.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction: Function }} Repo */
@@ -32,7 +33,7 @@ function findLabel(database, name) {
       .get(key);
   return row ? { key, label: String(row.label) } : null;
 }
-const need = (database, name) => findLabel(database, name) ?? fail('LABEL_NOT_FOUND', 404);
+export const need = (database, name) => findLabel(database, name) ?? fail('LABEL_NOT_FOUND', 404);
 const members = (database, key) =>
   database
     .prepare(
@@ -90,20 +91,32 @@ export function renameLabel(repository, current, input = {}, { now = () => new D
       database
         .prepare('UPDATE work_labels SET label=?, normalized_label=? WHERE normalized_label=?')
         .run(label, key, old.key);
+      database
+        .prepare('UPDATE label_groups SET normalized_label=? WHERE normalized_label=?')
+        .run(key, old.key);
       return;
     }
     // Merge: the books of the old label that the target lacks follow its last book.
     // Gaps in the target's order are closed first, so the new books really come last.
     renumber(database, target.key);
     const have = new Set(members(database, target.key));
+    const groupIds = moveGroups(database, old.key, target.key);
+    const groupOf = database.prepare(
+      'SELECT group_id FROM work_labels WHERE normalized_label=? AND work_id=?',
+    );
     const move = database.prepare(
-      'UPDATE work_labels SET label=?, normalized_label=?, position=? WHERE normalized_label=? AND work_id=?',
+      'UPDATE work_labels SET label=?, normalized_label=?, position=?, group_id=? WHERE normalized_label=? AND work_id=?',
     );
     let position = have.size;
     for (const id of members(database, old.key))
-      if (!have.has(id)) move.run(target.label, target.key, ++position, old.key, id);
+      if (!have.has(id)) {
+        const own = groupOf.get(old.key, id);
+        const group = own?.group_id == null ? null : (groupIds.get(Number(own.group_id)) ?? null);
+        move.run(target.label, target.key, ++position, group, old.key, id);
+      }
     database.prepare('DELETE FROM work_labels WHERE normalized_label=?').run(old.key);
     database.prepare('DELETE FROM labels WHERE normalized_label=?').run(old.key);
+    database.prepare('DELETE FROM label_groups WHERE normalized_label=?').run(old.key);
     renumber(database, target.key);
   });
   const final = target ?? { key, label };
@@ -125,6 +138,7 @@ export function deleteLabel(repository, name) {
   repository.transaction(() => {
     database.prepare('DELETE FROM work_labels WHERE normalized_label=?').run(found.key);
     database.prepare('DELETE FROM labels WHERE normalized_label=?').run(found.key);
+    database.prepare('DELETE FROM label_groups WHERE normalized_label=?').run(found.key);
   });
   return { deleted: true, works };
 }
@@ -138,19 +152,21 @@ export function labelBooks(repository, name) {
   const found = need(database, name);
   const rows = database
     .prepare(
-      `SELECT w.id, w.title, w.authors_json, l.volume FROM work_labels l JOIN works w ON w.id=l.work_id
+      `SELECT w.id, w.title, w.authors_json, l.volume, l.group_id FROM work_labels l JOIN works w ON w.id=l.work_id
        WHERE l.normalized_label=? AND NOT EXISTS (SELECT 1 FROM removed_works rw WHERE rw.work_id=l.work_id)
        ORDER BY l.position, l.created_at, l.rowid`,
     )
     .all(found.key);
   return {
     label: found.label,
+    groups: labelGroups(database, found.key),
     works: rows.map((row, index) => ({
       id: String(row.id),
       title: String(row.title),
       authors: JSON.parse(String(row.authors_json || '[]')),
       position: index + 1,
       volume: row.volume == null ? null : Number(row.volume),
+      groupId: row.group_id == null ? null : Number(row.group_id),
     })),
   };
 }

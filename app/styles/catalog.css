@@ -2423,6 +2423,34 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   justify-self: start;
   text-align: left;
 }
+.label-group {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+.label-group > h4,
+.label-group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.label-group-actions {
+  display: flex;
+  gap: 4px;
+}
+.label-group-pick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .label-market {
   display: grid;
   gap: 8px;

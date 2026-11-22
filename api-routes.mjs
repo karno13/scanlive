@@ -78,6 +78,7 @@ import {
   setLabelVolume,
 } from './label-collections.mjs';
 import { labelMarket } from './label-market.mjs';
+import { assignToGroup, createGroup, deleteGroup, renameGroup } from './label-groups.mjs';
 import {
   addToSeries,
   createOwnSeries,
@@ -733,6 +734,19 @@ export const apiRoutes = createRouter()
   )
   .add('DELETE', '/api/catalog/labels/:name/works/:workId', ({ repo, params }) =>
     removeFromLabel(repo, params.name, params.workId),
+  )
+  // Sub-labels inside a label (label-groups.mjs).
+  .add('POST', '/api/catalog/labels/:name/groups', ({ repo, input, params }) =>
+    createGroup(repo, params.name, input ?? {}),
+  )
+  .add('PUT', '/api/catalog/labels/:name/groups/:id', ({ repo, input, params }) =>
+    renameGroup(repo, params.name, params.id, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/labels/:name/groups/:id', ({ repo, params }) =>
+    deleteGroup(repo, params.name, params.id),
+  )
+  .add('PUT', '/api/catalog/labels/:name/assign', ({ repo, input, params }) =>
+    assignToGroup(repo, params.name, input ?? {}),
   )
   // „Rynek” of a label (label-market.mjs) and one „Kupuję do” price for all its books.
   .add('GET', '/api/catalog/labels/:name/market', ({ repo, params }) =>

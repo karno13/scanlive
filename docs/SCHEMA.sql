@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 147_watched_sellers.sql applied to an empty database.
+-- All migrations up to 148_label_groups.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -276,6 +276,17 @@ CREATE TABLE identification_jobs (
 ) STRICT;
 CREATE INDEX idx_identification_jobs_claim
   ON identification_jobs(status, run_after, lease_expires_at, created_at);
+
+-- label_groups
+CREATE TABLE label_groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+  normalized_name TEXT NOT NULL CHECK (length(normalized_name) BETWEEN 1 AND 60),
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE (normalized_label, normalized_name)
+) STRICT;
 
 -- labels
 CREATE TABLE labels (
@@ -795,7 +806,7 @@ CREATE TABLE work_labels (
   work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
   label TEXT NOT NULL CHECK (length(trim(label)) BETWEEN 1 AND 60),
   normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
-  created_at TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, volume INTEGER CHECK (volume IS NULL OR volume BETWEEN 1 AND 10000),
+  created_at TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, volume INTEGER CHECK (volume IS NULL OR volume BETWEEN 1 AND 10000), group_id INTEGER,
   PRIMARY KEY (work_id, normalized_label)
 ) STRICT;
 CREATE INDEX idx_work_labels_label ON work_labels(normalized_label);
