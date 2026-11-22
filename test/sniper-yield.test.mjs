@@ -134,3 +134,56 @@ test('a failing yield ranking leaves the yield slots empty and the sniper still 
     repo.close();
   }
 });
+
+test('yieldTargets ignores the first-ever run of a phrase: stock is not flow', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    repo.createWork({ id: 'w', title: 'Mort', authors: ['Pratchett, Terry'] });
+    repo.createEdition({ id: 'e', workId: 'w', title: 'Mort', publisher: 'Prószyński' });
+    const add = (id, price, query, seen, availability = 'available') => {
+      repo.upsertOffer({
+        id,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/${id}`,
+        originalTitle: 'Mort ' + id,
+        currentPrice: price,
+        conditionClass: 'good',
+        availability,
+      });
+      repo.assignOfferToEdition(id, 'e', { id: 'm_' + id, method: 'manual', status: 'active' });
+      repo.database.prepare('UPDATE offers SET first_seen_at=? WHERE id=?').run(seen, id);
+      repo.database
+        .prepare('INSERT INTO offer_queries(offer_id,query,position) VALUES (?,?,0)')
+        .run(id, query);
+    };
+    const t1 = '2026-11-20T10:00:00.000Z';
+    const t2 = '2026-11-21T10:00:00.000Z';
+    add('s1', 4000, 'Zapas', t1, 'sold');
+    add('s2', 4200, 'Zapas', t1, 'sold');
+    add('a', 4400, 'Zapas', t1);
+    add('b', 4500, 'Zapas', t1);
+    add('stock', 2000, 'Zapas', t1);
+    add('flow', 2100, 'Nowe', t2);
+    const run = (at, queries) =>
+      repo.database
+        .prepare('INSERT INTO scan_runs(scanned_at,summary_json,created_at) VALUES(?,?,?)')
+        .run(
+          at,
+          JSON.stringify({
+            context: {
+              results: queries.map((query) => ({ source: 'Vinted', query, pages: [{ page: 1 }] })),
+            },
+          }),
+          at,
+        );
+    run(t1, ['Zapas', 'Nowe']);
+    run(t2, ['Zapas', 'Nowe']);
+    const at = Date.parse('2026-11-22T00:00:00Z');
+    assert.deepEqual(
+      yieldTargets(repo, { at }).map((item) => item.phrase),
+      ['Nowe'],
+    );
+  } finally {
+    repo.close();
+  }
+});

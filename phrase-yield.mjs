@@ -2,6 +2,7 @@
 // Sniper "yield" phrases: the Vinted phrases that brought the most deals per request lately.
 // Requests come from the saved scan summaries (scan_runs: pages read per source and phrase), deals
 // from today's deal list joined to offer_queries (offers first seen in the window through the phrase).
+// A phrase's first-ever run (requests and the offers first seen in it) is ignored: it shows the stock.
 // Both are already in the database, so the ranking costs one pass and no new table. Nothing is requested.
 import { listDeals } from './deals.mjs';
 import { normalizeSearch } from './search-policy.mjs';
@@ -32,15 +33,22 @@ export function yieldTargets(repository, { at = Date.now(), days = 14, pool = YI
     if (!item) stats.set(key, (item = { phrase, deals: 0, requests: 0 }));
     return item;
   };
+  /** First-ever run per phrase: its offers are the stock already on the market, not the flow. */
+  /** @type {Map<string, string>} */
+  const firstRun = new Map();
   for (const row of database
-    .prepare('SELECT summary_json FROM scan_runs WHERE scanned_at>=?')
-    .all(from)) {
+    .prepare('SELECT scanned_at, summary_json FROM scan_runs ORDER BY scanned_at')
+    .all()) {
+    const scannedAt = String(row.scanned_at);
     let results = [];
     try {
       results = JSON.parse(String(row.summary_json))?.context?.results ?? [];
     } catch {}
     for (const result of results) {
       if (result?.source !== SOURCE || typeof result.query !== 'string') continue;
+      const key = normalizeSearch(result.query);
+      if (!firstRun.has(key)) firstRun.set(key, scannedAt);
+      if (scannedAt < from || scannedAt === firstRun.get(key)) continue;
       entry(result.query).requests += Array.isArray(result.pages) ? result.pages.length || 1 : 1;
     }
   }
@@ -53,11 +61,14 @@ export function yieldTargets(repository, { at = Date.now(), days = 14, pool = YI
   const byOffer = new Map();
   for (const row of database
     .prepare(
-      `SELECT q.offer_id AS id, q.query AS query FROM offer_queries q JOIN offers o ON o.id=q.offer_id
+      `SELECT q.offer_id AS id, q.query AS query, o.first_seen_at AS first_seen_at FROM offer_queries q JOIN offers o ON o.id=q.offer_id
        WHERE o.source=? AND o.first_seen_at>=?`,
     )
     .all(SOURCE, from)) {
     if (!dealIds.has(String(row.id))) continue;
+    // An offer first seen in the phrase's first-ever run was already listed before the phrase was asked.
+    const first = firstRun.get(normalizeSearch(String(row.query)));
+    if (first && String(row.first_seen_at) <= first) continue;
     const list = byOffer.get(String(row.id)) ?? [];
     list.push(String(row.query));
     byOffer.set(String(row.id), list);

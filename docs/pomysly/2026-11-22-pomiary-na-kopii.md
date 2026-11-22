@@ -297,6 +297,8 @@ Zastrzeżenia: obciążenie ucięciem odczytu sprzed 68a33a5 (szerokie frazy gub
 
 **Wdrożenie (najtańszy krok):** `phrase-yield.mjs` + `SNIPER_YIELD_SLOTS = 2` w `sniperTick` (kursor `yieldCursor`, zachowany przy nieudanym przebiegu). Źródło: żądania Vinted z `scan_runs.summary_json`, okazje z `listDeals` połączone przez `offer_queries` (oferty pierwszy raz widziane w oknie 14 dni, ułamki przy wielu frazach); bez nowej tabeli, jeden przebieg po danych (532 ms na kopii). Wygładzenie (okazje + 1) / (żądania + 50), tylko frazy z >= 1 okazją, pula 6. Ograniczenie: pierwsze wczytanie frazy zawyża wynik (Harry Potter 15/10); okazje liczone na dziś. Do powtórzenia pomiaru po tygodniu.
 
+**Poprawka (stock a flow):** `yieldTargets` pomija pierwszy w historii przebieg frazy (jej żądania i oferty zobaczone w nim po raz pierwszy), bo ten przebieg mierzy zapas, nie napływ. Wybór 6 fraz na kopii: przed Harry Potter (15/10), Terry Pratchett, Legion, Ucieczka Eisensteina, Fourth Wing, Margaret Weis; po Terry Pratchett (20/150), Fourth Wing, Margaret Weis, Salvatore, Iron Flame, Legion.
+
 ## Okazje pewne i do sprawdzenia (wieczór nr 9)
 
 Kopia `data/bookflip-catalog.sqlite` (kopia robocza w scratchpad, usunięta po pomiarze), `listDeals` bez zmian, 207 okazji (okazji z celu „Kupuję do” w kopii 0). „Uniwersum” = tytuł oferty pasuje do `seriesUniverses()` (jak w nr 14). n = `sold + live` z wyceny (obserwacje po odrzuceniu odstających).
