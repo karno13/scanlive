@@ -11,6 +11,7 @@ import {
 } from '../scan-schedule.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import {
+  DRAGONLANCE_PROFILE,
   MEASURE_PROFILE,
   STARTER_PROFILES,
   STARTER_SOURCES,
@@ -25,9 +26,10 @@ test('first run creates the niche profiles without blocked sources and a rotatin
       'Uniwersa',
       'Autorzy i cykle',
       'Pomiar: szeroki rynek',
+      'Dragonlance po polsku',
     ]);
     const profiles = listScanProfiles(repository);
-    assert.equal(profiles.length, 3);
+    assert.equal(profiles.length, 4);
     assert.ok(
       profiles.every(
         (profile) => !profile.sources.includes('Allegro') && !profile.sources.includes('OLX'),
@@ -151,7 +153,7 @@ test('the broad-market measurement profile is added once to an existing install,
     // Deleted by the operator: not created again.
     repository.database.prepare('DELETE FROM scan_profiles WHERE name=?').run(MEASURE_PROFILE.name);
     assert.equal(ensureStarterProfiles(repository).measure.skipped, true);
-    assert.equal(listScanProfiles(repository).length, 1);
+    assert.equal(listScanProfiles(repository).length, 2); // Uniwersa + the Dragonlance profile
   } finally {
     repository.close();
   }
@@ -163,9 +165,39 @@ test('an operator with own profiles on first run gets no measurement profile eit
     putScanProfile(repository, 'Mój', { queries: ['Wiedźmin'], sources: ['Vinted'] });
     ensureStarterProfiles(repository);
     ensureStarterProfiles(repository);
+    const key = repository.database
+      .prepare("SELECT value_json FROM app_preferences WHERE key='starter_dragonlance_profile_v1'")
+      .get();
+    assert.equal(key.value_json, '{"created":false}');
     assert.deepEqual(
       listScanProfiles(repository).map((p) => p.name),
       ['Mój'],
+    );
+  } finally {
+    repository.close();
+  }
+});
+
+test('the Polish Dragonlance profile is added once to an existing install, not again after deletion', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    putScanProfile(repository, 'Uniwersa', { queries: ['Warhammer'], sources: ['Vinted'] });
+    repository.database
+      .prepare(
+        "INSERT INTO app_preferences(key,value_json,updated_at) VALUES('starter_profiles_v1','{}','x')",
+      )
+      .run();
+    assert.equal(ensureStarterProfiles(repository).dragonlance.created, true);
+    const profile = listScanProfiles(repository).find((p) => p.name === DRAGONLANCE_PROFILE.name);
+    assert.ok(profile.queries.includes('Smoki jesiennego zmierzchu'));
+    assert.ok(!profile.sources.includes('Allegro') && !profile.sources.includes('OLX'));
+    repository.database
+      .prepare('DELETE FROM scan_profiles WHERE name=?')
+      .run(DRAGONLANCE_PROFILE.name);
+    assert.equal(ensureStarterProfiles(repository).dragonlance.skipped, true);
+    assert.equal(
+      listScanProfiles(repository).some((p) => p.name === DRAGONLANCE_PROFILE.name),
+      false,
     );
   } finally {
     repository.close();

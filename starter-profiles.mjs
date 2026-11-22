@@ -151,6 +151,35 @@ export function addMeasureProfile(repository, { now = Date.now() } = {}) {
   return { skipped: false, created: Boolean(created) };
 }
 
+// Polish Dragonlance titles ("Smoki jesiennego zmierzchu", "Kroniki Smoczej Lancy") rarely carry the
+// word "Dragonlance", so the universe phrase misses the classic Zysk i S-ka editions (2026-11-22: 2–9
+// offers each in the catalogue against 145 titles that do say "Dragonlance").
+const DRAGONLANCE_KEY = 'starter_dragonlance_profile_v1';
+export const DRAGONLANCE_PROFILE = {
+  name: 'Dragonlance po polsku',
+  queries: [
+    'Kroniki Smoczej Lancy',
+    'Legendy Smoczej Lancy',
+    'Smocza Lanca',
+    'Smoki jesiennego zmierzchu',
+    'Smoki zimowej nocy',
+    'Smoki wiosennego świtu',
+    'Smoki letniego płomienia',
+    'Weis Hickman',
+  ],
+  sources: STARTER_SOURCES,
+};
+
+/** Once: the Polish Dragonlance titles profile; a deleted one is not created again. */
+export function addDragonlanceProfile(repository, { now = Date.now() } = {}) {
+  if (repository.database.prepare('SELECT 1 FROM app_preferences WHERE key=?').get(DRAGONLANCE_KEY))
+    return { skipped: true };
+  const { name, ...input } = DRAGONLANCE_PROFILE;
+  const { created } = putScanProfile(repository, name, input, { onlyIfAbsent: true });
+  mark(repository, DRAGONLANCE_KEY, { created: Boolean(created) }, now);
+  return { skipped: false, created: Boolean(created) };
+}
+
 export function ensureStarterProfiles(repository, { now = Date.now() } = {}) {
   const db = repository.database;
   if (db.prepare('SELECT 1 FROM app_preferences WHERE key=?').get(KEY))
@@ -158,6 +187,7 @@ export function ensureStarterProfiles(repository, { now = Date.now() } = {}) {
       skipped: true,
       upgrade: upgradeStarterProfiles(repository, { now }),
       measure: addMeasureProfile(repository, { now }),
+      dragonlance: addDragonlanceProfile(repository, { now }),
     };
   const created = [];
   if (!listScanProfiles(repository).length) {
@@ -171,6 +201,7 @@ export function ensureStarterProfiles(repository, { now = Date.now() } = {}) {
       created.push(profile.name);
     }
     if (addMeasureProfile(repository, { now }).created) created.push(MEASURE_PROFILE.name);
+    if (addDragonlanceProfile(repository, { now }).created) created.push(DRAGONLANCE_PROFILE.name);
     // A nightly rhythm: every profile in turn, one every 12 hours, only while the app runs.
     const hasSchedule = db.prepare("SELECT 1 FROM app_preferences WHERE key='scan_schedule'").get();
     if (!hasSchedule)
@@ -180,6 +211,9 @@ export function ensureStarterProfiles(repository, { now = Date.now() } = {}) {
   // A fresh install already has the current version: nothing to upgrade later.
   mark(repository, UPGRADE_KEY, { upgraded: [] }, now);
   // An operator who already had own profiles gets no starter profile, also not this one.
-  if (!created.length) mark(repository, MEASURE_KEY, { created: false }, now);
+  if (!created.length) {
+    mark(repository, MEASURE_KEY, { created: false }, now);
+    mark(repository, DRAGONLANCE_KEY, { created: false }, now);
+  }
   return { skipped: false, created };
 }

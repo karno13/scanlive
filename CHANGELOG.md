@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (232) — Profil skanu „Dragonlance po polsku”
+
+- Polskie tytuły Dragonlance rzadko niosą słowo „Dragonlance” („Smoki jesiennego zmierzchu”, „Kroniki Smoczej Lancy”), więc fraza uniwersum omijała klasyczne wydania Zysk i S-ki. W kopii bazy: 145 ofert z słowem „Dragonlance” w tytule, a pod tytułami klasyków tylko 2–9 ofert na tytuł (Smoki jesiennego zmierzchu 5, zimowej nocy 9, wiosennego świtu 2, letniego płomienia 6, Kroniki Smoczej Lancy 2).
+- Nowy profil skanu „Dragonlance po polsku” (8 fraz: tytuły cyklu i „Weis Hickman”) dodawany raz do istniejącej instalacji i do świeżej; usunięty przez właściciela nie wraca. Istniejących, edytowanych profili nie ruszam. Skan jak dotąd przez bramkę; przy rotacji „wszystkie profile” co 12 h pełny obieg trwa teraz 48 h zamiast 36 h. **Nie zmierzono jeszcze**, ile nowych ofert fraza przyniesie — to wynik po pierwszym skanie.
+
 ## 2026-11-22 (231) — Nowe źródło: Antykwariat Exlibris
 
 - Antykwariat Exlibris (antykwariat-exlibris.com, WooCommerce) jest czytany po kategorii „Fantastyka — Fantasy, Science-Fiction” (15 stron po 24), w tempie bramki, raz na dobę jak pozostałe antykwaria. `robots.txt` zakazuje tylko `?add-to-cart=`, katalogów administracyjnych i API; regulamin bez zakazu. Na liście jest „Seria Tytuł – Autor” i cena; ISBN i stanu nie ma.
