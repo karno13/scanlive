@@ -153,3 +153,14 @@ test('visibleDeals with onlyCheapest keeps only cheapest-live deals; the count l
   assert.match(label, /2 ukryte przez „Tylko najtańsze w wydaniu”/);
   assert.doesNotMatch(label, /ocenion|niska wiarygodność/);
 });
+
+test('a low-confidence deal says „do sprawdzenia” with a range and a „Kupuję do…” shortcut; medium keeps the worth', () => {
+  const low = dealMarkup(deal({ confidence: 'low', confidenceLabel: 'niska', editionId: 'e<1>' }), { escapeHtml, money });
+  assert.match(low, /class="deal-check"[^>]*>do sprawdzenia</);
+  assert.match(low, /wycena orientacyjnie <small>35–45 zł</);
+  assert.match(low, /data-deal-target="e&#60;1&#62;"[^>]*>Kupuję do…</);
+  assert.doesNotMatch(low, /warta ~/);
+  const medium = dealMarkup(deal({ editionId: 'e1' }), { escapeHtml, money });
+  assert.match(medium, /warta ~40 zł <small>\(35–45 zł\)<\/small>/);
+  assert.doesNotMatch(medium, /do sprawdzenia|data-deal-target/);
+});

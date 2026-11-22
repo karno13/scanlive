@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (249) — Okazje o niskiej wiarygodności wyceny: „do sprawdzenia” zamiast jednej liczby
+
+- Gdy włączysz „pokaż niską wiarygodność”, karta okazji z niepewną wyceną nie podaje już „warta ~X zł” jak faktu: pokazuje znacznik „do sprawdzenia”, przedział wyceny („wycena orientacyjnie”) i przycisk „Kupuję do…”, który otwiera wydanie z polem ceny docelowej.
+- Karty o średniej i wysokiej wiarygodności, ranking i filtry bez zmian. Wyświetlany jest przedział wyceny; min–max żywych ofert wydania nie jest w danych okazji.
+
+## 2026-11-22 (248) — Snajper: frazy o najlepszej wydajności nie liczą pierwszego wczytania
+
+- Wydajność frazy (okazje na żądanie) pomijała dotąd tylko prawdę o przepływie: pierwsze wczytanie frazy zbiera wszystko, co już leży na rynku (Harry Potter: 15 okazji z 10 żądań). Teraz pierwszy w historii przebieg frazy nie liczy się wcale (ani jego żądania, ani oferty zobaczone w nim po raz pierwszy); jeśli pierwszy przebieg był przed oknem 14 dni, nic się nie zmienia. Wygładzanie bez zmian.
+- Na kopii bazy wybór 6 fraz: było Harry Potter, Terry Pratchett, Legion, Ucieczka Eisensteina, Fourth Wing, Margaret Weis; jest Terry Pratchett (20 okazji / 150 żądań), Fourth Wing, Margaret Weis, Salvatore, Iron Flame, Legion.
+
 ## 2026-11-22 (247) — Okładki etykiety: lista „Przenieś do podetykiety” zwijała się od razu
 
 - **Błąd:** w widoku Okładki lub Etykiety każde kliknięcie gdziekolwiek na stronie przerysowywało cały katalog, więc rozwinięta lista podetykiety na okładce od razu się zamykała (i traciła fokus). Przyczyną był przycisk przełączania widoku katalogu, którego obsługa łapała też całą stronę. Teraz lista zostaje otwarta, a katalog nie jest już przerysowywany przy zwykłych kliknięciach. Dodatkowo okładka nie daje się przeciągać, dopóki używasz jej listy.
