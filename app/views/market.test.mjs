@@ -30,6 +30,6 @@ test('the backtest shows the price and sales tables when the server sends them',
   const group = { samples: 3, enough: false };
   const data = { overall: group, byConfidence: { high: group, medium: group, low: group }, byPrice: [{ label: 'do 15 zł', ...group }], bySales: [{ label: 'bez potwierdzonej sprzedaży', ...group }], minSamples: 20, days: 90, band: { low: 0.8, high: 1.2 } };
   const html = backtestMarkup(data, { escapeHtml: (value) => String(value) });
-  assert.match(html, /Cena sprzedanej książki/);
+  assert.match(html, /Wartość wyceny/);
   assert.match(html, /bez potwierdzonej sprzedaży/);
 });

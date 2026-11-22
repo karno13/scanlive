@@ -17,7 +17,7 @@ export const MIN_SAMPLES = 20;
 export const BAND = { low: 0.8, high: 1.2 };
 export const BACKTEST_DAYS = 90;
 const MAX_PRICE = 1_000_000;
-/** Price bands (grosze) of the sold copy for the second table: label, from, to (exclusive). @type {[string, number, number][]} */
+/** Bands (grosze) of the valuation for the second table: label, from, to (exclusive). @type {[string, number, number][]} */
 const PRICE_BANDS = [
   ['do 15 zł', 0, 1500],
   ['15–30 zł', 1500, 3000],
@@ -162,7 +162,7 @@ function computeBacktest(database, at, days) {
     });
   }
   const options = valuationOptions(database);
-  /** @type {{ ratio: number, confidence: string, price: number, sold: number }[]} */
+  /** @type {{ ratio: number, confidence: string, estimate: number, sold: number }[]} */
   const samples = [];
   for (const offers of byEdition.values()) {
     for (const target of offers) {
@@ -212,7 +212,7 @@ function computeBacktest(database, at, days) {
       samples.push({
         ratio: target.price / valuation.estimate,
         confidence: valuation.confidence,
-        price: target.price,
+        estimate: valuation.estimate,
         sold: valuation.sold,
       });
     }
@@ -226,11 +226,12 @@ function computeBacktest(database, at, days) {
     band: BAND,
     overall: summarizeRatios(samples.map((s) => s.ratio)),
     byConfidence: { high: of('high'), medium: of('medium'), low: of('low') },
-    // Where the valuation misses: by the sold copy's price and by whether any sale backed the valuation.
+    // Where the valuation misses: by the valuation itself (never by the price the copy sold at: that
+    // would select on the outcome and make cheap sales look overvalued) and by whether any sale backed it.
     byPrice: PRICE_BANDS.map(([label, from, to]) => ({
       label,
       ...summarizeRatios(
-        samples.filter((s) => s.price >= from && s.price < to).map((s) => s.ratio),
+        samples.filter((s) => s.estimate >= from && s.estimate < to).map((s) => s.ratio),
       ),
     })),
     bySales: [

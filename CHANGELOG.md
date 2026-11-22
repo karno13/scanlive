@@ -4,7 +4,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 
 ## 2026-11-22 (201) — Sprawdzian wycen: gdzie wycena myli się najbardziej
 
-- „Jak trafne są wyceny” ma dwie dodatkowe tabele: według ceny sprzedanej książki (do 15, 15–30, 30–60, od 60 zł) i według tego, czy wycenę wspierała potwierdzona sprzedaż. Na kopii Twojej bazy (163 próby): książki sprzedane poniżej 15 zł wyceniane są średnio prawie dwa razy za wysoko (mediana 0,58, w pasie 0%), a wyceny bez żadnej potwierdzonej wcześniejszej sprzedaży trafiają w pas w ok. 30% (z potwierdzoną sprzedażą: 56–80%). Wniosek na teraz: ufaj wycenie tanich książek i wycenie bez sprzedaży najmniej; poprawki samego liczenia wyceny jeszcze nie ma (próba jest mała, a oferty ofertowe mogą po prostu być zawyżone w stosunku do cen sprzedaży). Tylko odczyt.
+- „Jak trafne są wyceny” ma dwie dodatkowe tabele: według wartości samej wyceny (do 15, 15–30, 30–60, od 60 zł) i według tego, czy wycenę wspierała potwierdzona sprzedaż. Na kopii Twojej bazy (163 próby): wyceny oparte na potwierdzonej wcześniejszej sprzedaży trafiają w pas 0,8–1,2 w 59% przypadków, bez niej w 31% (105 prób). Wyceny poniżej 15 zł są najbardziej rozrzucone: w pasie tylko 4% (23 próby), a ceny sprzedaży to średnio 1,46× wyceny. Podział po cenie, za jaką książka się sprzedała, byłby błędny (wybiera po wyniku, więc tanie sprzedaże zawsze wyglądałyby na przewartościowane), dlatego tabela idzie po wycenie. Sprawdzone też, że współczynnik ceny ofertowej (obecnie 0,9) jest blisko optimum na tych danych (0,8–1,0 daje medianę 1,08–0,95, w pasie 36–42%); nic w liczeniu wyceny nie zmieniono. Tylko odczyt.
 
 ## 2026-11-22 (200) — Pierwszy przegląd na kopii bazy; Paczki: „drożej o”
 

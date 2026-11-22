@@ -236,7 +236,7 @@ test('an offer gone with no usable time never counts as a live price', () => {
   }
 });
 
-test('the result also splits by the price of the sold copy and by sales behind the valuation', () => {
+test('the result also splits by the size of the valuation and by sales behind the valuation', () => {
   const result = valuationBacktest(new SqliteCatalogRepository(':memory:'));
   assert.deepEqual(
     result.byPrice.map((group) => group.label),
