@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (218) — Wykres historii cen wydania
+
+- W „Historii obserwacji cen” wydania (po „Wczytaj historię”) jest teraz **wykres**: niebieska kropka to każdy zapisany odczyt ceny ofertowej (podpowiedź po najechaniu: data, cena, tytuł ogłoszenia), cienka szara linia łączy odczyty tej samej oferty w czasie, z siatką cen i datami na osiach. To ceny ofertowe, nie sprzedaże (napis nad wykresem to mówi). Jedna seria, jeden kolor — bez legendy dwudziestu barw. Na kopii bazy dla „Kolor magii” (Pratchett): 32 odczyty z 19 ofert, ceny 13–82 zł. Czytnik ekranu dostaje opis liczby odczytów i zakresu dat; poniżej zostaje dotychczasowa lista. Obejrzane w Edge (1440 px); telefon i ciemny motyw nie sprawdzane.
+
 ## 2026-11-22 (217) — Okazje: cena na tle widełek wyceny
 
 - Na karcie okazji pasek pokazuje **cenę (czarna kropka) na tle widełek wyceny (zielone pasmo) i samej wyceny (kreska)** na jednej skali — od razu widać, jak daleko cena jest od wartości. Pozycje liczone w przeglądarce (strona nie dopuszcza stylów w atrybutach, więc przechodzą przez `data-*`); czytnik ekranu dostaje opis „Cena …, wycena … (…–…)”. Obejrzane w Edge na kopii bazy (1440 px).

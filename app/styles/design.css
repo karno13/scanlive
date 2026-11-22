@@ -1309,3 +1309,43 @@ textarea:focus {
   background: var(--text);
   box-shadow: var(--shadow-card);
 }
+
+/* ---------- Historia cen książki: wykres obserwacji ---------- */
+.price-chart:empty {
+  display: none;
+}
+.price-chart {
+  margin: 10px 0 14px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--surface-2);
+}
+.price-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pc-grid {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.pc-axis {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pc-line {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.pc-dot {
+  fill: var(--wp-s1);
+  stroke: var(--surface-2);
+  stroke-width: 2;
+}
+.pc-dot:hover {
+  r: 7;
+}
