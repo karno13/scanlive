@@ -1089,10 +1089,14 @@ textarea:focus {
     grid-column: 1 / -1;
   }
   #view-review > .review-toolbar {
-    display: contents;
-  }
-  #view-review .review-toolbar > :not(.split-workspace) {
     grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 12px;
+    height: auto;
   }
   #view-review .review-toolbar > .identification-dashboard {
     flex-flow: row wrap;
@@ -1131,7 +1135,7 @@ textarea:focus {
   }
   #view-review > .split-workspace {
     grid-column: 2;
-    grid-row: 2 / span 12;
+    grid-row: 2;
   }
   #view-review > #reviewScanScope {
     display: none;
