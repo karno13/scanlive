@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (214) — Książki: boczny panel filtrów i wysuwany panel książki
+
+- **Książki (od 1100 px):** wyszukiwarka, sortowanie, „Tylko niekompletne” i przełącznik Lista / Okładki / Etykiety są w bocznym panelu po lewej (przyklejonym przy przewijaniu), a lista lub galeria okładek zajmuje resztę. **Szczegóły książki wysuwają się jako panel z prawej** (780 px) nad przyciemnioną listą zamiast zastępować ją; klik w przyciemnione tło albo „← Wszystkie książki” zamyka panel, Wstecz w przeglądarce też. Wymaga dalszego sprawdzenia: Esc nie zamyka panelu, a na tablecie 901–1099 px filtry zostają w poziomym pasku. Obejrzane w Edge na kopii bazy (1440 px).
+
 ## 2026-11-22 (213) — Rewolucja: zmiana STRUKTURY układu i przycisków (komputer)
 
 - **Nawigacja na górze zamiast paska bocznego:** logo, sześć pozycji z ikonami i podpisami (aktywna = ciemna pigułka), Ustawienia i stan połączenia po prawej; treść ma pełną szerokość (do 1440 px). Poniżej tytuł widoku i wyszukiwarka. Telefon bez zmian (dolny pasek).

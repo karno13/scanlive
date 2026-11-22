@@ -979,3 +979,87 @@ textarea:focus {
   flex: 1 1 140px;
   max-width: 220px;
 }
+
+/* =====================================================================================
+   KSIĄŻKI: filtry w bocznym panelu, szczegóły książki jako wysuwany panel nad listą.
+   ===================================================================================== */
+@media (min-width: 1100px) {
+  #view-catalog#view-catalog {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    column-gap: 28px;
+    align-content: start;
+    align-items: start;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  #view-catalog#view-catalog > * {
+    grid-column: 2;
+  }
+  #view-catalog#view-catalog > .view-heading {
+    grid-column: auto;
+  }
+  #view-catalog#view-catalog > .filterbar {
+    position: sticky;
+    top: 150px;
+    grid-column: 1;
+    grid-row: 1 / span 12;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin: 0;
+    padding: 18px;
+    border-radius: 22px;
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+  #view-catalog#view-catalog > .filterbar > * {
+    width: 100%;
+    max-width: none;
+    flex: none;
+  }
+  #view-catalog#view-catalog > .filterbar .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Szczegóły książki: panel wysuwany z prawej, lista zostaje pod spodem. */
+@media (min-width: 901px) {
+  body #view-catalog#view-catalog.is-book-page .catalog-list-panel {
+    display: block;
+  }
+  body #view-catalog#view-catalog.is-book-page > :is(.catalog-stats-line, .filterbar) {
+    display: flex;
+  }
+  body #view-catalog#view-catalog.is-book-page > :is(#catalogTools, .catalog-filters) {
+    display: block;
+  }
+  /* Both start under the top navigation (63 px), so the navigation stays usable. */
+  #view-catalog#view-catalog.is-book-page::after {
+    content: '';
+    position: fixed;
+    inset: 63px 0 0;
+    z-index: 65;
+    background: var(--scrim-drawer);
+    cursor: pointer;
+  }
+  body #view-catalog#view-catalog.is-book-page #catalogDetail {
+    position: fixed;
+    top: 63px;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+    width: min(780px, 94vw);
+    max-width: none;
+    margin: 0;
+    padding: 28px 32px 40px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 28px 0 0 0;
+    background: var(--surface);
+    box-shadow: var(--shadow-drawer);
+  }
+}
