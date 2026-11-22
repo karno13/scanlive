@@ -93,3 +93,4 @@ Other docs: `docs/DATA-MIGRATION.md` (updating, migrations, legacy tools), `docs
 - 24 test files still read the source text of `app/` files; replacing them needs a DOM harness.
 - 38 backend modules (root, `routes/`, `metadata-sources/`) have no `// @ts-check` yet (mostly default-parameter typing).
 - Root modules could move to `src/`; it would change the start command in the `.cmd` launchers.
+- `css-snapshot --verify` on a copy of the real data (2026-11-22, `--only catalog`) showed differences in every state between two captures of the same CSS (list lengths, sizes, `--cover-hue`), so it gave no verdict; on real data it needs stable rendering first (fixed clock, deterministic lists) — until then run it on a small seeded database.
