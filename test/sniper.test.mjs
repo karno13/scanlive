@@ -41,6 +41,7 @@ test('the sniper scans the newest Vinted listings for a batch of targets, in tur
     const calls = [];
     let clock = Date.parse('2026-11-20T12:00:00Z');
     const scheduler = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async (input) => (calls.push(input), 200),
       getTargets: () => targets,
@@ -76,6 +77,7 @@ test('the sniper waits for a running scan and does nothing without targets', asy
   try {
     saveSniper(repo, { enabled: true, everyMinutes: 20 });
     const busy = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async () => 409,
       getTargets: () => targets,
@@ -88,6 +90,7 @@ test('the sniper waits for a running scan and does nothing without targets', asy
     );
     const calls = [];
     const empty = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async (input) => (calls.push(input), 200),
       getTargets: () => [],
@@ -132,6 +135,7 @@ test('a failed sniper scan does not move the cursor past phrases it did not chec
     let status = 503;
     let clock = Date.parse('2026-11-20T12:00:00Z');
     const scheduler = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async () => status,
       getTargets: () => targets,
@@ -156,6 +160,7 @@ test('a scan that answers 200 but failed inside keeps the sniper cursor and is p
     let clock = Date.parse('2026-11-20T12:00:00Z');
     let fail = true;
     const scheduler = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async () => {
         const at = new Date(clock + 1000).toISOString();
@@ -234,6 +239,7 @@ test('a profile saved without reason and coverage is recomputed at the next run,
       .run(JSON.stringify(saved), row.key);
     assert.ok(!('coverage' in read().sniper.profile));
     const scheduler = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async () => 200,
       getTargets: () => targets,
@@ -243,6 +249,72 @@ test('a profile saved without reason and coverage is recomputed at the next run,
     const profile = getScanSchedule(repo).sniper.profile;
     assert.ok('reason' in profile && typeof profile.coverage === 'number');
     assert.equal(profile.computedAt, new Date(clock).toISOString());
+  } finally {
+    repo.close();
+  }
+});
+
+test('the owner universes take two slots of every batch, in turn, and the batch size stays', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 20 });
+    const calls = [];
+    let clock = Date.parse('2026-11-22T12:00:00Z');
+    const scheduler = createScanScheduler({
+      getPriorityPhrases: () => ['Warhammer', 'Warcraft', 'Dragonlance'],
+      getRepository: () => repo,
+      runScan: async (input) => (calls.push(input), 200),
+      getTargets: () => targets,
+      getBoostTargets: () => [],
+      now: () => clock,
+    });
+    for (let run = 0; run < 3; run++) {
+      await scheduler.tick();
+      clock += 20 * 60_000;
+    }
+    assert.ok(calls.every((call) => call.queries.length === SNIPER_BATCH));
+    assert.deepEqual(
+      calls.map((call) => call.queries.slice(-2)),
+      [
+        ['Warhammer', 'Warcraft'],
+        ['Dragonlance', 'Warhammer'],
+        ['Warcraft', 'Dragonlance'],
+      ],
+    );
+    assert.equal(getScanSchedule(repo).sniper.priorityCursor, 0);
+  } finally {
+    repo.close();
+  }
+});
+
+test('a universe phrase that is also a regular target is asked once; a failed scan keeps the priority cursor', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 20 });
+    const calls = [];
+    let status = 200;
+    let clock = Date.parse('2026-11-22T12:00:00Z');
+    const scheduler = createScanScheduler({
+      getPriorityPhrases: () => ['Warhammer', 'warhammer', 'Warcraft'],
+      getRepository: () => repo,
+      runScan: async (input) => (calls.push(input), status),
+      getTargets: () => [{ phrase: 'Warhammer' }, ...targets],
+      getBoostTargets: () => [],
+      now: () => clock,
+    });
+    await scheduler.tick();
+    const queries = calls[0].queries;
+    assert.equal(queries.length, SNIPER_BATCH);
+    assert.equal(queries.filter((phrase) => phrase.toLowerCase() === 'warhammer').length, 1);
+    assert.deepEqual(
+      queries.slice(-2).map((phrase) => phrase.toLowerCase()),
+      ['warhammer', 'warcraft'],
+    );
+    const cursor = getScanSchedule(repo).sniper.priorityCursor;
+    status = 500;
+    clock += 20 * 60_000;
+    await scheduler.tick();
+    assert.equal(getScanSchedule(repo).sniper.priorityCursor, cursor);
   } finally {
     repo.close();
   }

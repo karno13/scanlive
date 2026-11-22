@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (233) — Snajper pilnuje też uniwersów właściciela
+
+- Snajper brał tylko dzieła z najlepszym obrotem i wyceną od 25 zł. Na kopii bazy sito przepuściło **3 z 228** dzieł Warhammera, Dragonlance i Warcrafta (Warcraft 2, Warhammer 1, Dragonlance 0) — rzadkie tytuły, których szuka właściciel, nie były w ogóle obserwowane. Z 73 celów snajpera 3 to uniwersa właściciela.
+- Teraz w każdej partii 2 miejsca (z 10) zajmują po kolei frazy: Warhammer, Warcraft, Dragonlance, Smocza Lanca, Herezja Horusa — każda co ok. 50 min przy interwale 20 min (fraza będąca też zwykłym celem nie jest pytana dwa razy w partii). Fraza wyłączona przez właściciela w statystykach fraz zostaje wyłączona; wielkość partii i liczba zapytań na przebieg bez zmian (regularnych celów jest w partii o 2 mniej). **Nie zmierzono** jeszcze, ile nowych ofert to da.
+
 ## 2026-11-22 (232) — Profil skanu „Dragonlance po polsku”
 
 - Polskie tytuły Dragonlance rzadko niosą słowo „Dragonlance” („Smoki jesiennego zmierzchu”, „Kroniki Smoczej Lancy”), więc fraza uniwersum omijała klasyczne wydania Zysk i S-ki. W kopii bazy: 145 ofert z słowem „Dragonlance” w tytule, a pod tytułami klasyków tylko 2–9 ofert na tytuł (Smoki jesiennego zmierzchu 5, zimowej nocy 9, wiosennego świtu 2, letniego płomienia 6, Kroniki Smoczej Lancy 2).

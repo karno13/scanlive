@@ -39,6 +39,7 @@ test('after a block the sniper sends no request to the source during the pause, 
     let clock = START + 20 * 60_000;
     const calls = [];
     const scheduler = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async (input) => (calls.push(input), 200),
       getTargets: () => targets,
@@ -99,6 +100,7 @@ test('a new scheduler on the same repository resumes: cursor kept, no immediate 
     const calls = [];
     const make = () =>
       createScanScheduler({
+        getPriorityPhrases: () => [],
         getRepository: () => repo,
         runScan: async (input) => (calls.push(input), 200),
         getTargets: () => targets,
@@ -133,6 +135,7 @@ test('boost works with a low-confidence deal take a few slots, the batch size st
     let clock = START + 20 * 60_000;
     const calls = [];
     const scheduler = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async (input) => (calls.push(input), 200),
       getTargets: () => targets,
@@ -175,6 +178,7 @@ test('without boost works the sniper behaves as before', async () => {
     saveSniper(repo, { enabled: true, everyMinutes: 15 }, START);
     const calls = [];
     const scheduler = createScanScheduler({
+      getPriorityPhrases: () => [],
       getRepository: () => repo,
       runScan: async (input) => (calls.push(input), 200),
       getTargets: () => targets,

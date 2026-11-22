@@ -72,6 +72,20 @@ export function lowConfidenceDealTargets(repository, { at = Date.now() } = {}) {
   }
   return targets;
 }
+/**
+ * The owner's universes as sniper phrases (2026-11-22). The market index rates works by turnover and
+ * value, and on the catalogue copy only 3 of 228 Warhammer / Dragonlance / Warcraft works passed that
+ * sieve (none of Dragonlance), so the rare titles the owner is after were never watched. These
+ * phrases take SNIPER_PRIORITY_SLOTS of every batch, in turn, like the boost slots.
+ */
+export const SNIPER_PRIORITY_SLOTS = 2;
+export const SNIPER_PRIORITY_PHRASES = [
+  'Warhammer',
+  'Warcraft',
+  'Dragonlance',
+  'Smocza Lanca',
+  'Herezja Horusa',
+];
 function sniperSchedule(saved = {}) {
   return {
     enabled: saved.enabled === true,
@@ -81,6 +95,10 @@ function sniperSchedule(saved = {}) {
     cursor: Number.isInteger(saved.cursor) && saved.cursor >= 0 ? saved.cursor : 0,
     boostCursor:
       Number.isInteger(saved.boostCursor) && saved.boostCursor >= 0 ? saved.boostCursor : 0,
+    priorityCursor:
+      Number.isInteger(saved.priorityCursor) && saved.priorityCursor >= 0
+        ? saved.priorityCursor
+        : 0,
     lastPhrases: Array.isArray(saved.lastPhrases) ? saved.lastPhrases.map(String) : [],
     // "Dopasuj do godzin napływu": the interval follows the hours new listings appear in (off by default).
     adaptive: saved.adaptive === true,
@@ -289,6 +307,7 @@ export function createScanScheduler({
   runScan,
   getTargets = (repository) => sniperTargets(repository),
   getBoostTargets = (repository) => lowConfidenceDealTargets(repository),
+  getPriorityPhrases = () => SNIPER_PRIORITY_PHRASES,
   now = Date.now,
   checkEveryMs = 60_000,
   onEvent = () => {},
@@ -446,6 +465,7 @@ export function createScanScheduler({
     let phrases = [];
     let cursor = schedule.sniper.cursor;
     let boostCursor = schedule.sniper.boostCursor;
+    let priorityCursor = schedule.sniper.priorityCursor;
     try {
       const everyTarget = getTargets(repository);
       const allowed = new Set(
@@ -477,12 +497,38 @@ export function createScanScheduler({
           .slice(0, boostCount)
           .map((target) => target.phrase);
         if (boostable.length) boostCursor = (boostStart + boostCount) % boostable.length;
+        // The owner's universes: a phrase the owner switched off stays off, and one the boost
+        // already asks is not asked twice. A universe phrase that is also a regular target gets its
+        // priority slot and is skipped among the regular ones (no double request in one batch).
+        // With no regular targets at all the run is still 'no-targets' (the sieve gave nothing: a known limit).
+        const boostedKeys = new Set(boosted.map(fold));
+        const priorityAll = [
+          ...new Map(
+            enabledPhrases(repository, getPriorityPhrases(repository))
+              .filter((phrase) => !boostedKeys.has(fold(phrase)))
+              .map((phrase) => [fold(phrase), phrase]),
+          ).values(),
+        ];
+        const priorityCount = Math.min(SNIPER_PRIORITY_SLOTS, priorityAll.length);
+        const priorityStart = priorityAll.length ? priorityCursor % priorityAll.length : 0;
+        const priority = [
+          ...priorityAll.slice(priorityStart),
+          ...priorityAll.slice(0, priorityStart),
+        ].slice(0, priorityCount);
+        if (priorityAll.length)
+          priorityCursor = (priorityStart + priorityCount) % priorityAll.length;
+        const priorityKeys = new Set(priority.map(fold));
+        const room = Math.max(0, SNIPER_BATCH - boostCount - priorityCount);
         const start = cursor % targets.length;
-        const regular = [...targets.slice(start), ...targets.slice(0, start)]
-          .slice(0, SNIPER_BATCH - boostCount)
-          .map((target) => target.phrase);
-        cursor = (start + regular.length) % targets.length;
-        phrases = [...regular, ...boosted];
+        const regular = [];
+        let looked = 0;
+        for (const target of [...targets.slice(start), ...targets.slice(0, start)]) {
+          if (regular.length >= room) break;
+          looked++;
+          if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
+        }
+        cursor = (start + looked) % targets.length;
+        phrases = [...regular, ...boosted, ...priority];
         const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
           await runScan({ queries: phrases, sources: plan.sources, mode: 'newest' }),
@@ -518,6 +564,7 @@ export function createScanScheduler({
           // A failed scan must not skip the phrases it did not check.
           cursor: result === 'ok' ? cursor : schedule.sniper.cursor,
           boostCursor: result === 'ok' ? boostCursor : schedule.sniper.boostCursor,
+          priorityCursor: result === 'ok' ? priorityCursor : schedule.sniper.priorityCursor,
           lastPhrases: phrases,
         },
       },
