@@ -963,3 +963,19 @@ textarea:focus {
     max-height: calc(100dvh - 166px);
   }
 }
+
+/* ---------- „Kupuję do”: pole i przycisk w jednym rzędzie ---------- */
+.target-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.target-row > label {
+  flex: 0 0 auto;
+  font-weight: 650;
+}
+.target-row > .target-input {
+  flex: 1 1 140px;
+  max-width: 220px;
+}
