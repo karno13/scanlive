@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (211) — Rewolucja wizualna, cz. 3: bez szeryfów, Rynek jako karty, telefon
+
+- Jedna rodzina pisma w całej aplikacji (tytuły książek bez szeryfów). Indeks rynku jako karty z niebieskim paskiem. Pusty Zapas jako karta z przerywaną ramką. Telefon: liczniki katalogu w jednym przewijanym wierszu zamiast czterech linii. Ciemny motyw obejrzany na komputerze (Dziś, Okazje): gradientowe hero i karty z kolorowymi paskami działają.
+
 ## 2026-11-22 (210) — Rewolucja wizualna, cz. 2: szczegóły książki, etykiety, ustawienia
 
 - **Szczegóły książki** mają nagłówek-hero (zielony gradient, duża okładka, tytuł 30 px). **Etykiety** to kolorowe kafle (zielony / niebieski / bursztynowy pasek). W **Ustawieniach** pola zaznaczenia są przełącznikami (jak w telefonie). Obejrzane w Edge na kopii bazy (1280 px); telefon, ciemny motyw i `css-snapshot` nie sprawdzane dla tych elementów.

@@ -566,3 +566,65 @@ textarea:focus {
 .pref input[type='checkbox']:checked::after {
   transform: translateX(20px);
 }
+
+/* ---------- Telefon: liczniki katalogu w jednym przewijanym wierszu ---------- */
+@media (max-width: 900px) {
+  #view-catalog .catalog-stats-line {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 16px;
+    overflow-x: auto;
+    padding: 4px 0 10px;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+  #view-catalog .catalog-stats-line > * {
+    flex: none;
+  }
+  #view-catalog .catalog-gaps {
+    display: inline-flex;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* ---------- Jedna rodzina pisma (bez szeryfów) i karty w Rynku ---------- */
+:root {
+  --font-book: var(--font-display);
+}
+#marketList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: 16px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#marketList > :not(.market-row) {
+  grid-column: 1 / -1;
+}
+.market-row {
+  padding: 18px 20px;
+  border: 0;
+  border-top: 4px solid var(--accent-blue);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 900px) {
+  #marketList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Puste stany jako karty ---------- */
+#stockBoard > .inline-note:only-child {
+  padding: 48px 24px;
+  border: 2px dashed var(--line-strong);
+  border-radius: 24px;
+  background: var(--surface);
+  text-align: center;
+  font-size: 15px;
+}
