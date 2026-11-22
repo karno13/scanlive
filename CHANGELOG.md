@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (200) — Pierwszy przegląd na kopii bazy; Paczki: „drożej o”
+
+- Nowe ekrany obejrzane na kopii Twojej bazy (Okazje z „Prawie okazje”, Paczki, Rynek z „Oknem przewagi” i sprawdzianem wycen, Zapas; komputer i telefon 390 px): bez błędów JS. **Błąd:** paczka sprzedawcy droższa niż wycena pokazywała „oszczędność -2,00 zł”; teraz „drożej o 2,00 zł” (w kopii wszystkie 21 paczek są droższe niż wycena). Wyniki z kopii: „Prawie okazje” 15 ofert (709 zaobserwowanych obniżek), „Okno przewagi” za mało danych (26 okazji, 17 bez czasu wystawienia), sprawdzian wycen: mediana ceny sprzedaży do wyceny 1,03, ale w pasie 0,8–1,2 tylko 41% ofert (wysoka pewność 76%, średnia 41%, niska 31%).
+
 ## 2026-11-22 (199) — Okazje: „Prawie okazje” (po zwykłej obniżce)
 
 - Pole „Prawie okazje (po zwykłej obniżce)” w Okazjach pokazuje oferty, które nie są jeszcze okazją, ale byłyby nią po obniżce takiej, jaką sprzedawcy zwykle robią (mediana wszystkich obserwowanych obniżek z historii cen; potrzeba co najmniej 30 takich zdarzeń, podpowiedź nie schodzi poniżej 0,6 ceny). Tylko oferty wiszące co najmniej 14 dni albo już raz obniżone; przy ofercie: „obniżona 2 razy, ostatnio −15%; po zwykłej obniżce (ok. 28 zł) byłaby okazją”. To podpowiedź do własnej propozycji ceny, nie cena docelowa; nie jest to alert ani zmiana rankingu okazji (osobna lista, domyślnie ukryta). Nie oglądane w przeglądarce ani na prawdziwych danych; nie zmierzono, jaki odsetek ofert w ogóle obniża cenę (jeśli mniej niż ok. 8%, lista będzie prawie pusta).

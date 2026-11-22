@@ -53,3 +53,10 @@ test('empty list gives one line', () => {
   const html = bundlesMarkup({ minBooks: 3, total: 0, items: [] }, tools);
   assert.match(html, /Brak sprzedawców z co najmniej 3 wycenionymi książkami\./);
 });
+
+test('a bundle dearer than its worth says so instead of a negative saving', () => {
+  const money = (value) => (value / 100).toFixed(2) + ' zł';
+  const text = bundleSummaryText({ count: 3, totalPrice: 3500, totalWorth: 3300, totalSaving: -200 }, money);
+  assert.match(text, /(drożej o 2.00 zł)/);
+  assert.doesNotMatch(text, /-/);
+});

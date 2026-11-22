@@ -16,7 +16,8 @@ export function booksLabel(count) {
 
 /** „7 książek, razem 84 zł, wycena 190 zł (oszczędność 106 zł)”. */
 export function bundleSummaryText(bundle, money) {
-  return `${booksLabel(bundle.count)}, razem ${money(bundle.totalPrice)}, wycena ${money(bundle.totalWorth)} (oszczędność ${money(bundle.totalSaving)})`;
+  const gap = bundle.totalSaving < 0 ? `drożej o ${money(-bundle.totalSaving)}` : `oszczędność ${money(bundle.totalSaving)}`;
+  return `${booksLabel(bundle.count)}, razem ${money(bundle.totalPrice)}, wycena ${money(bundle.totalWorth)} (${gap})`;
 }
 
 /** Heading of the section: „Paczki sprzedawców (N)”. */
