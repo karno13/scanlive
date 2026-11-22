@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (234) — Snajper pilnuje uniwersów także bez historii obrotu
+
+- **Błąd:** gdy sito snajpera nie dawało żadnego zwykłego celu (świeża instalacja albo baza bez wycen od 25 zł), przebieg kończył się „brak celów” i frazy uniwersów właściciela (Warhammer, Warcraft, Dragonlance…) też nie były pytane. Teraz przebieg pyta wtedy same 2 frazy uniwersów, po kolei; fraza wyłączona przez właściciela nadal zostaje wyłączona.
+
 ## 2026-11-22 (233) — Snajper pilnuje też uniwersów właściciela
 
 - Snajper brał tylko dzieła z najlepszym obrotem i wyceną od 25 zł. Na kopii bazy sito przepuściło **3 z 228** dzieł Warhammera, Dragonlance i Warcrafta (Warcraft 2, Warhammer 1, Dragonlance 0) — rzadkie tytuły, których szuka właściciel, nie były w ogóle obserwowane. Z 73 celów snajpera 3 to uniwersa właściciela.

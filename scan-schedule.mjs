@@ -476,7 +476,10 @@ export function createScanScheduler({
       );
       const targets = everyTarget.filter((target) => allowed.has(target.phrase));
       const plan = sourcesToScan(repository, [SNIPER_SOURCE], now());
-      if (!targets.length) result = 'no-targets';
+      // The owner's universe phrases are watched even when the sieve gives no regular target
+      // (a fresh install with no turnover history yet).
+      const anyPriority = enabledPhrases(repository, getPriorityPhrases(repository)).length > 0;
+      if (!targets.length && !anyPriority) result = 'no-targets';
       else if (!plan.sources.length) result = 'source-down';
       else {
         // Low-confidence-deal works the regular rotation does not cover take a few slots of the batch.
@@ -500,7 +503,6 @@ export function createScanScheduler({
         // The owner's universes: a phrase the owner switched off stays off, and one the boost
         // already asks is not asked twice. A universe phrase that is also a regular target gets its
         // priority slot and is skipped among the regular ones (no double request in one batch).
-        // With no regular targets at all the run is still 'no-targets' (the sieve gave nothing: a known limit).
         const boostedKeys = new Set(boosted.map(fold));
         const priorityAll = [
           ...new Map(
@@ -519,7 +521,7 @@ export function createScanScheduler({
           priorityCursor = (priorityStart + priorityCount) % priorityAll.length;
         const priorityKeys = new Set(priority.map(fold));
         const room = Math.max(0, SNIPER_BATCH - boostCount - priorityCount);
-        const start = cursor % targets.length;
+        const start = targets.length ? cursor % targets.length : 0;
         const regular = [];
         let looked = 0;
         for (const target of [...targets.slice(start), ...targets.slice(0, start)]) {
@@ -527,7 +529,7 @@ export function createScanScheduler({
           looked++;
           if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
         }
-        cursor = (start + looked) % targets.length;
+        if (targets.length) cursor = (start + looked) % targets.length;
         phrases = [...regular, ...boosted, ...priority];
         const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(

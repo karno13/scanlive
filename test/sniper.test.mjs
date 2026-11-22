@@ -287,6 +287,36 @@ test('the owner universes take two slots of every batch, in turn, and the batch 
   }
 });
 
+test('with no regular targets the sniper still watches the owner universes', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 20 });
+    const calls = [];
+    let clock = Date.parse('2026-11-22T12:00:00Z');
+    const scheduler = createScanScheduler({
+      getPriorityPhrases: () => ['Warhammer', 'Warcraft', 'Dragonlance'],
+      getRepository: () => repo,
+      runScan: async (input) => (calls.push(input), 200),
+      getTargets: () => [],
+      getBoostTargets: () => [],
+      now: () => clock,
+    });
+    assert.equal((await scheduler.tick()).result, 'ok');
+    clock += 20 * 60_000;
+    await scheduler.tick();
+    assert.deepEqual(
+      calls.map((call) => call.queries),
+      [
+        ['Warhammer', 'Warcraft'],
+        ['Dragonlance', 'Warhammer'],
+      ],
+    );
+    assert.equal(getScanSchedule(repo).sniper.cursor, 0);
+  } finally {
+    repo.close();
+  }
+});
+
 test('a universe phrase that is also a regular target is asked once; a failed scan keeps the priority cursor', async () => {
   const repo = new SqliteCatalogRepository(':memory:');
   try {
