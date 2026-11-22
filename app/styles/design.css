@@ -1400,3 +1400,66 @@ textarea:focus {
   outline: 0;
   stroke: var(--text);
 }
+
+/* ---------- Telefon: szerokie wykresy przewijają się w bok zamiast się zmniejszać do nieczytelności ---------- */
+@media (max-width: 900px) {
+  .market-map,
+  .price-chart {
+    overflow-x: auto;
+  }
+  .mm-svg {
+    min-width: 720px;
+  }
+  .price-chart-svg {
+    min-width: 560px;
+  }
+}
+
+/* ---------- Telefon, Skan: najpierw formularz, stan źródeł pod nim ---------- */
+@media (max-width: 900px) {
+  #view-scanner.active:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+  #view-scanner > .sources-status {
+    order: 10;
+    margin-top: 16px;
+  }
+}
+@media (max-width: 900px) {
+  #view-scanner > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #view-scanner .profile-chips {
+    display: flex;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  #view-scanner .profile-chip {
+    max-width: 100%;
+  }
+}
+
+/* ---------- Snajper: ogłoszone okazje jako karty ---------- */
+.sniper-alerts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sniper-alert-numbers {
+  white-space: normal;
+}
+.sniper-alert {
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--surface-2);
+}
+@media (max-width: 900px) {
+  .sniper-alerts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

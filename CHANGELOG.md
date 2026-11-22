@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (220) — Przegląd na telefonie i w ciemnym motywie: poprawki
+
+- Obejrzałem wszystkie widoki na telefonie (jasny i ciemny) i w ciemnym motywie na komputerze. Poprawione: **Mapa rynku** i wykres historii cen na telefonie przewijają się w bok zamiast zmniejszać do nieczytelności; w **Skanie** na telefonie najpierw jest formularz, a stan źródeł pod nim (wcześniej szesnaście wierszy źródeł przed formularzem) i karta formularza już nie wychodzi poza ekran; **Snajper** pokazuje ogłoszone okazje jako dwukolumnowe karty. Nie naprawione: rząd profili w Skanie na telefonie nadal przewija się w bok bez wskazówki.
+
 ## 2026-11-22 (219) — Mapa rynku
 
 - W „Rynku” nad listą **mapa wszystkich wydań z wiarygodną wyceną** (na kopii: 133 kropki): oś pozioma to szansa sprzedaży w 30 dni, pionowa wycena (skala logarytmiczna, żeby 10 zł i 300 zł mieściły się na jednej mapie), wielkość kropki to obrót (wycena × szansa). Prawy górny róg to książki warte sporo i szybko schodzące. Podpowiedź po najechaniu (tytuł, wycena, szansa, obrót), klik albo Enter na kropce otwiera książkę. Mapa pokazuje zawsze wyceny o średniej i wysokiej pewności, niezależnie od filtrów listy poniżej. Obejrzane w Edge (jasny i ciemny, 1440 px); telefon nie sprawdzany.
