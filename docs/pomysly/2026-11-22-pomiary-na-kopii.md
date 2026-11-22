@@ -296,3 +296,23 @@ Zastrzeżenia: obciążenie ucięciem odczytu sprzed 68a33a5 (szerokie frazy gub
 **Werdykt wg kryterium:** rozrzut >= 10x jest (12,7x przy niezerowych, 58 z 67 zerowych), a cele snajpera nie dają więcej okazji niż dolna połowa => przesunąć budżet, ale dowód jest cienki (36 okazji, 56% z jednej frazy). Najtańszy następny krok: człon wydajności w kolejności `sniperTargets` (np. okazje z ostatnich 14 dni / żądania z `scan_runs` na frazę, z wygładzeniem wobec małych prób i stałym ułamkiem budżetu na eksplorację dla celów bez historii) oraz ostrzejszy próg 2 slotów uniwersów w partii; potem powtórzyć pomiar po tygodniu pracy snajpera na świeżych danych.
 
 **Wdrożenie (najtańszy krok):** `phrase-yield.mjs` + `SNIPER_YIELD_SLOTS = 2` w `sniperTick` (kursor `yieldCursor`, zachowany przy nieudanym przebiegu). Źródło: żądania Vinted z `scan_runs.summary_json`, okazje z `listDeals` połączone przez `offer_queries` (oferty pierwszy raz widziane w oknie 14 dni, ułamki przy wielu frazach); bez nowej tabeli, jeden przebieg po danych (532 ms na kopii). Wygładzenie (okazje + 1) / (żądania + 50), tylko frazy z >= 1 okazją, pula 6. Ograniczenie: pierwsze wczytanie frazy zawyża wynik (Harry Potter 15/10); okazje liczone na dziś. Do powtórzenia pomiaru po tygodniu.
+
+## Okazje pewne i do sprawdzenia (wieczór nr 9)
+
+Kopia `data/bookflip-catalog.sqlite` (kopia robocza w scratchpad, usunięta po pomiarze), `listDeals` bez zmian, 207 okazji (okazji z celu „Kupuję do” w kopii 0). „Uniwersum” = tytuł oferty pasuje do `seriesUniverses()` (jak w nr 14). n = `sold + live` z wyceny (obserwacje po odrzuceniu odstających).
+
+| Grupa            | Okazje | n = 2 / 3 / 4 / 5 / 6 / 7 / 8+ | Pewność low / medium / high | n ≤ 3        | Z potwierdzoną sprzedażą | Low bez sprzedaży |
+| ---------------- | ------ | ------------------------------ | --------------------------- | ------------ | ------------------------ | ----------------- |
+| Wszystkie        | 207    | 50 / 35 / 15 / 22 / 17 / 10 / 58 | 119 / 82 / 6              | 85 (**41%**) | 61                       | 108               |
+| Uniwersa         | 61     | 12 / 9 / 7 / 10 / 3 / 2 / 18   | 29 / 32 / 0                 | 21 (**34%**) | 21                       | 26                |
+| Poza uniwersami  | 146    | 38 / 26 / 8 / 12 / 14 / 8 / 40 | 90 / 50 / 6                 | 64 (44%)     | 40                       | 82                |
+
+**Co UI już ma (nie duplikować):** `app/views/deals.js` ukrywa okazje o pewności „low” domyślnie (`visibleDeals`, `includeLow`; pole `#dealsIncludeLow`, w liczniku „N ukrytych (niska wiarygodność wyceny)”). Każdy wiersz ma plakietkę `value-confidence is-low/medium/high` z liczbą sprzedaży i ofert oraz zakres „warta ~X (low–high)”. Jest też „Tylko najtańsze w wydaniu” (`cheapestLive`, hipoteza nr 10). Czyli filtr „tylko wiarygodne wyceny” nie ma sensu dodawać: domyślny widok już je stosuje. Przy domyślnym filtrze zostaje 88 okazji (medium/high), z których tylko 6 ma n ≤ 3 (pewność medium bywa przy n ≤ 3 tylko z potwierdzoną sprzedażą).
+
+**Zgodność z backtestem:** bez potwierdzonej sprzedaży tylko 31% wycen mieści się w pasie 0,8–1,2 (59% ze sprzedażą). Wśród okazji 146 z 207 nie ma sprzedaży, a 108 z nich ma pewność low, czyli ukrytą domyślnie.
+
+**Werdykt:** kryterium (>= 50% okazji uniwersów ma n ≤ 3) **nie spełnione**: 34% (21 z 61); wszystkie okazje 41%. Rozdzielenie list „pewna / do sprawdzenia” nie jest uzasadnione liczbą obserwacji, a rolę „do sprawdzenia” już pełni ukryta grupa „low” z przełącznikiem. Uwaga: n ≤ 3 i pewność low to nie to samo (low zdarza się także przy n ≥ 4 bez sprzedaży, szeroki rozstęp), więc rozstrzygające byłoby miara „pewność low bez sprzedaży”: 26 z 61 w uniwersach (43%), też poniżej 50%.
+
+**Najtańszy następny krok (bez nowego filtra):** dla okazji pokazywanych po zaznaczeniu „pokaż niską wiarygodność” zamiast jednej liczby „warta ~X” pokazać zakres min–max żywych ofert tego wydania (dane `livePrices` już są w `listDeals`) z etykietą „do sprawdzenia” i przyciskiem „Kupuję do…” w wierszu (istniejący `price-targets.mjs`). Zmiana tylko wyświetlania w `dealMarkup`, bez zmiany wyceny, rankingu i alertów. Ma to sens głównie dla 62 okazji z n ≤ 3 i flagą „najtańsza” (cena poniżej każdej innej oferty) — to realny sygnał mimo słabej wyceny.
+
+Czego nie sprawdzono: trafności okazji w czasie (brak werdyktów `deal_verdicts` do porównania z pewnością), „uniwersum” rozpoznane po tytule oferty (regex), n po odrzuceniu odstających.
