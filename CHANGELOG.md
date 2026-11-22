@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (194) — Etykiety: bez martwych filtrów; większe przyciski na dotyk
+
+- W widoku katalogu **Etykiety** znikły sortowanie, „Tylko niekompletne” i „Filtry katalogu” (nic tam nie robiły); zostaje wyszukiwarka. Na urządzeniach bez myszy przyciski „×” i etykiety przy książkach mają 44 px (było 28), a menu etykiet jest przesunięte, żeby ich nie zakrywać. Tylko CSS; nie oglądane w przeglądarce ani na prawdziwym dotyku, `css-snapshot` nie uruchamiany.
+
 ## 2026-11-22 (193) — Okładki: przeciąganie i poprawka kolejności etykiety
 
 - **Błąd:** w widoku Okładki z wybraną etykietą książki szły alfabetycznie zamiast w kolejności etykiety, jeśli nazwa etykiety zawierała małą literę „s” (np. „Kroniki szeptów”) — nazwa była źle normalizowana (błąd z wpisu 191). **Błąd:** przełączenie z Listy na Okładki nie odświeżało listy, więc po wyborze etykiety w Liście zostawała stara kolejność. Oba naprawione, z testem.

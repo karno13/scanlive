@@ -1099,6 +1099,14 @@
   .catalog-row-remove,
   .catalog-row-labels {
     opacity: 0.9;
+    width: 44px;
+    height: 44px;
+  }
+  .catalog-row-labels {
+    top: 58px;
+  }
+  .row-label-menu {
+    left: 60px;
   }
 }
 #catalogList.is-grid .catalog-row-remove {
@@ -1115,6 +1123,14 @@
   top: 74px;
   left: 6px;
   width: max(260px, calc(100% - 12px));
+}
+@media (hover: none) {
+  #catalogList.is-grid .catalog-row-labels {
+    top: 56px;
+  }
+  #catalogList.is-grid .row-label-menu {
+    top: 106px;
+  }
 }
 #catalogList.is-grid {
   display: grid;
@@ -1349,6 +1365,14 @@ body[data-catalog-view='labels']
   grid-template-columns: minmax(0, 1fr);
 }
 body[data-catalog-view='labels'] #view-catalog#view-catalog #catalogDetail:has(> .empty-detail) {
+  display: none;
+}
+/* The shelves take only the search box: sort, „niekompletne” and the list filters do nothing here. */
+body[data-catalog-view='labels'] #view-catalog#view-catalog #catalogSort,
+body[data-catalog-view='labels']
+  #view-catalog#view-catalog
+  .toggle-chip:has(#catalogIncompleteOnly),
+body[data-catalog-view='labels'] #view-catalog#view-catalog > .catalog-filters {
   display: none;
 }
 /* v5.26 Braki w seriach */
