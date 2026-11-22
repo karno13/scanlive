@@ -1614,8 +1614,8 @@ body[data-catalog-view='labels'] #view-catalog#view-catalog > .catalog-filters {
     align-items: center;
   }
 }
-/* Below 1400 px the button is not in the top bar: it sits at the right end of the counts line, as before. */
-@media (min-width: 901px) and (max-width: 1399px) {
+/* Below 1181 px the button is not in the top bar: it sits at the right end of the counts line, as before. */
+@media (min-width: 901px) and (max-width: 1180px) {
   #view-catalog#view-catalog {
     position: relative;
   }

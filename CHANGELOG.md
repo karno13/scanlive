@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (209) — REWOLUCJA wizualna: nowy język wyglądu
+
+- **Nowa warstwa wyglądu** (`app/styles/design.css`, ładowana ostatnia): tło z miękką, kolorową poświatą; **pływający, zaokrąglony panel boczny** (karta z cieniem, nie przyklejony pasek); wyszukiwarka i przyciski jako pigułki; **główny przycisk z zielonym gradientem i poświatą**; pola z miękkim pierścieniem fokusu; zakładki jako pigułki z ciemną aktywną; karty o promieniu 22–28 px z lekkim cieniem zamiast ramek.
+- **Dziś** to centrum dowodzenia: na górze duże zielone **hero z liczbą decyzji** (88 px) i białym przyciskiem „Weryfikuj”, pod nim Plan dnia jako karty z kolorowym paskiem (zielony okazje, bursztynowy decyzje, niebieski szybkie książki) i kolorowymi licznikami, potem kafle liczb z dużymi cyframi.
+- **Okazje** to **galeria kart**: duża okładka (108×156), ogromna kwota oszczędności, wiersz akcji pod spodem; dwie kolumny na komputerze, jedna na telefonie.
+- **Łowca** to jeden duży formularz-hero z dużym polem ISBN i białym przyciskiem.
+- Akcje widoku w górnym pasku są teraz od 1181 px szerokości. Ciemny motyw ma własne gradienty i akcenty.
+- Obejrzane w Edge na kopii bazy (komputer 1200/1280 px, telefon 390 px w ciemnym motywie). Nie sprawdzone: pozostałe widoki w nowym stylu (Książki — szczegóły, Skan, Ustawienia, Kolejka dopracowane tylko częściowo), `css-snapshot`, prawdziwy dotyk. Stare reguły obszarów zostają pod spodem (nadpisywane); sprzątanie to osobny krok.
+
 ## 2026-11-22 (208) — Przebudowa wizualna: poprawki po przeglądzie
 
 - Akcje widoku w górnym pasku („Dodaj książkę”, „Nowy skan”) są tylko od 1400 px szerokości i przypięte (nie znikają przy przewijaniu); na węższych ekranach wracają na swoje poprzednie miejsce, bo pasek nie miał dla nich miejsca (zmierzone: bez nachodzenia na tytuł i wyszukiwarkę przy 1400 i 1600 px). Kolumna stanu w liście książek dopasowuje się do długości etykiety; pigułki filtrów nie przesuwają się po zaznaczeniu i mają zapasowy znacznik fokusu.

@@ -571,21 +571,21 @@
   min-height: 0;
   margin: 0 0 10px;
 }
-/* Desktop: a view's own actions ("Dodaj książkę", "Nowy skan") sit in the top bar, left of the search box (≥ 1400 px),
+/* Desktop: a view's own actions ("Dodaj książkę", "Nowy skan") sit in the top bar, left of the search box (≥ 1181 px),
    instead of a lone row above the content. */
 @media (min-width: 901px) {
   .sidebar .nav-item {
     column-gap: 12px;
   }
 }
-/* Wide screens only (the top bar must have room for the title, the state badge and the actions):
+/* From 1181 px (the top bar must have room for the title, the state badge and the actions):
    fixed, so the button stays in the bar when the page scrolls. Narrower: the row above the content. */
-@media (min-width: 1400px) {
+@media (min-width: 1181px) {
   #mainContent > .view > .view-heading:has(> :nth-child(n + 2)),
   #mainContent > #view-catalog#view-catalog > .view-heading {
     position: fixed;
     top: 15px;
-    right: calc(max(0px, (100vw - 1320px) / 2) + 28px + 320px + 16px);
+    right: calc(max(0px, (100vw - 276px - 1320px) / 2) + 28px + 320px + 16px);
     z-index: 31;
     margin: 0;
   }

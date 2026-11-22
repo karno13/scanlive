@@ -97,6 +97,18 @@
   --scrim-drawer: rgba(20, 28, 36, 0.32);
   --zebra: #f9fafc;
   --topbar-bg: rgba(243, 245, 248, 0.82);
+  --hero-bg: linear-gradient(135deg, #064e3b 0%, #0a7a55 52%, #14a37f 100%);
+  --hero-text: #ffffff;
+  --hero-soft: rgba(255, 255, 255, 0.16);
+  --page-glow:
+    radial-gradient(900px 520px at 8% -8%, rgba(10, 122, 85, 0.12), transparent 62%),
+    radial-gradient(760px 420px at 100% 0%, rgba(37, 99, 235, 0.08), transparent 60%);
+  --accent-blue: #2563eb;
+  --accent-blue-soft: #e6eefc;
+  --accent-amber: #b45309;
+  --accent-amber-soft: #fdf0d8;
+  --btn-glow: 0 6px 18px rgba(10, 122, 85, 0.28);
+  --shadow-card: 0 1px 2px rgba(20, 28, 36, 0.04), 0 10px 30px rgba(20, 28, 36, 0.06);
   --side-bg: #ffffff;
   --radius: 16px;
   --radius-sm: 12px;

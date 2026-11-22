@@ -1,0 +1,458 @@
+/* Warstwa wyglądu „rewolucja” (2026-11): ładowana jako ostatnia, nadpisuje wcześniejsze pliki.
+   Kolory tylko z tokenów; ciemny motyw zmienia wyłącznie wartości tokenów (tokens.css). */
+
+/* ---------- Tło, pływający panel boczny, górny pasek ---------- */
+.app-shell {
+  background: var(--page-glow);
+  background-attachment: fixed;
+}
+@media (min-width: 901px) {
+  .app-shell {
+    grid-template-columns: 276px minmax(0, 1fr);
+  }
+  .sidebar {
+    top: 14px;
+    height: calc(100dvh - 28px);
+    margin: 14px 0 14px 14px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: var(--shadow-card);
+  }
+  .topbar {
+    border-bottom: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .app-shell {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+}
+.topbar h1 {
+  font-size: 28px;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+}
+.entity-search input {
+  min-height: 46px;
+  padding: 0 18px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.entity-search input:focus {
+  border-color: var(--focus);
+}
+.brand-word {
+  letter-spacing: -0.04em;
+}
+.nav-item {
+  border-radius: 16px;
+}
+.nav-item.active {
+  background: var(--side-active);
+  box-shadow: none;
+}
+
+/* ---------- Przyciski: pigułki, główny z gradientem ---------- */
+.button {
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  transition:
+    transform 0.12s,
+    box-shadow 0.15s,
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.button.primary,
+.view .button.primary {
+  border-color: transparent;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  box-shadow: var(--btn-glow);
+}
+.button.primary:hover,
+.view .button.primary:hover {
+  background: var(--hero-bg);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.button.secondary {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.button.secondary:hover {
+  background: var(--surface);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.button.compact {
+  min-height: 36px;
+  padding: 0 14px;
+}
+.link-button {
+  border-radius: 999px;
+}
+
+/* ---------- Pola formularzy ---------- */
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  border-color: var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+input:not([type='checkbox']):not([type='radio']):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--brand-soft);
+  outline: 0;
+}
+
+/* ---------- Karty, zakładki, przełączniki ---------- */
+.panel,
+.deals-list,
+#view-catalog .catalog-list-panel {
+  border-radius: 22px;
+  border-color: transparent;
+  box-shadow: var(--shadow-card);
+}
+.subtabs > button,
+.queue-types > button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+.subtabs > button:hover,
+.queue-types > button:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.subtabs > button.is-active,
+.subtabs > button[aria-pressed='true'],
+.queue-types > button.is-active,
+.queue-types > button[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow-card);
+}
+.segmented {
+  border-radius: 999px;
+  border-color: transparent;
+  background: var(--surface-3);
+}
+.segmented button {
+  border-radius: 999px;
+}
+.check-row {
+  min-height: 40px;
+}
+.state-badge,
+.status-pill {
+  font-weight: 650;
+}
+
+/* ---------- Okazje: galeria kart zamiast listy wierszy ---------- */
+.deals-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: 18px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.deals-list > :not(.deal-row) {
+  grid-column: 1 / -1;
+}
+.deal-row {
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 6px 18px;
+  align-items: start;
+  padding: 20px;
+  border: 0;
+  border-top: 4px solid var(--brand);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.deal-row:hover {
+  background: var(--surface);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+}
+.deal-row.is-suspicious {
+  border-top-color: var(--warn);
+}
+.deal-row > .cover {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 108px;
+  height: 156px;
+  border-radius: 8px 12px 12px 8px;
+}
+.deal-copy {
+  grid-column: 2;
+  grid-row: 1;
+  gap: 4px;
+}
+.deal-numbers {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-items: start;
+  gap: 2px 14px;
+  text-align: left;
+  white-space: normal;
+}
+.deal-numbers .deal-saving {
+  order: -2;
+  flex: 0 0 auto;
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+}
+.deal-numbers .deal-expected {
+  order: -1;
+  font-size: 13px;
+}
+.deal-numbers > small,
+.deal-numbers > span:last-of-type {
+  flex-basis: 100%;
+}
+.deal-actions {
+  grid-column: 1 / -1;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.deal-actions .deal-verdict {
+  margin-left: 0;
+  flex-basis: 100%;
+}
+@media (max-width: 900px) {
+  .deals-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .deal-row {
+    grid-template-columns: 84px minmax(0, 1fr);
+    padding: 16px;
+  }
+  .deal-row > .cover {
+    width: 84px;
+    height: 120px;
+  }
+  .deal-numbers {
+    grid-column: 2;
+    grid-template-columns: none;
+  }
+}
+
+/* ---------- Dziś: centrum dowodzenia ---------- */
+.today-body {
+  gap: 22px;
+}
+/* The lead (decisions waiting) becomes the hero and comes first; the plan of the day under it. */
+.today-lead {
+  order: -2;
+  padding: 28px 32px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  box-shadow: var(--btn-glow);
+  transition:
+    transform 0.15s,
+    filter 0.15s;
+}
+.today-lead.is-attention {
+  border: 0;
+  background: var(--hero-bg);
+}
+.today-lead:hover {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+}
+.today-lead strong {
+  color: var(--hero-text);
+  font-size: 88px;
+  letter-spacing: -0.05em;
+}
+.today-lead span {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.today-lead small {
+  color: var(--hero-text);
+  opacity: 0.82;
+}
+.today-lead em {
+  padding: 14px 28px;
+  border-radius: 999px;
+  background: var(--hero-text);
+  color: var(--brand-fill-hover);
+  font-weight: 700;
+}
+.today-plan {
+  order: -1;
+}
+.today-plan > h3,
+.today-sources > h3 {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.today-plan-cards {
+  gap: 18px;
+}
+.today-plan-card {
+  position: relative;
+  overflow: hidden;
+  padding: 24px 22px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.today-plan-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: var(--brand);
+}
+.today-plan-card[data-plan='unlock']::before {
+  background: var(--accent-amber);
+}
+.today-plan-card[data-plan='fast-markets']::before {
+  background: var(--accent-blue);
+}
+.today-plan-card h4 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.today-plan-count {
+  display: inline-grid;
+  min-width: 34px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 15px;
+  font-weight: 750;
+  place-items: center;
+}
+.today-plan-card[data-plan='unlock'] .today-plan-count {
+  background: var(--accent-amber-soft);
+  color: var(--accent-amber);
+}
+.today-plan-card[data-plan='fast-markets'] .today-plan-count {
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue);
+}
+.today-tile,
+.today-measure {
+  padding: 18px 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.today-tile strong,
+.today-measure strong {
+  font-size: 32px;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+}
+.today-tile.is-attention {
+  box-shadow:
+    var(--shadow-card),
+    inset 0 -4px 0 var(--brand);
+}
+.today-tile.is-warn {
+  box-shadow:
+    var(--shadow-card),
+    inset 0 -4px 0 var(--bad);
+}
+.today-measures {
+  gap: 18px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .today-lead strong {
+    font-size: 60px;
+  }
+  .today-lead {
+    padding: 22px 20px;
+    border-radius: 24px;
+  }
+}
+
+/* ---------- Łowca: jeden duży formularz-hero ---------- */
+.hunter-form {
+  max-width: 820px;
+  margin: 8px 0 20px;
+  padding: 28px 30px 30px;
+  border-radius: 28px;
+  background: var(--hero-bg);
+  box-shadow: var(--btn-glow);
+  color: var(--hero-text);
+}
+.hunter-form::before {
+  content: 'Sprawdź książkę w terenie';
+  grid-column: 1 / -1;
+  font-size: 22px;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+}
+.hunter-form .field > span {
+  color: var(--hero-text);
+  opacity: 0.88;
+}
+.hunter-form input:not([type='checkbox']):not([type='radio']) {
+  min-height: 54px;
+  border-color: transparent;
+  border-radius: 16px;
+  font-size: 20px;
+}
+.hunter-form .button.primary {
+  min-height: 54px;
+  padding: 0 28px;
+  background: var(--hero-text);
+  color: var(--brand-fill-hover);
+  box-shadow: none;
+}
+.hunter-form .button.primary:hover {
+  background: var(--hero-text);
+}
+.hunter-card {
+  padding: 22px;
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--shadow-card);
+}
+.hunter-result {
+  max-width: 820px;
+}
