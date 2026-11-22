@@ -33,6 +33,7 @@ const hosts = {
   'Antykwariat Gelber': 'antykwariatgelber.pl',
   Lagano: 'lagano.pl',
   Vanaheim: 'vanaheim.pl',
+  'Copernicus Corporation': 'copcorp.pl',
   Insignis: 'sklep.insignis.pl',
 };
 for (const filename of files) {

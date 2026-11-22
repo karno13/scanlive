@@ -21,6 +21,7 @@ const allowedSources = new Set([
   'Antykwariat Gelber',
   'Lagano',
   'Vanaheim',
+  'Copernicus Corporation',
   'Insignis',
 ]);
 function fail(code, statusCode = 400) {

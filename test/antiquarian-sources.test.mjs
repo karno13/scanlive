@@ -411,3 +411,56 @@ test('Insignis: publisher shop tiles — price, author from the cover text, ISBN
   const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
   assert.deepEqual(count, { Warcraft: 3, 'Richard A. Knaak': 1, 'Terry Pratchett': 0 });
 });
+
+test('Copernicus Corporation: WooCommerce list without author or ISBN, sale price, out of stock left out', async () => {
+  const cop = fixture('copernicus-corporation-category-captured.json');
+  const rows = parseMarketplace(cop.html, task('Copernicus Corporation'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  assert.equal(rows.length, 3);
+  // The title alone: no catalogue number to strip, no author, no ISBN (the product page has it).
+  assert.equal(byTitle('Wizje Herezji').price, 22000);
+  assert.equal(byTitle('Wizje Herezji').isbn, undefined);
+  // A sale shows the old price in <del>: the current one counts.
+  assert.equal(byTitle('Wywyższenie Horusa').price, 4190);
+  assert.match(byTitle('Wizje Herezji').image, /^https:\/\/copcorp\.pl\/wp-content\/uploads\//);
+  // Out of stock is on the list but is not an offer.
+  assert.match(cop.html, /outofstock/);
+  assert.equal(byTitle('Eisenhorn'), undefined);
+  assert.equal(offerKind({ source: 'Copernicus Corporation' }), 'new_shop');
+  const info = categoryPageInfo(cop.html, task('Copernicus Corporation'), []);
+  assert.equal(info.state, 'more');
+  assert.equal(
+    info.nextUrl,
+    'https://copcorp.pl/kategoria-produktu/ksiazki/ksiazki-warhammer-40-000/page/2/',
+  );
+  assert.equal(
+    categoryPageUrl(
+      task('Copernicus Corporation', {
+        page: 3,
+        categoryUrl: ANTIQUARIAN_SOURCES['Copernicus Corporation'].categories[1],
+      }),
+    ),
+    'https://copcorp.pl/kategoria-produktu/ksiazki/ksiazki-warhammer/page/3/',
+  );
+  // Through the scan: titles do not name the universe, the shop's topic does.
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(cop.html.replace(/<nav class="woocommerce-pagination"[\s\S]*?<\/nav>/, ''), {
+          headers: { 'content-type': 'text/html' },
+        }),
+    });
+  const result = await searchOffers(
+    {
+      queries: ['Warhammer', 'Komisarz Gaunt', 'Terry Pratchett'],
+      sources: ['Copernicus Corporation'],
+    },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  // The same three books come from each of the three categories (the fetcher answers alike).
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warhammer: 3, 'Komisarz Gaunt': 1, 'Terry Pratchett': 0 });
+});

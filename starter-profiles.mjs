@@ -26,6 +26,7 @@ export const STARTER_SOURCES = [
   'Antykwariat Gelber',
   'Lagano',
   'Vanaheim',
+  'Copernicus Corporation',
   'Insignis',
 ];
 // Phrases chosen from saved scan results (2026-11-17): whole universes and their Polish names (the

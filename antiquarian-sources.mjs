@@ -153,10 +153,10 @@ function parseConroy(html, book, origin) {
   return rows;
 }
 
-// Szarlatan (Wrocław, WooCommerce): "Author Title  catalogue-number." and a price; the stock state
-// is a class of the list item.
-/** @type {CategorySource['parse']} */
-function parseSzarlatan(html, book, origin) {
+// WooCommerce category list (Szarlatan, Copernicus Corporation): the title, the price (a sale shows
+// the old one in <del>) and the stock state as a class of the list item.
+/** @param {string} html @param {BookFilter} book @param {string} origin @param {boolean} catalogueNumber  The title ends with the shop's catalogue number ("Title 1234."). */
+function parseWooCommerce(html, book, origin, catalogueNumber) {
   const cards = segments(html, /<li\b[^>]*\bclass="[^"]*\btype-product\b/);
   if (!cards.length) throw unrecognized();
   /** @type {AntiquarianRow[]} */
@@ -167,18 +167,21 @@ function parseSzarlatan(html, book, origin) {
       card.match(/<a\b([^>]*woocommerce-LoopProduct-link[^>]*)>/i)?.[1],
       'href',
     );
-    const title = textOnly(
+    const heading = textOnly(
       card.match(/<h2\b[^>]*woocommerce-loop-product__title[^>]*>([\s\S]*?)<\/h2>/i)?.[1],
-    ).replace(/\s+\d{3,}\.?$/, '');
+    );
+    const title = catalogueNumber ? heading.replace(/\s+\d{3,}\.?$/, '') : heading;
     // A sale shows the old price in <del> and the current one in <ins>.
     const priceBox = card.match(/<span class="price">([\s\S]*?)<\/span>\s*<\/a>/i)?.[1] || '';
     const price = priceText(priceBox.match(/<ins\b[^>]*>([\s\S]*?)<\/ins>/i)?.[1] || priceBox);
     if (!href || !title || !price || !book.accept(title)) continue;
     const img = card.match(/<img\b([^>]*)>/i)?.[1];
-    // Lazy images: a .svg placeholder in src, the photo in data-tf-src.
-    const image = [attribute(img, 'data-tf-src'), attribute(img, 'src')].find(
-      (src) => /^https:\/\//.test(src) && !/\.svg$/i.test(src),
-    );
+    // Lazy images: a placeholder (.svg or a data: address) in src, the photo in data-tf-src / data-src.
+    const image = [
+      attribute(img, 'data-tf-src'),
+      attribute(img, 'data-src'),
+      attribute(img, 'src'),
+    ].find((src) => /^https:\/\//.test(src) && !/\.svg$/i.test(src));
     const inStock = classes.includes('instock'),
       outOfStock = classes.includes('outofstock');
     rows.push({
@@ -192,6 +195,19 @@ function parseSzarlatan(html, book, origin) {
     });
   }
   return rows;
+}
+
+// Szarlatan (Wrocław): "Author Title  catalogue-number." and a price.
+/** @type {CategorySource['parse']} */
+function parseSzarlatan(html, book, origin) {
+  return parseWooCommerce(html, book, origin, true);
+}
+
+// Copernicus Corporation (Black Library in Polish, new books): the title alone, without author. The
+// ISBN is a row of the product page's attribute table only; the list does not carry it.
+/** @type {CategorySource['parse']} */
+function parseCopernicus(html, book, origin) {
+  return parseWooCommerce(html, book, origin, false);
 }
 
 // Stara Dobra Książka (Gdynia, RedCart): "TITLE - Author", price and stock; a sold copy stays on
@@ -790,6 +806,27 @@ export const ANTIQUARIAN_SOURCES = {
     ...queryPaging,
     card: /<article\b[^>]*\bjs-product-miniature\b/gi,
     parse: parseVanaheim,
+    topic: 'Warhammer',
+  },
+  'Copernicus Corporation': {
+    host: 'copcorp.pl',
+    // Black Library books: Warhammer 40,000 (96 titles, 4 pages), Warhammer (35, 2 pages) and Age of
+    // Sigmar (13); a title can sit in two of them (read once, by address). robots.txt forbids only
+    // "?add-to-cart=" and the shop's admin and upload logs.
+    categories: [
+      '/kategoria-produktu/ksiazki/ksiazki-warhammer-40-000/',
+      '/kategoria-produktu/ksiazki/ksiazki-warhammer/',
+      '/kategoria-produktu/ksiazki/ksiazki-warhammer-age-of-sigmar/',
+    ],
+    perPage: 24,
+    pageUrl: (category, page) => (page > 1 ? `${category}page/${page}/` : category),
+    pageNumber: (url, category) => {
+      if (url.pathname === category) return 1;
+      const match = url.pathname.match(new RegExp(`^${escapeRegExp(category)}page/(\\d+)/?$`));
+      return match ? Number(match[1]) : null;
+    },
+    card: /<li\b[^>]*\bclass="[^"]*\btype-product\b/gi,
+    parse: parseCopernicus,
     topic: 'Warhammer',
   },
   Insignis: {

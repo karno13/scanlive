@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (229) — Nowe źródło: Copernicus Corporation (Black Library po polsku)
+
+- Sklep Copernicus Corporation (copcorp.pl, WooCommerce, nowe książki; rodzaj oferty „Nowe w sklepie”) jest czytany po kategoriach „Książki Warhammer 40.000” (4 strony), „Książki Warhammer” (2 strony) i „Age of Sigmar” (1 strona), po 24 pozycje, w tempie bramki, raz na dobę. `robots.txt` zakazuje tylko `?add-to-cart=` oraz katalogów administracyjnych. Tytuł może leżeć w dwóch kategoriach — jest zapisywany raz, po adresie.
+- Lista ma tylko tytuł (bez autora), cenę bieżącą (przy promocji nie przekreśloną) i stan magazynu; **ISBN jest tylko na stronie produktu**, której skan nie czyta (ok. 144 dodatkowe zapytania na przebieg), więc oferty bez ISBN trafiają do zwykłej identyfikacji po tytule. Sklep ma pole `topic: Warhammer` — fraza „Warhammer” trafia we wszystkie książki.
+- Na żywych stronach (2026-11-22): 144 różne książki, 135 dostępnych, 9 „brak w magazynie”. Trafienia: **Warhammer 144 (135 dostępnych)**, Dragonlance 0, Warcraft 0.
+
 ## 2026-11-22 (228) — Nowe źródło: Insignis (sklep wydawcy, Warcraft)
 
 - Sklep wydawcy Insignis (sklep.insignis.pl, PrestaShop, nowe książki) jest czytany po dwóch kategoriach: „World of Warcraft” (10 pozycji) i „Outlet” (18 pozycji), po jednej stronie na kategorię (rozmiar strony 80 jest częścią adresu sklepu), w tempie bramki, raz na dobę jak pozostałe źródła kategorii. Rodzaj oferty: „Nowe w sklepie”. `robots.txt` zakazuje `order=`, `n=`, `search_query=` i `controller=search` — skan używa tylko ścieżek kategorii z `resultsPerPage=`.
