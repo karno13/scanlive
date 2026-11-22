@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (208) — Przebudowa wizualna: poprawki po przeglądzie
+
+- Akcje widoku w górnym pasku („Dodaj książkę”, „Nowy skan”) są tylko od 1400 px szerokości i przypięte (nie znikają przy przewijaniu); na węższych ekranach wracają na swoje poprzednie miejsce, bo pasek nie miał dla nich miejsca (zmierzone: bez nachodzenia na tytuł i wyszukiwarkę przy 1400 i 1600 px). Kolumna stanu w liście książek dopasowuje się do długości etykiety; pigułki filtrów nie przesuwają się po zaznaczeniu i mają zapasowy znacznik fokusu.
+
 ## 2026-11-22 (207) — Przebudowa wizualna, etap 3: ciemny motyw
 
 - Ciemny motyw dostał tę samą chłodną paletę co jasny (granatowo-grafitowe tła zamiast zielonkawych) i własne kolory panelu bocznego (po zmianie jasnego panelu ciemny motyw odziedziczyłby ciemny tekst na ciemnym tle). Obejrzane w Edge (Okazje, Książki, Dziś, Kolejka, 1280 px); telefon w ciemnym motywie i `css-snapshot` nie sprawdzane.

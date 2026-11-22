@@ -1612,6 +1612,21 @@ body[data-catalog-view='labels'] #view-catalog#view-catalog > .catalog-filters {
   #mainContent > #view-catalog > .catalog-stats-line {
     min-height: 44px;
     align-items: center;
+  }
+}
+/* Below 1400 px the button is not in the top bar: it sits at the right end of the counts line, as before. */
+@media (min-width: 901px) and (max-width: 1399px) {
+  #view-catalog#view-catalog {
+    position: relative;
+  }
+  #mainContent > #view-catalog#view-catalog > .view-heading {
+    position: absolute;
+    top: 10px;
+    right: 28px;
+    margin: 0;
+    z-index: 1;
+  }
+  #mainContent > #view-catalog > .catalog-stats-line {
     padding-right: 170px;
   }
 }
@@ -1623,7 +1638,7 @@ body[data-catalog-view='labels'] #view-catalog#view-catalog > .catalog-filters {
 }
 /* Wiersz listy książek: okładka i opis po lewej, liczby i stan po prawej, wszystko w jednym rzędzie. */
 #view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .work-row {
-  grid-template-columns: minmax(0, 1fr) 64px 84px 140px;
+  grid-template-columns: minmax(0, 1fr) 64px 84px 150px;
   align-items: center;
   gap: 0 16px;
   min-height: 76px;

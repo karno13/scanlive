@@ -614,11 +614,16 @@
   color: var(--brand);
   font-weight: 600;
 }
-.check-row:has(input:checked)::before {
+.check-row::before {
   content: '✓';
+  width: 0.9em;
   font-weight: 700;
+  visibility: hidden;
 }
-.check-row:has(input:focus-visible) {
+.check-row:has(input:checked)::before {
+  visibility: visible;
+}
+.check-row:focus-within {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
