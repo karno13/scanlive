@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (206) — Przebudowa wizualna, etap 2: lista książek, widok Skan
+
+- **Błąd:** w widoku Skan (od 1100 px) lista źródeł zajmowała jeden wiersz siatki, więc jej wysokość spychała formularz skanu pod listę, a lewa kolumna zostawała pusta (widać to było na zrzutach sprzed przebudowy). Teraz formularz stoi obok listy źródeł, a „Ostatni skan” pod nimi.
+- Lista książek: wiersz w jednym rzędzie — okładka (większa) i opis po lewej, liczby wydań i ofert w równych kolumnach po prawej, stan („Niezweryfikowane”) na końcu; tytuły w tej samej czcionce co reszta (bez szeryfów). Usunięte hacki z „padding-right: 110px” i nakładającymi się licznikami. Na telefonie liczby i stan są pod opisem.
+- Przycisk „Dodaj książkę” i podobne akcje widoku w górnym pasku także w katalogu (wcześniej tylko „Dziś”).
+- Obejrzane w Edge na kopii bazy (1280 px i 390 px). Nie sprawdzone: ciemny motyw, tryb handlowy, `css-snapshot`.
+
 ## 2026-11-22 (205) — Przebudowa wizualna, etap 1: paleta, panel boczny, okazje
 
 - **Wygląd:** nowa, chłodna paleta (jasnoszare tło zamiast beżu, świeższa zieleń marki), większe zaokrąglenia, delikatniejsze cienie. Panel boczny jest jasny, z podpisami przy ikonach od 1181 px szerokości (wcześniej od 1441 px), aktywna pozycja to miękka pigułka zamiast paska. Ciemny motyw bez zmian kolorów (panel boczny w nim został ciemny).
