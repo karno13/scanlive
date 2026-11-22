@@ -5,7 +5,9 @@ import { request as httpRequest } from 'node:http';
 import { listScanProfiles } from './scan-profiles-api.mjs';
 import { NEWEST_ORDER_SOURCES } from './marketplaces.mjs';
 import { hasNoLegalAccess, scannableSources } from './source-blocks.mjs';
-import { sniperTargets } from './market-index.mjs';
+import { sniperPhrase, sniperTargets } from './market-index.mjs';
+import { listDeals } from './deals.mjs';
+import { fold } from './title-proposals.mjs';
 import { enabledPhrases } from './phrase-stats.mjs';
 import { SLOTS, slotOf, sniperProfile } from './inflow-profile.mjs';
 
@@ -34,6 +36,42 @@ function quickSchedule(saved = {}) {
 export const SNIPER_BATCH = 10;
 export const SNIPER_MINUTES = [15, 20, 30, 60];
 const SNIPER_SOURCE = 'Vinted';
+/**
+ * Of the SNIPER_BATCH phrases of a run, at most this many go to works that currently have a deal on a
+ * low or no-confidence valuation: sales (vanished offers) feed the valuation, so these works need
+ * more frequent observation. They take slots from the batch (the request count per run is the same)
+ * and only works the regular targets do not already cover.
+ */
+export const SNIPER_BOOST_SLOTS = 3;
+
+/**
+ * Works with a buyable deal whose valuation is low or none, best expected gain first, one phrase each.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ */
+export function lowConfidenceDealTargets(repository, { at = Date.now() } = {}) {
+  const best = new Map();
+  for (const item of listDeals(repository, { at }).items) {
+    if (item.hidden || item.confidence === 'high' || item.confidence === 'medium') continue;
+    const current = best.get(item.workId);
+    if (!current || item.expected > current.expected) best.set(item.workId, item);
+  }
+  const targets = [];
+  const seen = new Set();
+  for (const item of [...best.values()].sort((a, b) => b.expected - a.expected)) {
+    const row = repository.database
+      .prepare('SELECT authors_json AS authors FROM works WHERE id=?')
+      .get(item.workId);
+    let authors = [];
+    try {
+      authors = JSON.parse(String(row?.authors || '[]'));
+    } catch {}
+    const phrase = sniperPhrase(item.workTitle, authors);
+    if (!phrase || seen.has(fold(phrase))) continue;
+    seen.add(fold(phrase));
+    targets.push({ workId: item.workId, title: item.workTitle, phrase, boost: true });
+  }
+  return targets;
+}
 function sniperSchedule(saved = {}) {
   return {
     enabled: saved.enabled === true,
@@ -41,6 +79,8 @@ function sniperSchedule(saved = {}) {
     lastRunAt: saved.lastRunAt ?? null,
     lastResult: saved.lastResult ?? null,
     cursor: Number.isInteger(saved.cursor) && saved.cursor >= 0 ? saved.cursor : 0,
+    boostCursor:
+      Number.isInteger(saved.boostCursor) && saved.boostCursor >= 0 ? saved.boostCursor : 0,
     lastPhrases: Array.isArray(saved.lastPhrases) ? saved.lastPhrases.map(String) : [],
     // "Dopasuj do godzin napływu": the interval follows the hours new listings appear in (off by default).
     adaptive: saved.adaptive === true,
@@ -248,6 +288,7 @@ export function createScanScheduler({
   getRepository,
   runScan,
   getTargets = (repository) => sniperTargets(repository),
+  getBoostTargets = (repository) => lowConfidenceDealTargets(repository),
   now = Date.now,
   checkEveryMs = 60_000,
   onEvent = () => {},
@@ -404,6 +445,7 @@ export function createScanScheduler({
     let result;
     let phrases = [];
     let cursor = schedule.sniper.cursor;
+    let boostCursor = schedule.sniper.boostCursor;
     try {
       const everyTarget = getTargets(repository);
       const allowed = new Set(
@@ -417,11 +459,30 @@ export function createScanScheduler({
       if (!targets.length) result = 'no-targets';
       else if (!plan.sources.length) result = 'source-down';
       else {
-        const start = cursor % targets.length;
-        phrases = [...targets.slice(start), ...targets.slice(0, start)]
-          .slice(0, SNIPER_BATCH)
+        // Low-confidence-deal works the regular rotation does not cover take a few slots of the batch.
+        const covered = new Set(targets.map((target) => fold(target.phrase)));
+        const boostAll = getBoostTargets(repository).filter(
+          (target) => !covered.has(fold(target.phrase)),
+        );
+        const boostAllowed = new Set(
+          enabledPhrases(
+            repository,
+            boostAll.map((target) => target.phrase),
+          ),
+        );
+        const boostable = boostAll.filter((target) => boostAllowed.has(target.phrase));
+        const boostCount = Math.min(SNIPER_BOOST_SLOTS, boostable.length);
+        const boostStart = boostable.length ? boostCursor % boostable.length : 0;
+        const boosted = [...boostable.slice(boostStart), ...boostable.slice(0, boostStart)]
+          .slice(0, boostCount)
           .map((target) => target.phrase);
-        cursor = (start + phrases.length) % targets.length;
+        if (boostable.length) boostCursor = (boostStart + boostCount) % boostable.length;
+        const start = cursor % targets.length;
+        const regular = [...targets.slice(start), ...targets.slice(0, start)]
+          .slice(0, SNIPER_BATCH - boostCount)
+          .map((target) => target.phrase);
+        cursor = (start + regular.length) % targets.length;
+        phrases = [...regular, ...boosted];
         const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
           await runScan({ queries: phrases, sources: plan.sources, mode: 'newest' }),
@@ -456,6 +517,7 @@ export function createScanScheduler({
           profile: refreshedProfile(repository, fresh.sniper, now()),
           // A failed scan must not skip the phrases it did not check.
           cursor: result === 'ok' ? cursor : schedule.sniper.cursor,
+          boostCursor: result === 'ok' ? boostCursor : schedule.sniper.boostCursor,
           lastPhrases: phrases,
         },
       },

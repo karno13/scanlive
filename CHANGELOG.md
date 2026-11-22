@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (226) — Snajper: częściej dzieła z okazją o niskiej pewności wyceny
+
+- Sprzedaże (znikające oferty) budują wycenę, a 120 z 209 okazji miało wycenę o niskiej pewności. Snajper rezerwuje teraz do 3 z 10 fraz na przebieg dla dzieł z taką okazją (według oczekiwanego zysku, po kolei), pomijając dzieła już objęte zwykłą rotacją. Liczba zapytań na przebieg bez zmian (10), nadal ten sam endpoint skanu i brama.
+- Na kopii bazy: 40 dzieł zwykłej rotacji, 80 dzieł z okazją o niskiej/żadnej pewności (7 już w rotacji, 73 nowych). Pełny obieg zwykłej rotacji wydłuża się z 4 do 6 przebiegów; obieg dzieł z niską pewnością to ok. 25 przebiegów.
+
 ## 2026-11-22 (225) — Przegląd układu: tablet, motyw ciemny, telefon
 
 - Sprawdzone w Edge (390, 1000 i 1280 px, jasny i ciemny motyw; widoki Dziś, Okazje, Łowca, Kolejka, Książki, Skan, Ustawienia): bez poziomego przewijania strony i bez nakładających się elementów, cele dotykowe na telefonie co najmniej 40 px, ciemny motyw Skan i Ustawienia czytelny.

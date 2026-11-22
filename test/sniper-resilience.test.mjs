@@ -8,6 +8,7 @@ import {
   getScanSchedule,
   saveSniper,
   SNIPER_BATCH,
+  SNIPER_BOOST_SLOTS,
 } from '../scan-schedule.mjs';
 import { createMarketplaceGate } from '../marketplace-gate.mjs';
 import { readSourceHtml } from '../marketplaces.mjs';
@@ -116,6 +117,74 @@ test('a new scheduler on the same repository resumes: cursor kept, no immediate 
       calls[1].queries.slice(0, targets.length - SNIPER_BATCH),
       targets.slice(SNIPER_BATCH).map((target) => target.phrase),
       'continues where the previous instance stopped',
+    );
+  } finally {
+    repo.close();
+  }
+});
+
+test('boost works with a low-confidence deal take a few slots, the batch size stays', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 15 }, START);
+    const boost = Array.from({ length: 5 }, (_, i) => ({ phrase: `Słaba wycena ${i}` }));
+    // One boost work is already in the regular targets: it must not be scanned twice.
+    boost.push({ phrase: targets[2].phrase });
+    let clock = START + 20 * 60_000;
+    const calls = [];
+    const scheduler = createScanScheduler({
+      getRepository: () => repo,
+      runScan: async (input) => (calls.push(input), 200),
+      getTargets: () => targets,
+      getBoostTargets: () => boost,
+      now: () => clock,
+    });
+    for (let i = 0; i < 3; i++) {
+      assert.equal((await scheduler.tick()).result, 'ok');
+      clock += 20 * 60_000;
+    }
+    for (const call of calls) {
+      assert.equal(call.queries.length, SNIPER_BATCH, 'request count per run unchanged');
+      assert.equal(new Set(call.queries).size, SNIPER_BATCH, 'no phrase twice');
+      assert.equal(call.queries.filter((q) => q.startsWith('Słaba')).length, SNIPER_BOOST_SLOTS);
+      assert.equal(call.mode, 'newest');
+    }
+    // The best-turnover works still rotate: 7 of them per run, in order.
+    assert.deepEqual(
+      calls[0].queries.slice(0, 7),
+      targets.slice(0, 7).map((target) => target.phrase),
+    );
+    assert.deepEqual(
+      calls[1].queries.slice(0, 7),
+      targets.slice(7, 14).map((target) => target.phrase),
+    );
+    // The boost rotates through all of its works over the runs.
+    const seen = new Set(
+      calls.flatMap((call) => call.queries.filter((q) => q.startsWith('Słaba'))),
+    );
+    assert.equal(seen.size, 5);
+    assert.equal(getScanSchedule(repo).sniper.boostCursor, 9 % 5);
+  } finally {
+    repo.close();
+  }
+});
+
+test('without boost works the sniper behaves as before', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 15 }, START);
+    const calls = [];
+    const scheduler = createScanScheduler({
+      getRepository: () => repo,
+      runScan: async (input) => (calls.push(input), 200),
+      getTargets: () => targets,
+      getBoostTargets: () => [],
+      now: () => START + 20 * 60_000,
+    });
+    await scheduler.tick();
+    assert.deepEqual(
+      calls[0].queries,
+      targets.slice(0, SNIPER_BATCH).map((target) => target.phrase),
     );
   } finally {
     repo.close();
