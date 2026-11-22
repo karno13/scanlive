@@ -156,7 +156,8 @@ export async function searchOffers(
   const { queries, sources, tasks, mode } = validateSearchInput(input),
     newest = mode === 'newest',
     results = [],
-    languageCache = detailCache;
+    languageCache = detailCache,
+    bandBudget = { left: VINTED_BAND_PAGES_PER_SCAN };
   // A source that answers 403 twice in a row within one scan is treated as blocking it: no more
   // retries and no more requests to it in this scan. A single 403 may still be retried once.
   const forbidden = new Map(),
@@ -252,6 +253,23 @@ export async function searchOffers(
           let offers = scan.offers,
             diagnostic = scan.diagnostic;
           const rejected = { ...scan.rejected };
+          let pagination = scan.pagination,
+            pages = scan.pages;
+          if (source === 'Vinted' && !newest && isDepthCapped(scan)) {
+            const wider = await readPriceBands(task, scan, {
+              scanner,
+              onProgress: (event) => onProgress({ ...event, source, query }),
+              retryWait,
+              signal,
+              budget: bandBudget,
+            });
+            offers = wider.offers;
+            pages = wider.pages;
+            pagination = wider.pagination;
+            diagnostic = diagnostic || wider.diagnostic;
+            for (const [reason, count] of Object.entries(wider.rejected))
+              rejected[reason] = (rejected[reason] || 0) + count;
+          }
           if (source === 'Vinted' && task.language === 'pl' && offers.length) {
             onProgress({ type: 'language-start', source, query, count: offers.length });
             const filtered = await filterVintedPolishOffers(
@@ -283,8 +301,8 @@ export async function searchOffers(
             query,
             status,
             offers,
-            pagination: scan.pagination,
-            pages: scan.pages,
+            pagination,
+            pages,
             ...(Object.keys(rejected).length ? { rejected } : {}),
             ...(diagnostic ? { diagnostic } : {}),
           });
@@ -301,7 +319,7 @@ export async function searchOffers(
             source,
             query,
             offers: offers.length,
-            pages: scan.pages.length,
+            pages: pages.length,
             status,
           });
         } catch (error) {
@@ -370,6 +388,61 @@ function pageSignature(scan) {
   const urls = (scan.offers || []).map((offer) => offer?.url).filter(Boolean);
   return urls.length ? `u:${[...new Set(urls)].sort().join('\n')}` : null;
 }
+// Vinted answers at most 10 pages (960 listings) of one query, whatever the phrase matches. A phrase that
+// reached that depth is read again in price bands (price_from/price_to, measured 2026-11-22: Warcraft 960
+// shown, 484 up to 30 zł + 648 from 30 zł), within a page budget shared by the whole scan.
+export const VINTED_DEPTH_CAP_PAGES = 10;
+export const VINTED_BAND_PAGES_PER_SCAN = 40;
+const VINTED_PRICE_BANDS = [
+  { priceTo: 15 },
+  { priceFrom: 15, priceTo: 30 },
+  { priceFrom: 30, priceTo: 60 },
+  { priceFrom: 60 },
+];
+const isDepthCapped = (scan) =>
+  !scan.diagnostic && (scan.pagination?.totalPages ?? 0) >= VINTED_DEPTH_CAP_PAGES;
+async function readPriceBands(task, first, { scanner, onProgress, retryWait, signal, budget }) {
+  const offers = new Map(first.offers.map((offer) => [offer.url, offer])),
+    pages = [...first.pages],
+    rejected = {};
+  let diagnostic = null,
+    complete = true;
+  for (const band of VINTED_PRICE_BANDS) {
+    scanCancelled(signal);
+    if (budget.left <= 0) {
+      complete = false;
+      break;
+    }
+    const scan = await scanAllPages(
+      { ...task, ...band, page: 1 },
+      scanner,
+      onProgress,
+      retryWait,
+      signal,
+      Math.min(VINTED_DEPTH_CAP_PAGES, budget.left),
+    );
+    budget.left -= scan.pages.length;
+    for (const offer of scan.offers) if (!offers.has(offer.url)) offers.set(offer.url, offer);
+    pages.push(...scan.pages);
+    for (const [reason, count] of Object.entries(scan.rejected))
+      rejected[reason] = (rejected[reason] || 0) + count;
+    // A band that is itself capped, or stopped early, leaves listings unseen.
+    if (scan.diagnostic || scan.pagination?.state !== 'end' || isDepthCapped(scan))
+      complete = false;
+    if (scan.diagnostic) {
+      diagnostic ||= scan.diagnostic;
+      if (scan.diagnostic.blocked) break;
+    }
+  }
+  return {
+    offers: [...offers.values()],
+    pages,
+    rejected,
+    diagnostic,
+    // Never "end" unless every band was read whole: a phrase left partly unseen must not mark offers gone.
+    pagination: complete ? { state: 'end', nextPage: null } : { state: 'limit', nextPage: null },
+  };
+}
 async function scanAllPages(
   task,
   scanner,
@@ -424,6 +497,9 @@ async function scanAllPages(
       page: current.page,
       count: scan.offers.length,
       state: scan.pagination?.state || 'unknown',
+      ...(Number.isInteger(scan.pagination?.totalPages)
+        ? { totalPages: scan.pagination.totalPages }
+        : {}),
     });
     onProgress({
       type: 'page-done',

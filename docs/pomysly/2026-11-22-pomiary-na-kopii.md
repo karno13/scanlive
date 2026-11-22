@@ -231,3 +231,11 @@ Kryterium (<70% luka, >=90% brak problemu) **nie da się rozstrzygnąć** na `ma
 1. Prawdziwe powtórne przechwycenie tej samej frazy w czasie: dla „Warcraft”/„Terry Pratchett” porównać zbiory z dwóch kolejnych przebiegów (nie z różnych fraz); wymaga zapisu listy identyfikatorów na odczyt (dziś jest tylko suma `matched_queries_json`), tj. małej zmiany w `summary_json` albo tabeli.
 2. Jednorazowo (bramka, 1-2 żądania): ta sama fraza z innym sortowaniem (np. „najnowsze” vs trafność) i porównanie z odczytem domyślnym; jeśli drugi widzi >10% ofert spoza pierwszego, szerokie frazy mają lukę i trzeba węższych podziałów (autor + tytuł) zamiast głębszych stron.
 3. Nie dokładać stron: limit 50 nie jest wąskim gardłem.
+
+### Weryfikacja na żywo: limit 10 stron potwierdzony (14 żądań przez bramkę, 2026-11-22)
+
+- Adres skanera już zawęża do kategorii książek (`/catalog/2312-books`), więc szum miniatur odpada; bez kategorii „Warhammer” ma 960 wyników (limit), z kategorią 771 (9 stron).
+- Strona 10 ma `totalPages=10`, strona 11 i 12 są puste (0 ofert). Jedna strona to 96 ofert, `total_entries` „Warcraft” = 960 = 10 x 96 (limit po stronie Vinted).
+- Filtry cenowe działają w adresie: „Warcraft” do 30 zł = 484, od 30 zł = 648 (suma 1132 > 960, czyli co najmniej 172 oferty były ukryte).
+- Zrobione: fraza, która dochodzi do 10. strony, jest czytana dodatkowo w przedziałach cenowych (do 15, 15-30, 30-60, od 60 zł), do 40 dodatkowych stron na skan; odczyt niepełny nie jest „end”. Test: `test/vinted-depth-cap.test.mjs`.
+

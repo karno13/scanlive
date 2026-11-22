@@ -143,6 +143,16 @@ export function searchUrl(task) {
     u.searchParams.set('search_text', query);
     // Quick scan: only the newest listings (one page), see scan mode 'newest'.
     if (task.order === 'newest') u.searchParams.set('order', 'newest_first');
+    // Vinted serves at most 10 pages (960 listings) per query; a price band lets a capped phrase be read in parts.
+    for (const [key, param] of [
+      ['priceFrom', 'price_from'],
+      ['priceTo', 'price_to'],
+    ])
+      if (task[key] !== undefined && task[key] !== null) {
+        if (!Number.isInteger(task[key]) || task[key] < 0 || task[key] > 100000)
+          throw Error('INVALID_VINTED_PRICE');
+        u.searchParams.set(param, String(task[key]));
+      }
     if (task.paginationVersion === 1) {
       if (!Number.isInteger(task.page) || task.page < 1 || task.page > 10000)
         throw Error('INVALID_VINTED_PAGE');

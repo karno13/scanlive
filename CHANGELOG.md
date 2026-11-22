@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (239) — Vinted: szerokie frazy czytane w przedziałach cenowych
+
+- **Błąd:** Vinted podaje najwyżej 10 stron (960 ofert) na jedno zapytanie. „Warcraft” miał na Vinted 960 pokazanych ofert, a po zawężeniu ceną: do 30 zł 484, od 30 zł 648 (razem 1132, więc co najmniej 172 oferty były niewidoczne). Skan szerokiej frazy, która sięga 10. strony, czyta ją teraz dodatkowo w czterech przedziałach (do 15 zł, 15-30, 30-60, od 60 zł) przez tę samą bramkę, z limitem 40 dodatkowych stron na cały skan. Odczyt, który nie obejmie wszystkiego (limit lub przedział też ucięty), nie liczy się jako „do końca”, więc nie oznacza ofert jako zniknięte. Szybki skan (najnowsze) bez zmian.
+
 ## 2026-11-22 (238) — Zapis do pomiarów: skąd skan i czy alert był jeszcze do kupienia
 
 - Każdy skan zapisuje w podsumowaniu, jak i przez kogo został uruchomiony (tryb: wsadowy lub najnowsze; start: ręczny, harmonogram, szybki skan, snajper), a obejrzenie alertu „Nowe okazje” zapisuje, czy oferta była wtedy jeszcze dostępna (migracja 150). Bez zmian w wyglądzie i działaniu; pozwala powtórzyć pomiar „czy jesteśmy pierwsi” po dobie pracy snajpera.
