@@ -129,3 +129,37 @@ Efekt realny, ale mały: 9 okazji na 202 (4%) ma wycenę powyżej dostępnej cen
 1. Tania flaga w karcie okazji: „Taniej nowa w sklepie X: NN zł” wyświetlana, gdy najniższa aktualna oferta sklepowa tego wydania <= cena oferty (to jest dosłownie „kup nowe taniej”; dziś 4 przypadki). Bez zmiany rankingu i wyceny, tylko odczyt (`marketObservations` już ma te dane), test na `:memory:`.
 2. Osobno do rozważenia (po decyzji, bo zmienia wycenę): przycięcie `worth` do ceny nowego przy confidence low/medium (dotknęłoby 9 okazji); najpierw sama flaga i obserwacja werdyktów właściciela („overvalued”).
 3. Nie budować „wskaźnika wyczerpania”: wymaga danych o dostępności nowego w czasie (historia ofert sklepowych), której nie ma (20 dni historii).
+
+## Ciemna materia uniwersów (wieczór nr 1)
+
+Pomiar tylko do odczytu na kopii `data/bookflip-catalog.sqlite`, bez sieci i zmian kodu. „Kupowalne” = dostępność `available` lub `unconfirmed` z ceną (9 864 ofert wszystkich źródeł). „Uniwersum” = tytuł pasuje do Warhammer / 40K / Black Library / Herezja Horusa / Dragonlance / Smocza Lanca / Warcraft lub do polskich tytułów Dragonlance z `starter-profiles.mjs` (1 151 ofert). „Nierozpoznana” = brak aktywnego dopasowania do wydania. Dopasowanie po samym tytule służyło wyłącznie do wyboru próby, nie do przypisań.
+
+### Wynik
+
+| | Kupowalne | Bez aktywnego wydania | Odsetek | Bez obcych języków, wykluczeń i nie-książek |
+|---|---|---|---|---|
+| Uniwersa | 1 151 | 317 | **27,5%** | 188 (**16,3%**) |
+| Cały rynek | 9 864 | 6 614 | 67,1% | 1 690 (17,1%) |
+
+Surowe 67% dla całego rynku to artefakt: 4 670 ofert ma ostatnią decyzję „usunięcie z katalogu” (wykluczone). W uniwersach: Vinted 65 z 614 (10,6%), pozostałe źródła 252 z 537 (47%; Empik 114, Allegro Lokalnie 56, Vanaheim 39, BlackBooks 14, Lagano 14).
+
+### Dlaczego nierozpoznane (uniwersa, 317)
+
+Obcy język 88 (głównie Empik, angielskie), w kolejce bez ISBN (`no_isbn_evidence`) 81, zadanie zakończone bez dopasowania 67 (w tym 30 „oferta jest zestawem”), w kolejce `isbn_not_found_in_metadata_sources` 40, `game_rulebook` 15 (podręczniki, gry), `possible_bundle` 11, `isbn_title_mismatch` 5, wykluczone 7, nie-książka po tytule 3.
+
+### Nierozpoznane „do zrobienia” (188 ofert, suma cen 25 931 zł, mediana 71 zł)
+
+- ISBN gdzieś dostępny (obserwowany, cache szczegółów, wzbogacenie, migawka): 123 ze 317 nierozpoznanych, z czego 58 jest już w katalogu (wydanie istnieje, a oferta nie ma dopasowania: zestawy i `possible_bundle`/`isbn_title_mismatch`, czyli rozstrzygnięcie ręczne, nie brak danych). Wśród 188 „do zrobienia” ISBN w katalogu ma 46; **brak jakiegokolwiek ISBN: 90 ofert (69 z nich w kolejce)**.
+- W kolejce przeglądu: 165 ofert uniwersów (81 brak ISBN, 40 ISBN nieznany źródłom, 28 `game_rulebook`, 11 pakiety, 5 niezgodność tytułu).
+- Ścieżka propozycji tytułowych (`title_proposals`, tylko wypełnia pole ISBN, właściciel zatwierdza): 59 nierozpoznanych ma jakąkolwiek propozycję, 19 pewność high; wśród 188 „do zrobienia” tylko **5 high** (2 z ISBN spoza katalogu, np. Czas Wilka tom III, 9788371697661).
+- Ceny: nierozpoznane uniwersa p25/mediana/p75 = 45,9 / 85 / 177 zł (średnia 156), rozpoznane 20 / 40 / 80 zł (średnia 67). Droższe, ale to głównie ceny sklepowe Empik/Vanaheim (podręczniki do 485 zł), a nie okazje z Vinted.
+
+### Werdykt wobec kryterium (≥ 40% nierozpoznanych)
+
+**Nie spełnione**: 27,5% surowo, 16,3% po odjęciu obcych języków, wykluczeń i nie-książek. Rozpoznawanie nie jest wąskim gardłem uniwersów, a na Vinted (źródło snajpera) to tylko 10,6%. Pozostała ciemna materia to głównie oferty sklepowe i bez ISBN.
+
+### Najtańszy następny krok (zgodny z „tylko dowody ISBN”)
+
+Filtr/kubełek „uniwersa” w kolejce przeglądu (tylko widok: sortowanie po cenie, bez żadnego przypisania): 69 ofert bez ISBN i 40 z ISBN nieznanym źródłom, które właściciel może zamknąć ręcznym ISBN z okładki. Lista znanych ISBN per uniwersum i podpowiedzi z okładek dają mało: tylko 5 propozycji high, 90 ofert bez żadnego ISBN w danych. Nie robić nowego automatu przypisań.
+
+Czego nie sprawdzono: rozpoznawanie uniwersum po tytule jest przybliżone (regex, bez serii z katalogu), a `unconfirmed` mogą zawierać nieaktualne oferty.
