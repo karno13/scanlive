@@ -130,6 +130,16 @@ document.addEventListener('click', (event) => {
   if (event.target === view && view.classList.contains('is-book-page') && desktop()) closeBookPage();
 });
 
+// Escape closes the book panel, unless the offer drawer, a dialog or a form field has the key.
+document.addEventListener('keydown', (event) => {
+  const view = $('#view-catalog');
+  if (event.key !== 'Escape' || event.defaultPrevented || !desktop()) return;
+  if (!view.classList.contains('is-book-page') || view.hidden) return;
+  if ($('#offerDrawer') && !$('#offerDrawer').hidden) return;
+  if (document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+  closeBookPage();
+});
+
 function queryEmptyMarkup() {
   const filtered=['#catalogSearch','#catalogAuthor','#catalogLabel','#catalogLanguage','#catalogPublisher','#catalogYear','#catalogBinding'].some(id=>$(id)?.value.trim())||Boolean(state.catalogGap);
   return filtered ? '<div class="empty-detail"><h3>Brak pasujących książek</h3><p>Zmień frazę lub usuń filtry wydań.</p></div>' : '<div class="empty-detail"><h3>Katalog jest pusty</h3><p>Zeskanuj oferty lub dodaj pierwszą książkę.</p></div>';
