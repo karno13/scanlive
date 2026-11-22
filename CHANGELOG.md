@@ -5,7 +5,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 ## 2026-11-22 (223) — Podetykiety w etykietach
 
 - W widoku etykiety (lista „Książki i numery tomów”) możesz dzielić książki na **podetykiety**: „Dodaj podetykietę”, zmiana nazwy i usunięcie przy nagłówku, a przy każdej książce pole „Podetykieta” do przenoszenia. Książka jest w najwyżej jednej podetykiecie; bez przypisania zostaje na głównej liście. Nagłówki zwijają się; kolejność i numery tomów się nie zmieniają.
-- Podetykiety nie są znacznikami: nie widać ich nigdzie poza widokiem etykiety, a „Rynek” etykiety działa jak dotąd na całej etykiecie. Usunięcie podetykiety zwraca jej książki na główną listę (żadna książka nie jest usuwana); zmiana nazwy etykiety zachowuje podetykiety, a scalenie dołącza je do etykiety docelowej (podetykieta o tej samej nazwie jest wspólna). Migracja 148.
+- Podetykiety nie są znacznikami: nie widać ich nigdzie poza widokiem etykiety, a „Rynek” etykiety działa jak dotąd na całej etykiecie. Usunięcie podetykiety zwraca jej książki na główną listę (żadna książka nie jest usuwana); zmiana nazwy etykiety zachowuje podetykiety, a scalenie dołącza je do etykiety docelowej (podetykieta o tej samej nazwie jest wspólna). Podetykietę można dodać także w pustej etykiecie, a zmiana nazwy podetykiety jest formularzem w stronie (działa na telefonie). Scalenie dwóch dzieł przenosi też przypisanie do podetykiety. Migracja 148.
 
 ## 2026-11-22 (222) — Okazje: wiarygodniejsza kolejność i znacznik „może nieaktualna”
 

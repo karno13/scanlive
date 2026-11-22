@@ -195,3 +195,31 @@ test('sub-labels over HTTP', async () => {
     repository.close();
   }
 });
+
+test('hidden books are not counted; a work merge keeps the sub-label of copied rows', async () => {
+  const { moveLabelsOfMergedWorks } = await import('../startup-jobs.mjs');
+  const repository = catalogue();
+  try {
+    const one = createGroup(repository, 'Cykl', { name: 'Jeden' });
+    assignToGroup(repository, 'Cykl', { workIds: ['a', 'b'], groupId: one.id });
+    repository.database
+      .prepare(
+        "INSERT INTO removed_works(work_id, title, removed_at) VALUES ('b', 'Beta', '2026-01-01')",
+      )
+      .run();
+    assert.equal(labelBooks(repository, 'Cykl').groups[0].works, 1);
+    // Work 'a' was merged into 'd' (which lacks the label): its row, with the sub-label, moves.
+    repository.database
+      .prepare(
+        "INSERT INTO catalog_work_merges(source_id, target_id, created_at) VALUES ('a', 'd', '2026-01-01')",
+      )
+      .run();
+    moveLabelsOfMergedWorks(repository);
+    const row = repository.database
+      .prepare("SELECT group_id FROM work_labels WHERE work_id='d'")
+      .get();
+    assert.equal(row.group_id, one.id);
+  } finally {
+    repository.close();
+  }
+});

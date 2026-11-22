@@ -331,7 +331,7 @@ export function mergeCatalogWorks(repo, sourceId, targetId, confirm = false) {
     db.prepare('DELETE FROM work_universe_overrides WHERE work_id=?').run(sourceId);
     // Labels follow the book: those the target lacks are copied (a label it has keeps its own row).
     db.prepare(
-      'INSERT OR IGNORE INTO work_labels(work_id,label,normalized_label,created_at) SELECT ?,label,normalized_label,created_at FROM work_labels WHERE work_id=?',
+      'INSERT OR IGNORE INTO work_labels(work_id,label,normalized_label,created_at,group_id) SELECT ?,label,normalized_label,created_at,group_id FROM work_labels WHERE work_id=?',
     ).run(targetId, sourceId);
     db.prepare('DELETE FROM work_labels WHERE work_id=?').run(sourceId);
     db.prepare('UPDATE editions SET work_id=?,updated_at=? WHERE work_id=?').run(

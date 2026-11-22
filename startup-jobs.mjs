@@ -65,7 +65,7 @@ export function moveLabelsOfMergedWorks(repository) {
     return current === id ? null : current;
   };
   const copy = db.prepare(
-    'INSERT OR IGNORE INTO work_labels(work_id,label,normalized_label,created_at) SELECT ?,label,normalized_label,created_at FROM work_labels WHERE work_id=?',
+    'INSERT OR IGNORE INTO work_labels(work_id,label,normalized_label,created_at,group_id) SELECT ?,label,normalized_label,created_at,group_id FROM work_labels WHERE work_id=?',
   );
   const drop = db.prepare('DELETE FROM work_labels WHERE work_id=?');
   let moved = 0;

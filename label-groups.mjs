@@ -26,7 +26,8 @@ function needGroup(database, key, id) {
 export function labelGroups(database, key) {
   return database
     .prepare(
-      `SELECT g.id, g.name, (SELECT count(*) FROM work_labels l WHERE l.group_id=g.id) AS works
+      `SELECT g.id, g.name, (SELECT count(*) FROM work_labels l WHERE l.group_id=g.id
+         AND NOT EXISTS (SELECT 1 FROM removed_works rw WHERE rw.work_id=l.work_id)) AS works
        FROM label_groups g WHERE g.normalized_label=? ORDER BY g.position, g.id`,
     )
     .all(key)

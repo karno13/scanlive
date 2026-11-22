@@ -54,7 +54,8 @@ export function booksMarkup(data, escapeHtml, closed = new Set()) {
   const rows = (list) => `<ol class="label-books">${list.map(({ work, index }) => bookRowMarkup(work, index, escapeHtml, groups)).join('')}</ol>`;
   const numbered = data.works.map((work, index) => ({ work, index }));
   if (!groups.length) return rows(numbered);
-  const loose = numbered.filter(({ work }) => work.groupId == null);
+  const known = new Set(groups.map((group) => group.id));
+  const loose = numbered.filter(({ work }) => !known.has(work.groupId)); // an unknown group counts as none
   return `${loose.length ? `<section class="label-group" data-label-group-section=""><h4>Bez podetykiety (${loose.length})</h4>${rows(loose)}</section>` : ''}${groups
     .map((group) => {
       const own = numbered.filter(({ work }) => work.groupId === group.id);
@@ -64,9 +65,9 @@ export function booksMarkup(data, escapeHtml, closed = new Set()) {
     .join('')}`;
 }
 
-/** The form that creates a sub-label (shown inside the open books list). Pure. */
+/** The form that creates a sub-label (and the rename form, hidden until asked; both outside the folded list). Pure. */
 export const groupFormMarkup = () =>
-  '<form class="label-form" data-label-group-form><label class="field"><span>Nowa podetykieta</span><input name="name" maxlength="60" required placeholder="np. Tomy 1–10"></label><button type="submit" class="button secondary compact">Dodaj podetykietę</button></form>';
+  '<form class="label-form" data-label-group-form><label class="field"><span>Nowa podetykieta</span><input name="name" maxlength="60" required placeholder="np. Tomy 1–10"></label><button type="submit" class="button secondary compact">Dodaj podetykietę</button></form><form class="label-form" data-label-group-rename-form hidden><label class="field"><span>Nowa nazwa podetykiety</span><input name="name" maxlength="60" required></label><button type="submit" class="button primary compact">Zapisz</button><button type="button" class="button ghost compact" data-label-group-rename-cancel>Anuluj</button></form>';
 
 /** Books of the label that have no buyable offer now, as in the market answer. Pure (tested). */
 export function missingBooks(works, books) {
@@ -106,9 +107,9 @@ export function collectionMarkup(data, escapeHtml, market, { listOpen = false, c
   const works = data.works;
   return `<div class="label-head"><button type="button" class="link-button" data-label-back>← Wszystkie etykiety</button><h3>${name}</h3><small>${works.length} ${booksWord(works.length)}</small><span class="label-head-actions">${works.length > 1 ? `<button type="button" class="button primary compact" data-label-arrange="${name}" title="Otwiera katalog w widoku Okładki: przeciągasz okładki, aby zmienić kolejność">Układaj okładki</button>` : ''}<button type="button" class="button ghost compact" data-label-rename>Zmień nazwę</button>${works.length > 1 ? '<button type="button" class="button ghost compact" data-label-by-volume title="Ułóż książki rosnąco według numerów tomów">Ułóż według tomów</button>' : ''}<button type="button" class="button ghost compact" data-label-market-toggle aria-pressed="${market ? 'true' : 'false'}" title="Najtańsze oferty i luki w numeracji">${market ? 'Ukryj rynek' : 'Rynek'}</button><button type="button" class="button ghost compact" data-label-delete>Usuń etykietę</button></span></div><form class="label-form" data-label-rename-form hidden><label class="field"><span>Nazwa etykiety</span><input name="name" maxlength="60" required value="${name}"></label><button type="submit" class="button primary compact">Zapisz</button><button type="button" class="button ghost compact" data-label-rename-cancel>Anuluj</button></form><div class="label-add"><label class="field"><span>Dodaj książkę do etykiety</span><input type="search" data-label-search placeholder="Szukaj: tytuł, autor lub ISBN" autocomplete="off"></label><ul class="label-add-results" data-label-results aria-live="polite"></ul></div>${
     works.length
-      ? `<details class="label-books-folded" data-label-books-details${listOpen ? ' open' : ''}><summary>Książki i numery tomów (${works.length})</summary>${booksMarkup(data, escapeHtml, closedGroups)}${groupFormMarkup()}</details>`
+      ? `<details class="label-books-folded" data-label-books-details${listOpen ? ' open' : ''}><summary>Książki i numery tomów (${works.length})</summary>${booksMarkup(data, escapeHtml, closedGroups)}</details>`
       : '<p class="inline-note">Ta etykieta jest pusta. Wyszukaj książkę powyżej i dodaj ją; kolejne trafiają na koniec.</p>'
-  }${market ? marketMarkup(market, escapeHtml) : ''}`;
+  }${groupFormMarkup()}${market ? marketMarkup(market, escapeHtml) : ''}`;
 }
 
 /** A found book in the add-search. Pure (tested). */
@@ -244,21 +245,29 @@ export function createLabelCollections({ json, toast, escapeHtml, openBook, arra
         fail(error.message === 'GROUP_EXISTS' ? 'Taka podetykieta już istnieje' : 'Nie dodano podetykiety', error);
       }
     });
+    const renameGroupForm = show('[data-label-group-rename-form]');
+    let renaming = null; // id of the sub-label being renamed
     list.querySelectorAll('[data-label-group-rename]').forEach((button) =>
-      button.addEventListener('click', async (event) => {
+      button.addEventListener('click', (event) => {
         event.preventDefault();
-        const id = button.dataset.labelGroupRename;
-        const current = data.groups.find((group) => String(group.id) === id);
-        const name = window.prompt('Nowa nazwa podetykiety', current?.name ?? '');
-        if (!name || !name.trim()) return;
-        try {
-          await write(`${base()}/groups/${id}`, 'PUT', { name: name.trim() });
-          await redraw();
-        } catch (error) {
-          fail(error.message === 'GROUP_EXISTS' ? 'Taka podetykieta już istnieje' : 'Nie zmieniono nazwy', error);
-        }
+        renaming = button.dataset.labelGroupRename;
+        renameGroupForm.hidden = false;
+        const input = renameGroupForm.querySelector('input');
+        input.value = data.groups.find((group) => String(group.id) === renaming)?.name ?? '';
+        input.focus();
       }),
     );
+    show('[data-label-group-rename-cancel]')?.addEventListener('click', () => (renameGroupForm.hidden = true));
+    renameGroupForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        await write(`${base()}/groups/${renaming}`, 'PUT', { name: renameGroupForm.querySelector('input').value.trim() });
+        listOpen = true;
+        await redraw();
+      } catch (error) {
+        fail(error.message === 'GROUP_EXISTS' ? 'Taka podetykieta już istnieje' : 'Nie zmieniono nazwy', error);
+      }
+    });
     list.querySelectorAll('[data-label-group-delete]').forEach((button) =>
       button.addEventListener('click', async (event) => {
         event.preventDefault();

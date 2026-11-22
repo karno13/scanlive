@@ -119,3 +119,17 @@ test('sub-labels: headings with counts, collapsible, a picker per book, escaped 
   assert.doesNotMatch(booksMarkup({ ...data, groups: [] }, escapeHtml), /label-group|data-label-assign/);
   assert.match(collectionMarkup(data, escapeHtml), /data-label-group-form/);
 });
+
+test('sub-labels: an unknown groupId is treated as none; the form also exists in an empty label', async () => {
+  const { booksMarkup } = await import('./label-collections.js');
+  const data = {
+    label: 'Cykl',
+    groups: [{ id: 3, name: 'Jeden', works: 0 }],
+    works: [{ id: 'a', title: 'Alfa', authors: [], position: 1, volume: null, groupId: 99 }],
+  };
+  assert.match(booksMarkup(data, escapeHtml), /Bez podetykiety \(1\)/);
+  const empty = collectionMarkup({ label: 'Pusta', groups: [], works: [] }, escapeHtml);
+  assert.match(empty, /data-label-group-form/);
+  assert.match(empty, /data-label-group-rename-form hidden/);
+  assert.doesNotMatch(collectionMarkup(data, escapeHtml).split('</details>')[0], /data-label-group-form/);
+});
