@@ -167,6 +167,7 @@ export const DROP_MIN_BEFORE = 10;
 export const DROP_RATIO = 0.2;
 export const SUSPICIOUS_DROP_CODE = 'SOURCE_SUSPICIOUS_DROP';
 const DROP_LOOKBACK_RUNS = 40;
+const DROP_STABLE_TOLERANCE = 0.2;
 
 /** Cards the read returned: the sum over pages (parser output before filtering), else the count. */
 function cardCount(/** @type {any} */ result) {
@@ -188,42 +189,60 @@ export function findSuspiciousDrops(database, results, scannedAt) {
   if (!wanted.length) return [];
   const todo = new Map(wanted.map((result) => [`${result.source}\u0000${result.query}`, result]));
   const baseline = new Map();
+  /** Most recent earlier complete read of each pair (flagged or not). */
+  const last = new Map();
   let runs = [];
   try {
     runs = database
       .prepare(
         'SELECT summary_json FROM scan_runs WHERE scanned_at<? ORDER BY scanned_at DESC LIMIT ?',
       )
-      .all(scannedAt, DROP_LOOKBACK_RUNS);
+      .all(scannedAt, DROP_LOOKBACK_RUNS * 5);
   } catch {
     return [];
   }
+  let batchRuns = 0;
   for (const run of runs) {
-    if (baseline.size >= todo.size) break;
+    if (baseline.size >= todo.size || batchRuns >= DROP_LOOKBACK_RUNS) break;
     let summary;
     try {
       summary = JSON.parse(run.summary_json);
     } catch {
       continue;
     }
+    // Newest-listing (sniper) runs read other phrases and do not count towards the lookback.
     if (summary?.context?.mode === 'newest') continue;
+    batchRuns++;
     const flagged = new Set(
       (summary?.errors ?? [])
         .filter((/** @type {any} */ e) => e?.code === SUSPICIOUS_DROP_CODE)
-        .map((/** @type {any} */ e) => `${e.source}\u0000${e.query}`),
+        .map((/** @type {any} */ e) => `${e.source} ${e.query}`),
     );
     for (const previous of completeResults(summary?.context?.results ?? [])) {
-      const key = `${previous.source}\u0000${previous.query}`;
-      if (todo.has(key) && !baseline.has(key) && !flagged.has(key))
-        baseline.set(key, cardCount(previous));
+      const key = `${previous.source} ${previous.query}`;
+      if (!todo.has(key)) continue;
+      const isFlagged = flagged.has(key);
+      if (!last.has(key)) last.set(key, { count: cardCount(previous), flagged: isFlagged });
+      if (!baseline.has(key) && !isFlagged) baseline.set(key, cardCount(previous));
     }
   }
   const drops = [];
   for (const [key, result] of todo) {
     const before = baseline.get(key);
     const now = cardCount(result);
-    if (before >= DROP_MIN_BEFORE && now < before * DROP_RATIO)
-      drops.push({ source: result.source, query: result.query, before, now });
+    if (!(before >= DROP_MIN_BEFORE && now < before * DROP_RATIO)) continue;
+    // A lasting real shrink: the previous complete read was flagged too and has about the same
+    // (non-zero) size, so this is a stable new level. A 0-card level is never accepted: that is
+    // exactly the signature of a broken layout.
+    const prev = last.get(key);
+    if (
+      now > 0 &&
+      prev?.flagged &&
+      prev.count > 0 &&
+      Math.abs(now - prev.count) <= DROP_STABLE_TOLERANCE * Math.max(now, prev.count)
+    )
+      continue;
+    drops.push({ source: result.source, query: result.query, before, now });
   }
   return drops;
 }

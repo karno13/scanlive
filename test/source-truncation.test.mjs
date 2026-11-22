@@ -28,6 +28,12 @@ test('NWS: the current card layout is read, and a layout nobody recognises is an
   assert.throws(() => parseMarketplace(broken, nws()), /UNRECOGNIZED_MARKETPLACE_DATA/);
 });
 
+test('NWS: a page of only sold cards without price or photo is recognised, not an error', () => {
+  const sold =
+    '<div class="product_boxnew"><div><a href="oferta-129-7-x.html" title="Sprzedana">Sprzedana</a></div></div>';
+  assert.deepEqual(parseMarketplace(sold, nws()), []);
+});
+
 test('the repair returns bookshop offers marked gone by an empty read, not those a real read vouched for', () => {
   const repo = new SqliteCatalogRepository(':memory:');
   const T1 = '2026-11-01T10:00:00.000Z',
@@ -178,4 +184,42 @@ test('normal variation and a first read conclude disappearances as before', asyn
   await small.scan('2026-11-10T10:00:00.000Z', 5, small.one);
   await small.scan('2026-11-11T10:00:00.000Z', 0, []);
   assert.equal(stateOf(small.catalog), 'not_seen');
+});
+
+test('a lasting shrink becomes the new baseline after 2 stable low reads; 0 cards never does', async () => {
+  const { catalog, scan, one } = await dropFixture();
+  await scan('2026-11-10T10:00:00.000Z', 400, one);
+  await scan('2026-11-11T10:00:00.000Z', 60, []);
+  assert.equal(stateOf(catalog), 'unconfirmed'); // one low read stays flagged
+  assert.equal(lastErrors(catalog).length, 1);
+  await scan('2026-11-12T10:00:00.000Z', 65, []);
+  assert.equal(stateOf(catalog), 'not_seen'); // second stable low read is accepted
+  assert.deepEqual(lastErrors(catalog), []);
+  const zero = await dropFixture();
+  await zero.scan('2026-11-10T10:00:00.000Z', 400, zero.one);
+  await zero.scan('2026-11-11T10:00:00.000Z', 0, []);
+  await zero.scan('2026-11-12T10:00:00.000Z', 0, []);
+  await zero.scan('2026-11-13T10:00:00.000Z', 0, []);
+  assert.equal(stateOf(zero.catalog), 'unconfirmed');
+  assert.equal(lastErrors(zero.catalog).length, 1);
+  // unstable low reads (60 then 30) are not a stable level
+  const unstable = await dropFixture();
+  await unstable.scan('2026-11-10T10:00:00.000Z', 400, unstable.one);
+  await unstable.scan('2026-11-11T10:00:00.000Z', 60, []);
+  await unstable.scan('2026-11-12T10:00:00.000Z', 30, []);
+  assert.equal(stateOf(unstable.catalog), 'unconfirmed');
+});
+
+test('newest-listing runs do not use up the drop lookback', async () => {
+  const { catalog, scan, one } = await dropFixture();
+  await scan('2026-10-01T10:00:00.000Z', 400, one);
+  for (let i = 0; i < 45; i++) {
+    await persistSqliteScan(catalog, {
+      offers: [],
+      searchedAt: new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString(),
+      scanContext: { mode: 'newest', queries: ['X'], sources: ['Sklep'], results: [] },
+    });
+  }
+  await scan('2026-11-20T10:00:00.000Z', 0, []);
+  assert.equal(stateOf(catalog), 'unconfirmed');
 });

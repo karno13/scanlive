@@ -355,8 +355,12 @@ function parseNws(html, book, origin) {
     );
     const title = attribute(photo?.[3], 'alt').replace(/\s+/g, ' ').trim();
     const price = priceText(card.match(/class="newprice_box">([\s\S]*?)<br/i)?.[1] || '');
+    // A sold item may have no price or photo: a title or product link is enough to know the layout.
+    const link = photo?.[1] || card.match(/<a href="(oferta-\d+-\d+-[^"]*)"/i)?.[1];
+    const name =
+      title || textOnly(card.match(/<a href="oferta-\d+-[^"]*"[^>]*title="([^"]*)"/i)?.[1]);
+    if (link || name) structured++;
     if (!photo || !title || !price) continue;
-    structured++;
     if (!book.accept(title)) continue;
     const edition = textOnly(card.match(/<span class="subtitle">([\s\S]*?)<\/span>/i)?.[1]);
     const image = attribute(photo[3], 'src');
@@ -371,7 +375,7 @@ function parseNws(html, book, origin) {
       ...(edition ? { listingDescription: edition } : {}),
     });
   }
-  // Cards but not one with photo, title and price: the layout changed and the page says nothing
+  // Cards but not one with a title or product link: the layout changed and the page says nothing
   // (an empty read must never pass for "every offer is gone").
   if (!structured) throw unrecognized();
   return rows;

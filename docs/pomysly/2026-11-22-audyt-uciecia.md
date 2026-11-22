@@ -22,7 +22,7 @@ Pytanie: czy odczyt może się urwać wcześniej, a stan paginacji mimo to mówi
 
 ## Zmiany
 
-- `antiquarian-sources.mjs`: parser NWS czyta zdjęcie w `<picture>`; strona z kartami, w której żadna nie ma zdjęcia, tytułu i ceny, rzuca `UNRECOGNIZED_MARKETPLACE_DATA` (diagnostyka zamiast „end”).
+- `antiquarian-sources.mjs`: parser NWS czyta zdjęcie w `<picture>`; strona z kartami, w której żadna nie ma tytułu ani linku do oferty, rzuca `UNRECOGNIZED_MARKETPLACE_DATA` (diagnostyka zamiast „end”).
 - `offer-availability.mjs`: `repairEmptyCategoryNotSeen`; `startup-jobs.mjs`: `runOnce('category_empty_not_seen_v1')`. Na kopii: 3 z 3 ofert NWS przywrócone.
 - `test/source-truncation.test.mjs`: nowy układ NWS, błąd przy nierozpoznanym układzie, naprawa (nie rusza ofert potwierdzonych realnym odczytem ani źródeł wyszukiwania), limit stron nigdy nie daje „end”.
 
@@ -32,6 +32,6 @@ Ten sam strażnik („karty są, a żadna nie ma struktury”) w pozostałych pa
 
 ## Strażnik nagłego spadku (CHANGELOG 243)
 
-Ogólna siatka bezpieczeństwa niezależna od parsera: `findSuspiciousDrops` (`offer-availability.mjs`) porównuje sumę kart ze stron pełnego odczytu pary źródło+fraza z poprzednim pełnym odczytem (podsumowania `scan_runs`, ostatnie 40 skanów, odczyty już oznaczone jako podejrzane są pomijane jako punkt odniesienia). Próg: baza >= 10 kart i teraz < 20%.
+Ogólna siatka bezpieczeństwa niezależna od parsera: `findSuspiciousDrops` (`offer-availability.mjs`) porównuje sumę kart ze stron pełnego odczytu pary źródło+fraza z poprzednim pełnym odczytem (podsumowania `scan_runs`, ostatnie 40 skanów, odczyty już oznaczone jako podejrzane są pomijane jako punkt odniesienia). Próg: baza >= 10 kart i teraz < 20%. Wyjątek: gdy poprzedni pełny odczyt pary też był oznaczony, ma > 0 kart i różni się od obecnego o najwyżej 20%, a obecny ma > 0 kart, to stabilny nowy poziom (trwałe zmniejszenie) i odczyt nie jest oznaczany; poziom 0 kart nigdy nie jest akceptowany. Do okna liczą się tylko skany seryjne.
 
 Odtworzenie na kopii (49 skanów, odczyty pełne, bez szybkich): 2590 porównań, w tym 2214 z bazą >= 10 kart i bez alarmu; najniższy stosunek zdrowego odczytu 0,62 (następne 0,82, 0,89). Alarm odpaliłby 190 razy, wszystkie to NWS (406 -> 0 od 19.11, w skanach 19, 20 i 21.11), 0 fałszywych alarmów. Pary Vinted 1->0 i 2->1 mają bazę < 10 i nie odpalają. Liczy się suma kart ze stron (surowe wyjście parsera), nie `count` wyniku: dla NWS `count` po dopasowaniu frazy spadło tylko z 3 do 0 i próg bazy by go pominął.
