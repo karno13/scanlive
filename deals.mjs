@@ -163,6 +163,35 @@ export function listDeals(
     const found = cheapestNew.get(String(row.editionId));
     return found && found.price <= Number(row.price) ? found : null;
   };
+  // Read-only flag: strictly below every other buyable live offer of the same edition (any source,
+  // same freshness and unknown-price rules as above). Only a mark; ranking and worth ignore it.
+  /** @type {Map<string, { id: string, price: number }[]>} */
+  const livePrices = new Map();
+  for (const row of database
+    .prepare(
+      `SELECT m.edition_id AS editionId, o.id AS id, o.current_price AS price
+       FROM offer_matches m JOIN offers o ON o.id=m.offer_id JOIN editions e ON e.id=m.edition_id
+       WHERE m.status='active' AND e.is_unknown=0 AND o.currency='PLN' AND o.current_price>0
+         AND o.current_price<1000000
+         AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
+         AND o.availability IN (${BUYABLE.map((value) => `'${value}'`).join(',')})
+         AND (o.last_seen_at IS NULL OR o.last_seen_at >= ?)
+         AND m.edition_id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(
+      new Date(at - STALE_DAYS * 86_400_000).toISOString(),
+      JSON.stringify([...new Set(rows.map((row) => String(row.editionId)))]),
+    )) {
+    const key = String(row.editionId);
+    (livePrices.get(key) ?? livePrices.set(key, []).get(key))?.push({
+      id: String(row.id),
+      price: Number(row.price),
+    });
+  }
+  const cheapestLive = (/** @type {any} */ row) =>
+    (livePrices.get(String(row.editionId)) ?? []).every(
+      (other) => other.id === String(row.id) || other.price > Number(row.price),
+    );
   const options = valuationOptions(database);
   const liquidity = liquidityModel(database, at);
   /** @type {Map<string, { offerId: string, favourites: number }[]>} */
@@ -321,6 +350,7 @@ export function listDeals(
       verdict: verdicts.get(String(row.id)) ?? null,
       triage: triageView(triage.get(String(row.id)), price, at),
       newCheaper: newCheaper(row),
+      cheapestLive: cheapestLive(row),
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     });
     const placed = items[items.length - 1];
@@ -393,6 +423,7 @@ export function listDeals(
       habit: null,
       target: { maxPrice: target.maxPrice },
       newCheaper: newCheaper(row),
+      cheapestLive: cheapestLive(row),
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     };
     items.push({ ...added, rank: dealRank(added.confidence, added.expected) });

@@ -140,3 +140,16 @@ test('the gauge puts the price against the valuation band on one scale', async (
   assert.ok(html.includes('deal-gauge-band" data-left="67.5" data-width="23.4"'), html);
   assert.equal(gaugeMarkup({ price: 0, worth: 0 }, { escapeHtml, money }), '');
 });
+
+test('visibleDeals with onlyCheapest keeps only cheapest-live deals; the count label names them separately', () => {
+  const items = [
+    deal({ offerId: 'a', cheapestLive: true }),
+    deal({ offerId: 'b', cheapestLive: false }),
+    deal({ offerId: 'c', cheapestLive: false, verdict: 'good' }),
+  ];
+  const shown = visibleDeals(items, { onlyCheapest: true });
+  assert.deepEqual(shown.map((item) => item.offerId), ['a']);
+  const label = dealsCountLabel(items, shown, { onlyCheapest: true });
+  assert.match(label, /2 ukryte przez „Tylko najtańsze w wydaniu”/);
+  assert.doesNotMatch(label, /ocenion|niska wiarygodność/);
+});

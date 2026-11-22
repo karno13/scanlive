@@ -1465,6 +1465,17 @@ textarea:focus {
   }
 }
 
+/* Okazje: znacznik „najtańsza” (cena niższa niż każda inna żywa oferta wydania) */
+.deal-numbers .deal-cheapest {
+  background: var(--good-soft);
+  color: var(--good);
+  border-radius: var(--radius-xs);
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
 /* Okazje: znacznik „Taniej nowa” (nowy egzemplarz w sklepie nie droższy niż oferta) */
 .deal-numbers .deal-new-cheaper {
   background: var(--warn-soft);

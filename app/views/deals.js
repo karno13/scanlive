@@ -49,21 +49,25 @@ const LEVELS = { high: 'wysokiej', medium: 'średniej', low: 'niskiej' };
  * The deals to show: without low-confidence valuations and without rated ones unless asked,
  * in the chosen order. `keep`: offers rated during this visit stay visible, with their undo.
  */
-export function visibleDeals(items, { includeLow = false, showRated = false, showHidden = false, onlyWatched = false, hideHabit = false, sort = 'expected', keep = new Set() } = {}) {
+export function visibleDeals(items, { includeLow = false, showRated = false, showHidden = false, onlyWatched = false, hideHabit = false, onlyCheapest = false, sort = 'expected', keep = new Set() } = {}) {
   return items
-    .filter((item) => keep.has(item.offerId) || ((includeLow || item.confidence !== 'low') && (showRated || !item.verdict) && (showHidden || !item.hidden) && (!onlyWatched || item.watched) && (!hideHabit || !item.habit)))
+    .filter((item) => keep.has(item.offerId) || ((includeLow || item.confidence !== 'low') && (showRated || !item.verdict) && (showHidden || !item.hidden) && (!onlyWatched || item.watched) && (!hideHabit || !item.habit) && (!onlyCheapest || item.cheapestLive)))
     .sort(SORTS[sort] || SORTS.expected);
 }
 
 /** "12 okazji · 94 ukryte (niska wiarygodność wyceny) · 5 ocenionych ukrytych". */
-export function dealsCountLabel(items, shown) {
+export function dealsCountLabel(items, shown, { onlyCheapest = false } = {}) {
   const visible = new Set(shown.map((item) => item.offerId));
-  const hiddenItems = items.filter((item) => !visible.has(item.offerId));
+  const allHidden = items.filter((item) => !visible.has(item.offerId));
+  // Items cut by „Tylko najtańsze w wydaniu” are counted on their own, not as low-confidence or rated.
+  const notCheapest = onlyCheapest ? allHidden.filter((item) => !item.cheapestLive) : [];
+  const hiddenItems = onlyCheapest ? allHidden.filter((item) => item.cheapestLive) : allHidden;
   const boxed = hiddenItems.filter((item) => item.hidden).length;
   const hidden = hiddenItems.filter((item) => !item.hidden);
   const rated = hidden.filter((item) => item.verdict).length;
   const low = hidden.length - rated;
-  return `${shown.length} ${plural(shown.length, 'okazja', 'okazje', 'okazji')}${boxed ? ` · ${boxed} ${plural(boxed, 'odłożona lub odrzucona', 'odłożone lub odrzucone', 'odłożonych lub odrzuconych')}` : ''}${low ? ` · ${low} ${plural(low, 'ukryta', 'ukryte', 'ukrytych')} (niska wiarygodność wyceny)` : ''}${rated ? ` · ${rated} ${plural(rated, 'oceniona ukryta', 'ocenione ukryte', 'ocenionych ukrytych')}` : ''}`;
+  const pricier = notCheapest.length;
+  return `${shown.length} ${plural(shown.length, 'okazja', 'okazje', 'okazji')}${pricier ? ` · ${pricier} ${plural(pricier, 'ukryta', 'ukryte', 'ukrytych')} przez „Tylko najtańsze w wydaniu”` : ''}${boxed ? ` · ${boxed} ${plural(boxed, 'odłożona lub odrzucona', 'odłożone lub odrzucone', 'odłożonych lub odrzuconych')}` : ''}${low ? ` · ${low} ${plural(low, 'ukryta', 'ukryte', 'ukrytych')} (niska wiarygodność wyceny)` : ''}${rated ? ` · ${rated} ${plural(rated, 'oceniona ukryta', 'ocenione ukryte', 'ocenionych ukrytych')}` : ''}`;
 }
 
 /** "Ocenione: 12 — trafna 7 (58%) · złe przypisanie 3 … Przy wiarygodności średniej trafne 4 z 6." */
@@ -203,7 +207,7 @@ export function gaugeMarkup(item, { escapeHtml, money }) {
 export function dealMarkup(item, { escapeHtml, money, now = new Date() }) {
   const demand = demandLabel(item);
   const basis = [item.sold ? `${item.sold} ${plural(item.sold, 'sprzedaż', 'sprzedaże', 'sprzedaży')}` : '', item.live ? `${item.live} ${plural(item.live, 'oferta', 'oferty', 'ofert')}` : ''].filter(Boolean).join(', ');
-  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${item.lastSeenAt ? ` · widziana ${dateMarkup(item.lastSeenAt, now)}` : ''}${item.maybeGone ? ' · <span class="deal-warning" title="Źródło było czytane, a ta oferta nie była odświeżana od ponad 48 godzin — sprawdź, czy jeszcze jest">może nieaktualna</span>' : ''}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''} · <a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">ogłoszenie ↗</a></small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${gaugeMarkup(item, { escapeHtml, money })}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni">oczekiwany zysk ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${newCheaperMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${nearMarkup(item, { escapeHtml, money })}${targetBadgeMarkup(item, { escapeHtml, money })}<span>warta ~${zl(item.worth)} <small>(${Math.round(item.worthLow / 100)}–${zl(item.worthHigh)})</small></span><small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div><div class="deal-actions">${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div></article>`;
+  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${item.lastSeenAt ? ` · widziana ${dateMarkup(item.lastSeenAt, now)}` : ''}${item.maybeGone ? ' · <span class="deal-warning" title="Źródło było czytane, a ta oferta nie była odświeżana od ponad 48 godzin — sprawdź, czy jeszcze jest">może nieaktualna</span>' : ''}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''} · <a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">ogłoszenie ↗</a></small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${gaugeMarkup(item, { escapeHtml, money })}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni">oczekiwany zysk ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${item.cheapestLive ? '<span class="deal-cheapest" title="Cena niższa niż każda inna żywa oferta tego wydania">najtańsza</span>' : ''}${newCheaperMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${nearMarkup(item, { escapeHtml, money })}${targetBadgeMarkup(item, { escapeHtml, money })}<span>warta ~${zl(item.worth)} <small>(${Math.round(item.worthLow / 100)}–${zl(item.worthHigh)})</small></span><small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div><div class="deal-actions">${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div></article>`;
 }
 
 export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork, toast = () => {} }) {
@@ -216,15 +220,15 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   const keep = new Set();
   function render() {
     const nearOn = Boolean($('#dealsShowNear')?.checked);
-    const shown = visibleDeals(nearOn ? nearItems : items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, sort: $('#dealsSort').value, keep });
-    $('#dealsCount').textContent = nearOn ? `${shown.length} prawie okazji (podpowiedź z historii obniżek)` : dealsCountLabel(items, shown);
+    const shown = visibleDeals(nearOn ? nearItems : items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, onlyCheapest: $('#dealsOnlyCheapest')?.checked, sort: $('#dealsSort').value, keep });
+    $('#dealsCount').textContent = nearOn ? `${shown.length} prawie okazji (podpowiedź z historii obniżek)` : dealsCountLabel(items, shown, { onlyCheapest: Boolean($('#dealsOnlyCheapest')?.checked) });
     $('#dealsVerdicts').textContent = verdictSummaryLabel(summary);
     $('#dealsTriage').textContent = triageCountsLabel(triage);
     const nav = $('#dealsNavCount');
     if (nav) nav.textContent = dealsCountLabel(items, visibleDeals(items)).split(' · ')[0];
     list.innerHTML = shown.length
       ? shown.map((item) => dealMarkup(item, { escapeHtml, money })).join('')
-      : `<p class="inline-note">${nearOn ? 'Brak „prawie okazji”: potrzeba co najmniej 30 zaobserwowanych obniżek cen i ofert wiszących 14 dni lub już obniżanych.' : items.length ? 'Pozostałe okazje są ukryte (niska wiarygodność wyceny, już ocenione albo odłożone) — zaznacz pole powyżej, aby je zobaczyć.' : 'Brak okazji: żadna dostępna oferta nie jest wyraźnie poniżej wyceny swojego wydania. Wycena potrzebuje co najmniej dwóch innych cen tego samego wydania.'}</p>`;
+      : `<p class="inline-note">${nearOn ? 'Brak „prawie okazji”: potrzeba co najmniej 30 zaobserwowanych obniżek cen i ofert wiszących 14 dni lub już obniżanych.' : items.length && $('#dealsOnlyCheapest')?.checked && items.some((item) => !item.cheapestLive) ? 'Pozostałe okazje są ukryte przez „Tylko najtańsze w wydaniu” (inna oferta tego wydania jest tańsza lub tej samej ceny) — wyłącz przełącznik, aby je zobaczyć.' : items.length ? 'Pozostałe okazje są ukryte (niska wiarygodność wyceny, już ocenione albo odłożone) — zaznacz pole powyżej, aby je zobaczyć.' : 'Brak okazji: żadna dostępna oferta nie jest wyraźnie poniżej wyceny swojego wydania. Wycena potrzebuje co najmniej dwóch innych cen tego samego wydania.'}</p>`;
     applyGauges(list);
     list.querySelectorAll('[data-deal-open]').forEach((button) => button.addEventListener('click', () => openOfferDrawer(button.dataset.dealOpen)));
     list.querySelectorAll('[data-deal-work]').forEach((button) => button.addEventListener('click', () => openWork(button.dataset.dealWork)));
@@ -301,6 +305,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   $('#dealsShowRated').addEventListener('change', render);
   $('#dealsOnlyWatched')?.addEventListener('change', render);
   $('#dealsHideHabit')?.addEventListener('change', render);
+  $('#dealsOnlyCheapest')?.addEventListener('change', render);
   $('#dealsShowNear')?.addEventListener('change', render);
   document.addEventListener('bookflip-watch-changed', () => void refresh());
   $('#dealsSort').addEventListener('change', render);
