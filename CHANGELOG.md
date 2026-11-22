@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (207) — Przebudowa wizualna, etap 3: ciemny motyw
+
+- Ciemny motyw dostał tę samą chłodną paletę co jasny (granatowo-grafitowe tła zamiast zielonkawych) i własne kolory panelu bocznego (po zmianie jasnego panelu ciemny motyw odziedziczyłby ciemny tekst na ciemnym tle). Obejrzane w Edge (Okazje, Książki, Dziś, Kolejka, 1280 px); telefon w ciemnym motywie i `css-snapshot` nie sprawdzane.
+
 ## 2026-11-22 (206) — Przebudowa wizualna, etap 2: lista książek, widok Skan
 
 - **Błąd:** w widoku Skan (od 1100 px) lista źródeł zajmowała jeden wiersz siatki, więc jej wysokość spychała formularz skanu pod listę, a lewa kolumna zostawała pusta (widać to było na zrzutach sprzed przebudowy). Teraz formularz stoi obok listy źródeł, a „Ostatni skan” pod nimi.
