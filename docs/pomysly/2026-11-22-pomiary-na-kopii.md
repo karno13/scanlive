@@ -191,3 +191,43 @@ Pomiar na kopii `data/bookflip-catalog.sqlite` (tylko odczyt, bez sieci, bez kod
 Szybkość JEST problemem (mediana wykrycia godziny, duchy ok. 1/3 zniknięć), ale mierzymy ją na skanach wsadowych. Najtańszy krok: włączyć snajpera na dobę i przed tym dodać do `summary_json.context` pole `mode` (`sniper`/`batch`) oraz zapisywać stan dostępności oferty z alertu w chwili `seen_at`; po dobie powtórzyć ten pomiar na ofertach z etykietą „min”.
 
 Notatka (zapis do powtórzenia pomiaru): od teraz `scan_runs.summary_json.context` ma `mode` (`batch`|`newest`) i `trigger` (`manual`|`schedule`|`quick`|`sniper`; starsze przebiegi nie mają pola), a `deal_alerts.seen_availability` (migracja 150) trzyma dostępność oferty w chwili `seen_at`. Powtórzenie po dobie ze snajperem: włączyć snajpera w „Okazje”, po 24 h policzyć (a) `first_seen_at - listed_at` tylko dla ofert, których pierwszy zapis pochodzi z przebiegu `trigger=sniper` (łączyć po `scan_offer_results.scanned_at = scan_runs.scanned_at`), z etykietą „min”/„godz.”; (b) duchy: oferty z `seen_count=1`, które zniknęły, osobno dla `sniper` i reszty; (c) odsetek alertów z `seen_availability` innym niż `available`/`unconfirmed` (czyli zniknęły przed obejrzeniem).
+
+## Pokrycie: schwytaj i złap (wieczór nr 3)
+
+Pomiar na kopii `data/bookflip-catalog.sqlite` (odczyt, bez sieci, bez kodu; skrypty w katalogu roboczym, nie w repo). Dane: 6668 ofert Vinted, każda ma `matched_queries_json`; tylko 259 (4%) ma więcej niż jedną frazę. Źródła stacjonarne mają podobnie niski udział (Empik 138 z 1410, Tezeusz 2 z 615), więc dla nich nie liczono.
+
+### Wyniki (Vinted, estymator Chapmana, 95% przedział z wariancji Seber)
+
+Zbiór A = oferty znalezione frazą ogólną, B = oferty znalezione którąkolwiek frazą autora/tytułu; pula = oferty, których tytuł zawiera nazwę uniwersum/autora.
+
+| Zbiór | n1 | n2 | n12 | Suma | Estymata | Pokrycie |
+|---|---|---|---|---|---|---|
+| Warhammer (fraza „Warhammer” vs Abnett, King, McNeill, Herezja Horusa, Gotrek, Fulgrim) | 128 | 86 | **0** | 214 | brak (n12=0) | nie do policzenia |
+| Dragonlance („Dragonlance” vs Weis, Knaak) | 65 | 15 | **0** | 80 | brak | nie do policzenia |
+| Warcraft („Warcraft” vs Golden, Krwawy Sztorm) | 337 | 67 | **0** | 404 | brak | nie do policzenia |
+| Pratchett („Terry Pratchett” vs 19 tytułów/„Świat Dysku”) | 489 | 764 | 75 | 1178 | 4931 (3970-5892) | 24% (20-30%) |
+| Pratchett („Terry Pratchett” vs sam „Świat Dysku”) | 489 | 115 | 75 | 529 | 747 (657-837) | 71% (63-81%) |
+| Sapkowski („Sapkowski” vs Wiedźmin, Zabójca, Zdrajca, Szczurołap) | 405 | 742 | 151 | 996 | 1984 (1762-2205) | 50% (45-57%) |
+| Sanderson, Maas | 217/169 | 2/1 | 0 | - | brak | nie do policzenia |
+
+### Dlaczego wynik jest nieważny (to jest główny wniosek)
+
+- **Przechwycenia nie są niezależne, tylko rozłączne z konstrukcji.** Skan odrzuca wynik, którego tytuł nie zawiera frazy (w ostatnim przebiegu `rejected.topic` = 10056 wobec 1323 znalezionych), więc „fraza” działa jak filtr podciągu tytułu. Oferta trafia do dwóch fraz tylko, gdy jej tytuł zawiera oba słowa. n12=0 dla trzech uniwersów znaczy „tytuły nie zawierają obu naraz”, a nie „pokrycie bliskie zera”. Nakładanie mierzy współwystępowanie słów w tytule, nie powtarzalność wyszukiwarki.
+- Estymaty Pratchetta i Sapkowskiego (24-71% zależnie od doboru fraz B) rozjeżdżają się trzykrotnie przy zmianie zestawu B, co potwierdza, że to artefakt doboru, nie pomiar. Zależność zwykle zawyża pokrycie (ten sam ranking Vinted), tu działa w obie strony.
+- Okno czasu: ta sama oferta ma sumę fraz z kilku dni (frazy Sapkowski/Wiedźmin/Harry Potter/Maas zostały zeskanowane tylko 20.11, „Zabójca” 16.11, „Mort” 14.11), więc A i B nie były łapane w tym samym czasie. Zawężenie do ofert z `first_seen_at` >= 14.11 daje Pratchetta 15% (n12=10), a >= 20.11 próbę n=14; to potwierdza brak stabilności.
+- Zbiory są małe w uniwersach (n2 = 15-86, n12 = 0), więc nawet poprawny model nie dałby przedziału.
+
+### Strony: odczytane vs dostępne (`scan_runs`, 707 odczytów Vinted w 49 przebiegach)
+
+- Wszystkie 707 odczytów skończyły się stanem `end` (żadne nie zatrzymało się na `more`/limicie 50 stron w `scan-engine.mjs`). Błędów 0.
+- Szerokie frazy kończą dokładnie na 10 stronach w każdym przebiegu: Warcraft 20/20 (10 str., ok. 52-59 trafień na ostatniej), Terry Pratchett 16/16, Fourth Wing 4/4; Salvatore max 9. Warhammer 8-9 stron (ostatnia zwykle pełna ok. 60-80 trafień). Pełna ostatnia strona i stała liczba 10 sugerują **limit głębokości po stronie Vinted (ok. 10 stron)**, a `end` pochodzi z `totalPages` źródła, więc nie jest to obcięcie przez nasz limit, ale też nie dowodzi kompletności: wyniki za 10. stroną są dla nas niewidoczne (hipoteza, nie sprawdzona bez sieci). Wąskie frazy (autorzy, tytuły) mają 1-5 stron, bez ryzyka.
+
+### Werdykt względem kryterium
+
+Kryterium (<70% luka, >=90% brak problemu) **nie da się rozstrzygnąć** na `matched_queries_json`: estymata zależy od doboru fraz i jest bez sensu przy rozłączności. Surowa liczba, której można ufać: skany Vinted nie są obcinane naszym limitem stron, ale najszersze frazy (Warcraft, Pratchett, Fourth Wing) dochodzą do ok. 10. strony i możliwe, że kolejne oferty są ukryte.
+
+### Najtańszy następny krok
+
+1. Prawdziwe powtórne przechwycenie tej samej frazy w czasie: dla „Warcraft”/„Terry Pratchett” porównać zbiory z dwóch kolejnych przebiegów (nie z różnych fraz); wymaga zapisu listy identyfikatorów na odczyt (dziś jest tylko suma `matched_queries_json`), tj. małej zmiany w `summary_json` albo tabeli.
+2. Jednorazowo (bramka, 1-2 żądania): ta sama fraza z innym sortowaniem (np. „najnowsze” vs trafność) i porównanie z odczytem domyślnym; jeśli drugi widzi >10% ofert spoza pierwszego, szerokie frazy mają lukę i trzeba węższych podziałów (autor + tytuł) zamiast głębszych stron.
+3. Nie dokładać stron: limit 50 nie jest wąskim gardłem.
