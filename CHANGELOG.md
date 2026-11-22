@@ -4,7 +4,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 
 ## 2026-11-22 (236) — Okazje: znacznik „Nowa nie drożej”
 
-- Okazja z oferty używanej dostaje znacznik „Nowa nie drożej: Empik 39,90 zł” (z linkiem do oferty), gdy najtańsza aktualna oferta „Nowe w sklepie” tego samego wydania kosztuje tyle samo lub mniej niż sama oferta (ceny bez wysyłki). Na kopii bazy to **4 z 170** okazji z ofert używanych (np. Kosmiczny wilk: Vinted 80 zł, nowe 71,05 zł). Sam znacznik: kolejność, wycena i zestaw okazji bez zmian; oferty sklepowe nie są znakowane względem siebie, a niedostępne oferty sklepowe i ceny od 10 000 zł się nie liczą.
+- Okazja z oferty używanej dostaje znacznik „Nowa nie drożej: Empik 39,90 zł” (z linkiem do oferty), gdy najtańsza aktualna oferta „Nowe w sklepie” tego samego wydania kosztuje tyle samo lub mniej niż sama oferta (ceny bez wysyłki). Na kopii bazy to **4 z 170** okazji z ofert używanych (np. Kosmiczny wilk: Vinted 80 zł, nowe 71,05 zł). Sam znacznik: kolejność, wycena i zestaw okazji bez zmian; oferty sklepowe nie są znakowane względem siebie, a niedostępne oferty sklepowe i ceny od 10 000 zł się nie liczą. Znacznik ma większy odstęp (wysokość ok. 28 px zamiast 20), by łatwiej trafić go palcem, i zawija się w wąskiej karcie.
 
 ## 2026-11-22 (235) — Data wystawienia ofert Vinted: poprawka „wczoraj” i uzupełnianie w tle
 
