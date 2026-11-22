@@ -90,3 +90,42 @@ Kryterium sukcesu nieosiągnięte: 0 powrotów po ≥ 30 dniach zamiast ≥ 30. 
 1. Nic nie budować. Powtórzyć ten sam pomiar (skrypt gotowy, tylko odczyt) około 2026-12-25 (60 dni historii statusów dopiero od 2027-01), z progiem 30 dni; do tego czasu wykonalny jest najwyżej próg 14 dni.
 2. Warunek wstępny jakości: skany frazowe snajpera zapisywać w sposób pozwalający orzec „fraza X w źródle Y była skanowana w dniu D” na poziomie wydania (dziś pokrycie tylko na poziomie źródła). Bez tego powroty po przerwie mogą być zwykłymi lukami w obserwacji.
 3. Jeśli po 30+ dniach próba przekroczy 30 powrotów, porównać też z grupą „pierwsze w historii”, a nie tylko z resztą.
+
+## Wycena a cena nowego (pomysł nr 7)
+
+Pomysł nr 7 z `kreatywna-2026-11-22.md`. Kopia projektu otwarta tylko do odczytu, bez sieci, kodu nie zmieniano, skrypt poza repozytorium. Liczone prawdziwymi `marketObservations`, `estimateValue`, `valuationOptions` i `listDeals` (stan 2026-11-22).
+
+### Skąd cena nowego
+
+Oferty rodzaju „Nowe w sklepie” w bazie: Empik 1028, Vanaheim 113, Lagano 96, Dedalus 4 (BN, Copernicus i Insignis nie są źródłami ofert; cen katalogowych z metadanych nie użyto). Cena nowego wydania = najniższa aktualna oferta sklepowa. Wycena używanego = `estimateValue` z samych ofert niesklepowych (inaczej porównanie byłoby kołowe: wycena już miesza ceny sklepowe z wagą 0,3 i współczynnikiem 0,6). Wymóg jak w okazjach: `sold + live >= 2`.
+
+### Rozkład wycena / cena nowego
+
+- Wydań z jakąkolwiek ofertą sklepową: 119 (wszystkie z aktualną ceną); porównywalnych (wycena używanego + cena nowego): 81.
+- Percentyle p10/25/50/75/90/max: 0,39 / 0,59 / 0,73 / 1,02 / 1,77 / 3,80. Mediana 0,73, czyli używane zwykle tańsze od nowego.
+- **Powyżej 1,0: 22 z 81 (27%), powyżej 1,3: 17 (21%), powyżej 2,0: 6.**
+- Pewność wyceny w całej próbie: low 52, medium 27, high 2. **Wśród 17 przypadków > 1,3: low 14, medium 3, high 0.** Wszystkie mają n ≤ 6 obserwacji (poza „Drugie pokolenie”, n=13, kwota 10 zł), zero sprzedanych poza jednym.
+- Mediana roku wydania: 2016 dla > 1,3 (n=15) wobec 2020 dla reszty (n=60). Lekka przewaga starszych, ale w próbie są też świeże (Klątwa Khaina 2025, Ogród plagi 2023, Mroczne Imperium 2022).
+- Przykłady: Smoki krasnoludzkich podziemi 3,80 (wycena 19 zł, nowe 5 zł, n=2), Bitwa o Otchłań 3,41 (150 zł wobec 44 zł, n=2), Indomitus 3,27 (150 zł wobec 46 zł, n=4), Mroczne Imperium: Boska Śnieć 2,27, Smoki upadłego słońca 2,18 (medium, 1 sprzedaż).
+
+Wniosek o wyczerpaniu nakładu: nie da się go ocenić z tych danych, bo każde z wydań ma ofertę sklepową „dostępną” w chwili pomiaru (żadnego „bez aktualnej oferty nowego”) i prawie żadna wysoka wycena nie ma sprzedaży. Wysokie stosunki wyglądają głównie na **artefakty małej próby** (2-4 ceny wywoławcze, często jedna zawyżona), nie na dowód wyczerpania. Teza „wycena > nowe = priorytet zakupu” nie ma poparcia.
+
+### Klucz: okazje, w których nowe jest taniej niż wycena
+
+`listDeals` na kopii: 202 okazje (wszystkie widoczne). 32 z nich to same oferty sklepowe (Vanaheim, Lagano, Empik), ocenione względem wyceny używanych z peerów, głównie low (27 z 32). To osobny przypadek: tu „okazja” to ofertę nowego poniżej wyceny używanego, więc z definicji nie ma taniej nowej; zasadność zależy tylko od wyceny.
+
+Dla 170 okazji z ofert używanych (Vinted, Allegro Lokalnie, Skupszop itd.): aktualną cenę nowego ma 34 (20%).
+
+- **Wycena (`worth`) powyżej ceny nowego: 9 z 34, tj. 9 z 170 okazji (5,3%)**; pewność: low 6, medium 3. Powyżej 1,3× nowego: 6.
+- **Sama cena oferty >= cena nowego (nowe jest nie droższe niż oferta): 4 okazje**: Kosmiczny wilk (Vinted 80 zł, nowe 71,05 zł), Wampirzyca Urlika trylogia (Skupszop 46,84 zł, nowe 43,99 zł), Smoki upadłego słońca (Vinted 10 zł, nowe 7,80 zł), Ucieczka Eisensteina (Vinted 67 zł, nowe 67 zł). Pewność wyceny: low 3, medium 1.
+- Wniosek: okazje „nie prawdziwe, bo taniej nowa” to **5% listy, a bezwzględnie nieopłacalne (oferta nie taniej niż nowe) 4 z 170, ok. 2%**. Pozostałe 5 z 9 to oferty tańsze od nowego, ale wycena używanego sięga ponad nowe (kierunek: zawyżona wycena, nie błąd okazji).
+
+### Werdykt
+
+Efekt realny, ale mały: 9 okazji na 202 (4%) ma wycenę powyżej dostępnej ceny nowego, wszystkie z pewnością low/medium; wysokie stosunki w całym katalogu to głównie szum małej próby. Dla właściciela użyteczne jest nie „sygnał wyczerpania”, tylko prosty **limit sanity**: wycena używanego nie powinna przekraczać ceny nowego w sklepie, gdy ta jest dostępna.
+
+### Zalecany następny krok
+
+1. Tania flaga w karcie okazji: „Taniej nowa w sklepie X: NN zł” wyświetlana, gdy najniższa aktualna oferta sklepowa tego wydania <= cena oferty (to jest dosłownie „kup nowe taniej”; dziś 4 przypadki). Bez zmiany rankingu i wyceny, tylko odczyt (`marketObservations` już ma te dane), test na `:memory:`.
+2. Osobno do rozważenia (po decyzji, bo zmienia wycenę): przycięcie `worth` do ceny nowego przy confidence low/medium (dotknęłoby 9 okazji); najpierw sama flaga i obserwacja werdyktów właściciela („overvalued”).
+3. Nie budować „wskaźnika wyczerpania”: wymaga danych o dostępności nowego w czasie (historia ofert sklepowych), której nie ma (20 dni historii).
