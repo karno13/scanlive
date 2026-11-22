@@ -23,6 +23,7 @@
     "price-targets.mjs",
     "stock.mjs",
     "stock-aging.mjs",
+    "activity.mjs",
     "deal-lifetime.mjs",
     "price-drops.mjs",
     "stock-attribution.mjs",

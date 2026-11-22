@@ -1146,3 +1146,130 @@ textarea:focus {
     max-height: calc(100dvh - 215px);
   }
 }
+
+/* ---------- Dziś: Puls rynku (małe wykresy słupkowe, każdy z własną skalą) ---------- */
+.today-pulse {
+  order: -1;
+  position: relative;
+}
+.today-pulse > h3 {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.pulse-body {
+  position: relative;
+}
+.pulse-grid {
+  display: grid;
+  gap: 14px;
+}
+.pulse-card {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 28px;
+  margin: 0;
+  padding: 18px 24px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.pulse-card figcaption {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.pulse-title {
+  font-weight: 650;
+  font-size: 14px;
+}
+.pulse-card figcaption strong {
+  grid-column: 1 / -1;
+  font-size: 40px;
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-card figcaption small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pulse-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.pulse-swatch.is-new,
+.pulse-bar.is-new {
+  fill: var(--wp-s1);
+  background: var(--wp-s1);
+}
+.pulse-swatch.is-gone,
+.pulse-bar.is-gone {
+  fill: var(--wp-s2);
+  background: var(--wp-s2);
+}
+.pulse-swatch.is-alerts,
+.pulse-bar.is-alerts {
+  fill: var(--wp-s3);
+  background: var(--wp-s3);
+}
+.pulse-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.pulse-base {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.pulse-axis {
+  fill: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-hit {
+  fill: transparent;
+}
+.pulse-slot:hover .pulse-hit,
+.pulse-slot.is-active .pulse-hit {
+  fill: var(--brand-soft);
+  opacity: 0.7;
+}
+.pulse-slot .pulse-bar {
+  position: relative;
+}
+.pulse-tip {
+  position: absolute;
+  z-index: 5;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--toast-bg);
+  color: var(--hero-text);
+  font-size: 13px;
+  font-weight: 650;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+}
+.pulse-table {
+  margin-top: 10px;
+}
+.pulse-table table {
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .pulse-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  /* The drawing is scaled down to the phone width: the axis text is set larger to stay readable. */
+  .pulse-axis {
+    font-size: 26px;
+  }
+}

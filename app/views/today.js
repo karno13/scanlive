@@ -3,6 +3,7 @@
 // the count, from /api/today). Scans run on a schedule; the scan form is its own view.
 import { visitBaseline } from './since-last-visit.js';
 import { money } from '../core/formatters.js';
+import { installPulse } from './pulse.js';
 
 const plural = (n, one, few, many) =>
   n === 1 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
@@ -231,6 +232,7 @@ export function weekReportHtml(report, escapeHtml) {
 export function installTodayView({ $, json, escapeHtml, showView, openOffers }) {
   const root = $('#todayBody');
   if (!root) return { refresh: async () => {} };
+  const pulse = installPulse({ $, json, escapeHtml });
   const since = visitBaseline();
   const weekCard = $('#todayWeek');
   const weekBody = $('#todayWeekBody');
@@ -301,6 +303,7 @@ export function installTodayView({ $, json, escapeHtml, showView, openOffers }) 
       )
       .join('')}</div>
       ${measures ? `<section class="today-measures" aria-label="Miary katalogu">${measures}</section>` : ''}
+      <section class="today-pulse" aria-labelledby="pulseTitle"><h3 id="pulseTitle">Puls rynku · 30 dni</h3><div id="pulseBody" class="pulse-body"><p class="inline-note">Wczytywanie…</p></div></section>
       <section class="today-sources" id="todaySources" aria-labelledby="todaySourcesTitle">
         <h3 id="todaySourcesTitle">Źródła</h3>
         <ul>${sourceRows(data.sources || [], now, escapeHtml)}</ul>
@@ -330,6 +333,7 @@ export function installTodayView({ $, json, escapeHtml, showView, openOffers }) 
     );
     root.querySelector('[data-go-view]')?.addEventListener('click', () => showView('scanner'));
     root.querySelector('[data-lead]')?.addEventListener('click', () => showView('review'));
+    void pulse.refresh();
   }
 
   async function refresh() {

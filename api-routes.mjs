@@ -22,6 +22,7 @@ import {
   moveStock,
   undoStock,
 } from './stock.mjs';
+import { activitySeries } from './activity.mjs';
 import { dealLifetime } from './deal-lifetime.mjs';
 import { listWatched, unwatchSeller, watchSeller } from './watched-sellers.mjs';
 import { sellerBundles } from './seller-bundles.mjs';
@@ -664,6 +665,9 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/deal-forecasts', ({ repo }) => dealForecasts(repo))
   // „Ostatnie 7 dni” in „Dziś”: read-only report of seven full Warsaw days ending at `to` (default: yesterday).
   .add('GET', '/api/report/week', ({ repo, query }) => weekReport(repo, { to: query?.to }))
+  .add('GET', '/api/activity', ({ repo, query }) =>
+    activitySeries(repo, { days: Number(query?.days) || undefined }),
+  )
   .add('GET', '/api/sniper', ({ repo }) => sniperStatus(repo))
   .add('PUT', '/api/sniper', ({ repo, input }) => {
     saveSniper(repo, input);
