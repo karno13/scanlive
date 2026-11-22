@@ -185,3 +185,19 @@ test('PUT and DELETE /api/deals/:offerId/verdict', async () => {
     repository.close();
   }
 });
+
+test('an offer not seen for two weeks is no deal; a fresh one is', () => {
+  const { repository, add } = catalogue();
+  add('s1', 4000, { availability: 'sold' });
+  add('s2', 4200, { availability: 'sold' });
+  add('a', 4400);
+  add('fresh', 2000);
+  add('stale', 2000);
+  repository.database
+    .prepare('UPDATE offers SET last_seen_at=? WHERE id=?')
+    .run(new Date(Date.now() - 20 * 86_400_000).toISOString(), 'stale');
+  assert.deepEqual(
+    listDeals(repository).items.map((item) => item.offerId),
+    ['fresh'],
+  );
+});

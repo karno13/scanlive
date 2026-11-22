@@ -43,6 +43,8 @@ export const DEAL_MIN_DISCOUNT = 0.2;
 export const DEAL_MIN_SAVING = 500;
 /** This far below the worth is more often a wrong assignment than a bargain. */
 export const DEAL_SUSPICIOUS_DISCOUNT = 0.7;
+/** An offer not seen for this long is probably gone (a source no longer scanned, a missed removal): no deal. */
+export const STALE_DAYS = 14;
 const BUYABLE = ['available', 'unconfirmed'];
 /**
  * Demand for an edition: the median favourite count of its other Vinted listings, from this many.
@@ -85,9 +87,10 @@ export function listDeals(
          JOIN editions e ON e.id=m.edition_id JOIN works w ON w.id=e.work_id
        WHERE m.status='active' AND e.is_unknown=0 AND o.currency='PLN' AND o.current_price>0
          AND o.availability IN (${BUYABLE.map((value) => `'${value}'`).join(',')})
-         AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)`,
+         AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
+         AND (o.last_seen_at IS NULL OR o.last_seen_at >= ?)`,
     )
-    .all();
+    .all(new Date(at - STALE_DAYS * 86_400_000).toISOString());
   const observations = marketObservations(database, 'edition', [
     ...new Set(rows.map((row) => String(row.editionId))),
   ]);

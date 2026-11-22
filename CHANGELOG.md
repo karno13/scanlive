@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (203) — Okazje: bez ofert, których dawno nie widać
+
+- **Błąd:** oferta „dostępna”, której skan nie widział od ponad 14 dni (np. ze źródła, którego już nie skanujemy), nadal mogła być okazją. W kopii Twojej bazy były to 3 z 202 okazji (2 z Dedalus, 1 z Vinted). Teraz oferty niewidziane 14 dni nie wchodzą do okazji ani do ich alertów.
+
 ## 2026-11-22 (202) — Paczki: tylko tańsze niż wycena
 
 - Lista „Paczki sprzedawców” pokazuje domyślnie tylko paczki tańsze niż wycena; droższe są pod przyciskiem „Pokaż też droższe” (z liczbą), a licznik w nagłówku liczy tańsze. Na kopii Twojej bazy wszystkie 21 paczek były droższe niż wycena, więc lista była samym szumem. Dane z serwera bez zmian. Nie oglądane w przeglądarce po zmianie.
