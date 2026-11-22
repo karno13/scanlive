@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (246) — Snajper: dwa sloty dla fraz o najlepszej wydajności okazji
+
+- Partia snajpera (10 fraz) rezerwuje do 2 slotów dla fraz, które w ostatnich 14 dniach dały najwięcej okazji na żądanie do Vinted (wygładzone: (okazje + 1) / (żądania + 50), więc mała próba nie wygrywa sama). Sloty obracają się po 6 najlepszych frazach, pomijają frazy wyłączone w „Frazach” i te już w partii; liczba żądań na przebieg bez zmian (sloty z puli zwykłych celów).
+- Na kopii bazy (532 ms, raz na przebieg) wybrałoby dziś: Harry Potter (15 okazji / 10 żądań, głównie pierwsze wczytanie), Terry Pratchett (39 / 160), Legion (6 / 20), Ucieczka Eisensteina, Fourth Wing, Margaret Weis. Cele z obrotu miały w pomiarze 0 okazji na powtórkach.
+
 ## 2026-11-22 (245) — Okładki etykiety: podział na podetykiety i przeciąganie między nimi
 
 - Gdy etykieta ma podetykiety, „Układaj okładki” pokazuje okładki w sekcjach: „Bez podetykiety” i po jednej na każdą podetykietę, w tej samej kolejności i z tymi samymi nazwami co na liście książek. Pusta podetykieta to pole „Upuść tu okładkę”.

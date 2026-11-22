@@ -9,6 +9,7 @@ import { sniperPhrase, sniperTargets } from './market-index.mjs';
 import { listDeals } from './deals.mjs';
 import { fold } from './title-proposals.mjs';
 import { enabledPhrases } from './phrase-stats.mjs';
+import { yieldTargets } from './phrase-yield.mjs';
 import { SLOTS, slotOf, sniperProfile } from './inflow-profile.mjs';
 
 const KEY = 'scan_schedule';
@@ -86,6 +87,12 @@ export const SNIPER_PRIORITY_PHRASES = [
   'Smocza Lanca',
   'Herezja Horusa',
 ];
+/**
+ * Phrases with the best smoothed deal yield over the last 14 days (phrase-yield.mjs) take up to this
+ * many slots of the batch, in turn (2026-11-22: the best phrases are author/series ones, not the
+ * turnover targets). Taken from the regular share, so the request count per run does not change.
+ */
+export const SNIPER_YIELD_SLOTS = 2;
 function sniperSchedule(saved = {}) {
   return {
     enabled: saved.enabled === true,
@@ -99,6 +106,8 @@ function sniperSchedule(saved = {}) {
       Number.isInteger(saved.priorityCursor) && saved.priorityCursor >= 0
         ? saved.priorityCursor
         : 0,
+    yieldCursor:
+      Number.isInteger(saved.yieldCursor) && saved.yieldCursor >= 0 ? saved.yieldCursor : 0,
     lastPhrases: Array.isArray(saved.lastPhrases) ? saved.lastPhrases.map(String) : [],
     // "Dopasuj do godzin napływu": the interval follows the hours new listings appear in (off by default).
     adaptive: saved.adaptive === true,
@@ -308,6 +317,7 @@ export function createScanScheduler({
   getTargets = (repository) => sniperTargets(repository),
   getBoostTargets = (repository) => lowConfidenceDealTargets(repository),
   getPriorityPhrases = () => SNIPER_PRIORITY_PHRASES,
+  getYieldTargets = (repository) => yieldTargets(repository),
   now = Date.now,
   checkEveryMs = 60_000,
   onEvent = () => {},
@@ -467,6 +477,7 @@ export function createScanScheduler({
     let cursor = schedule.sniper.cursor;
     let boostCursor = schedule.sniper.boostCursor;
     let priorityCursor = schedule.sniper.priorityCursor;
+    let yieldCursor = schedule.sniper.yieldCursor;
     try {
       const everyTarget = getTargets(repository);
       const allowed = new Set(
@@ -520,8 +531,27 @@ export function createScanScheduler({
         ].slice(0, priorityCount);
         if (priorityAll.length)
           priorityCursor = (priorityStart + priorityCount) % priorityAll.length;
-        const priorityKeys = new Set(priority.map(fold));
-        const room = Math.max(0, SNIPER_BATCH - boostCount - priorityCount);
+        // The best-yield phrases: not switched off, not already asked as boost or priority.
+        const takenKeys = new Set([...boostedKeys, ...priority.map(fold)]);
+        const yieldAll = [
+          ...new Map(
+            enabledPhrases(
+              repository,
+              getYieldTargets(repository).map((target) => target.phrase),
+            )
+              .filter((phrase) => !takenKeys.has(fold(phrase)))
+              .map((phrase) => [fold(phrase), phrase]),
+          ).values(),
+        ];
+        const yieldCount = Math.min(SNIPER_YIELD_SLOTS, yieldAll.length);
+        const yieldStart = yieldAll.length ? yieldCursor % yieldAll.length : 0;
+        const yielded = [...yieldAll.slice(yieldStart), ...yieldAll.slice(0, yieldStart)].slice(
+          0,
+          yieldCount,
+        );
+        if (yieldAll.length) yieldCursor = (yieldStart + yieldCount) % yieldAll.length;
+        const priorityKeys = new Set([...priority, ...yielded].map(fold));
+        const room = Math.max(0, SNIPER_BATCH - boostCount - priorityCount - yieldCount);
         const start = targets.length ? cursor % targets.length : 0;
         const regular = [];
         let looked = 0;
@@ -531,7 +561,7 @@ export function createScanScheduler({
           if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
         }
         if (targets.length) cursor = (start + looked) % targets.length;
-        phrases = [...regular, ...boosted, ...priority];
+        phrases = [...regular, ...boosted, ...priority, ...yielded];
         const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
           await runScan({
@@ -573,6 +603,7 @@ export function createScanScheduler({
           cursor: result === 'ok' ? cursor : schedule.sniper.cursor,
           boostCursor: result === 'ok' ? boostCursor : schedule.sniper.boostCursor,
           priorityCursor: result === 'ok' ? priorityCursor : schedule.sniper.priorityCursor,
+          yieldCursor: result === 'ok' ? yieldCursor : schedule.sniper.yieldCursor,
           lastPhrases: phrases,
         },
       },

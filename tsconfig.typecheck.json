@@ -31,6 +31,7 @@
     "watched-sellers.mjs",
     "listing-card.mjs",
     "phrase-stats.mjs",
+    "phrase-yield.mjs",
     "hunter.mjs",
     "deal-triage.mjs",
     "day-plan.mjs",
