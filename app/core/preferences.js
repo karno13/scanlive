@@ -58,7 +58,7 @@ export function installPreferences({ $, $$, onTradingChange, onCatalogViewChange
     });
   }
   const syncViewButtons = () =>
-    $$('[data-catalog-view]').forEach((button) =>
+    $$('button[data-catalog-view]').forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.catalogView === document.body.dataset.catalogView)),
     );
   const setCatalogView = (view) => {
@@ -66,7 +66,9 @@ export function installPreferences({ $, $$, onTradingChange, onCatalogViewChange
     applyPreferences();
     syncViewButtons();
   };
-  $$('[data-catalog-view]').forEach((button) =>
+  // Only the buttons: <body> carries data-catalog-view too, and a listener on it redrew the catalogue
+  // on every click anywhere (an open sub-label list on a cover closed at once).
+  $$('button[data-catalog-view]').forEach((button) =>
     button.addEventListener('click', () => {
       setCatalogView(button.dataset.catalogView);
       onCatalogViewChange?.();

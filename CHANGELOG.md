@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (247) — Okładki etykiety: lista „Przenieś do podetykiety” zwijała się od razu
+
+- **Błąd:** w widoku Okładki lub Etykiety każde kliknięcie gdziekolwiek na stronie przerysowywało cały katalog, więc rozwinięta lista podetykiety na okładce od razu się zamykała (i traciła fokus). Przyczyną był przycisk przełączania widoku katalogu, którego obsługa łapała też całą stronę. Teraz lista zostaje otwarta, a katalog nie jest już przerysowywany przy zwykłych kliknięciach. Dodatkowo okładka nie daje się przeciągać, dopóki używasz jej listy.
+
 ## 2026-11-22 (246) — Snajper: dwa sloty dla fraz o najlepszej wydajności okazji
 
 - Partia snajpera (10 fraz) rezerwuje do 2 slotów dla fraz, które w ostatnich 14 dniach dały najwięcej okazji na żądanie do Vinted (wygładzone: (okazje + 1) / (żądania + 50), więc mała próba nie wygrywa sama). Sloty obracają się po 6 najlepszych frazach, pomijają frazy wyłączone w „Frazach” i te już w partii; liczba żądań na przebieg bez zmian (sloty z puli zwykłych celów).

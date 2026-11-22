@@ -333,6 +333,19 @@ export function createCoverOrder({ state, $, json, toast, render, reload }) {
     if (!select) return;
     void moveToGroup(select.dataset.coverId, select.value === '' ? null : Number(select.value), { focus: { pick: true } });
   });
+  // Precaution: a press on a <select> inside a draggable element can start a drag gesture in some
+  // browsers, so the cover stops being draggable while its sub-label list is in use.
+  const pickOf = (target) => target.closest?.('[data-cover-group-pick]');
+  const holdDrag = (event) => {
+    const wrap = pickOf(event.target) && wrapOf(event.target);
+    if (wrap) wrap.draggable = false;
+  };
+  list.addEventListener('pointerdown', holdDrag);
+  list.addEventListener('focusin', holdDrag);
+  list.addEventListener('focusout', (event) => {
+    const wrap = pickOf(event.target) && wrapOf(event.target);
+    if (wrap) wrap.draggable = true;
+  });
   list.addEventListener('keydown', (event) => {
     if (!event.ctrlKey || event.altKey || event.shiftKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     const wrap = wrapOf(event.target);
