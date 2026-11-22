@@ -21,6 +21,7 @@ const allowedSources = new Set([
   'Antykwariat Gelber',
   'Lagano',
   'Vanaheim',
+  'Antykwariat Exlibris',
   'Antykwariat Królicza Jama',
   'Copernicus Corporation',
   'Insignis',

@@ -302,6 +302,43 @@ function parseKroliczaJama(html, book, origin) {
   return rows;
 }
 
+// Antykwariat Exlibris (WooCommerce, Flatsome theme): "Series Title – Author" and a price, no ISBN
+// and no condition on the list; the stock state is a class of the tile.
+/** @type {CategorySource['parse']} */
+function parseExlibris(html, book, origin) {
+  const cards = segments(html, /<div\b[^>]*\bclass="product-small col\b[^"]*\btype-product\b/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const classes = attribute(card.match(/^<div\b([^>]*)>/i)?.[1], 'class').split(/\s+/);
+    const link = card.match(
+      /<p\b[^>]*woocommerce-loop-product__title[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i,
+    );
+    const title = textOnly(link?.[2]);
+    // A sale shows the old price in <del> and the current one in <ins>.
+    const priceBox = card.match(/<span class="price">([\s\S]*?)<\/div>/i)?.[1] || '';
+    const price = priceText(priceBox.match(/<ins\b[^>]*>([\s\S]*?)<\/ins>/i)?.[1] || priceBox);
+    if (!link || !title || !price || !book.accept(title)) continue;
+    const image = attribute(card.match(/<img\b([^>]*)>/i)?.[1], 'src');
+    const inStock = classes.includes('instock'),
+      outOfStock = classes.includes('outofstock');
+    rows.push({
+      title,
+      url: new URL(decodeHtml(attribute(link[1], 'href')), origin).href,
+      price,
+      available: !outOfStock,
+      ...(inStock || outOfStock ? { availabilityKnown: true } : {}),
+      sellerBusiness: true,
+      ...(/^https:\/\//.test(image) ? { image } : {}),
+      ...(card.match(/\bpost-(\d+)\b/)?.[1]
+        ? { externalOfferId: card.match(/\bpost-(\d+)\b/)?.[1] }
+        : {}),
+    });
+  }
+  return rows;
+}
+
 // Antykwariat NWS (Kraków, own shop, ISO-8859-2 pages): "TITLE - Author, First", edition with year,
 // price. No ISBN on the list.
 /** @type {CategorySource['parse']} */
@@ -810,6 +847,21 @@ export const ANTIQUARIAN_SOURCES = {
     },
     card: /<article\b[^>]*\bproduct-inside\b/gi,
     parse: parseKroliczaJama,
+  },
+  'Antykwariat Exlibris': {
+    host: 'antykwariat-exlibris.com',
+    // Fantasy and science fiction together (about 360 listings, 15 pages). robots.txt forbids only
+    // "?add-to-cart=" and the shop's admin, REST API and upload logs.
+    categories: ['/sklep/kategoria/fantastyka-fantasy/'],
+    perPage: 24,
+    pageUrl: (category, page) => (page > 1 ? category + 'page/' + page + '/' : category),
+    pageNumber: (url, category) => {
+      if (url.pathname === category) return 1;
+      const match = url.pathname.match(new RegExp('^' + escapeRegExp(category) + 'page/(\\d+)/?$'));
+      return match ? Number(match[1]) : null;
+    },
+    card: /<div\b[^>]*\bclass="product-small col\b[^"]*\btype-product\b/gi,
+    parse: parseExlibris,
   },
   'Antykwariat NWS': {
     host: 'www.antykwariatnws.pl',

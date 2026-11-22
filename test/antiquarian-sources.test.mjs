@@ -507,3 +507,47 @@ test('Królicza Jama: a gone copy stays on the list with its price but is not an
   const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
   assert.deepEqual(count, { 'Stanisław Lem': 1, Kristoff: 0, Warhammer: 0 });
 });
+
+test('Exlibris: Flatsome tiles — title with author, price without a currency space, pager of 15 pages', async () => {
+  const exlibris = fixture('antykwariat-exlibris-category-captured.json');
+  const rows = parseMarketplace(exlibris.html, task('Antykwariat Exlibris'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  assert.equal(rows.length, 3);
+  assert.equal(byTitle('Bunt').title, '01 Starship – Bunt – Mike Resnick');
+  assert.equal(byTitle('Bunt').price, 1000);
+  assert.equal(byTitle('Bunt').externalOfferId, '18927');
+  assert.equal(byTitle('Wichry wojny').price, 1500);
+  assert.match(
+    byTitle('Bunt').image,
+    /^https:\/\/antykwariat-exlibris\.com\/wp-content\/uploads\//,
+  );
+  assert.equal(offerKind({ source: 'Antykwariat Exlibris' }), 'antiquarian');
+  // The pager prints ellipsis and a "next" arrow: page 2 is the first link to follow.
+  const info = categoryPageInfo(exlibris.html, task('Antykwariat Exlibris'), []);
+  assert.equal(info.state, 'more');
+  assert.equal(
+    info.nextUrl,
+    'https://antykwariat-exlibris.com/sklep/kategoria/fantastyka-fantasy/page/2/',
+  );
+  assert.equal(
+    categoryPageUrl(task('Antykwariat Exlibris', { page: 15 })),
+    'https://antykwariat-exlibris.com/sklep/kategoria/fantastyka-fantasy/page/15/',
+  );
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(
+          exlibris.html.replace(/<nav class="woocommerce-pagination"[\s\S]*?<\/nav>/, ''),
+          { headers: { 'content-type': 'text/html' } },
+        ),
+    });
+  const result = await searchOffers(
+    { queries: ['Warcraft', 'Mike Resnick', 'Terry Pratchett'], sources: ['Antykwariat Exlibris'] },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warcraft: 1, 'Mike Resnick': 1, 'Terry Pratchett': 0 });
+});

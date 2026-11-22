@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (231) — Nowe źródło: Antykwariat Exlibris
+
+- Antykwariat Exlibris (antykwariat-exlibris.com, WooCommerce) jest czytany po kategorii „Fantastyka — Fantasy, Science-Fiction” (15 stron po 24), w tempie bramki, raz na dobę jak pozostałe antykwaria. `robots.txt` zakazuje tylko `?add-to-cart=`, katalogów administracyjnych i API; regulamin bez zakazu. Na liście jest „Seria Tytuł – Autor” i cena; ISBN i stanu nie ma.
+- Na żywych stronach (2026-11-22, 15 stron): 342 pozycje, wszystkie dostępne. Trafienia: Warhammer 0, Dragonlance 0, **Warcraft 2** („World of Warcraft: Wichry wojny” 15 zł, „World of Warcraft: Zbrodnie wojenne” 28 zł).
+
 ## 2026-11-22 (230) — Nowe źródło: Antykwariat Królicza Jama
 
 - Antykwariat Królicza Jama (kroliczajama.pl, RedCart) jest czytany po kategoriach fantasy (52 strony), science fiction (50) i horror (16), po 24 pozycje, w tempie bramki (`robots.txt`: `Crawl-delay: 1`, reszta dozwolona; regulamin bez zakazu), raz na dobę jak pozostałe antykwaria. Tytuł ma postać „Autor • Tytuł”. Egzemplarz niedostępny zostaje na liście ze starą ceną i napisem „Produkt niedostępny” — nie jest ofertą.

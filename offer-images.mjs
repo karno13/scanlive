@@ -28,6 +28,7 @@ const IMAGE_HOSTS = [
   // Bookshops with new books (antiquarian-sources.mjs).
   /^lagano\.pl$/,
   /^vanaheim\.pl$/,
+  /^antykwariat-exlibris\.com$/,
   /^copcorp\.pl$/,
   /^sklep\.insignis\.pl$/,
   /^covers\.openlibrary\.org$/,

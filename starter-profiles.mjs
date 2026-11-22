@@ -26,6 +26,7 @@ export const STARTER_SOURCES = [
   'Antykwariat Gelber',
   'Lagano',
   'Vanaheim',
+  'Antykwariat Exlibris',
   'Antykwariat Królicza Jama',
   'Copernicus Corporation',
   'Insignis',
