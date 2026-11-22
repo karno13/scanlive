@@ -35,6 +35,7 @@ const allowedMarketplaces = new Map([
   ['Kultura Wraca', ['kulturawraca.pl']],
   ['Bookway', ['bookway.pl']],
   ['Antykwariat Gryf', ['antykwariatgryf.pl']],
+  ['Antykwariat Gelber', ['antykwariatgelber.pl']],
   ['Lagano', ['lagano.pl']],
   ['Vanaheim', ['vanaheim.pl']],
 ]);

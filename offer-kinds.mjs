@@ -27,6 +27,7 @@ const RULES = [
       'Kultura Wraca',
       'Bookway',
       'Antykwariat Gryf',
+      'Antykwariat Gelber',
     ],
     kind: 'antiquarian',
   },

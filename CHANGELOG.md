@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (227) — Nowe źródło: Antykwariat Gelber
+
+- Antykwariat Gelber (Warszawa, WordPress) jest czytany po kategoriach „Fantastyka, fantasy, SF i horror — zagraniczna” (43 strony) i „— polska” (20 stron), po 10 pozycji na stronę, w tempie bramki, raz na dobę jak pozostałe antykwaria. `robots.txt` niczego nie zakazuje. Na liście jest wszystko: ISBN, wydawca, oprawa, stan (db/bdb/dst), cena i „Pozycja dostępna”; egzemplarz „obecnie niedostępny” zostaje na liście bez ceny i nie jest ofertą. Zamówienie idzie e-mailem lub telefonem (bez koszyka).
+- Na żywych stronach (2026-11-22, 63 strony kategorii plus 3 zapytania wyszukiwarki sklepu): 615 różnych wpisów (426 zagranicznych, 189 polskich), 566 dostępnych z ceną, z tego 458 z ISBN i 558 ze stanem. Uniwersa: **Warhammer 1** (Anthony Reynolds, „Piętno chaosu”, 115 zł), Dragonlance 0, Warcraft 0. Notatka sklepu pod zdjęciem („Powieść ze świata Warhammera”) jest dopisywana do tytułu w nawiasie, żeby fraza „Warhammer” znalazła tę książkę.
+- Odrzucone przy tym rozpoznaniu (powody w `docs/SOURCES-ACCESS-2026-11.md`): Antykwariat Książki (antykwariat-ksiazki.pl), Antykwariat im. Żupańskiego (Poznań), Antykwariat im. Jaworskiego (Wrocław), TakCzytam, antykwariat.waw.pl i inne.
+
 ## 2026-11-22 (226) — Snajper: częściej dzieła z okazją o niskiej pewności wyceny
 
 - Sprzedaże (znikające oferty) budują wycenę, a 120 z 209 okazji miało wycenę o niskiej pewności. Snajper rezerwuje teraz do 3 z 10 fraz na przebieg dla dzieł z taką okazją (według oczekiwanego zysku, po kolei), pomijając dzieła już objęte zwykłą rotacją. Liczba zapytań na przebieg bez zmian (10), nadal ten sam endpoint skanu i brama.

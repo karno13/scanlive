@@ -18,6 +18,7 @@ const allowedSources = new Set([
   'Kultura Wraca',
   'Bookway',
   'Antykwariat Gryf',
+  'Antykwariat Gelber',
   'Lagano',
   'Vanaheim',
 ]);

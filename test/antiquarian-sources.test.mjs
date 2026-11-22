@@ -308,3 +308,57 @@ test('a Warhammer category matches the phrase "Warhammer" although titles do not
   const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
   assert.deepEqual(count, { Warhammer: 2, 'Duchy Gaunta': 1, 'Terry Pratchett': 0 });
 });
+
+test('Gelber: a blog post per book — ISBN, state and price from its lines, unavailable copies kept off', async () => {
+  const gelber = fixture('antykwariat-gelber-category-captured.json');
+  const rows = parseMarketplace(gelber.html, task('Antykwariat Gelber'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  const duncan = byTitle('Zaklęta wnęka');
+  assert.equal(duncan.price, 1900);
+  assert.equal(duncan.isbn, '83-7001-872-6');
+  assert.equal(duncan.publisher, 'Wydawnictwo ALFA');
+  assert.equal(duncan.binding, 'miękka');
+  assert.equal(duncan.conditionClass, 'good');
+  assert.match(duncan.listingDescription, /Człowiek ze słowem/);
+  // The price paragraph is nested differently in other posts.
+  assert.equal(byTitle('Fatalne jaja').price, 1200);
+  assert.equal(byTitle('Żołnierz z mgły').price, 600);
+  // Out of stock: "cena" without an amount and „Pozycja tymczasowo niedostępna”.
+  assert.match(gelber.html, /Pozycja tymczasowo niedostępna/);
+  assert.equal(byTitle('Obława na'), undefined);
+  // The note „Powieść ze świata Warhammera” puts the universe into the title the phrases see.
+  assert.equal(byTitle('Piętno chaosu').title, 'Anthony Reynolds : Piętno chaosu (Warhammer)');
+  assert.equal(byTitle('Piętno chaosu').conditionClass, 'very_good');
+  assert.equal(offerKind({ source: 'Antykwariat Gelber' }), 'antiquarian');
+  // Pager of the category: page 2 is "page/2/".
+  const info = categoryPageInfo(gelber.html, task('Antykwariat Gelber'), []);
+  assert.equal(info.state, 'more');
+  assert.equal(
+    info.nextUrl,
+    'https://antykwariatgelber.pl/category/fantastyka-i-horror-zagraniczna/page/2/',
+  );
+  assert.equal(
+    categoryPageUrl(
+      task('Antykwariat Gelber', { categoryUrl: '/category/fantastyka-i-horror-polska/', page: 3 }),
+    ),
+    'https://antykwariatgelber.pl/category/fantastyka-i-horror-polska/page/3/',
+  );
+  // Through the scan: the phrase "Warhammer" finds the novel, the author's name finds the other.
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      // Without the pager: the one page is the whole category.
+      fetcher: async () =>
+        new Response(gelber.html.replace(/<div class="pagination[\s\S]*?<\/div>/, ''), {
+          headers: { 'content-type': 'text/html' },
+        }),
+    });
+  const result = await searchOffers(
+    { queries: ['Warhammer', 'Dave Duncan', 'Terry Pratchett'], sources: ['Antykwariat Gelber'] },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warhammer: 1, 'Dave Duncan': 1, 'Terry Pratchett': 0 });
+});

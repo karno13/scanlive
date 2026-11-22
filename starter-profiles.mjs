@@ -23,6 +23,7 @@ export const STARTER_SOURCES = [
   'Kultura Wraca',
   'Bookway',
   'Antykwariat Gryf',
+  'Antykwariat Gelber',
   'Lagano',
   'Vanaheim',
 ];

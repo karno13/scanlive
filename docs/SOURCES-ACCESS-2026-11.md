@@ -129,6 +129,22 @@ Wspólna cecha: wyszukiwarka bywa zakazana albo niepotrzebna, za to **strony kat
 - **Vanaheim** (PrestaShop): `/pl/1125-black-library-pl`, strony `?page=N`, 30 na stronę, ok. 162 pozycje. `robots.txt`: zakazane m.in. `?order=`, `?search_query=`, `?n=`; kategorie i `?page=` dozwolone. Na liście EAN (`gtin13`), wydawca, cena brutto; `schema.org/InStock` bywa nieprawdziwe — dostępność z przycisku koszyka (`data-status`). Regulamin przeczytany, bez zakazu.
 - Stron produktów skan nie czyta.
 
+**Wdrożone 22.11.2026 (wpis 227 w `CHANGELOG.md`):** Antykwariat Gelber, czytany po kategoriach `/category/fantastyka-i-horror-zagraniczna/` (43 strony) i `/category/fantastyka-i-horror-polska/` (20 stron), `page/N/`, po 10 wpisów. `robots.txt`: `Disallow:` puste (wszystko dozwolone). Każda książka to wpis bloga: „Autor : Tytuł”, linia „Wydawca, miejsce rok, oprawa, stan db, ISBN …”, cena, „Pozycja dostępna” albo „obecnie niedostępna”. Zamówienie e-mailem lub telefonem. Notatka sklepu pod zdjęciem („Powieść ze świata Warhammera”) jest dopisywana do tytułu w nawiasie (tylko Warhammer, Dragonlance, Warcraft, Smocza Lanca). Regulaminu sklepu (antykwariat-gelber.pl/pl/page/regulamin-sklepu/) nie czytałem — wdrożenie opiera się na `robots.txt`; do przeczytania przy najbliższej okazji. Strony pojedynczych wpisów skan nie czyta.
+
+**Rozpoznanie 22.11.2026 — oceny kandydatów (liczby trafień dla Warhammera / Dragonlance / Warcraftu):**
+
+| Serwis                                                                    | Wynik              | Trafienia W / D / Wc                                       | Powód                                                                                                                                            |
+| ------------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Antykwariat Gelber (antykwariatgelber.pl)                                 | **wdrożone**       | 1 / 0 / 0 (zagraniczna 43 strony, polska 20 stron, całość) | `robots.txt` otwarty; ISBN, stan, cena na liście; 615 wpisów                                                                                     |
+| antykwariat-ksiazki.pl (PrestaShop)                                       | odrzucone          | 0 / 0 / 0 (276 pozycji, 23 strony)                         | tytuły bez autora i bez ISBN na liście (frazy to głównie autorzy), brak trafień                                                                  |
+| Antykwariat Żupański, Poznań (antykwariat.pl, Shoper)                     | odrzucone          | 0 / 0 / 0 (kategoria Fantastyka, ok. 100 pozycji)          | wyszukiwarka zakazana (`/*/searchquery`), mała i klasyczna oferta                                                                                |
+| Antykwariat Jaworski, Wrocław (antykwariat-wroclaw.pl)                    | odrzucone          | 0 / 0 / 0 (strona 1 SF/fantastyki)                         | nie sprawdzono dalszych stron; oferta klasyczna, `robots.txt` otwarty — możliwe później                                                          |
+| antykwariat-gelber.pl/pl/shop (nowy sklep tego samego antykwariatu)       | odrzucone na razie | 0 / 0 / 0                                                  | kategoria zagraniczna ma 5 pozycji (sklep w budowie); do sprawdzenia później                                                                     |
+| TakCzytam (takczytam.com)                                                 | odrzucone          | 0 / 0 / 0 (strona główna)                                  | księgarnia z nowymi książkami, wyszukiwarka zakazana                                                                                             |
+| antykwariat.waw.pl                                                        | odrzucone          | —                                                          | serwer odpowiada 403 na odczyt automatyczny                                                                                                      |
+| Matras, Gandalf, TaniaKsiazka, Bonito, dobraksiazka, swiatksiazki, tantis | odrzucone          | nie sprawdzone dla kategorii                               | księgarnie z nowymi książkami (nie używane); Bonito i dobraksiazka mają `Disallow: /` dla narzędzi; wyszukiwarka Matrasa nie zwraca listy w HTML |
+| antykwariat-internetowy.pl, uzywaneksiazki.pl, bukinista.com.pl           | odrzucone          | —                                                          | blog-spam / domeny na sprzedaż                                                                                                                   |
+
 ### Do wdrożenia (w tej kolejności)
 
 | #   | Serwis              | Miasto, platforma    | Adres listy                                                                                                               | Na liście                                                                             | robots.txt                                                                                     | Uwagi                                                                                                       |
@@ -142,7 +158,7 @@ Wspólna cecha: wyszukiwarka bywa zakazana albo niepotrzebna, za to **strony kat
 
 ### Możliwe później
 
-- **Antykwariat Gelber** (Warszawa, WordPress): `https://antykwariatgelber.pl/category/fantastyka-i-horror-polska/page/N/`, ok. 200 pozycji, na liście ISBN, stan, cena i „Pozycja dostępna”; `robots.txt` niczego nie zakazuje. Bez koszyka — zamówienie e-mailem lub telefonicznie, więc to raczej odniesienie cenowe niż miejsce zakupu.
+- **Antykwariat Gelber** — wdrożony 22.11.2026 (wyżej).
 - **Bookbot.pl**: wyszukiwarka i filtry zakazane, strony wydawców (`/p/publisher/*`) i mapa strony dozwolone — dopiero gdy będzie skan po wydawcy.
 - **Tezeusz po stronach autorów** (`https://tezeusz.pl/autor/terry-pratchett`): dozwolony zamiennik zakazanej wyszukiwarki.
 

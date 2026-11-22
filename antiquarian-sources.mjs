@@ -504,6 +504,93 @@ function parseVanaheim(html, book, origin) {
   return rows;
 }
 
+// Antykwariat Gelber (Warszawa, WordPress): each book is a blog post — "Author : Title", a line
+// "Publisher, Place Year, binding, stan db, ISBN …", the price ("cena 9,00 pln") and „Pozycja
+// dostępna”. A copy that is out stays on the list as „Pozycja obecnie niedostępna” without a price.
+// Orders go by e-mail or phone, so this is a place to buy and a price reference, not a basket. The
+// shop's note under the photo names the universe of a novel ("Powieść ze świata Warhammera"): the
+// universes the owner hunts for are added to the title, because phrases are matched against it.
+const GELBER_STATE = /** @type {Record<string, string>} */ ({
+  bdb: 'bardzo dobry',
+  db: 'dobry',
+  dst: 'dostateczny',
+  ndb: 'niedostateczny',
+});
+const GELBER_UNIVERSE = /warhammer|dragonlance|warcraft|smoczej\s+lancy/i;
+
+/** @type {CategorySource['parse']} */
+function parseGelber(html, book, origin) {
+  const cards = segments(html, /<article\b[^>]*\bid="post-\d+"/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const link = card.match(/<h\d\b[^>]*entry-title[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+    const name = textOnly(link?.[2]);
+    if (!link || !name) continue;
+    const paragraphs = [...card.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => textOnly(m[1]));
+    const details =
+      paragraphs.find((line) => /\bstan\s+\S/.test(line) && /\bISBN\b/.test(line)) || '';
+    const note = textOnly(card.match(/<\/figure>\s*<p>([\s\S]*?)<\/p>/i)?.[1]);
+    const universe = note.match(GELBER_UNIVERSE)?.[0] || '';
+    const label = /^smoczej/i.test(universe) ? 'Smocza Lanca' : universe.toLowerCase();
+    const title =
+      label && !new RegExp(label, 'i').test(name)
+        ? `${name} (${label.charAt(0).toUpperCase()}${label.slice(1)})`
+        : name;
+    if (!book.accept(title)) continue;
+    const url = new URL(attribute(link[1], 'href'), origin).href;
+    // The price paragraph starts with „cena” (also „cena kpl.”); its markup differs between posts.
+    const price = priceText(paragraphs.find((line) => /^cena\b/i.test(line)) || '');
+    const text = textOnly(card);
+    if (/Pozycja\s+(?:obecnie|tymczasowo|ibecnie)\s+niedostępna/i.test(text) || !price) {
+      rows.push({
+        title,
+        url,
+        price: 0,
+        available: false,
+        availabilityKnown: true,
+        sellerBusiness: true,
+      });
+      continue;
+    }
+    const state = details.match(/\bstan\s+([a-ząćęłńóśźż]+)/i)?.[1]?.toLowerCase() || '';
+    const stateText = GELBER_STATE[state] || '';
+    const isbn =
+      details.match(/\bISBN\s*:?\s*([\dXx][\dXx -]{8,19}[\dXx])/)?.[1]?.replace(/\s+/g, '') || '';
+    const binding = details.match(/\boprawa\s+([^,.;]+)/i)?.[1]?.trim() || '';
+    const publisher = details.split(',')[0]?.trim() || '';
+    const image = card.match(
+      /<img\b[^>]*\bsrc="(https:\/\/[^"/]*antykwariatgelber\.pl\/wp-content\/[^"]+)"/i,
+    )?.[1];
+    const id = card.match(/^<article\b[^>]*\bid="post-(\d+)"/i)?.[1];
+    const defects = details.match(/\(([^)]{3,80})\)/)?.[1];
+    const condition = [stateText || state, defects].filter(Boolean).join('; ');
+    rows.push({
+      title,
+      url,
+      price,
+      available: true,
+      ...(/Pozycja\s+dostępna/i.test(text) ? { availabilityKnown: true } : {}),
+      sellerBusiness: true,
+      ...(image ? { image: decodeHtml(image) } : {}),
+      ...(isbn ? { isbn } : {}),
+      ...(publisher && !/\bstan\b|ISBN/.test(publisher)
+        ? { publisher: publisher.slice(0, 200) }
+        : {}),
+      ...(binding ? { binding: binding.slice(0, 100) } : {}),
+      ...(condition
+        ? { conditionText: condition.slice(0, 200), conditionClass: conditionClass(stateText) }
+        : {}),
+      ...(details
+        ? { listingDescription: [details, note].filter(Boolean).join('\n').slice(0, 8000) }
+        : {}),
+      ...(id ? { externalOfferId: id } : {}),
+    });
+  }
+  return rows;
+}
+
 /** @type {Record<string, CategorySource>} */
 export const ANTIQUARIAN_SOURCES = {
   'Antykwariat Toruń': {
@@ -607,6 +694,26 @@ export const ANTIQUARIAN_SOURCES = {
     },
     card: /<div class="product_boxnew"/gi,
     parse: parseNws,
+  },
+  'Antykwariat Gelber': {
+    host: 'antykwariatgelber.pl',
+    // Foreign (about 430 posts) and Polish (about 200) fantasy, science fiction and horror;
+    // WordPress pager "page/N/", 10 posts a page. robots.txt allows everything.
+    categories: [
+      '/category/fantastyka-i-horror-zagraniczna/',
+      '/category/fantastyka-i-horror-polska/',
+    ],
+    perPage: 10,
+    pageUrl: (category, page) => (page > 1 ? `${category}page/${page}/` : category),
+    pageNumber: (url, category) => {
+      if (!url.pathname.startsWith(category)) return null;
+      const rest = url.pathname.slice(category.length);
+      if (!rest) return 1;
+      const match = rest.match(/^page\/(\d+)\/?$/);
+      return match ? Number(match[1]) : null;
+    },
+    card: /<article\b[^>]*\bid="post-\d+"/gi,
+    parse: parseGelber,
   },
   // Bookshops with new books, read by their Warhammer category (docs/SOURCES-ACCESS-2026-11.md).
   Lagano: {
