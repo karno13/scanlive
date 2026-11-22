@@ -185,6 +185,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `market-valuation.mjs`                          | Wycena rynkowa książki/wydania: przedział, wiarygodność, uzasadnienie                                                                                         |
 | `market-index.mjs`                              | Indeks rynku: wycena, szansa sprzedaży w 30 dni i obrót każdego wydania (`/api/market/index`); cele snajpera                                                  |
 | `valuation-backtest.mjs`                        | Backtest wycen (tylko odczyt): ostatnia cena zniknętych (sprzedanych) ofert do wyceny sprzed zniknięcia, bez danych z przyszłości (`/api/valuation/backtest`) |
+| `scripts/valuation-backtest.mjs`                | Backtest progów wiarygodności (tylko odczyt, na kopii bazy): błąd mediany i n per poziom oraz warianty progów; `test/valuation-backtest-script.test.mjs`      |
 | `deal-alerts.mjs`                               | „Nowe okazje”: okazja na świeżej ofercie ogłaszana raz (`deal_alerts`), sonda `deals` w `/api/events`                                                         |
 | `buyback-quotes.mjs`, `buyback-skupksiazek.mjs` | Ceny skupu hurtowego (skupksiazek.pl)                                                                                                                         |
 
