@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (241) — Vinted: budżet przedziałów cenowych dzielony po kolei między frazy
+
+- **Błąd:** limit 40 stron na skan na przedziały cenowe zjadała zawsze pierwsza ucięta fraza, a kolejne dostawały „limit”. Na kopii bazy 11 fraz Vinted dochodzi do 10. strony. Teraz aplikacja pamięta (ustawienie `vinted_band_turns_v1`), która fraza dostała przedziały ostatnio, i oddaje budżet tej, która czeka najdłużej. Pełna runda przy ~40 stronach na frazę to 11 skanów (11 × 40 / 40); frazy, które się mieszczą w mniejszej liczbie stron, kończą szybciej. Limit 40 dodatkowych stron na skan bez zmian.
+
 ## 2026-11-22 (240) — Vinted: fałszywe „mogła zniknąć” po odczycie uciętym na 10. stronie
 
 - **Błąd:** oferty, których nie zwrócił odczyt uciętej frazy (Vinted daje najwyżej 10 stron), były oznaczane jako „Mogła zniknąć”, choć wciąż wisiały. Przy starcie aplikacja jednorazowo przywraca im stan „niepotwierdzona”, jeśli oznaczył je wyłącznie odczyt dochodzący do 10. strony (na kopii bazy: 34 z 38 ofert Vinted w tym stanie; pozostałe 4 zniknęły według odczytu pełnego albo mają późniejszy wpis i zostają). Oferty z późniejszą zmianą stanu (np. ręczną) nie są ruszane; stary wpis „mogła zniknąć” zostaje w historii, a naprawę widać jako późniejszy wpis „nieznany”. Indeks rynku liczy „mogła zniknąć” jako koniec czasu na rynku, więc zmieniło się 8 z 548 edycji (łączny czas ofert 26 155 → 26 174 dni, sprzedaże bez zmian: 174). Granice przedziałów cen sprawdzone na żywo (5 zapytań): „do” i „od” są włącznie (oferty za 15,00 zł są w obu), więc przedziały nie mają luk.

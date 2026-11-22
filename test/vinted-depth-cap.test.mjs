@@ -184,3 +184,50 @@ test('a phrase cut at the depth cap never marks offers not_seen in the store', a
     store.close();
   }
 });
+
+test('the band budget rotates over capped phrases; those waiting get "limit"', async () => {
+  const phrases = ['alfa', 'beta', 'gamma'];
+  const bandTurns = new Map();
+  const banded = [];
+  for (let round = 0; round < 4; round++) {
+    const perPhrase = {};
+    const result = await searchOffers(
+      { queries: phrases, sources: ['Vinted'], polishOnly: false },
+      {
+        scanner: async (task) => {
+          const isBand = task.priceFrom !== undefined || task.priceTo !== undefined;
+          if (isBand) perPhrase[task.searchQuery] = (perPhrase[task.searchQuery] || 0) + 1;
+          return fakeVinted(10, [])(task);
+        },
+        retryWait: async () => {},
+        bandTurns,
+      },
+    );
+    const used = Object.values(perPhrase).reduce((a, b) => a + b, 0);
+    assert.ok(used <= VINTED_BAND_PAGES_PER_SCAN, 'budget never exceeded');
+    assert.equal(Object.keys(perPhrase).length, 1, 'one phrase gets the whole budget');
+    banded.push(Object.keys(perPhrase)[0]);
+    const waiting = result.results.filter((row) => !perPhrase[row.query]);
+    assert.equal(waiting.length, 2);
+    for (const row of waiting) assert.equal(row.pagination.state, 'limit');
+  }
+  // Round 1 order follows the input; afterwards the longest-waiting phrase is first.
+  assert.deepEqual(banded, ['alfa', 'beta', 'gamma', 'alfa']);
+});
+
+test('a phrase that is no longer capped leaves the rotation', async () => {
+  const bandTurns = new Map([['alfa', 0]]);
+  await searchOffers(
+    { queries: ['alfa'], sources: ['Vinted'], polishOnly: false },
+    {
+      scanner: async () => ({
+        offers: [offer(1)],
+        rejected: {},
+        pagination: { state: 'end', digest: 'x', totalPages: 2 },
+      }),
+      retryWait: async () => {},
+      bandTurns,
+    },
+  );
+  assert.equal(bandTurns.size, 0);
+});

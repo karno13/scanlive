@@ -151,6 +151,9 @@ export async function searchOffers(
     onOffers = null,
     // Antiquarian source+phrase pairs read completely in the last hours (freshCategoryTasks).
     freshTasks = new Set(),
+    // Vinted phrases known to hit the depth cap -> time they last got their price bands (0: never). Read to
+    // give the band budget to the phrase that waited longest; updated here, saved by the caller.
+    bandTurns = new Map(),
   } = {},
 ) {
   const { queries, sources, tasks, mode } = validateSearchInput(input),
@@ -203,7 +206,17 @@ export async function searchOffers(
       // A source that blocked automated requests (CAPTCHA, 403) blocks the rest of this scan too:
       // its remaining phrases are reported at once instead of being asked and retried one by one.
       let blockedBy = null;
-      for (const query of queries) {
+      // Known capped Vinted phrases go first, longest-waiting first, so the scan's band budget reaches them in turn.
+      const order =
+        source === 'Vinted' && !newest
+          ? [
+              ...queries
+                .filter((query) => bandTurns.has(query))
+                .sort((a, b) => bandTurns.get(a) - bandTurns.get(b)),
+              ...queries.filter((query) => !bandTurns.has(query)),
+            ]
+          : queries;
+      for (const query of order) {
         if (tasks && !tasks.some((task) => task.source === source && task.query === query))
           continue;
         if (newest && !NEWEST_ORDER_SOURCES.has(source)) continue;
@@ -255,7 +268,11 @@ export async function searchOffers(
           const rejected = { ...scan.rejected };
           let pagination = scan.pagination,
             pages = scan.pages;
+          if (source === 'Vinted' && !newest && !scan.diagnostic && !isDepthCapped(scan))
+            bandTurns.delete(query);
           if (source === 'Vinted' && !newest && isDepthCapped(scan)) {
+            if (!bandTurns.has(query)) bandTurns.set(query, 0);
+            const budgetBefore = bandBudget.left;
             const wider = await readPriceBands(task, scan, {
               scanner,
               onProgress: (event) => onProgress({ ...event, source, query }),
@@ -263,6 +280,8 @@ export async function searchOffers(
               signal,
               budget: bandBudget,
             });
+            if (bandBudget.left < budgetBefore)
+              bandTurns.set(query, Math.max(0, ...bandTurns.values()) + 1);
             offers = wider.offers;
             pages = wider.pages;
             pagination = wider.pagination;
@@ -537,6 +556,31 @@ async function scanAllPages(
 export const CATEGORY_READ_HOURS = 20;
 const CATEGORY_LABEL = 'cała kategoria';
 const categoryTaskKey = (source, query) => JSON.stringify([source, query]);
+
+const BAND_TURNS_KEY = 'vinted_band_turns_v1';
+/** Capped Vinted phrases -> turn of their last price-band read (0: never), kept in app_preferences. */
+export function loadBandTurns(repository) {
+  try {
+    const row = repository?.database
+      ?.prepare('SELECT value_json FROM app_preferences WHERE key=?')
+      .get(BAND_TURNS_KEY);
+    const data = row ? JSON.parse(String(row.value_json)) : {};
+    return new Map(Object.entries(data).filter(([, turn]) => Number.isFinite(turn) && turn >= 0));
+  } catch {
+    return new Map();
+  }
+}
+export function saveBandTurns(repository, turns, at = new Date()) {
+  try {
+    repository?.database
+      ?.prepare(
+        'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
+      )
+      .run(BAND_TURNS_KEY, JSON.stringify(Object.fromEntries(turns)), at.toISOString());
+  } catch {
+    // The rotation is a convenience: a failed save only repeats the same order next time.
+  }
+}
 
 /** Source+phrase pairs of antiquarian bookshops read to the end in the last `hours`. */
 export function freshCategoryTasks(repository, now = new Date(), hours = CATEGORY_READ_HOURS) {
@@ -830,6 +874,7 @@ export async function searchAndStore(
       scheduleCatalogResolution(catalog);
   };
   let result;
+  const bandTurns = loadBandTurns(catalog.repository);
   try {
     result = await awaitScan(
       search(input, {
@@ -841,11 +886,14 @@ export async function searchAndStore(
         freshTasks: catalog.repository?.database
           ? freshCategoryTasks(catalog.repository, scanAt)
           : new Set(),
+        bandTurns,
       }),
       signal,
     );
+    saveBandTurns(catalog.repository, bandTurns, scanAt);
     scanCancelled(signal);
   } catch (error) {
+    saveBandTurns(catalog.repository, bandTurns, scanAt);
     // Cancelled after some tasks finished: their offers are already saved; record the run too, so
     // that "review this scan" and the new-offer filters see them. Nothing is marked unseen, because
     // the scan did not finish.
