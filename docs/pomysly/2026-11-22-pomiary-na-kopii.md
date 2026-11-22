@@ -241,3 +241,42 @@ Kryterium (<70% luka, >=90% brak problemu) **nie da się rozstrzygnąć** na `ma
 
 - Granice przedziałów (5 żądań przez bramkę, 2026-11-22, „Warcraft” w książkach): `price_to=15` (od najdroższych) i `price_from=15` (od najtańszych) pokazują oferty za dokładnie 15,00 zł, a `price_from=15&price_to=15` też zwraca 15,00 zł; to samo przy 30. Obie granice są włącznie, przedziały (do 15, 15-30, 30-60, od 60) nie mają luk, zachodzą na siebie tylko na granicy (dedup po adresie).
 - Naprawa starych znaczników: jednorazowo `vinted_capped_not_seen_v1` (`repairCappedNotSeen`) przywraca „niepotwierdzona” ofertom, które oznaczył tylko odczyt dochodzący do 10. strony (opiera się na `scan_runs` z chwili znacznika i `offer_queries`): na kopii 34 z 38. Indeks rynku (`liquidityModel`, czas ustalony) po naprawie: zmiana w 8 z 548 edycji, łączny czas ofert 26 155,1 → 26 173,7 dni, sprzedaże 174 bez zmian; wycena (`market-valuation.mjs`) nie używa „not_seen”.
+
+## Nisza czy szeroki rynek (wieczór nr 14)
+
+Kopia `data/bookflip-catalog.sqlite` (kopia robocza w scratchpad), `listDeals` bez zmian, 210 okazji (żywe, kupowalne). „Uniwersum” = tytuł oferty pasuje do wzorców `seriesUniverses()` (ta sama definicja co karta „Uniwersa”; 8 uniwersów). Oczekiwany zysk w groszach: oszczędność × szansa sprzedaży, jak w rankingu aplikacji. „Pewne” = pewność wyceny medium lub high (high ma 6 okazji, wszystkie poza uniwersami).
+
+| Grupa (po tytule) | Okazje | w tym pewne (med+high) | low | Oczekiwany zysk: medium+high | low |
+|---|---|---|---|---|---|
+| Uniwersa | 62 | 33 (medium 33, high 0) | 29 | 109 zł | 206 zł |
+| Poza uniwersami | 148 | 58 (medium 52, high 6) | 90 | 201 zł | 354 zł |
+
+Okazje na 100 żądań do Vinted (50 przebiegów, 1872 żądania; liczone 140 okazji z Vinted, każda ma co najmniej jedną frazę w `offer_queries`; grupa fraz: fraza pasuje do wzorca uniwersum):
+
+| Frazy | Żądania | Okazje Vinted | Pewne | Okazje/100 | Pewne/100 |
+|---|---|---|---|---|---|
+| Uniwersa (Warcraft, Warhammer, Świat Dysku, Dragonlance, Forgotten Realms, Herezja Horusa, Czarna Biblioteka) | 582 | 24 | 15 | 4,1 | 2,6 |
+| Pozostałe (209 fraz minus te) | 1290 | 116 | 55 | 9,0 | 4,3 |
+
+Stosunek pewnych okazji na żądanie: 4,3 / 2,6 = **1,65**, czyli poniżej kryterium 2×. Przy podziale po tytule oferty (Vinted: uniwersa 21 pewnych, poza 49) wynik jest podobny.
+
+Ograniczenia, które decydują o odczycie:
+- **Nie ma „szerokiego rynku” do porównania.** Wszystkie 209 fraz to frazy niszy właściciela (autorzy i tytuły uniwersów: Pratchett, Salvatore, Abnett, Knaak, Weis…, ale też Sanderson, Maas, Harry Potter, Wiedźmin). „Pozostałe” to więc nisza szeroko rozumiana, a nie losowa próba rynku; autorzy Pratchett/Salvatore/Abnett wchodzą do „pozostałych”, choć należą do uniwersów po autorze. Pytanie z hipotezy (szeroki rynek vs nisza) nie ma tu danych, na które można odpowiedzieć.
+- **Obcięcie odczytów Vinted (do commitu 68a33a5) zaniża okazje fraz szerokich.** Frazy, które dochodzą do 10. strony (960 ofert: Warcraft, Pratchett, Fourth Wing, Warhammer), widziały tylko wierzch wyników, a oferty poza nim nie trafiały do bazy; ich liczba okazji jest zaniżona, a żądania (10 stron na odczyt) policzone w całości, więc okazje/100 dla szerokich fraz jest zaniżone. Kierunek: faworyzuje wąskie frazy, nie wiadomo o ile.
+- Frazy dzielą oferty (jedna oferta może mieć kilka fraz; przypisanie do „uniwersa”, jeśli którakolwiek pasuje). 70 okazji spoza Vinted nie ma żądań w tym rachunku.
+- Próby małe (24 i 116 okazji, 15 i 55 pewnych); nie liczono przedziałów.
+
+**Werdykt:** kryterium (szeroki rynek >= 2× pewnych okazji na żądanie) **nieosiągnięte** (1,65, w dodatku bez prawdziwej próby szerokiej). Nie mówię właścicielowi „uniwersa to hobby, nie źródło dochodu”: dane tego nie pokazują; uniwersa dają 30% okazji (62/210) i 29% oczekiwanego zysku z pewnych (109 z 310 zł) przy 31% żądań (582/1872), czyli tyle, ile wynika z udziału w żądaniach. Priorytetów nie zmieniono. Żeby rozstrzygnąć: jednorazowa losowa próbka szerokich fraz poza niszą (kilkadziesiąt żądań przez bramkę) i dopiero wtedy porównanie.
+
+## Okazja poniżej minimum (wieczór nr 10)
+
+Warunek: cena okazji jest **ściśle niższa** od każdej innej żywej, kupowalnej oferty tej samej edycji (PLN, dostępna lub niepotwierdzona, widziana w ostatnich 14 dniach, cena < 10 000 zł; wszystkie źródła, także sklepy z nowymi). Każda okazja ma co najmniej jedną inną ofertę (liczone z `listDeals`, 210 okazji).
+
+| Pewność wyceny | Okazje | Poniżej wszystkich innych | Odsetek | (<=, remisy liczone) |
+|---|---|---|---|---|
+| high | 6 | 2 | 33% | 2 |
+| medium | 85 | 42 | 49% | 55 |
+| low | 119 | 84 | 71% | 91 |
+| razem | 210 | 128 | **61%** | 148 (70%) |
+
+Kryterium 30-70%: **spełnione** dla całości (61%) i dla medium (49%); filtr zostawia około 6 na 10 okazji i najmocniej odsiewa tam, gdzie wycena jest pewniejsza (medium: połowa okazji ma tańszą lub równie tanią ofertę tej edycji). Dla low (71%) prawie wszystko przechodzi, więc filtr tam niewiele dodaje; w high próba (6) za mała. Uwaga: wycena opiera się na ofertach tej samej edycji, więc „najtańsza z dostępnych” często jest po prostu najniższą z próby wyceny; ilu z odsianych okazji (kolejne tańsze oferty) i tak da się kupić, mierzy tylko `listDeals` na kopii, nie zachowanie po odsianiu. Nie wdrożono nic.
