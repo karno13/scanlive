@@ -60,3 +60,33 @@ Kryterium sukcesu nieosiągnięte (2,3% zamiast ≥ 20%; zły stan 0 trafień, w
 1. Nie budować regexów stanu na tytułach.
 2. Prawdziwy pomiar jest możliwy tylko z opisem sprzedającego: osobny, tani test „czy opis zawiera wady” wymaga zapisu `description` ze strony szczegółów Vinted (rozszerzenie `source-details.mjs`, przez bramkę, z limitem długości w `offer_raw_snapshots`). To koszt (żądania, rozmiar bazy) przy niepewnym zysku; warto dopiero po zebraniu kilkuset opisów dla ofert, które już mają szczegóły. Do tego czasu wykorzystać istniejące pole stanu.
 3. Tańsza alternatywa na istniejących danych: sprawdzić, czy współczynnik „zadowalający” 1,25 jest za duży (po korekcie 1,18 przy surowym 0,94 sugeruje, że tej klasy nie warto mnożyć 1,25; wymaga większej próby niż 41) oraz domknąć kompletność pola: 28% wycenionych ofert ma stan „unknown” (głównie źródła bez pola stanu).
+
+## Powrót rzadkości (eksperyment nr 3)
+
+Eksperyment nr 3 z `kreatywna-2026-11-22.md`. Kopia projektu otwarta tylko do odczytu; kodu nie zmieniano, skrypt poza repozytorium. Wycena i stosunek cena/wycena liczone prawdziwymi `estimateValue`, `marketObservations`, `valuationOptions` i `CONDITION_FACTOR` jak w `listDeals` (wycena wydania bez samej oferty, wymóg `sold + live >= 2`).
+
+### Metoda
+
+- **Próba:** 3212 ofert PLN z aktywnym dopasowaniem do znanego wydania (ISBN), 793 wydania.
+- **Oś czasu wydania:** oferta jest „dostępna” od `first_seen_at` do końca: dla `sold`/`unavailable` to `availability_changed_at`, dla `not_seen` `last_seen_at`, dla pozostałych (`available`, `unconfirmed`) większa z `last_seen_at` i `availability_checked_at`. Przerwa = `first_seen_at` oferty minus najpóźniejszy koniec wcześniejszych ofert tego wydania; „powrót” wymaga co najmniej jednej wcześniejszej oferty (pierwsze w historii to osobna grupa).
+- **Przerwy w obserwacji:** powrót liczony jako „pokryty”, jeśli w oknie przerwy źródło oferty było skanowane (z `scan_runs.summary_json` → `context.sources`) bez odstępu między skanami > 72 h. Pokrycie jest na poziomie źródła, nie frazy (skan frazowy nie widzi całego źródła), więc to wciąż przybliżenie na korzyść „powrotu”.
+- **Zniknięcie:** `sold`, `unavailable`, `not_seen` (czas życia = koniec − pierwsze zobaczenie). Mediana wśród zniknięć jest obciążona (cenzura); dla porównania odsetki zniknięć w 7/14 dni liczone tylko z ofert starszych niż 7/14 dni.
+
+### Wynik: historia jest za krótka, eksperyment niewykonalny
+
+- **Długość historii:** `first_seen_at` od 2026-11-01 do dziś, czyli 20,5 dnia. Skany w `scan_runs`: 49, od 2026-11-01 do 2026-11-21. Historia statusów (`offer_status_history`, ścieżka `scan`/`check`) zaczyna się 2026-11-10 (12 dni; wcześniej tylko `backfill`).
+- **Największa zaobserwowana przerwa dostępności wydania: 10,1 dnia.** Powroty po przerwie ≥ N dni: ≥ 3 dni: 14, ≥ 7: 4, ≥ 10: 1, **≥ 14: 0, ≥ 21: 0, ≥ 30: 0, ≥ 60: 0**. Kryterium (≥ 30 powrotów) niespełnione, próg 30 i 60 dni niemożliwy z definicji (historia krótsza niż próg).
+- **Po wyłączeniu przerw w obserwacji:** ≥ 3 dni: 6 powrotów (z 14), ≥ 7 dni: 2 (z 4).
+- **Próg 3 dni (tylko wskazówka, n=6):** czas życia zniknięcia 9,2 dnia (1 zniknięcie na 6), cena/wycena 1,44 (n=2); reszta: mediana czasu życia wśród zniknięć 6,9 dnia, zniknięcia w 7 dni 7% (n=2127), w 14 dni 11% (n=1090), cena/wycena 1,17 (n=2558). Próba za mała na jakikolwiek wniosek; kierunek (wolniej, drożej) nawet przeciwny do hipotezy, ale to szum.
+- **Uniwersy** (regex Warhammer/Dragonlance/Warcraft w tytule oferty, dzieła lub wydania): wśród 14 powrotów 1; dla porównania w całej próbie 26% ofert (833 z 3198 poza powrotami).
+- **Ciekawostka z porównania:** oferty wydań widzianych pierwszy raz w historii (793) znikają nieco częściej niż powtórne (14 dni: 15% vs 9%), ale to inna hipoteza i obciążona tym, że „pierwsza w historii” często oznacza początek obserwacji.
+
+### Werdykt: nierozstrzygnięte z braku danych (nie odrzucone)
+
+Kryterium sukcesu nieosiągnięte: 0 powrotów po ≥ 30 dniach zamiast ≥ 30. Hipotezy nie da się ani potwierdzić, ani obalić; sam pomiar jest poprawny, brakuje czasu obserwacji.
+
+### Zalecany następny krok
+
+1. Nic nie budować. Powtórzyć ten sam pomiar (skrypt gotowy, tylko odczyt) około 2026-12-25 (60 dni historii statusów dopiero od 2027-01), z progiem 30 dni; do tego czasu wykonalny jest najwyżej próg 14 dni.
+2. Warunek wstępny jakości: skany frazowe snajpera zapisywać w sposób pozwalający orzec „fraza X w źródle Y była skanowana w dniu D” na poziomie wydania (dziś pokrycie tylko na poziomie źródła). Bez tego powroty po przerwie mogą być zwykłymi lukami w obserwacji.
+3. Jeśli po 30+ dniach próba przekroczy 30 powrotów, porównać też z grupą „pierwsze w historii”, a nie tylko z resztą.
