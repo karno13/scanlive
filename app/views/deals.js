@@ -156,6 +156,13 @@ export function habitMarkup(item, { escapeHtml }) {
   return `<span class="deal-habit" title="Z Twoich decyzji z ostatnich 90 dni; tylko znacznik">${escapeHtml(text)}</span>`;
 }
 
+/** „Prawie okazje”: a hint of the price after a usual cut; not a target. */
+export function nearMarkup(item, { escapeHtml, money }) {
+  if (!item.near) return '';
+  const drops = item.near.drops ? `obniżona ${item.near.drops.count} ${item.near.drops.count === 1 ? 'raz' : 'razy'}, ostatnio −${item.near.drops.lastPercent}%; ` : '';
+  return `<span class="deal-near" title="Podpowiedź z historii obniżek sprzedawców, nie cena docelowa">${escapeHtml(drops)}po zwykłej obniżce (ok. ${escapeHtml(money(item.near.suggested))}) byłaby okazją</span>`;
+}
+
 /** „Obserwuj sprzedawcę” / „Obserwowany”: only for an offer whose source gave a seller id. */
 export function watchMarkup(item, { escapeHtml }) {
   if (!item.sellerId) return '';
@@ -168,26 +175,28 @@ export function watchMarkup(item, { escapeHtml }) {
 export function dealMarkup(item, { escapeHtml, money, now = new Date() }) {
   const demand = demandLabel(item);
   const basis = [item.sold ? `${item.sold} ${plural(item.sold, 'sprzedaż', 'sprzedaże', 'sprzedaży')}` : '', item.live ? `${item.live} ${plural(item.live, 'oferta', 'oferty', 'ofert')}` : ''].filter(Boolean).join(', ');
-  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''} · <a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">ogłoszenie ↗</a></small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni">oczekiwany zysk ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${targetBadgeMarkup(item, { escapeHtml, money })}<span>warta ~${zl(item.worth)} <small>(${Math.round(item.worthLow / 100)}–${zl(item.worthHigh)})</small></span><small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div></article>`;
+  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''} · <a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">ogłoszenie ↗</a></small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni">oczekiwany zysk ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${nearMarkup(item, { escapeHtml, money })}${targetBadgeMarkup(item, { escapeHtml, money })}<span>warta ~${zl(item.worth)} <small>(${Math.round(item.worthLow / 100)}–${zl(item.worthHigh)})</small></span><small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div></article>`;
 }
 
 export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork, toast = () => {} }) {
   const list = $('#dealsList');
   if (!list) return { refresh: async () => {} };
   let items = [];
+  let nearItems = [];
   let summary = null;
   let triage = null;
   const keep = new Set();
   function render() {
-    const shown = visibleDeals(items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, sort: $('#dealsSort').value, keep });
-    $('#dealsCount').textContent = dealsCountLabel(items, shown);
+    const nearOn = Boolean($('#dealsShowNear')?.checked);
+    const shown = visibleDeals(nearOn ? nearItems : items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, sort: $('#dealsSort').value, keep });
+    $('#dealsCount').textContent = nearOn ? `${shown.length} prawie okazji (podpowiedź z historii obniżek)` : dealsCountLabel(items, shown);
     $('#dealsVerdicts').textContent = verdictSummaryLabel(summary);
     $('#dealsTriage').textContent = triageCountsLabel(triage);
     const nav = $('#dealsNavCount');
     if (nav) nav.textContent = dealsCountLabel(items, visibleDeals(items)).split(' · ')[0];
     list.innerHTML = shown.length
       ? shown.map((item) => dealMarkup(item, { escapeHtml, money })).join('')
-      : `<p class="inline-note">${items.length ? 'Pozostałe okazje są ukryte (niska wiarygodność wyceny, już ocenione albo odłożone) — zaznacz pole powyżej, aby je zobaczyć.' : 'Brak okazji: żadna dostępna oferta nie jest wyraźnie poniżej wyceny swojego wydania. Wycena potrzebuje co najmniej dwóch innych cen tego samego wydania.'}</p>`;
+      : `<p class="inline-note">${nearOn ? 'Brak „prawie okazji”: potrzeba co najmniej 30 zaobserwowanych obniżek cen i ofert wiszących 14 dni lub już obniżanych.' : items.length ? 'Pozostałe okazje są ukryte (niska wiarygodność wyceny, już ocenione albo odłożone) — zaznacz pole powyżej, aby je zobaczyć.' : 'Brak okazji: żadna dostępna oferta nie jest wyraźnie poniżej wyceny swojego wydania. Wycena potrzebuje co najmniej dwóch innych cen tego samego wydania.'}</p>`;
     list.querySelectorAll('[data-deal-open]').forEach((button) => button.addEventListener('click', () => openOfferDrawer(button.dataset.dealOpen)));
     list.querySelectorAll('[data-deal-work]').forEach((button) => button.addEventListener('click', () => openWork(button.dataset.dealWork)));
     list.querySelectorAll('[data-deal-rate]').forEach((button) => button.addEventListener('click', () => rate(button.dataset.dealRate, button.dataset.verdict)));
@@ -216,7 +225,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
         : await json(url, { method: 'DELETE', headers });
       serial += 1; // a reload that started before this verdict would bring the old state back
       summary = result.verdicts;
-      const item = items.find((entry) => entry.offerId === offerId);
+      const item = items.find((entry) => entry.offerId === offerId) || nearItems.find((entry) => entry.offerId === offerId);
       if (item) item.verdict = result.verdict;
       keep.add(offerId);
     } catch {
@@ -263,6 +272,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   $('#dealsShowRated').addEventListener('change', render);
   $('#dealsOnlyWatched')?.addEventListener('change', render);
   $('#dealsHideHabit')?.addEventListener('change', render);
+  $('#dealsShowNear')?.addEventListener('change', render);
   document.addEventListener('bookflip-watch-changed', () => void refresh());
   $('#dealsSort').addEventListener('change', render);
   // An older reply must not overwrite a newer state (a verdict saved while the list reloads).
@@ -273,6 +283,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
       const data = await json('/api/deals');
       if (request !== serial) return;
       ({ items, verdicts: summary = null, triage = null } = data);
+      nearItems = data.near || [];
       keep.clear();
     } catch {
       if (request !== serial) return;

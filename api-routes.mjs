@@ -596,7 +596,9 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/trading-defaults', ({ repo }) => getTradingDefaults(repo))
   .add('PUT', '/api/trading-defaults', ({ repo, input }) => saveTradingDefaults(repo, input))
   .add('GET', '/api/scan-runs', ({ repo }) => ({ items: listScanRuns(repo) }))
-  .add('GET', '/api/deals', ({ repo }) => listDeals(repo, { includeWatched: true }))
+  .add('GET', '/api/deals', ({ repo }) =>
+    listDeals(repo, { includeWatched: true, includeNear: true }),
+  )
   .add('PUT', '/api/deals/:offerId/verdict', ({ repo, input, params }) =>
     saveDealVerdict(repo, params.offerId, input?.verdict),
   )

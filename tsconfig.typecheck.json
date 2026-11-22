@@ -24,6 +24,7 @@
     "stock.mjs",
     "stock-aging.mjs",
     "deal-lifetime.mjs",
+    "price-drops.mjs",
     "stock-attribution.mjs",
     "triage-learning.mjs",
     "watched-sellers.mjs",

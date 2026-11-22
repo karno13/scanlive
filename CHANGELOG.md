@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (199) — Okazje: „Prawie okazje” (po zwykłej obniżce)
+
+- Pole „Prawie okazje (po zwykłej obniżce)” w Okazjach pokazuje oferty, które nie są jeszcze okazją, ale byłyby nią po obniżce takiej, jaką sprzedawcy zwykle robią (mediana wszystkich obserwowanych obniżek z historii cen; potrzeba co najmniej 30 takich zdarzeń, podpowiedź nie schodzi poniżej 0,6 ceny). Tylko oferty wiszące co najmniej 14 dni albo już raz obniżone; przy ofercie: „obniżona 2 razy, ostatnio −15%; po zwykłej obniżce (ok. 28 zł) byłaby okazją”. To podpowiedź do własnej propozycji ceny, nie cena docelowa; nie jest to alert ani zmiana rankingu okazji (osobna lista, domyślnie ukryta). Nie oglądane w przeglądarce ani na prawdziwych danych; nie zmierzono, jaki odsetek ofert w ogóle obniża cenę (jeśli mniej niż ok. 8%, lista będzie prawie pusta).
+
 ## 2026-11-22 (198) — Okazje: „zwykle odrzucasz”
 
 - Gdy z ostatnich 90 dni odrzucasz okazje tego samego wydawcy lub sprzedawcy wyraźnie częściej, niż kupujesz (co najmniej 8 decyzji, np. 12 z 14; 3 z 3 nie wystarcza), okazja dostaje znacznik „zwykle odrzucasz: wydawca X (12 z 14)”. Pole „Ukryj zwykle odrzucane” (domyślnie wyłączone) chowa je z listy. Zakupy w Zapasie i oceny „dobra” liczą się jako głosy przeciw. Znacznika nie dostają oferty z Twoim celem „Kupuję do” ani od obserwowanego sprzedawcy; kolejność okazji bez zmian. Tylko znacznik — żadne reguły wyciszania nie powstają same. Nie oglądane w przeglądarce ani na prawdziwych danych; nie sprawdzono na kopii bazy, czy odrzucenia skupiają się na kilku cechach (jeśli są rozproszone, znacznik prawie nigdy się nie pojawi).

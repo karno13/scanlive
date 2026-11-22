@@ -14,6 +14,7 @@ import { proxiedImage } from './offer-images.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import { reactionMedianMinutes, triageRows, triageView } from './deal-triage.mjs';
 import { activeTargets } from './price-targets.mjs';
+import { priceDrops, suggestedPrice } from './price-drops.mjs';
 import { rejectionHabits } from './triage-learning.mjs';
 import { watchedKeys, watchKey } from './watched-sellers.mjs';
 
@@ -66,16 +67,19 @@ export const DEAL_VERDICTS = ['good', 'wrong_match', 'condition', 'overvalued'];
 
 /**
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
- * @param {{ at?: number, includeWatched?: boolean }} [options]
+ * @param {{ at?: number, includeWatched?: boolean, includeNear?: boolean }} [options]
  */
-export function listDeals(repository, { at = Date.now(), includeWatched = false } = {}) {
+export function listDeals(
+  repository,
+  { at = Date.now(), includeWatched = false, includeNear = false } = {},
+) {
   const database = repository.database;
   const rows = database
     .prepare(
       `SELECT o.id, o.source, o.original_title AS title, o.normalized_url AS url, o.image_url AS image,
          o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
          o.favourite_count AS favourites, o.seller_id AS sellerId, e.publisher AS publisher,
-         o.first_seen_at AS firstSeenAt, m.edition_id AS editionId, e.title AS editionTitle,
+         o.first_seen_at AS firstSeenAt, o.listed_at AS listedAt, m.edition_id AS editionId, e.title AS editionTitle,
          e.work_id AS workId, w.title AS workTitle
        FROM offer_matches m JOIN offers o ON o.id=m.offer_id
          JOIN editions e ON e.id=m.edition_id JOIN works w ON w.id=e.work_id
@@ -147,8 +151,14 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
       .all()
       .map((row) => [String(row.offer_id), String(row.verdict)]),
   );
+  // Read lazily: only an offer that fails the thresholds needs the history of price cuts.
+  /** @type {ReturnType<typeof priceDrops> | null} */
+  let cachedDrops = null;
+  const getDrops = () => (includeNear ? (cachedDrops ??= priceDrops(repository)) : null);
   /** @type {any[]} */
   const items = [];
+  /** Not deals now, but would be after a cut like sellers usually make (a filter, never an alert). @type {any[]} */
+  const near = [];
   for (const row of rows) {
     const others = (observations.get(String(row.editionId)) ?? []).filter(
       (item) => item.offerId !== row.id,
@@ -166,12 +176,28 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
     // below the low end of the range. Only the deals list asks for it (includeWatched): alerts, the
     // day plan, phrase statistics and the export keep the ordinary thresholds.
     const watched = isWatched(row);
-    if (price >= value.low / factor) continue;
-    if (
-      (discount < DEAL_MIN_DISCOUNT || saving < DEAL_MIN_SAVING) &&
-      !(includeWatched && watched && saving > 0)
-    )
-      continue;
+    let nearHint = null;
+    const fails =
+      price >= value.low / factor ||
+      ((discount < DEAL_MIN_DISCOUNT || saving < DEAL_MIN_SAVING) &&
+        !(includeWatched && watched && saving > 0));
+    if (fails) {
+      // After the usual cut: would it be a deal? Only offers that are old or were cut before.
+      const drops = getDrops();
+      const hint = drops ? suggestedPrice(price, drops.medianCut) : null;
+      const ageDays = (at - Date.parse(String(row.listedAt || row.firstSeenAt || ''))) / 86_400_000;
+      const eligible = hint != null && (ageDays >= 14 || drops?.perOffer.has(String(row.id)));
+      if (
+        !eligible ||
+        hint < 100 ||
+        price > worth * 1.3 ||
+        worth - hint < DEAL_MIN_SAVING ||
+        (worth - hint) / worth < DEAL_MIN_DISCOUNT ||
+        hint >= value.low / factor
+      )
+        continue;
+      nearHint = hint;
+    }
     items.push({
       offerId: String(row.id),
       title: String(row.title),
@@ -222,6 +248,14 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
       triage: triageView(triage.get(String(row.id)), price, at),
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     });
+    if (nearHint != null) {
+      const nearItem = /** @type {any} */ (items.pop());
+      nearItem.near = {
+        suggested: nearHint,
+        drops: getDrops()?.perOffer.get(String(row.id)) ?? null,
+      };
+      near.push(nearItem);
+    }
   }
   // "Kupuję do … zł" (price-targets.mjs): an offer at or below the owner's price is a deal whatever
   // the valuation says. An offer that is already a deal only gets the mark; one that is not is added,
@@ -294,6 +328,13 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
     else counts[item.triage.state] += 1;
   return {
     items: items.map((item) => ({ ...item, hidden: hidden(item) })),
+    near: includeNear
+      ? near
+          .filter((item) => !items.some((entry) => entry.offerId === item.offerId))
+          .map((item) => ({ ...item, hidden: hidden(item) }))
+          .sort((a, b) => b.worth - b.price - (a.worth - a.price))
+      : [],
+    dropEvents: cachedDrops?.events ?? null,
     verdicts: dealVerdictSummary(repository),
     triage: { counts, reactionMedianMinutes: reactionMedianMinutes(repository) },
   };
