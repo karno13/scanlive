@@ -393,6 +393,8 @@ function pageSignature(scan) {
 // shown, 484 up to 30 zł + 648 from 30 zł), within a page budget shared by the whole scan.
 export const VINTED_DEPTH_CAP_PAGES = 10;
 export const VINTED_BAND_PAGES_PER_SCAN = 40;
+// price_from and price_to are both inclusive (measured 2026-11-22: 15,00 zł is in 'to 15' and 'from 15'), so the
+// bands touch without a gap and overlap only on the boundary price.
 const VINTED_PRICE_BANDS = [
   { priceTo: 15 },
   { priceFrom: 15, priceTo: 30 },

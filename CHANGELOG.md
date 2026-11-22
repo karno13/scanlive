@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (240) — Vinted: fałszywe „mogła zniknąć” po odczycie uciętym na 10. stronie
+
+- **Błąd:** oferty, których nie zwrócił odczyt uciętej frazy (Vinted daje najwyżej 10 stron), były oznaczane jako „Mogła zniknąć”, choć wciąż wisiały. Przy starcie aplikacja jednorazowo przywraca im stan „niepotwierdzona”, jeśli oznaczył je wyłącznie odczyt dochodzący do 10. strony (na kopii bazy: 34 z 38 ofert Vinted w tym stanie; pozostałe 4 zniknęły według odczytu pełnego albo mają późniejszy wpis i zostają). Oferty z późniejszą zmianą stanu (np. ręczną) nie są ruszane; stary wpis „mogła zniknąć” zostaje w historii, a naprawę widać jako późniejszy wpis „nieznany”. Indeks rynku liczy „mogła zniknąć” jako koniec czasu na rynku, więc zmieniło się 8 z 548 edycji (łączny czas ofert 26 155 → 26 174 dni, sprzedaże bez zmian: 174). Granice przedziałów cen sprawdzone na żywo (5 zapytań): „do” i „od” są włącznie (oferty za 15,00 zł są w obu), więc przedziały nie mają luk.
+
 ## 2026-11-22 (239) — Vinted: szerokie frazy czytane w przedziałach cenowych
 
 - **Błąd:** Vinted podaje najwyżej 10 stron (960 ofert) na jedno zapytanie. „Warcraft” miał na Vinted 960 pokazanych ofert, a po zawężeniu ceną: do 30 zł 484, od 30 zł 648 (razem 1132, więc co najmniej 172 oferty były niewidoczne). Skan szerokiej frazy, która sięga 10. strony, czyta ją teraz dodatkowo w czterech przedziałach (do 15 zł, 15-30, 30-60, od 60 zł) przez tę samą bramkę, z limitem 40 dodatkowych stron na cały skan. Odczyt, który nie obejmie wszystkiego (limit lub przedział też ucięty), nie liczy się jako „do końca”, więc nie oznacza ofert jako zniknięte. Szybki skan (najnowsze) bez zmian.

@@ -22,6 +22,7 @@ import { loadUniverses } from './universes.mjs';
 import { clearImplausiblePrices } from './offer-ingest.mjs';
 import { repairPromotionalShippingCosts } from './shipping-backfill.mjs';
 import { repairYesterdayListings } from './listing-age-backfill.mjs';
+import { repairCappedNotSeen } from './offer-availability.mjs';
 
 /**
  * Runs `job` once per `key`; the flag stores what it reported. The job and the flag are one
@@ -208,6 +209,10 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   // Once: the owner's own series become labels (collections) in volume order; the series stay.
   report.seriesToLabels = runOnce(repository, 'own_series_to_labels_v1', () =>
     copySeriesToLabels(repository, { now }),
+  );
+  // Once: Vinted offers marked gone by a read that stopped at the 10-page depth cap (not proof of anything).
+  report.cappedNotSeen = runOnce(repository, 'vinted_capped_not_seen_v1', () =>
+    repairCappedNotSeen(repository),
   );
   // Not here any more: cycle and volume from listing titles (edition-series.mjs) are recomputed
   // every ten minutes by the server, the first time right after start.

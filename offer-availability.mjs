@@ -36,3 +36,67 @@ export function markUnseenOffers(database, results, scannedAt) {
     }
   return marked;
 }
+
+// Vinted answers at most 10 pages of one query. Until 22.11.2026 a read that stopped at page 10 was
+// taken for "end", so offers beyond the cap were marked "not_seen" although still listed. The summary of
+// the scan that set the mark says which phrases were read (pages per result); an offer that only
+// capped phrases could have vouched for goes back to "unconfirmed". It relies on the scan summary
+// (`scan_runs`) at the time of the mark and on `offer_queries` as they are now; an offer with any later
+// history row (a check, a manual status, a new sighting) or without a readable summary is left alone.
+const CAP_PAGES = 10;
+/** @param {{ database: import('node:sqlite').DatabaseSync, transaction: (fn: () => unknown) => unknown }} repository */
+export function repairCappedNotSeen(repository, { now = new Date().toISOString() } = {}) {
+  const db = repository.database;
+  const offers = db
+    .prepare("SELECT id FROM offers WHERE source='Vinted' AND availability='not_seen'")
+    .all();
+  const latestMark = db.prepare(
+    "SELECT MAX(observed_at) AS at FROM offer_status_history WHERE offer_id=? AND status='not_seen' AND via='scan'",
+  );
+  const later = db.prepare('SELECT 1 FROM offer_status_history WHERE offer_id=? AND observed_at>?');
+  const summary = db.prepare('SELECT summary_json FROM scan_runs WHERE scanned_at=?');
+  const queries = db.prepare('SELECT query FROM offer_queries WHERE offer_id=?');
+  /** @type {Map<string, any[]|null>} */
+  const results = new Map();
+  const resultsAt = (/** @type {string} */ at) => {
+    if (!results.has(at)) {
+      const row = /** @type {any} */ (summary.get(at));
+      let list = null;
+      try {
+        if (row) list = JSON.parse(row.summary_json)?.context?.results ?? null;
+      } catch {
+        list = null;
+      }
+      results.set(at, Array.isArray(list) ? list : null);
+    }
+    return results.get(at);
+  };
+  const capped = (/** @type {any} */ result) =>
+    Math.max(0, ...(result.pages ?? []).map((/** @type {any} */ p) => Number(p.page) || 0)) >=
+    CAP_PAGES;
+  let restored = 0;
+  for (const { id } of /** @type {any[]} */ (offers)) {
+    const at = /** @type {any} */ (latestMark.get(id))?.at;
+    if (!at || later.get(id, at)) continue;
+    const list = resultsAt(at);
+    if (!list) continue;
+    const mine = new Set(/** @type {any[]} */ (queries.all(id)).map((r) => r.query));
+    const vouching = list.filter(
+      (r) =>
+        r?.source === 'Vinted' &&
+        r.status === 'ok' &&
+        r.pagination?.state === 'end' &&
+        mine.has(r.query),
+    );
+    if (!vouching.length || !vouching.every(capped)) continue;
+    db.prepare(
+      "UPDATE offers SET availability='unconfirmed' WHERE id=? AND availability='not_seen'",
+    ).run(id);
+    // The history keeps the old mark; a later 'unknown' row (via backfill) records the repair.
+    db.prepare(
+      "INSERT OR IGNORE INTO offer_status_history(offer_id,status,via,observed_at) VALUES(?,'unknown','backfill',?)",
+    ).run(id, now);
+    restored++;
+  }
+  return { restored, checked: offers.length };
+}

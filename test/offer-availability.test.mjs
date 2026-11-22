@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { completeResults, markUnseenOffers } from '../offer-availability.mjs';
+import { completeResults, markUnseenOffers, repairCappedNotSeen } from '../offer-availability.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 
 const T1 = '2026-11-01T10:00:00.000Z';
@@ -100,4 +100,47 @@ test('a scan that dropped offers with an unreadable price is not complete', () =
   assert.equal(completeResults([unreadable]).length, 0);
   assert.equal(markUnseenOffers(repo.database, [unreadable], T2), 0);
   assert.equal(status(repo, 1), 'unconfirmed');
+});
+
+test('the repair returns offers marked gone by a depth-capped read, and only those', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  const pages = (last) => Array.from({ length: last }, (_, i) => ({ page: i + 1, state: 'end' }));
+  const read = (query, last) => ({ ...complete, query, pages: pages(last) });
+  offer(repo, 1, ['Warcraft'], T1); // only a capped phrase vouched for it
+  offer(repo, 2, ['Warhammer'], T1); // a short, genuinely finished read
+  offer(repo, 3, ['Warcraft', 'Warhammer'], T1); // one finished read is proof enough
+  offer(repo, 4, ['Warcraft'], T1); // marked, then checked by hand afterwards
+  const summary = { context: { results: [read('Warcraft', 10), read('Warhammer', 3)] } };
+  repo.database
+    .prepare('INSERT INTO scan_runs(scanned_at,summary_json,created_at) VALUES(?,?,?)')
+    .run(T2, JSON.stringify(summary), T2);
+  markUnseenOffers(repo.database, summary.context.results, T2);
+  repo.database
+    .prepare(
+      "INSERT INTO offer_status_history(offer_id,status,via,observed_at) SELECT id,'sold','check',? FROM offers WHERE normalized_url=?",
+    )
+    .run('2026-11-06T10:00:00.000Z', 'https://www.vinted.pl/items/4');
+  repo.database
+    .prepare("UPDATE offers SET availability='sold' WHERE normalized_url=?")
+    .run('https://www.vinted.pl/items/4');
+  assert.deepEqual(
+    [1, 2, 3, 4].map((n) => status(repo, n)),
+    ['not_seen', 'not_seen', 'not_seen', 'sold'],
+  );
+  assert.deepEqual(repairCappedNotSeen(repo), { restored: 1, checked: 3 });
+  assert.deepEqual(
+    [1, 2, 3, 4].map((n) => status(repo, n)),
+    ['unconfirmed', 'not_seen', 'not_seen', 'sold'],
+  );
+  // The old mark stays in the history; the repair is a later 'unknown' row (via backfill).
+  const history = repo.database
+    .prepare(
+      "SELECT status, via FROM offer_status_history WHERE offer_id=(SELECT id FROM offers WHERE normalized_url='https://www.vinted.pl/items/1') ORDER BY observed_at, id",
+    )
+    .all()
+    .map((row) => `${row.status}/${row.via}`);
+  assert.ok(history.includes('not_seen/scan'));
+  assert.equal(history.at(-1), 'unknown/backfill');
+  // Running again changes nothing.
+  assert.equal(repairCappedNotSeen(repo).restored, 0);
 });
