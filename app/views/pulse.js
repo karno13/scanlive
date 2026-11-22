@@ -67,11 +67,15 @@ export function pulseHtml(data, escapeHtml) {
 
 /** Fills #pulseBody from /api/activity and shows a tooltip for the slot under the pointer. */
 export function installPulse({ $, json, escapeHtml }) {
+  let serial = 0;
   async function refresh() {
     const body = $('#pulseBody');
     if (!body) return;
+    const request = ++serial;
     try {
-      body.innerHTML = pulseHtml(await json('/api/activity?days=30'), escapeHtml);
+      const data = await json('/api/activity?days=30');
+      if (request !== serial) return; // a newer refresh is on its way
+      body.innerHTML = pulseHtml(data, escapeHtml);
     } catch {
       body.innerHTML = '<p class="inline-note">Nie udało się wczytać aktywności.</p>';
       return;

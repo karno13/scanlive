@@ -2,6 +2,11 @@
    Kolory tylko z tokenów; ciemny motyw zmienia wyłącznie wartości tokenów (tokens.css). */
 
 /* ---------- Tło, pływający panel boczny, górny pasek ---------- */
+:root {
+  /* Height of the top navigation, and the room under the content for the floating action buttons (two 54 px buttons + gap + 32 px margin). */
+  --nav-h: 63px;
+  --fab-clearance: 170px;
+}
 .app-shell {
   background: var(--page-glow);
   background-attachment: fixed;
@@ -21,11 +26,6 @@
   /* No border, but the translucent bar and the blur stay: scrolled content must not run under the title. */
   .topbar {
     border-bottom: 0;
-  }
-}
-@media (min-width: 901px) and (max-width: 1180px) {
-  .app-shell {
-    grid-template-columns: 104px minmax(0, 1fr);
   }
 }
 .topbar h1 {
@@ -748,7 +748,7 @@ textarea:focus {
     display: inline;
   }
   .topbar {
-    top: 63px;
+    top: var(--nav-h);
     height: 70px;
     padding: 0 max(24px, calc((100vw - 1440px) / 2 + 24px));
   }
@@ -942,7 +942,7 @@ textarea:focus {
 @media (min-width: 901px) {
   /* Room under the content for the floating action button. */
   .view {
-    padding-bottom: 110px;
+    padding-bottom: var(--fab-clearance);
   }
 }
 
@@ -1041,14 +1041,14 @@ textarea:focus {
   #view-catalog#view-catalog.is-book-page::after {
     content: '';
     position: fixed;
-    inset: 63px 0 0;
+    inset: var(--nav-h) 0 0;
     z-index: 65;
     background: var(--scrim-drawer);
     cursor: pointer;
   }
   body #view-catalog#view-catalog.is-book-page #catalogDetail {
     position: fixed;
-    top: 63px;
+    top: var(--nav-h);
     right: 0;
     bottom: 0;
     z-index: 70;
@@ -1077,7 +1077,7 @@ textarea:focus {
     align-items: start;
     height: auto;
     max-height: none;
-    padding-bottom: 110px;
+    padding-bottom: var(--fab-clearance);
     border: 0;
     background: transparent;
     box-shadow: none;
@@ -1399,6 +1399,7 @@ textarea:focus {
   fill-opacity: 1;
   outline: 0;
   stroke: var(--text);
+  stroke-width: 3.5;
 }
 
 /* ---------- Telefon: szerokie wykresy przewijają się w bok zamiast się zmniejszać do nieczytelności ---------- */

@@ -8,11 +8,34 @@ import { addDays, warsawDay } from './week-report.mjs';
 export const DEFAULT_DAYS = 30;
 const MAX_DAYS = 90;
 
+/** @type {WeakMap<object, { stamp: string, days: number, at: number, result: any }>} */
+const cache = new WeakMap();
+
 /**
+ * Cached for a minute while the data does not change (the view asks on every refresh of „Dziś”).
  * @param {{ database: any }} repository
  * @param {{ days?: number, now?: () => number }} [options]
  */
-export function activitySeries(repository, { days = DEFAULT_DAYS, now = () => Date.now() } = {}) {
+export function activitySeries(repository, options = {}) {
+  const now = options.now ?? (() => Date.now());
+  const database = repository.database;
+  const changes = database.prepare('SELECT total_changes() AS n').get();
+  const version = database.prepare('PRAGMA data_version').get();
+  const stamp = `${changes?.n}:${version?.data_version}`;
+  const days = options.days ?? DEFAULT_DAYS;
+  const hit = cache.get(database);
+  if (hit && hit.stamp === stamp && hit.days === days && Math.abs(now() - hit.at) < 60_000)
+    return structuredClone(hit.result);
+  const result = computeSeries(repository, { days, now });
+  cache.set(database, { stamp, days, at: now(), result });
+  return structuredClone(result);
+}
+
+/**
+ * @param {{ database: any }} repository
+ * @param {{ days?: number, now?: () => number }} options
+ */
+function computeSeries(repository, { days = DEFAULT_DAYS, now = () => Date.now() }) {
   const span = Math.max(7, Math.min(MAX_DAYS, Math.trunc(Number(days)) || DEFAULT_DAYS));
   const today = warsawDay(now());
   const first = addDays(today, -(span - 1));
