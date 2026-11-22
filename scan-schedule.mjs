@@ -354,7 +354,7 @@ export function createScanScheduler({
         else {
           const startedAt = new Date(now()).toISOString();
           const { status, cancelled } = scanReply(
-            await runScan({ queries, sources: plan.sources }),
+            await runScan({ queries, sources: plan.sources, trigger: 'schedule' }),
           );
           // A cancelled scan counts as this run: starting it again a minute later would make
           // "Anuluj" useless (2026-11-20: the same profile restarted after every cancel).
@@ -423,6 +423,7 @@ export function createScanScheduler({
             queries: enabledPhrases(repository, profile.queries),
             sources: plan.sources,
             mode: 'newest',
+            trigger: 'quick',
           }),
         );
         if (status === 409 && !cancelled) return { skipped: 'scan-running' };
@@ -533,7 +534,12 @@ export function createScanScheduler({
         phrases = [...regular, ...boosted, ...priority];
         const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
-          await runScan({ queries: phrases, sources: plan.sources, mode: 'newest' }),
+          await runScan({
+            queries: phrases,
+            sources: plan.sources,
+            mode: 'newest',
+            trigger: 'sniper',
+          }),
         );
         if (status === 409 && !cancelled) return { skipped: 'scan-running' };
         const success = status >= 200 && status < 300;

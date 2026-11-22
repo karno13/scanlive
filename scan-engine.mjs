@@ -64,9 +64,14 @@ export function validateSearchInput(input) {
         ]),
       ).values(),
     ];
-    return { queries, sources, tasks, ...newestMode(input, sources) };
+    return { queries, sources, tasks, ...newestMode(input, sources), ...scanTrigger(input) };
   }
-  return { queries, sources, ...newestMode(input, sources) };
+  return { queries, sources, ...newestMode(input, sources), ...scanTrigger(input) };
+}
+// Who started the scan, recorded in scan_runs.summary_json.context.trigger (for measurements).
+export const SCAN_TRIGGERS = new Set(['manual', 'schedule', 'quick', 'sniper']);
+function scanTrigger(input) {
+  return SCAN_TRIGGERS.has(input?.trigger) ? { trigger: input.trigger } : {};
 }
 // Quick scan: the first page of the newest listings per phrase, only where a source can sort by
 // date. It never concludes that an offer disappeared (see persistSqliteScan).
@@ -808,7 +813,9 @@ export async function searchAndStore(
         results: result.results,
         // How long the whole scan took: the cost of a phrase or a source, shown on „Dziś”.
         durationMs: Date.now() - startedMs,
-        ...(result.mode ? { mode: result.mode } : {}),
+        // batch = full scan of every phrase; newest = first page of the newest listings.
+        mode: result.mode || 'batch',
+        trigger: SCAN_TRIGGERS.has(input?.trigger) ? input.trigger : 'manual',
       },
     });
   });

@@ -129,3 +129,61 @@ test('skipped offers are kept in the database, left out of the list and restored
     repository.close();
   }
 });
+
+test('universe bucket lists buyable universe offers, most expensive first, and decides nothing', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    const add = (
+      id,
+      title,
+      {
+        price = 1000,
+        status = 'review_required',
+        availability = 'available',
+        source = 'Vinted',
+        reason = 'no_isbn_evidence',
+      } = {},
+    ) => {
+      repository.upsertOffer({
+        id,
+        source,
+        normalizedUrl: `https://example.test/${id}`,
+        originalTitle: title,
+        currentPrice: price,
+        availability,
+      });
+      repository.putIdentificationJob({ id: `j_${id}`, offerId: id, status });
+      repository.database
+        .prepare('UPDATE identification_jobs SET result_json=? WHERE id=?')
+        .run(JSON.stringify({ reason: [reason] }), `j_${id}`);
+    };
+    add('cheap', 'Warhammer 40000 Horus Rising', { price: 2000 });
+    add('dear', 'Warhammer 40.000 Fulgrim', { price: 9000 });
+    add('plain', 'Kuchnia polska', { price: 50000 });
+    add('closed', 'Warhammer Mroczny Aniol', { status: 'resolved' });
+    add('gone', 'Warhammer Eisenhorn', { availability: 'sold' });
+    add('foreign', 'Warhammer Eisenhorn', { reason: 'foreign_edition' });
+    add('figure', 'Warhammer figurka', { price: 99999 });
+    add('empik', 'Warhammer Empik', { source: 'Empik' });
+    const result = listIdentificationJobs(repository, {
+      status: 'review_required',
+      view: 'list',
+      bucket: 'universe',
+    });
+    assert.deepEqual(
+      result.items.map((item) => item.id),
+      ['j_dear', 'j_cheap'],
+    );
+    assert.equal(result.buckets.universe, 2);
+    const before = repository.database
+      .prepare('SELECT count(*) AS n FROM review_decisions')
+      .get().n;
+    assert.equal(before, 0, 'viewing the bucket records no decision');
+    assert.equal(
+      listIdentificationJobs(repository, { status: 'review_required', view: 'list' }).items.length,
+      6,
+    );
+  } finally {
+    repository.close?.();
+  }
+});

@@ -83,10 +83,17 @@ export function unseenDealAlerts(repository) {
   );
 }
 
-/** @param {{ database: import('node:sqlite').DatabaseSync }} repository */
+/**
+ * Marks the unseen alerts seen and keeps the availability each offer had at that moment.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ */
 export function markDealAlertsSeen(repository, { at = Date.now() } = {}) {
   repository.database
-    .prepare('UPDATE deal_alerts SET seen_at=? WHERE seen_at IS NULL')
+    .prepare(
+      `UPDATE deal_alerts SET seen_at=?,
+         seen_availability=(SELECT availability FROM offers WHERE offers.id=deal_alerts.offer_id)
+       WHERE seen_at IS NULL`,
+    )
     .run(new Date(at).toISOString());
   return listDealAlerts(repository);
 }

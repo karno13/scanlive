@@ -58,7 +58,9 @@ test('a due scan runs the saved profile once and records the attempt', async () 
     now: () => clock,
   });
   assert.deepEqual(await scheduler.tick(), { ran: true, result: 'ok', skipped: [], problems: [] });
-  assert.deepEqual(calls, [{ queries: ['Warcraft', 'Świat Dysku'], sources: ['Vinted'] }]);
+  assert.deepEqual(calls, [
+    { queries: ['Warcraft', 'Świat Dysku'], sources: ['Vinted'], trigger: 'schedule' },
+  ]);
   assert.equal(getScanSchedule(repo).lastRunAt, '2026-11-07T12:00:00.000Z');
   assert.deepEqual(await scheduler.tick(), { skipped: 'not-due' });
   clock += 6 * 3_600_000;

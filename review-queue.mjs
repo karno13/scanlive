@@ -4,6 +4,8 @@
 import { normalizeISBN } from './isbn-normalization.mjs';
 import { rejectRepeatsOfRejectedOffers } from './rejected-offers.mjs';
 import { randomUUID } from 'node:crypto';
+import { foldName, seriesUniverses } from './universes.mjs';
+import { excludesProduct } from './search-policy.mjs';
 import { proxiedImage } from './offer-images.mjs';
 import { authorTokens, scoreCandidate, titleTokens } from './title-proposals.mjs';
 import { createCatalogBundleDetector, looksLikeBundle } from './bundle-detection.mjs';
@@ -113,6 +115,33 @@ const BUCKET_SQL = `(CASE WHEN o.source='Empik' THEN 'reference' WHEN ${REASON_S
     (CASE WHEN j.id IN (SELECT value FROM json_each(?)) THEN 'quick' ELSE 'noisbn' END)
   WHEN ${REASON_SQL} IN (${ADD_REASONS.map((reason) => `'${reason}'`).join(',')}) THEN 'add'
   WHEN ${REASON_SQL}='possible_bundle' THEN 'bundle' ELSE 'other' END)`;
+
+const BUYABLE_AVAILABILITY = ['available', 'unconfirmed']; // as in deals.mjs
+
+/**
+ * Review jobs of buyable offers whose title names one of the owner's universes (the same
+ * definition as the catalogue labels: universes.mjs). Reading only: no foreign-language or
+ * non-book listings, no Empik reference jobs. The owner resolves them by typing the cover ISBN.
+ */
+export function universeJobIds(repository) {
+  const patterns = seriesUniverses().map(([pattern]) => pattern);
+  if (!patterns.length) return [];
+  return repository.database
+    .prepare(
+      `SELECT j.id, o.original_title FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
+       WHERE j.status='review_required' AND o.source<>'Empik'
+         AND o.availability IN (${BUYABLE_AVAILABILITY.map((value) => `'${value}'`).join(',')})
+         AND coalesce(${REASON_SQL},'') NOT IN ('game_rulebook','foreign_edition')`,
+    )
+    .all()
+    .filter((row) => {
+      const title = foldName(row.original_title);
+      return (
+        patterns.some((pattern) => pattern.test(title)) && !excludesProduct(row.original_title)
+      );
+    })
+    .map((row) => row.id);
+}
 
 /**
  * Review jobs without ISBN that match the catalogue by title, those with a sure proposal, and
@@ -355,7 +384,20 @@ export function listIdentificationJobs(repository, options = {}) {
       )
       .all(JSON.stringify(groups.bundle), JSON.stringify(groups.quick), ...params))
       buckets[row.bucket] = Number(row.count);
-    if (REVIEW_BUCKETS.includes(String(options.bucket || ''))) {
+    // "Uniwersa": an overlapping view (not a disjoint tab), counted under the same filters.
+    const universeIds = JSON.stringify(universeJobIds(repository));
+    buckets.universe = Number(
+      database
+        .prepare(
+          `SELECT count(*) AS count FROM identification_jobs j JOIN offers o ON o.id=j.offer_id WHERE ${conditions.join(' AND ')} AND j.id IN (SELECT value FROM json_each(?))`,
+        )
+        .get(...params, universeIds).count,
+    );
+    if (options.bucket === 'universe') {
+      conditions.push('j.id IN (SELECT value FROM json_each(?))');
+      params.push(universeIds);
+      options = { ...options, sort: options.sort || 'price-desc' };
+    } else if (REVIEW_BUCKETS.includes(String(options.bucket || ''))) {
       conditions.push(`${BUCKET_SQL}=?`);
       params.push(
         JSON.stringify(groups.bundle),

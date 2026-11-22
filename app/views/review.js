@@ -134,13 +134,14 @@ const REVIEW_TABS = [
   ['bundle', 'Zestawy?', 'Ogłoszenie wygląda na kilka książek'],
   ['games', 'Gry / obce', 'Podręczniki do gier (Codex, Battletome…) i wydania obcojęzyczne — zwykle do odrzucenia hurtem'],
   ['other', 'Inne', 'Pozostałe: ISBN innej książki, sprzeczne dane…'],
+  ['universe', 'Uniwersa', 'Dostępne oferty z tytułem Twojego uniwersum, od najdroższych (widok pokrywa się z innymi kartami; wpisz ISBN z okładki)'],
 ];
 function renderTabs() {
   const nav = $('#reviewTabs');
   if (!nav) return;
   const counts = state.reviewBuckets;
   const active = state.reviewBucket || '';
-  const all = counts ? Object.entries(counts).reduce((sum, [key, value]) => sum + (key === 'reference' ? 0 : value), 0) : null;
+  const all = counts ? Object.entries(counts).reduce((sum, [key, value]) => sum + (key === 'reference' || key === 'universe' ? 0 : value), 0) : null;
   const tabs = REVIEW_TABS.map(([key, label, hint]) => {
     const count = key ? counts?.[key] : all;
     if (key && counts && !count && key !== active) return '';
@@ -150,7 +151,17 @@ function renderTabs() {
   }).join('');
   nav.innerHTML = tabs;
   nav.querySelectorAll('[data-review-tab]').forEach((button) => button.addEventListener('click', () => {
+    const leaving = state.reviewBucket;
     state.reviewBucket = button.dataset.reviewTab;
+    // „Uniwersa” opens by price; leaving it gives back the owner's own sort.
+    const sort = $('#reviewSort');
+    if (sort && state.reviewBucket === 'universe' && leaving !== 'universe') {
+      state.reviewSortBeforeUniverse = sort.value;
+      sort.value = 'price-desc';
+    } else if (sort && leaving === 'universe' && state.reviewBucket !== 'universe' && state.reviewSortBeforeUniverse != null) {
+      sort.value = state.reviewSortBeforeUniverse;
+      state.reviewSortBeforeUniverse = null;
+    }
     batch.reset(state.reviewBucket);
     state.selectedReviewId = null;
     state.reviewDetail = null;

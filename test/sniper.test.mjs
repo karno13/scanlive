@@ -54,6 +54,7 @@ test('the sniper scans the newest Vinted listings for a batch of targets, in tur
       queries: targets.slice(0, SNIPER_BATCH).map((target) => target.phrase),
       sources: ['Vinted'],
       mode: 'newest',
+      trigger: 'sniper',
     });
     assert.deepEqual(await scheduler.tick(), { skipped: 'not-due' });
     clock += 20 * 60_000;

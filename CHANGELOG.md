@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (238) — Zapis do pomiarów: skąd skan i czy alert był jeszcze do kupienia
+
+- Każdy skan zapisuje w podsumowaniu, jak i przez kogo został uruchomiony (tryb: wsadowy lub najnowsze; start: ręczny, harmonogram, szybki skan, snajper), a obejrzenie alertu „Nowe okazje” zapisuje, czy oferta była wtedy jeszcze dostępna (migracja 150). Bez zmian w wyglądzie i działaniu; pozwala powtórzyć pomiar „czy jesteśmy pierwsi” po dobie pracy snajpera.
+
+## 2026-11-22 (237) — Kolejka przeglądu: karta „Uniwersa”
+
+- W „Do weryfikacji” jest nowa karta „Uniwersa” z liczbą: dostępne oferty czekające na decyzję, których tytuł nazywa jedno z Twoich uniwersów (ta sama definicja co etykiety i snajper, `universes.mjs`), od najdroższej. Bez podręczników i wydań obcojęzycznych, bez nie-książek (figurki, gry, e-booki) i bez ofert Empik. Na kopii bazy to **136** ofert na łączną kwotę **20 678 zł**. Sam widok: nic nie jest przypisywane ani zapisywane; ISBN z okładki wpisujesz zwykłą ścieżką ręczną. Karta nakłada się na inne (oferta jest też w „Bez ISBN” itd.) i nie wchodzi do sumy „Wszystkie”.
+
 ## 2026-11-22 (236) — Okazje: znacznik „Nowa nie drożej”
 
 - Okazja z oferty używanej dostaje znacznik „Nowa nie drożej: Empik 39,90 zł” (z linkiem do oferty), gdy najtańsza aktualna oferta „Nowe w sklepie” tego samego wydania kosztuje tyle samo lub mniej niż sama oferta (ceny bez wysyłki). Na kopii bazy to **4 z 170** okazji z ofert używanych (np. Kosmiczny wilk: Vinted 80 zł, nowe 71,05 zł). Sam znacznik: kolejność, wycena i zestaw okazji bez zmian; oferty sklepowe nie są znakowane względem siebie, a niedostępne oferty sklepowe i ceny od 10 000 zł się nie liczą. Znacznik ma większy odstęp (wysokość ok. 28 px zamiast 20), by łatwiej trafić go palcem, i zawija się w wąskiej karcie.

@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 149_listing_age_checked.sql applied to an empty database.
+-- All migrations up to 150_deal_alert_seen_availability.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -66,7 +66,7 @@ CREATE TABLE deal_alerts (
   chance REAL CHECK (chance IS NULL OR chance BETWEEN 0 AND 1),
   alerted_at TEXT NOT NULL,
   seen_at TEXT
-) STRICT;
+, seen_availability TEXT) STRICT;
 CREATE INDEX idx_deal_alerts_unseen ON deal_alerts(alerted_at) WHERE seen_at IS NULL;
 
 -- deal_triage
