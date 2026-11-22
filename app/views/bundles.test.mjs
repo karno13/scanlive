@@ -60,3 +60,15 @@ test('a bundle dearer than its worth says so instead of a negative saving', () =
   assert.match(text, /(drożej o 2.00 zł)/);
   assert.doesNotMatch(text, /-/);
 });
+
+test('bundles dearer than their worth are folded behind a button', () => {
+  const cheap = bundle(3, { sellerId: 'A', totalSaving: 500 });
+  const dear = bundle(3, { sellerId: 'B', totalSaving: -200 });
+  const data = { minBooks: 3, items: [cheap, dear] };
+  const folded = bundlesMarkup(data, tools);
+  assert.match(folded, /data-bundle="A"/);
+  assert.doesNotMatch(folded, /data-bundle="B"/);
+  assert.match(folded, /1 paczka jest droższa niż wycena/);
+  assert.match(bundlesMarkup(data, tools, true), /data-bundle="B"/);
+  assert.match(bundlesMarkup({ minBooks: 3, items: [dear] }, tools), /Żadna paczka nie jest tańsza niż wycena/);
+});

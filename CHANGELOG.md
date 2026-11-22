@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (202) — Paczki: tylko tańsze niż wycena
+
+- Lista „Paczki sprzedawców” pokazuje domyślnie tylko paczki tańsze niż wycena; droższe są pod przyciskiem „Pokaż też droższe” (z liczbą), a licznik w nagłówku liczy tańsze. Na kopii Twojej bazy wszystkie 21 paczek były droższe niż wycena, więc lista była samym szumem. Dane z serwera bez zmian. Nie oglądane w przeglądarce po zmianie.
+
 ## 2026-11-22 (201) — Sprawdzian wycen: gdzie wycena myli się najbardziej
 
 - „Jak trafne są wyceny” ma dwie dodatkowe tabele: według wartości samej wyceny (do 15, 15–30, 30–60, od 60 zł) i według tego, czy wycenę wspierała potwierdzona sprzedaż. Na kopii Twojej bazy (163 próby): wyceny oparte na potwierdzonej wcześniejszej sprzedaży trafiają w pas 0,8–1,2 w 59% przypadków, bez niej w 31% (105 prób). Wyceny poniżej 15 zł są najbardziej rozrzucone: w pasie tylko 4% (23 próby), a ceny sprzedaży to średnio 1,46× wyceny. Podział po cenie, za jaką książka się sprzedała, byłby błędny (wybiera po wyniku, więc tanie sprzedaże zawsze wyglądałyby na przewartościowane), dlatego tabela idzie po wycenie. Sprawdzone też, że współczynnik ceny ofertowej (obecnie 0,9) jest blisko optimum na tych danych (0,8–1,0 daje medianę 1,08–0,95, w pasie 36–42%); nic w liczeniu wyceny nie zmieniono. Tylko odczyt.

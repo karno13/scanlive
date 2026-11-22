@@ -52,10 +52,17 @@ export function bundleCardMarkup(bundle, tools, expanded = false) {
   return `<article class="bundle-card" data-bundle="${escapeHtml(bundle.sellerId)}" data-source="${escapeHtml(bundle.source || '')}"><h4>Sprzedawca ${escapeHtml(name)} <button type="button" class="link-button" data-bundle-watch="${bundle.watched ? '' : '1'}">${bundle.watched ? 'Przestań obserwować' : 'Obserwuj'}</button></h4><p class="bundle-summary">${escapeHtml(bundleSummaryText(bundle, money))}</p><ul class="bundle-offers">${shown.map((offer) => offerRowMarkup(offer, tools)).join('')}</ul>${more}</article>`;
 }
 
-export function bundlesMarkup(data, tools) {
-  const items = data?.items || [];
-  if (!items.length) return `<p class="inline-note">${tools.escapeHtml(emptyBundlesText(data?.minBooks))}</p>`;
-  return items.map((bundle) => bundleCardMarkup(bundle, tools)).join('');
+/** Cards of the bundles cheaper than their worth; the dearer ones only on request (button). */
+export function bundlesMarkup(data, tools, showDearer = false) {
+  const all = data?.items || [];
+  if (!all.length) return `<p class="inline-note">${tools.escapeHtml(emptyBundlesText(data?.minBooks))}</p>`;
+  const cheaper = all.filter((bundle) => bundle.totalSaving >= 0);
+  const dearer = all.length - cheaper.length;
+  const shown = showDearer ? all : cheaper;
+  const note = dearer
+    ? `<p class="inline-note">${cheaper.length ? '' : 'Żadna paczka nie jest tańsza niż wycena. '}${dearer} ${dearer === 1 ? 'paczka jest droższa' : 'paczek jest droższych'} niż wycena. <button type="button" class="link-button" data-bundles-dearer>${showDearer ? 'Ukryj droższe' : 'Pokaż też droższe'}</button></p>`
+    : '';
+  return note + shown.map((bundle) => bundleCardMarkup(bundle, tools)).join('');
 }
 
 export const loadBundles = (json) => json('/api/seller-bundles');
@@ -67,6 +74,8 @@ export function installBundles({ $, json, escapeHtml, money, toast = () => {} })
   const summary = $('#bundlesSummary');
   const tools = { escapeHtml, money };
   const bySeller = new Map();
+  let lastData = null;
+  let showDearer = false;
   async function refresh() {
     let data;
     try {
@@ -77,10 +86,16 @@ export function installBundles({ $, json, escapeHtml, money, toast = () => {} })
     }
     bySeller.clear();
     for (const bundle of data.items || []) bySeller.set(`${bundle.source}|${bundle.sellerId}`, bundle);
-    if (summary) summary.textContent = bundlesTitle(data.total ?? (data.items || []).length);
-    body.innerHTML = bundlesMarkup(data, tools);
+    if (summary) summary.textContent = bundlesTitle((data.items || []).filter((bundle) => bundle.totalSaving >= 0).length);
+    lastData = data;
+    body.innerHTML = bundlesMarkup(data, tools, showDearer);
   }
   body.addEventListener('click', (event) => {
+    if (event.target.closest('[data-bundles-dearer]')) {
+      showDearer = !showDearer;
+      body.innerHTML = bundlesMarkup(lastData, tools, showDearer);
+      return;
+    }
     const watch = event.target.closest('[data-bundle-watch]');
     if (watch) {
       const card = watch.closest('.bundle-card');
