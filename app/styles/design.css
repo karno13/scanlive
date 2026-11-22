@@ -1063,3 +1063,82 @@ textarea:focus {
     box-shadow: var(--shadow-drawer);
   }
 }
+
+/* =====================================================================================
+   KOLEJKA (od 1200 px): kategorie, wyszukiwarka i stan automatu w bocznym panelu,
+   lista i szczegóły obok.
+   ===================================================================================== */
+@media (min-width: 1200px) {
+  #view-review.active:not([hidden]) {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+    column-gap: 24px;
+    align-content: start;
+    align-items: start;
+    height: auto;
+    max-height: none;
+    padding-bottom: 110px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #view-review > * {
+    grid-column: 2;
+  }
+  #view-review > .queue-types {
+    grid-column: 1 / -1;
+  }
+  #view-review > .review-toolbar {
+    display: contents;
+  }
+  #view-review .review-toolbar > :not(.split-workspace) {
+    grid-column: 1;
+  }
+  #view-review .review-toolbar > .identification-dashboard {
+    flex-flow: row wrap;
+    gap: 8px;
+    height: auto;
+    width: auto;
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+  #view-review .review-toolbar > #reviewTabs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: auto;
+    padding: 10px;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    overflow: visible;
+  }
+  #view-review #reviewTabs > .rv-tab {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    border-radius: 12px;
+    text-align: left;
+  }
+  #view-review .review-toolbar > .filterbar {
+    display: flex;
+    width: auto;
+  }
+  #view-review .review-toolbar > .review-menu {
+    width: auto;
+  }
+  #view-review > .split-workspace {
+    grid-column: 2;
+    grid-row: 2 / span 12;
+  }
+  #view-review > #reviewScanScope {
+    display: none;
+  }
+  /* They start ~190 px from the top at scroll 0: the action bar of the detail must still fit the screen. */
+  #view-review #reviewDetail,
+  #view-review .review-list {
+    max-height: calc(100dvh - 215px);
+  }
+}

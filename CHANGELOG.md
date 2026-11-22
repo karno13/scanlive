@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (215) — Kolejka: trzy kolumny
+
+- **Kolejka (od 1200 px):** po lewej boczny panel (stan automatycznej identyfikacji, pionowa lista kategorii z licznikami — Wszystkie, Szybkie, Do dodania, Bez ISBN…, wyszukiwarka ofert, „Więcej”), pośrodku lista ofert, po prawej szczegóły z paskiem „Zatwierdź / Odrzuć / Pomiń” widocznym bez przewijania. Zamiast trzech rzędów pigułek nad listą. Poniżej 1200 px układ bez zmian. Obejrzane w Edge na kopii bazy (1440 px); ciemny motyw, praca z klawiaturą i przewijanie długich list nie sprawdzane.
+
 ## 2026-11-22 (214) — Książki: boczny panel filtrów i wysuwany panel książki
 
 - **Książki (od 1100 px):** wyszukiwarka, sortowanie, „Tylko niekompletne” i przełącznik Lista / Okładki / Etykiety są w bocznym panelu po lewej (przyklejonym przy przewijaniu), a lista lub galeria okładek zajmuje resztę. **Szczegóły książki wysuwają się jako panel z prawej** (780 px) nad przyciemnioną listą zamiast zastępować ją; klik w przyciemnione tło albo „← Wszystkie książki” zamyka panel, Wstecz w przeglądarce też. Esc zamyka panel (poza szufladą oferty, oknem dialogowym i polem formularza). Na tablecie 901–1099 px filtry zostają w poziomym pasku. Obejrzane w Edge na kopii bazy (1440 px).
