@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (242) — Antykwariat NWS: pusty odczyt po zmianie układu strony nie liczy się jako „koniec”
+
+- **Błąd:** od 19.11.2026 sklep Antykwariat NWS ma nowy układ kart (zdjęcie w `<picture>`), więc parser gubił wszystkie karty: skan czytał 26 stron z 0 ofert i uznawał to za pełny odczyt do końca (wcześniej 28 stron i 5-6 + 11 ofert na ostatnich stronach kategorii). Przez to 3 oferty NWS (Margaret Weis) zostały oznaczone jako „Mogła zniknąć”, choć nic nie wskazuje, że znikły. Parser czyta nowy układ, a strona z kartami bez jednej rozpoznanej karty (zdjęcie, tytuł, cena) kończy się błędem odczytu, nie pustą listą. Przy starcie aplikacja jednorazowo przywraca te oferty do „niepotwierdzona” (na kopii bazy: 3 z 3 ofert NWS w tym stanie). Pozostałe źródła sprawdzone: Skupszop.pl (14 ofert „mogła zniknąć”), Empik, Tezeusz, sklepy-kategorie i Allegro Lokalnie nie mają tego błędu (szczegóły: `docs/pomysly/2026-11-22-audyt-uciecia.md`).
+
 ## 2026-11-22 (241) — Vinted: budżet przedziałów cenowych dzielony po kolei między frazy
 
 - **Błąd:** limit 40 stron na skan na przedziały cenowe zjadała zawsze pierwsza ucięta fraza, a kolejne dostawały „limit”. Na kopii bazy 11 fraz Vinted dochodzi do 10. strony. Teraz aplikacja pamięta (ustawienie `vinted_band_turns_v1`), która fraza dostała przedziały ostatnio, i oddaje budżet tej, która czeka najdłużej. Pełna runda przy ~40 stronach na frazę to 11 skanów (11 × 40 / 40); frazy, które się mieszczą w mniejszej liczbie stron, kończą szybciej. Limit 40 dodatkowych stron na skan bez zmian.

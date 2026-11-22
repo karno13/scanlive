@@ -22,7 +22,7 @@ import { loadUniverses } from './universes.mjs';
 import { clearImplausiblePrices } from './offer-ingest.mjs';
 import { repairPromotionalShippingCosts } from './shipping-backfill.mjs';
 import { repairYesterdayListings } from './listing-age-backfill.mjs';
-import { repairCappedNotSeen } from './offer-availability.mjs';
+import { repairCappedNotSeen, repairEmptyCategoryNotSeen } from './offer-availability.mjs';
 
 /**
  * Runs `job` once per `key`; the flag stores what it reported. The job and the flag are one
@@ -213,6 +213,10 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   // Once: Vinted offers marked gone by a read that stopped at the 10-page depth cap (not proof of anything).
   report.cappedNotSeen = runOnce(repository, 'vinted_capped_not_seen_v1', () =>
     repairCappedNotSeen(repository),
+  );
+  // Once: bookshop offers marked gone by an empty category read (layout change, Antykwariat NWS since 19.11.2026).
+  report.emptyCategoryNotSeen = runOnce(repository, 'category_empty_not_seen_v1', () =>
+    repairEmptyCategoryNotSeen(repository),
   );
   // Not here any more: cycle and volume from listing titles (edition-series.mjs) are recomputed
   // every ten minutes by the server, the first time right after start.

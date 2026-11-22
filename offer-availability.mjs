@@ -3,6 +3,8 @@
 // withdrawn. It is marked "not_seen" (re-seen offers return to "unconfirmed" on the next upsert), so
 // that nobody spends review time on listings that are gone. Only a scan that reached the end of
 // the results (status ok + pagination end) is allowed to conclude that an offer disappeared.
+import { isCategorySource } from './antiquarian-sources.mjs';
+
 export function completeResults(results = []) {
   return results.filter(
     (result) =>
@@ -93,6 +95,59 @@ export function repairCappedNotSeen(repository, { now = new Date().toISOString()
       "UPDATE offers SET availability='unconfirmed' WHERE id=? AND availability='not_seen'",
     ).run(id);
     // The history keeps the old mark; a later 'unknown' row (via backfill) records the repair.
+    db.prepare(
+      "INSERT OR IGNORE INTO offer_status_history(offer_id,status,via,observed_at) VALUES(?,'unknown','backfill',?)",
+    ).run(id, now);
+    restored++;
+  }
+  return { restored, checked: offers.length };
+}
+
+// A category read whose pages held no offer at all (every page counted 0) proves nothing: a shop that
+// changed its layout reads exactly like that (Antykwariat NWS from 19.11.2026: pages and "end" were
+// right, every card was dropped by the parser), and its offers were marked "not_seen". Same rules as
+// above: an offer goes back to "unconfirmed" when every result that vouched for the mark was such an
+// empty read of a bookshop category; offers with later history or without a readable summary stay.
+/** @param {{ database: import('node:sqlite').DatabaseSync }} repository */
+export function repairEmptyCategoryNotSeen(repository, { now = new Date().toISOString() } = {}) {
+  const db = repository.database;
+  const offers = /** @type {any[]} */ (
+    db.prepare("SELECT id, source FROM offers WHERE availability='not_seen'").all()
+  ).filter((offer) => isCategorySource(offer.source));
+  const latestMark = db.prepare(
+    "SELECT MAX(observed_at) AS at FROM offer_status_history WHERE offer_id=? AND status='not_seen' AND via='scan'",
+  );
+  const later = db.prepare('SELECT 1 FROM offer_status_history WHERE offer_id=? AND observed_at>?');
+  const summary = db.prepare('SELECT summary_json FROM scan_runs WHERE scanned_at=?');
+  const queries = db.prepare('SELECT query FROM offer_queries WHERE offer_id=?');
+  const empty = (/** @type {any} */ result) =>
+    Array.isArray(result.pages) &&
+    result.pages.length > 0 &&
+    result.pages.every((/** @type {any} */ page) => !(Number(page.count) > 0));
+  let restored = 0;
+  for (const { id, source } of offers) {
+    const at = /** @type {any} */ (latestMark.get(id))?.at;
+    if (!at || later.get(id, at)) continue;
+    let list = null;
+    try {
+      const row = /** @type {any} */ (summary.get(at));
+      if (row) list = JSON.parse(row.summary_json)?.context?.results ?? null;
+    } catch {
+      list = null;
+    }
+    if (!Array.isArray(list)) continue;
+    const mine = new Set(/** @type {any[]} */ (queries.all(id)).map((r) => r.query));
+    const vouching = list.filter(
+      (r) =>
+        r?.source === source &&
+        r.status === 'ok' &&
+        r.pagination?.state === 'end' &&
+        mine.has(r.query),
+    );
+    if (!vouching.length || !vouching.every(empty)) continue;
+    db.prepare(
+      "UPDATE offers SET availability='unconfirmed' WHERE id=? AND availability='not_seen'",
+    ).run(id);
     db.prepare(
       "INSERT OR IGNORE INTO offer_status_history(offer_id,status,via,observed_at) VALUES(?,'unknown','backfill',?)",
     ).run(id, now);

@@ -347,11 +347,17 @@ function parseNws(html, book, origin) {
   if (!cards.length) throw unrecognized();
   /** @type {AntiquarianRow[]} */
   const rows = [];
+  let structured = 0;
   for (const card of cards) {
-    const photo = card.match(/<a href="(oferta-\d+-(\d+)-[^"]*)"[^>]*>\s*<img\b([^>]*)>/i);
+    // Since 19.11.2026 the photo sits in <picture> (a webp <source> before the <img>).
+    const photo = card.match(
+      /<a href="(oferta-\d+-(\d+)-[^"]*)"[^>]*>\s*(?:<picture>\s*<source\b[^>]*>\s*)?<img\b([^>]*)>/i,
+    );
     const title = attribute(photo?.[3], 'alt').replace(/\s+/g, ' ').trim();
     const price = priceText(card.match(/class="newprice_box">([\s\S]*?)<br/i)?.[1] || '');
-    if (!photo || !title || !price || !book.accept(title)) continue;
+    if (!photo || !title || !price) continue;
+    structured++;
+    if (!book.accept(title)) continue;
     const edition = textOnly(card.match(/<span class="subtitle">([\s\S]*?)<\/span>/i)?.[1]);
     const image = attribute(photo[3], 'src');
     rows.push({
@@ -365,6 +371,9 @@ function parseNws(html, book, origin) {
       ...(edition ? { listingDescription: edition } : {}),
     });
   }
+  // Cards but not one with photo, title and price: the layout changed and the page says nothing
+  // (an empty read must never pass for "every offer is gone").
+  if (!structured) throw unrecognized();
   return rows;
 }
 

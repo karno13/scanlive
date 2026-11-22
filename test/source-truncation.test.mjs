@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseMarketplace } from '../marketplaces.mjs';
+import { ANTIQUARIAN_SOURCES } from '../antiquarian-sources.mjs';
+import { markUnseenOffers, repairEmptyCategoryNotSeen } from '../offer-availability.mjs';
+import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+
+const nws = (extra = {}) => ({
+  source: 'Antykwariat NWS',
+  host: ANTIQUARIAN_SOURCES['Antykwariat NWS'].host,
+  mode: 'category',
+  categoryUrl: ANTIQUARIAN_SOURCES['Antykwariat NWS'].categories[0],
+  page: 1,
+  language: 'pl',
+  paginationVersion: 1,
+  ...extra,
+});
+// The card layout the shop has served since 19.11.2026 (photo inside <picture>, no space in the price).
+const card = (id, title, price) =>
+  `<div class="product_boxnew"><div><div class="product_boxnew_photo"><a href="oferta-129-${id}-x.html" title="${title}"><picture><source srcset="zdjecie/min/${id}.webp" type="image/webp" /><img src="zdjecie/min/${id}.jpg" alt="${title}" /></picture></a></div><div class="nws-karta-dane"><div class="newprice_box"><center>${price}&nbsp;zł<br /></center></div></div></div></div>`;
+
+test('NWS: the current card layout is read, and a layout nobody recognises is an error, not an empty page', () => {
+  const rows = parseMarketplace(card(1, 'IMPERIUM &ndash; Piekara, Jacek', '12,00'), nws());
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].price, 1200);
+  assert.equal(rows[0].externalOfferId, '1');
+  const broken = '<div class="product_boxnew"><div class="whatever">no photo, no price</div></div>';
+  assert.throws(() => parseMarketplace(broken, nws()), /UNRECOGNIZED_MARKETPLACE_DATA/);
+});
+
+test('the repair returns bookshop offers marked gone by an empty read, not those a real read vouched for', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  const T1 = '2026-11-01T10:00:00.000Z',
+    T2 = '2026-11-05T10:00:00.000Z';
+  const add = (n, source) =>
+    repo.upsertOffer({
+      source,
+      normalizedUrl: `https://shop.example/${n}`,
+      originalTitle: 'T' + n,
+      currentPrice: 1000,
+      matchedQueries: ['Weis'],
+      availability: 'unconfirmed',
+      firstSeenAt: T1,
+      lastSeenAt: T1,
+      at: T1,
+    });
+  const status = (n) =>
+    repo.database
+      .prepare('SELECT availability FROM offers WHERE normalized_url=?')
+      .get(`https://shop.example/${n}`).availability;
+  add(1, 'Antykwariat NWS'); // empty read marked it
+  add(2, 'Skupszop.pl'); // not a category source: untouched
+  const result = (source, count) => ({
+    source,
+    query: 'Weis',
+    status: 'ok',
+    pagination: { state: 'end' },
+    pages: [
+      { page: 1, count, state: 'more' },
+      { page: 2, count: 0, state: 'end' },
+    ],
+  });
+  const results = [result('Antykwariat NWS', 0), result('Skupszop.pl', 0)];
+  repo.database
+    .prepare('INSERT INTO scan_runs(scanned_at,summary_json,created_at) VALUES(?,?,?)')
+    .run(T2, JSON.stringify({ context: { results } }), T2);
+  assert.equal(markUnseenOffers(repo.database, results, T2), 2);
+  assert.deepEqual(repairEmptyCategoryNotSeen(repo), { restored: 1, checked: 1 });
+  assert.deepEqual([status(1), status(2)], ['unconfirmed', 'not_seen']);
+  // A read that did find offers is real evidence.
+  add(3, 'Antykwariat NWS');
+  const real = [result('Antykwariat NWS', 5)];
+  repo.database
+    .prepare('INSERT INTO scan_runs(scanned_at,summary_json,created_at) VALUES(?,?,?)')
+    .run('2026-11-06T10:00:00.000Z', JSON.stringify({ context: { results: real } }), T2);
+  markUnseenOffers(repo.database, real, '2026-11-06T10:00:00.000Z');
+  assert.equal(repairEmptyCategoryNotSeen(repo).restored, 0);
+  assert.equal(status(3), 'not_seen');
+});
+
+test('a source that keeps offering pages never ends in "end" at our page cap', async () => {
+  const { searchOffers } = await import('../scan-engine.mjs');
+  let pages = 0;
+  const scanner = async (task) => {
+    pages++;
+    return {
+      offers: [],
+      rejected: {},
+      pagination: { state: 'more', nextPage: task.page + 1, digest: 'p' + task.page },
+    };
+  };
+  const run = (source) =>
+    searchOffers(
+      { queries: ['mort'], sources: [source], polishOnly: false },
+      { scanner, retryWait: async () => {} },
+    );
+  for (const source of ['Empik', 'Skupszop.pl', 'Antykwariat NWS']) {
+    pages = 0;
+    const { results } = await run(source);
+    assert.ok(pages >= 50, source);
+    // Search sources report "limit"; a bookshop category read, "partial": neither concludes anything.
+    assert.notEqual(results[0].pagination.state, 'end', source);
+    assert.ok(['limit', 'partial'].includes(results[0].pagination.state), source);
+  }
+});
