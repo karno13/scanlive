@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (219) — Mapa rynku
+
+- W „Rynku” nad listą **mapa wszystkich wydań z wiarygodną wyceną** (na kopii: 133 kropki): oś pozioma to szansa sprzedaży w 30 dni, pionowa wycena (skala logarytmiczna, żeby 10 zł i 300 zł mieściły się na jednej mapie), wielkość kropki to obrót (wycena × szansa). Prawy górny róg to książki warte sporo i szybko schodzące. Podpowiedź po najechaniu (tytuł, wycena, szansa, obrót), klik albo Enter na kropce otwiera książkę. Mapa pokazuje zawsze wyceny o średniej i wysokiej pewności, niezależnie od filtrów listy poniżej. Obejrzane w Edge (jasny i ciemny, 1440 px); telefon nie sprawdzany.
+
 ## 2026-11-22 (218) — Wykres historii cen wydania
 
 - W „Historii obserwacji cen” wydania (po „Wczytaj historię”) jest teraz **wykres**: niebieska kropka to każdy zapisany odczyt ceny ofertowej (podpowiedź po najechaniu: data, cena, tytuł ogłoszenia), cienka szara linia łączy odczyty tej samej oferty w czasie, z siatką cen i datami na osiach. To ceny ofertowe, nie sprzedaże (napis nad wykresem to mówi). Jedna seria, jeden kolor — bez legendy dwudziestu barw. Na kopii bazy dla „Kolor magii” (Pratchett): 32 odczyty z 19 ofert, ceny 13–82 zł. Czytnik ekranu dostaje opis liczby odczytów i zakresu dat; poniżej zostaje dotychczasowa lista. Obejrzane w Edge (1440 px); telefon i ciemny motyw nie sprawdzane.

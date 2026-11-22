@@ -1349,3 +1349,54 @@ textarea:focus {
 .pc-dot:hover {
   r: 7;
 }
+
+/* ---------- Rynek: mapa wydań (szansa × wycena × obrót) ---------- */
+.market-map {
+  margin: 8px 0 18px;
+  padding: 20px 24px 16px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.market-map > h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.mm-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mm-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.mm-axis {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.mm-title {
+  font-weight: 650;
+}
+.mm-corner {
+  fill: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+}
+.mm-dot {
+  fill: var(--wp-s1);
+  fill-opacity: 0.62;
+  stroke: var(--surface);
+  stroke-width: 2;
+  cursor: pointer;
+  transition: fill-opacity 0.12s;
+}
+.mm-dot:hover,
+.mm-dot:focus-visible {
+  fill-opacity: 1;
+  outline: 0;
+  stroke: var(--text);
+}

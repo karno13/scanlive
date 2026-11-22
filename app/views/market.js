@@ -53,6 +53,8 @@ export function lifetimeMarkup(data) {
   return `<p class="inline-note">Okazję zauważasz mediana ${span(data.medianDelayMinutes)} po wystawieniu.${life} ${tail}</p>`;
 }
 
+import { marketMapSvg } from './market-map.js';
+
 export function installMarket({ $, json, escapeHtml, openWork }) {
   const list = $('#marketList');
   if (!list) return { refresh: async () => {} };
@@ -68,7 +70,34 @@ export function installMarket({ $, json, escapeHtml, openWork }) {
       ...($('#marketSearch').value.trim() ? { q: $('#marketSearch').value.trim() } : {}),
       ...($('#marketReliable').checked ? { confidence: 'medium' } : {}),
     });
+  // The map shows the reliable valuations (up to 200 by turnover), whatever the list below is filtered to.
+  let mapLoaded = false;
+  async function loadMap() {
+    const box = $('#marketMap');
+    if (!box || mapLoaded) return;
+    mapLoaded = true;
+    try {
+      const data = await json('/api/market/index?' + new URLSearchParams({ sort: 'turnover', limit: '200', confidence: 'medium' }));
+      const svg = marketMapSvg(data.items || [], { zl: (grosze) => `${Math.round(grosze / 100)} zł`, escapeHtml });
+      box.hidden = !svg;
+      box.innerHTML = svg ? `<h3>Mapa rynku</h3><p class="inline-note">Każda kropka to wydanie z wiarygodną wyceną; wielkość = obrót (wycena × szansa). Prawy górny róg: warte sporo i szybko schodzą. Kliknij kropkę, żeby otworzyć książkę.</p>${svg}` : '';
+    } catch {
+      mapLoaded = false;
+    }
+  }
+  $('#marketMap')?.addEventListener('click', (event) => {
+    const dot = event.target.closest?.('[data-work]');
+    if (dot) openWork(dot.dataset.work);
+  });
+  $('#marketMap')?.addEventListener('keydown', (event) => {
+    const dot = event.target.closest?.('[data-work]');
+    if (dot && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      openWork(dot.dataset.work);
+    }
+  });
   function render(data) {
+    void loadMap();
     $('#marketSummary').textContent = marketSummary(data);
     list.innerHTML = items.length
       ? items.map((item) => marketRowMarkup(item, { escapeHtml })).join('') + (items.length < total ? `<button type="button" class="button secondary compact market-more" data-market-more>Pokaż więcej (${items.length} z ${total})</button>` : '')
