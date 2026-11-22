@@ -55,6 +55,8 @@ export function listedAtFromAge(text, now = new Date()) {
   const base = now instanceof Date ? now.getTime() : Date.parse(now);
   if (!Number.isFinite(base)) return null;
   if (/^(?:teraz|przed chwila|just now)/.test(t)) return new Date(base).toISOString();
+  // Vinted writes a listing of the previous day as plain "wczoraj" (102 of 6668 offers, 11.2026).
+  if (/^wczoraj$/.test(t)) return new Date(base - 86_400_000).toISOString();
   const match = t.match(/^(\d{1,4})\s*(.*)$/) || t.match(/^(?:(?:a|an|one)\s+)?()(.*)$/);
   if (!match) return null;
   const count = match[1] === '' ? 1 : Number(match[1]);

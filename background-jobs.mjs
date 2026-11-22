@@ -9,6 +9,7 @@ import { DETAIL_SOURCES } from './source-details.mjs';
 import { checkOfferLifecycle } from './offer-lifecycle.mjs';
 import { fillSetsFromDescriptions } from './set-descriptions.mjs';
 import { fillShippingCosts } from './shipping-backfill.mjs';
+import { fillListingAges } from './listing-age-backfill.mjs';
 import { lookupUnknownIsbns } from './isbn-lookups.mjs';
 import { rejectForeignEditions } from './language-policy.mjs';
 import { refreshProposals } from './title-proposals.mjs';
@@ -172,6 +173,36 @@ function scheduleShippingBackfill(catalogStore) {
     });
 }
 
+// Vinted offers without a listing date: a few listing pages every four minutes, oldest sighting
+// first (the market index and deal freshness need the date). BOOKFLIP_LISTING_AGE=0 switches it off.
+let runningListingAges = null;
+let listingAgesNextAt = 0;
+function scheduleListingAgeBackfill(catalogStore) {
+  if (
+    runningListingAges ||
+    Date.now() < listingAgesNextAt ||
+    String(process.env.BOOKFLIP_LISTING_AGE ?? '1') === '0' ||
+    String(process.env.BOOKFLIP_DETAIL_ENRICHMENT ?? '1') === '0' ||
+    !catalogStore.repository?.database
+  )
+    return;
+  listingAgesNextAt = Date.now() + 4 * 60_000;
+  runningListingAges = fillListingAges(catalogStore.repository, { limit: 5 })
+    .then((report) => {
+      if (report.paused) listingAgesNextAt = Date.now() + 30 * 60_000;
+      if (report.checked) recordProgress({ type: 'listing_age_backfill', ...report });
+    })
+    .catch((error) =>
+      recordProgress({
+        type: 'listing_age_backfill_error',
+        code: /^[A-Z0-9_]+$/.test(error?.message) ? error.message : 'LISTING_AGE_ERROR',
+      }),
+    )
+    .finally(() => {
+      runningListingAges = null;
+    });
+}
+
 function scheduleLifecycleCheck(catalogStore) {
   if (
     runningLifecycle ||
@@ -328,6 +359,7 @@ export function scheduleCatalogResolution(catalogStore) {
       scheduleLifecycleCheck(catalogStore);
       scheduleSetDescriptions(catalogStore);
       scheduleShippingBackfill(catalogStore);
+      scheduleListingAgeBackfill(catalogStore);
       scheduleIsbnLookups(catalogStore);
       scheduleOfferEditionRecheck(catalogStore);
       scheduleListingSeries(catalogStore);

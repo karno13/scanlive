@@ -179,6 +179,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `offer-lifecycle.mjs`                           | Sprawdzanie stron ofert, które zniknęły ze skanów                                                                                                             |
 | `offer-images.mjs`                              | Walidacja i lokalne proxy zdjęć oraz okładek                                                                                                                  |
 | `offer-sets.mjs`                                | Zestawy: jedna oferta z kilkoma wydaniami                                                                                                                     |
+| `listing-age-backfill.mjs`                      | Data wystawienia zapisanych ofert Vinted ze strony ogłoszenia (kilka co 4 min) oraz jednorazowa naprawa wieku „wczoraj”                                         |
 | `shipping-backfill.mjs`                         | Koszt dostawy zapisanych ofert Vinted ze strony ogłoszenia                                                                                                    |
 | `set-descriptions.mjs`                          | Skład zestawu z opisu ogłoszenia                                                                                                                              |
 | `price-stats.mjs`                               | Statystyki cen w SQL, w groszach                                                                                                                              |

@@ -37,6 +37,7 @@ Jedyna pełna lista zmiennych środowiskowych (README tylko tu odsyła). Wartoś
 | `BOOKFLIP_DETAIL_ENRICHMENT=0` | Wyłączenie pracy w tle czytającej strony serwisów: szczegóły ofert, propozycje po tytule, opisy zestawów, ISBN z lubimyczytac.pl, koszt dostawy zapisanych ofert Vinted |
 | `BOOKFLIP_SCHEDULED_SCANS=0` | Wyłączenie harmonogramu automatycznych skanów |
 | `BOOKFLIP_OFFER_LIFECYCLE=0` | Bez sprawdzania, czy znikające oferty są sprzedane/usunięte |
+| `BOOKFLIP_LISTING_AGE=0` | Bez uzupełniania daty wystawienia ofert Vinted (kilka stron ogłoszeń co 4 min, przez bramkę) |
 | `BOOKFLIP_E_ISBN=0` | Wyłączenie źródła e-ISBN |
 | `BOOKFLIP_EDITION_GAPS=0` | Bez uzupełniania wydawcy i roku wydań ze źródeł metadanych (`edition-gaps.mjs`, co 10 minut po 6 wydań) |
 | `BOOKFLIP_GOOGLE_BOOKS_KEY` | Klucz Google Books (bez klucza źródło jest pomijane) |

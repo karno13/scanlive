@@ -10,6 +10,7 @@ import {
   marketObservations,
   valuationOptions,
 } from './market-valuation.mjs';
+import { offerKind, offerKindSql } from './offer-kinds.mjs';
 import { proxiedImage } from './offer-images.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import { reactionMedianMinutes, triageRows, triageView } from './deal-triage.mjs';
@@ -95,7 +96,7 @@ export function listDeals(
     .prepare(
       `SELECT o.id, o.source, o.original_title AS title, o.normalized_url AS url, o.image_url AS image,
          o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
-         o.favourite_count AS favourites, o.seller_id AS sellerId, e.publisher AS publisher,
+         o.favourite_count AS favourites, o.seller_id AS sellerId, o.seller_name AS sellerName, e.publisher AS publisher,
          o.first_seen_at AS firstSeenAt, o.last_seen_at AS lastSeenAt, o.listed_at AS listedAt, m.edition_id AS editionId, e.title AS editionTitle,
          e.work_id AS workId, w.title AS workTitle
        FROM offer_matches m JOIN offers o ON o.id=m.offer_id
@@ -130,6 +131,37 @@ export function listDeals(
       Number.isFinite(seen) &&
       latest - seen > MAYBE_GONE_HOURS * 3_600_000
     );
+  };
+  // Read-only flag: a used offer is no deal if a new copy of the same edition costs no more. Only a
+  // mark; the ranking, the worth and the deal set do not depend on it.
+  const cheapestNew = new Map();
+  for (const row of database
+    .prepare(
+      `SELECT m.edition_id AS editionId, o.source AS source, o.normalized_url AS url, o.current_price AS price
+       FROM offer_matches m JOIN offers o ON o.id=m.offer_id JOIN editions e ON e.id=m.edition_id
+       WHERE m.status='active' AND e.is_unknown=0 AND o.currency='PLN' AND o.current_price>0
+         AND o.current_price<1000000 AND ${offerKindSql('o')}='new_shop'
+         AND o.availability IN (${BUYABLE.map((value) => `'${value}'`).join(',')})
+         AND (o.last_seen_at IS NULL OR o.last_seen_at >= ?)
+         AND m.edition_id IN (SELECT value FROM json_each(?))
+       ORDER BY o.current_price, o.id`,
+    )
+    .all(
+      new Date(at - STALE_DAYS * 86_400_000).toISOString(),
+      JSON.stringify([...new Set(rows.map((row) => String(row.editionId)))]),
+    )) {
+    const key = String(row.editionId);
+    if (!cheapestNew.has(key))
+      cheapestNew.set(key, {
+        source: String(row.source),
+        url: String(row.url),
+        price: Number(row.price),
+      });
+  }
+  const newCheaper = (/** @type {any} */ row) => {
+    if (offerKind({ source: row.source, sellerName: row.sellerName }) === 'new_shop') return null;
+    const found = cheapestNew.get(String(row.editionId));
+    return found && found.price <= Number(row.price) ? found : null;
   };
   const options = valuationOptions(database);
   const liquidity = liquidityModel(database, at);
@@ -288,6 +320,7 @@ export function listDeals(
         : null,
       verdict: verdicts.get(String(row.id)) ?? null,
       triage: triageView(triage.get(String(row.id)), price, at),
+      newCheaper: newCheaper(row),
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     });
     const placed = items[items.length - 1];
@@ -359,6 +392,7 @@ export function listDeals(
       triage: triageView(triage.get(String(row.id)), price, at),
       habit: null,
       target: { maxPrice: target.maxPrice },
+      newCheaper: newCheaper(row),
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     };
     items.push({ ...added, rank: dealRank(added.confidence, added.expected) });

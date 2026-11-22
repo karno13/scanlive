@@ -1464,3 +1464,14 @@ textarea:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Okazje: znacznik „Taniej nowa” (nowy egzemplarz w sklepie nie droższy niż oferta) */
+.deal-numbers .deal-new-cheaper {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}

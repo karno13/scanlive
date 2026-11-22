@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (236) — Okazje: znacznik „Nowa nie drożej”
+
+- Okazja z oferty używanej dostaje znacznik „Nowa nie drożej: Empik 39,90 zł” (z linkiem do oferty), gdy najtańsza aktualna oferta „Nowe w sklepie” tego samego wydania kosztuje tyle samo lub mniej niż sama oferta (ceny bez wysyłki). Na kopii bazy to **4 z 170** okazji z ofert używanych (np. Kosmiczny wilk: Vinted 80 zł, nowe 71,05 zł). Sam znacznik: kolejność, wycena i zestaw okazji bez zmian; oferty sklepowe nie są znakowane względem siebie, a niedostępne oferty sklepowe i ceny od 10 000 zł się nie liczą.
+
+## 2026-11-22 (235) — Data wystawienia ofert Vinted: poprawka „wczoraj” i uzupełnianie w tle
+
+- **Błąd:** wiek ogłoszenia „wczoraj” nie był rozpoznawany, więc te oferty (najświeższe) zostawały bez daty wystawienia — **102** na kopii bazy. Teraz „wczoraj” daje datę sprzed doby; istniejące wiersze naprawia jednorazowe zadanie startowe (doba przed pierwszym zobaczeniem).
+- Na kopii bazy **2437 z 6668** ofert Vinted nie miało daty wystawienia, w tym **2140** nadal do kupienia; **153 z 202** okazji na liście nie miało daty (wypadały z indeksu rynku i świeżości okazji). Pamięć podręczna szczegółów nie przechowuje wieku, więc nic w niej nie ginęło — brak wynikał ze starych wierszy.
+- Nowe zadanie w tle (`listing-age-backfill.mjs`, migracja 149): co 4 min do 5 stron ogłoszeń Vinted bez daty, od najstarszego pierwszego zobaczenia, przez bramkę; każda strona raz, blokada wstrzymuje zadanie na 30 min. Wyłączenie: `BOOKFLIP_LISTING_AGE=0`. Przy tym tempie 2140 ofert to ok. 29 godzin pracy aplikacji.
+
 ## 2026-11-22 (234) — Snajper pilnuje uniwersów także bez historii obrotu
 
 - **Błąd:** gdy sito snajpera nie dawało żadnego zwykłego celu (świeża instalacja albo baza bez wycen od 25 zł), przebieg kończył się „brak celów” i frazy uniwersów właściciela (Warhammer, Warcraft, Dragonlance…) też nie były pytane. Teraz przebieg pyta wtedy same 2 frazy uniwersów, po kolei; fraza wyłączona przez właściciela nadal zostaje wyłączona.

@@ -21,6 +21,7 @@ import { copySeriesToLabels } from './label-collections.mjs';
 import { loadUniverses } from './universes.mjs';
 import { clearImplausiblePrices } from './offer-ingest.mjs';
 import { repairPromotionalShippingCosts } from './shipping-backfill.mjs';
+import { repairYesterdayListings } from './listing-age-backfill.mjs';
 
 /**
  * Runs `job` once per `key`; the flag stores what it reported. The job and the flag are one
@@ -186,6 +187,10 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   // Once: placeholder prices (10 000 zł and more) saved before the ingest limit existed.
   report.prices = runOnce(repository, 'implausible_prices_v1', () =>
     clearImplausiblePrices(repository),
+  );
+  // Once: listing dates of offers whose age read "wczoraj" (not understood until 22.11.2026).
+  report.yesterday = runOnce(repository, 'vinted_yesterday_listings_v1', () =>
+    repairYesterdayListings(repository),
   );
   // Once: Vinted delivery prices saved as 0 zł from the signed-out promotion, and the foreign
   // editions that got in because of it. v2 (20.11.2026): also the 0 zł saved from the page's isFree
