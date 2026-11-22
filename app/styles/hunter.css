@@ -275,3 +275,10 @@
   border-bottom: 1px solid var(--line);
   text-align: left;
 }
+
+/* Okazje: znaczniki obserwowanego sprzedawcy i „zwykle odrzucasz” */
+.deal-habit,
+.deal-watched {
+  font-size: 0.85em;
+  color: var(--muted);
+}

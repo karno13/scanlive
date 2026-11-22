@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (198) — Okazje: „zwykle odrzucasz”
+
+- Gdy z ostatnich 90 dni odrzucasz okazje tego samego wydawcy lub sprzedawcy wyraźnie częściej, niż kupujesz (co najmniej 8 decyzji, np. 12 z 14; 3 z 3 nie wystarcza), okazja dostaje znacznik „zwykle odrzucasz: wydawca X (12 z 14)”. Pole „Ukryj zwykle odrzucane” (domyślnie wyłączone) chowa je z listy. Zakupy w Zapasie i oceny „dobra” liczą się jako głosy przeciw. Znacznika nie dostają oferty z Twoim celem „Kupuję do” ani od obserwowanego sprzedawcy; kolejność okazji bez zmian. Tylko znacznik — żadne reguły wyciszania nie powstają same. Nie oglądane w przeglądarce ani na prawdziwych danych; nie sprawdzono na kopii bazy, czy odrzucenia skupiają się na kilku cechach (jeśli są rozproszone, znacznik prawie nigdy się nie pojawi).
+
 ## 2026-11-22 (197) — Okno przewagi
 
 - W „Rynku” zwijana sekcja „Okno przewagi”: mediana minut od wystawienia oferty do ogłoszenia okazji oraz czas życia okazji (połowa i 75% tych, które zniknęły). Oferty wciąż aktywne są liczone osobno (czas życia „co najmniej”), oferty bez czasu wystawienia też; poniżej 30 okazji „za mało danych”. Tylko odczyt, bez migracji i bez żądań; nie zmienia snajpera ani rankingu. Nie oglądane w przeglądarce ani na prawdziwych danych — nie wiadomo jeszcze, czy ogłoszone okazje mają wypełniony czas wystawienia.

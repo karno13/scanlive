@@ -49,9 +49,9 @@ const LEVELS = { high: 'wysokiej', medium: 'średniej', low: 'niskiej' };
  * The deals to show: without low-confidence valuations and without rated ones unless asked,
  * in the chosen order. `keep`: offers rated during this visit stay visible, with their undo.
  */
-export function visibleDeals(items, { includeLow = false, showRated = false, showHidden = false, onlyWatched = false, sort = 'expected', keep = new Set() } = {}) {
+export function visibleDeals(items, { includeLow = false, showRated = false, showHidden = false, onlyWatched = false, hideHabit = false, sort = 'expected', keep = new Set() } = {}) {
   return items
-    .filter((item) => keep.has(item.offerId) || ((includeLow || item.confidence !== 'low') && (showRated || !item.verdict) && (showHidden || !item.hidden) && (!onlyWatched || item.watched)))
+    .filter((item) => keep.has(item.offerId) || ((includeLow || item.confidence !== 'low') && (showRated || !item.verdict) && (showHidden || !item.hidden) && (!onlyWatched || item.watched) && (!hideHabit || !item.habit)))
     .sort(SORTS[sort] || SORTS.expected);
 }
 
@@ -149,6 +149,13 @@ export const setWatched = (json, source, sellerId, on) =>
     ? json('/api/watched-sellers', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ source, sellerId }) })
     : json(`/api/watched-sellers/${encodeURIComponent(source)}/${encodeURIComponent(sellerId)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' } });
 
+/** „Zwykle odrzucasz: wydawca X (12 z 14)”: only a mark, nothing is hidden by it. */
+export function habitMarkup(item, { escapeHtml }) {
+  if (!item.habit) return '';
+  const text = `zwykle odrzucasz: ${item.habit.label} (${item.habit.dismissed} z ${item.habit.total})`;
+  return `<span class="deal-habit" title="Z Twoich decyzji z ostatnich 90 dni; tylko znacznik">${escapeHtml(text)}</span>`;
+}
+
 /** „Obserwuj sprzedawcę” / „Obserwowany”: only for an offer whose source gave a seller id. */
 export function watchMarkup(item, { escapeHtml }) {
   if (!item.sellerId) return '';
@@ -161,7 +168,7 @@ export function watchMarkup(item, { escapeHtml }) {
 export function dealMarkup(item, { escapeHtml, money, now = new Date() }) {
   const demand = demandLabel(item);
   const basis = [item.sold ? `${item.sold} ${plural(item.sold, 'sprzedaż', 'sprzedaże', 'sprzedaży')}` : '', item.live ? `${item.live} ${plural(item.live, 'oferta', 'oferty', 'ofert')}` : ''].filter(Boolean).join(', ');
-  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''} · <a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">ogłoszenie ↗</a></small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni">oczekiwany zysk ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${targetBadgeMarkup(item, { escapeHtml, money })}<span>warta ~${zl(item.worth)} <small>(${Math.round(item.worthLow / 100)}–${zl(item.worthHigh)})</small></span><small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div></article>`;
+  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''} · <a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">ogłoszenie ↗</a></small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni">oczekiwany zysk ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${targetBadgeMarkup(item, { escapeHtml, money })}<span>warta ~${zl(item.worth)} <small>(${Math.round(item.worthLow / 100)}–${zl(item.worthHigh)})</small></span><small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div></article>`;
 }
 
 export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork, toast = () => {} }) {
@@ -172,7 +179,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   let triage = null;
   const keep = new Set();
   function render() {
-    const shown = visibleDeals(items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, sort: $('#dealsSort').value, keep });
+    const shown = visibleDeals(items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, sort: $('#dealsSort').value, keep });
     $('#dealsCount').textContent = dealsCountLabel(items, shown);
     $('#dealsVerdicts').textContent = verdictSummaryLabel(summary);
     $('#dealsTriage').textContent = triageCountsLabel(triage);
@@ -255,6 +262,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   $('#dealsIncludeLow').addEventListener('change', render);
   $('#dealsShowRated').addEventListener('change', render);
   $('#dealsOnlyWatched')?.addEventListener('change', render);
+  $('#dealsHideHabit')?.addEventListener('change', render);
   document.addEventListener('bookflip-watch-changed', () => void refresh());
   $('#dealsSort').addEventListener('change', render);
   // An older reply must not overwrite a newer state (a verdict saved while the list reloads).

@@ -14,6 +14,7 @@ import { proxiedImage } from './offer-images.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import { reactionMedianMinutes, triageRows, triageView } from './deal-triage.mjs';
 import { activeTargets } from './price-targets.mjs';
+import { rejectionHabits } from './triage-learning.mjs';
 import { watchedKeys, watchKey } from './watched-sellers.mjs';
 
 /**
@@ -73,7 +74,7 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
     .prepare(
       `SELECT o.id, o.source, o.original_title AS title, o.normalized_url AS url, o.image_url AS image,
          o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
-         o.favourite_count AS favourites, o.seller_id AS sellerId,
+         o.favourite_count AS favourites, o.seller_id AS sellerId, e.publisher AS publisher,
          o.first_seen_at AS firstSeenAt, m.edition_id AS editionId, e.title AS editionTitle,
          e.work_id AS workId, w.title AS workTitle
        FROM offer_matches m JOIN offers o ON o.id=m.offer_id
@@ -119,6 +120,26 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
   const watchedSellers = watchedKeys(repository);
   const isWatched = (/** @type {any} */ row) =>
     Boolean(row.sellerId) && watchedSellers.has(watchKey(String(row.source), String(row.sellerId)));
+  const targetFor = activeTargets(repository);
+  // An extra mark must never break the list: without habits there is no mark.
+  let habits = /** @type {ReturnType<typeof rejectionHabits>} */ ([]);
+  try {
+    habits = rejectionHabits(repository, { at });
+  } catch {
+    // keep the list
+  }
+  /** The habit that fits an offer (its publisher or seller), unless the owner asked for it by a target or a watch. */
+  const habitFor = (/** @type {any} */ row, /** @type {boolean} */ exempt) => {
+    if (exempt) return null;
+    const found = habits.find(
+      (habit) =>
+        (habit.kind === 'publisher' && habit.value === String(row.publisher ?? '').trim()) ||
+        (habit.kind === 'seller' &&
+          habit.value === row.sellerId &&
+          habit.source === String(row.source)),
+    );
+    return found ? { label: found.label, dismissed: found.dismissed, total: found.total } : null;
+  };
   const triage = triageRows(repository);
   const verdicts = new Map(
     database
@@ -172,6 +193,10 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
       suspicious: discount >= DEAL_SUSPICIOUS_DISCOUNT,
       sellerId: row.sellerId ?? null,
       watched,
+      habit: habitFor(
+        row,
+        watched || Boolean(targetFor(String(row.editionId), String(row.workId), price)),
+      ),
       confidence: value.confidence,
       confidenceLabel: value.confidenceLabel,
       sold: value.sold,
@@ -201,7 +226,6 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
   // "Kupuję do … zł" (price-targets.mjs): an offer at or below the owner's price is a deal whatever
   // the valuation says. An offer that is already a deal only gets the mark; one that is not is added,
   // with the owner's price as its worth.
-  const targetFor = activeTargets(repository);
   const known = new Map(items.map((item) => [item.offerId, item]));
   for (const row of rows) {
     const price = Number(row.price);
@@ -253,6 +277,7 @@ export function listDeals(repository, { at = Date.now(), includeWatched = false 
         : null,
       verdict: verdicts.get(String(row.id)) ?? null,
       triage: triageView(triage.get(String(row.id)), price, at),
+      habit: null,
       target: { maxPrice: target.maxPrice },
       ...dealLiquidity(liquidity, String(row.editionId), saving),
     };
