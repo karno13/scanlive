@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (225) — Przegląd układu: tablet, motyw ciemny, telefon
+
+- Sprawdzone w Edge (390, 1000 i 1280 px, jasny i ciemny motyw; widoki Dziś, Okazje, Łowca, Kolejka, Książki, Skan, Ustawienia): bez poziomego przewijania strony i bez nakładających się elementów, cele dotykowe na telefonie co najmniej 40 px, ciemny motyw Skan i Ustawienia czytelny.
+- **Błąd:** „Skan” przy szerokości 901–1099 px (tablet) pokazywał najpierw długą listę stanu źródeł w połowie szerokości, a formularz skanu spadał pod ekran; stan źródeł stoi teraz obok formularza od 901 px.
+- **Błąd:** „Okazje” → „Indeks rynku” na telefonie: pole „Sortuj” było ucięte, a „Tylko wiarygodne wyceny” poza ekranem; kontrolki zawijają się teraz do kolejnych wierszy.
+- Nie sprawdzono na prawdziwych danych (pusta baza), więc mapa rynku i wiersz profili w Skanie na telefonie nie były oglądane z zawartością.
+
 ## 2026-11-22 (224) — Podetykiety: przegląd wizualny
 
 - Przegląd widoku etykiety w Edge (1440 i 390 px, jasny i ciemny motyw): bez przepełnień i poziomego przewijania. **Błąd:** na telefonie przycisk „×” (usuń z etykiety) miał 39 px szerokości; ma teraz co najmniej 44 px.
