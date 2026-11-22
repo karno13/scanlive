@@ -285,6 +285,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `fixtures/`                                                                    | Zapisane strony źródeł dla testów parserów                                                                                                                              |
 | `scripts/browser-smoke.mjs`                                                    | Test Chromium: widoki, oba motywy, kontrast, ukryte elementy, pola 16 px / 44 px na telefonie, widoczny fokus, ograniczenie ruchu (Playwright)                          |
 | `scripts/css-snapshot.mjs`                                                     | Style obliczone każdego elementu we wszystkich widokach i stanach; `--verify` porównuje rewizję z drzewem roboczym (zmiany CSS bez zmiany wyglądu)                      |
+| `scripts/snapshot-store.mjs`                                                   | Zapis i odczyt przechwycenia css-snapshot: NDJSON strumieniowany przez gzip (bez limitu długości napisu); czyta też stary format                                        |
 
 ### Narzędzia i pomiary
 

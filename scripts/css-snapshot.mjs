@@ -24,11 +24,13 @@
 // captured state (with its media query active) — the snapshot does not protect those rules.
 // Run against a server on a copy of the data with background jobs off (see CLAUDE.md).
 // Needs playwright (see CLAUDE.md).
+// Capture format: states.ndjson.gz and styles.ndjson.gz (streamed, see snapshot-store.mjs); captures
+// in the old single-file format (states.json.gz) are still read by --compare.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { readPart, writeEntries } from './snapshot-store.mjs';
 import { settle, trackRequests } from './page-settle.mjs';
 
 const args = process.argv.slice(2);
@@ -717,11 +719,8 @@ async function capture({ base, out, rev, coverage, only, workers, coverageOnly =
     await browser.close();
   }
   const sorted = Object.fromEntries(Object.entries(states).sort(([a], [b]) => a.localeCompare(b)));
-  await writeFile(`${out}/states.json.gz`, gzipSync(JSON.stringify(sorted)));
-  await writeFile(
-    `${out}/styles.json.gz`,
-    gzipSync(JSON.stringify(Object.fromEntries([...styles].sort()))),
-  );
+  await writeEntries(`${out}/states.ndjson.gz`, Object.entries(sorted));
+  await writeEntries(`${out}/styles.ndjson.gz`, [...styles].sort());
   if (coverage) {
     const unmatched = [...cover.all].filter((key) => !cover.matched.has(key)).sort();
     // Co-matching evidence: selector texts, and per distinct element the selectors it matched.
@@ -754,8 +753,8 @@ const PNG = Buffer.from(
 
 async function load(dir) {
   return {
-    states: JSON.parse(gunzipSync(await readFile(`${dir}/states.json.gz`)).toString()),
-    styles: JSON.parse(gunzipSync(await readFile(`${dir}/styles.json.gz`)).toString()),
+    states: await readPart(dir, 'states'),
+    styles: await readPart(dir, 'styles'),
   };
 }
 
@@ -849,14 +848,24 @@ async function verify({ base, out, rev, workers, only, coverage, retries = 2, li
 }
 
 /** Differences between two captures: [{ state, element, property, before, after }]. */
+const MAX_DIFFS_PER_STATE = 200;
+
 async function differences(beforeDir, afterDir) {
   const before = await load(beforeDir);
   const after = await load(afterDir);
   const diffs = [];
+  // A broken layout can differ in millions of properties; per state only the first ones are kept
+  // (the state is listed either way, which is all the retries and the verdict need).
+  const perState = new Map();
+  const add = (diff) => {
+    const count = perState.get(diff.state) ?? 0;
+    perState.set(diff.state, count + 1);
+    if (count < MAX_DIFFS_PER_STATE) diffs.push(diff);
+  };
   const ids = [...new Set([...Object.keys(before.states), ...Object.keys(after.states)])].sort();
   for (const id of ids) {
     if (!before.states[id] || !after.states[id]) {
-      diffs.push({
+      add({
         state: id,
         element: '(state)',
         property: 'present',
@@ -873,7 +882,7 @@ async function differences(beforeDir, afterDir) {
       const x = a.get(key);
       const y = b.get(key);
       if (!x || !y) {
-        diffs.push({
+        add({
           state: id,
           element: key + ' ' + (x || y).label,
           property: 'element',
@@ -892,7 +901,7 @@ async function differences(beforeDir, afterDir) {
       for (const [pseudo, p, q] of pairs) {
         if (!p || !q) {
           differs = true;
-          diffs.push({
+          add({
             state: id,
             element: key + pseudo + ' ' + x.label,
             property: 'pseudo-element',
@@ -904,7 +913,7 @@ async function differences(beforeDir, afterDir) {
         for (const name of new Set([...allProps(p), ...allProps(q)]))
           if (p[name] !== q[name] && normalizeValue(p[name]) !== normalizeValue(q[name])) {
             differs = true;
-            diffs.push({
+            add({
               state: id,
               element: key + pseudo + ' ' + x.label,
               property: name,
