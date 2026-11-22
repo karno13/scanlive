@@ -163,3 +163,29 @@ Obcy język 88 (głównie Empik, angielskie), w kolejce bez ISBN (`no_isbn_evide
 Filtr/kubełek „uniwersa” w kolejce przeglądu (tylko widok: sortowanie po cenie, bez żadnego przypisania): 69 ofert bez ISBN i 40 z ISBN nieznanym źródłom, które właściciel może zamknąć ręcznym ISBN z okładki. Lista znanych ISBN per uniwersum i podpowiedzi z okładek dają mało: tylko 5 propozycji high, 90 ofert bez żadnego ISBN w danych. Nie robić nowego automatu przypisań.
 
 Czego nie sprawdzono: rozpoznawanie uniwersum po tytule jest przybliżone (regex, bez serii z katalogu), a `unconfirmed` mogą zawierać nieaktualne oferty.
+
+## Czy jesteśmy pierwsi (wieczór nr 2)
+
+Pomiar na kopii `data/bookflip-catalog.sqlite` (tylko odczyt, bez sieci, bez kodu). **Snajper nigdy nie działał w tej kopii:** `scan_schedule.sniper` ma `enabled:false`, `lastRunAt:null`; jest 49 przebiegów w `scan_runs` (2026-11-01 do 2026-11-21), to zwykłe skany wsadowe co kilka godzin do kilku dni (harmonogram ogólny co 12 h). Wszystkie liczby poniżej opisują więc zwykłe skany; podział „snajper vs zwykłe” i „uniwersa vs reszta” nie jest możliwy (skan nie zapisuje trybu ani listy fraz poza `summary_json.context.queries`).
+
+### (a) Opóźnienie wykrycia (`first_seen_at` minus `listed_at`, Vinted)
+
+- 4231 ofert Vinted ma `listed_at`, ale rozdzielczość jest zgrubna: etykieta „min” (19), „godz.” (261), „dni” (349), „tyg.”/„mies.”/„lat” (ponad 3300). „wczoraj” wypada jako 0 ofert (przeliczane na dni). Większość ofert to pierwsze wczytanie całych list (14.11, 16.11, 20.11), więc ich „opóźnienie” to wiek oferty, nie czas reakcji.
+- Tylko oferty wystawione ≤ 7 dni przed pierwszym zapisem (n=630): mediana 48 h, p75 144 h, p90 168 h; ≤ 30 min: 2%, ≤ 3 h: 14%.
+- Tylko etykiety „min”/„godz.” (n=280, rozdzielczość ok. 1 h): mediana 6 h, p75 9 h, p90 12 h. Same „min” (n=19): mediana 18 min, ale to garstka.
+- Oferty z `deal_alerts` z datą (n=9): mediana 6 h, p90 72 h.
+- **Werdykt: kryterium „mediana ≤ 30 min” NIE spełnione; > 3 h = wąskie gardło to interwał i lista celów** (tu: zwykłe skany, nie snajper, więc to dolna granica tego, co snajper ma poprawić). Zastrzeżenie: obciążenie próby, widzimy tylko oferty, które w ogóle złapaliśmy.
+
+### (b) „Duchy”
+
+- Vinted: 504 ofert zniknęło (sold 265, unavailable 201, not_seen 38); z nich 159 (32%) widziano tylko raz. Wśród ofert z `seen_count=1` i `last_seen=first_seen` (2344) 159 jest już sprzedanych/niedostępnych (przy `not_seen` 22).
+- **Werdykt: ≥ 15% zniknięć to duchy: spełnione (ok. 32%)** — interwał jest za długi (zastrzeżenie: część to oferty zakończone, których i tak nie dałoby się kupić; kopia nie rozróżnia „sprzedane po 1 skanie” od „pierwszy zapis już sprzedany”: pierwszy status `sold`/`unavailable` ma tylko 21 ofert, via backfill).
+
+### (c) Alerty znikające przed obejrzeniem
+
+- `deal_alerts` ma `seen_at`: 26 alertów (20-22.11), 22 obejrzane (jedno kliknięcie zbiorcze ok. 1,2-1,4 h po alercie), 4 nieobejrzane (15%). Żaden z 4 nie zniknął (dostępność `unconfirmed`); `not_seen` ma 3 alerty z 26 (12%), `available` 1.
+- **Werdykt: < 25% niewidzianych: spełnione, ale n=26 i alerty działały tylko ok. 1 dobę; wniosek wstępny.** Alert jest widziany po ok. 1,2 h, ale nie wiemy, czy oferta jeszcze istniała (dostępność alertów prawie zawsze `unconfirmed`).
+
+### Wniosek i najtańszy następny krok
+
+Szybkość JEST problemem (mediana wykrycia godziny, duchy ok. 1/3 zniknięć), ale mierzymy ją na skanach wsadowych. Najtańszy krok: włączyć snajpera na dobę i przed tym dodać do `summary_json.context` pole `mode` (`sniper`/`batch`) oraz zapisywać stan dostępności oferty z alertu w chwili `seen_at`; po dobie powtórzyć ten pomiar na ofertach z etykietą „min”.
