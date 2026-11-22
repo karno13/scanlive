@@ -21,8 +21,8 @@
     }
   }
 }
-/* Up to 1440 px the sidebar is a rail of icons; the labels stay for screen readers and tooltips. */
-@media (min-width: 901px) and (max-width: 1440px) {
+/* Up to 1180 px the sidebar is a rail of icons; the labels stay for screen readers and tooltips. */
+@media (min-width: 901px) and (max-width: 1180px) {
   .app-shell {
     grid-template-columns: 76px minmax(0, 1fr);
   }
@@ -192,8 +192,7 @@
 @media (min-width: 901px) {
   .nav-item.active {
     background: var(--side-active);
-    color: var(--side-text);
-    box-shadow: inset 4px 0 var(--side-accent);
+    color: var(--brand);
   }
 }
 .nav-item:hover {
@@ -420,7 +419,7 @@
   .nav-item > span:not(.nav-glyph) {
     grid-column: 2;
     grid-row: 1;
-    font-weight: 650;
+    font-weight: 600;
     align-self: end;
   }
   .nav-item.active small {
@@ -548,7 +547,7 @@
     column-gap: 10px;
     row-gap: 0;
     align-items: center;
-    min-height: 54px;
+    min-height: 52px;
     padding: 8px 12px;
     text-align: left;
     color: var(--side-nav);
@@ -558,7 +557,6 @@
 }
 .nav-item.active {
   background: var(--side-active);
-  box-shadow: inset 3px 0 0 var(--side-accent);
 }
 /* One heading per view: the top bar names the view, so the view's own eyebrow, title and
    description are not repeated under it (they took ~150 px). What stays in the row is its
@@ -572,6 +570,24 @@
   align-items: center;
   min-height: 0;
   margin: 0 0 10px;
+}
+/* Desktop: a view's own actions ("Dodaj książkę", "Nowy skan") sit in the top bar, left of the search box,
+   instead of a lone row above the content. */
+@media (min-width: 901px) {
+  .sidebar .nav-item {
+    column-gap: 12px;
+  }
+  .app-frame {
+    position: relative;
+  }
+  #mainContent > .view > .view-heading:has(> :nth-child(n + 2)),
+  #mainContent > #view-catalog#view-catalog > .view-heading {
+    position: absolute;
+    top: 15px;
+    right: calc(28px + 320px + 16px);
+    z-index: 31;
+    margin: 0;
+  }
 }
 #viewSummary .state-badge {
   font-size: var(--font-meta) !important;
@@ -629,7 +645,7 @@
 .sidebar .nav-secondary + .sidebar-footer {
   margin-top: 12px;
 }
-@media (min-width: 901px) and (max-width: 1440px) {
+@media (min-width: 901px) and (max-width: 1180px) {
   .sidebar .brand-word,
   .sidebar .sidebar-caption,
   .sidebar .sidebar-collection {

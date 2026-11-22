@@ -749,8 +749,32 @@ body.density-compact .work-row .cover-md {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
+  gap: 8px;
   margin-bottom: 12px;
+}
+.deals-note,
+.deals-verdicts {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+.deals-verdicts:empty {
+  display: none;
+}
+/* Phone: the filter chips are one row that scrolls sideways instead of a tall column. */
+@media (max-width: 900px) {
+  .deals-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .deals-toolbar > * {
+    flex: none;
+    white-space: nowrap;
+  }
+  .deals-toolbar > .search-field {
+    flex: 1 0 220px;
+  }
 }
 .deals-toolbar .deals-sort {
   flex-direction: row;
@@ -769,10 +793,42 @@ body.density-compact .work-row .cover-md {
 .deal-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 10px 14px;
+  gap: 8px 16px;
+  align-items: start;
+  padding: 16px 18px;
   border-bottom: 1px solid var(--line);
+  transition: background-color 0.15s;
+}
+.deal-row:hover {
+  background: var(--hover);
+}
+/* Actions under the deal: „Kupiłem” first and filled, the rest quiet, the rating at the far end. */
+.deal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.deal-actions > * {
+  margin: 0;
+}
+.deal-actions .deal-bought {
+  order: -1;
+}
+.deal-actions .deal-bought .deal-triage-button {
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
+  color: var(--on-brand);
+  font-weight: 650;
+}
+.deal-actions .deal-bought .deal-triage-button:hover {
+  background: var(--brand-fill-hover);
+}
+.deal-actions .deal-verdict {
+  margin-left: auto;
 }
 .deal-row:last-child {
   border-bottom: 0;
@@ -804,9 +860,14 @@ body.density-compact .work-row .cover-md {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
   text-align: left;
-  font-weight: 600;
+  font-weight: 650;
+  font-size: 15px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .deal-copy .deal-warning {
   color: var(--warn);
@@ -855,10 +916,6 @@ body.density-compact .work-row .cover-md {
 }
 .deal-row.is-suspicious .deal-saving {
   color: var(--warn);
-}
-.deals-note,
-.deals-verdicts {
-  margin: 0 0 12px;
 }
 .deal-verdict,
 .deal-triage {

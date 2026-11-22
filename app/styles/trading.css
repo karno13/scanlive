@@ -478,7 +478,7 @@ body.trading-mode section.trading-only {
   }
 }
 /* Z obszaru „Powłoka”, po regułach tego pliku (kaskada). */
-@media (min-width: 901px) and (max-width: 1440px) {
+@media (min-width: 901px) and (max-width: 1180px) {
   .sidebar {
     padding: 18px 10px 14px;
   }

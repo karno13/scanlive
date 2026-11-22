@@ -394,7 +394,6 @@
     min-height: 0;
     overflow: hidden;
     padding: 0 24px 20px;
-    position: relative;
   }
   #view-catalog > .view-heading {
     position: absolute;
@@ -758,7 +757,6 @@
 @media (min-width: 901px) {
   #view-catalog#view-catalog {
     display: block;
-    position: relative;
     height: auto;
     min-height: 0;
     overflow: visible;
@@ -768,7 +766,6 @@
     display: none;
   }
   #view-catalog#view-catalog > .view-heading {
-    position: static;
     justify-content: space-between;
     margin: 0 0 18px;
   }
@@ -1612,13 +1609,6 @@ body[data-catalog-view='labels'] #view-catalog#view-catalog > .catalog-filters {
 }
 /* Katalog: "Dodaj książkę" sits at the right end of the counts line. */
 @media (min-width: 901px) {
-  #mainContent > #view-catalog > .view-heading {
-    position: absolute;
-    top: 10px;
-    right: 28px;
-    margin: 0;
-    z-index: 1;
-  }
   #mainContent > #view-catalog > .catalog-stats-line {
     min-height: 44px;
     align-items: center;
@@ -1626,8 +1616,10 @@ body[data-catalog-view='labels'] #view-catalog#view-catalog > .catalog-filters {
   }
 }
 /* UX review 5: catalogue rows keep identity and counts on three short lines. */
-#view-catalog {
-  position: relative;
+@media (max-width: 900px) {
+  #view-catalog {
+    position: relative;
+  }
 }
 #view-catalog#view-catalog #catalogList:not(.is-grid):not(.is-labels) .work-row {
   grid-template-columns: minmax(0, 1fr) auto auto auto;

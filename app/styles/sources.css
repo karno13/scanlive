@@ -2191,7 +2191,7 @@ input:focus {
   overflow-wrap: anywhere;
 }
 /* Z obszaru „Powłoka”, po regułach tego pliku (kaskada). */
-@media (min-width: 901px) and (max-width: 1440px) {
+@media (min-width: 901px) and (max-width: 1180px) {
   .sidebar .nav-item {
     justify-content: center;
     gap: 0;

@@ -575,6 +575,58 @@
   font-size: 12px;
   font-weight: 500;
 }
+/* Przełącznik filtra jako pigułka: pole zaznaczenia jest ukryte, stan widać po kolorze i znaczku ✓. */
+.check-row {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.check-row:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+}
+.check-row > input[type='checkbox'] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.check-row:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+.check-row:has(input:checked)::before {
+  content: '✓';
+  font-weight: 700;
+}
+.check-row:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .check-row {
+    min-height: 44px;
+  }
+}
 .segmented {
   display: inline-flex;
   padding: 3px;

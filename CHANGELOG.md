@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (205) — Przebudowa wizualna, etap 1: paleta, panel boczny, okazje
+
+- **Wygląd:** nowa, chłodna paleta (jasnoszare tło zamiast beżu, świeższa zieleń marki), większe zaokrąglenia, delikatniejsze cienie. Panel boczny jest jasny, z podpisami przy ikonach od 1181 px szerokości (wcześniej od 1441 px), aktywna pozycja to miękka pigułka zamiast paska. Ciemny motyw bez zmian kolorów (panel boczny w nim został ciemny).
+- **Układ przycisków:** przyciski akcji widoku („Dodaj książkę”, „Nowy skan”) są w górnym pasku obok wyszukiwarki, a nie w osobnym wierszu nad treścią. Filtry Okazji to pigułki (zaznaczona = zielona z ✓) zamiast zwykłych pól wyboru; na telefonie jeden wiersz przewijany w bok. Okazja to karta: tytuł (do 2 linii), liczby po prawej, a pod spodem wiersz akcji — „Kupiłem” jako główny przycisk, „Obejrzane / Odłóż / Nie dla mnie” cicho, ocena po prawej.
+- Obejrzane na kopii bazy w Edge (komputer 1280 px i telefon 390 px), bez błędów JS; ciemny motyw, `css-snapshot` i prawdziwy dotyk nie sprawdzane. Dalsze etapy: lista książek, przyciski i formularze, ciemny motyw.
+
 ## 2026-11-22 (204) — Telefon: większe przyciski obserwowania
 
 - Na telefonie „Obserwuj sprzedawcę”, „Obserwuj” na karcie paczki, „Pokaż wszystkie” i „Pokaż też droższe” mają co najmniej 44 px wysokości. Tylko CSS; nie oglądane na prawdziwym dotyku, `css-snapshot` nie uruchamiany.
