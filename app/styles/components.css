@@ -623,7 +623,7 @@
 .check-row:has(input:checked)::before {
   visibility: visible;
 }
-.check-row:focus-within {
+.check-row:has(input:focus-visible) {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }

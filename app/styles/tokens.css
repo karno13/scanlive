@@ -90,7 +90,8 @@
   --scrim-drawer: rgba(20, 28, 36, 0.32);
   --zebra: #f9fafc;
   --topbar-bg: rgba(243, 245, 248, 0.82);
-  --hero-bg: linear-gradient(135deg, #064e3b 0%, #0a7a55 52%, #14a37f 100%);
+  --hero-bg: linear-gradient(135deg, #064e3b 0%, #08694a 55%, #0a7a55 100%);
+  --hero-pill-text: #064e3b;
   --hero-text: #ffffff;
   --hero-soft: rgba(255, 255, 255, 0.16);
   --page-glow:
@@ -170,7 +171,8 @@
     --shadow-tint: rgba(0, 0, 0, 0.3);
     --zebra: #19212b;
     --topbar-bg: rgba(15, 20, 26, 0.82);
-    --hero-bg: linear-gradient(135deg, #0b3b30 0%, #14664b 55%, #1b8f6c 100%);
+    --hero-bg: linear-gradient(135deg, #0b3b30 0%, #105a43 55%, #14664b 100%);
+    --hero-pill-text: #0b3b30;
     --hero-text: #f2fbf7;
     --hero-soft: rgba(255, 255, 255, 0.12);
     --page-glow:
@@ -257,7 +259,8 @@
   --shadow-tint: rgba(0, 0, 0, 0.3);
   --zebra: #19212b;
   --topbar-bg: rgba(15, 20, 26, 0.82);
-  --hero-bg: linear-gradient(135deg, #0b3b30 0%, #14664b 55%, #1b8f6c 100%);
+  --hero-bg: linear-gradient(135deg, #0b3b30 0%, #105a43 55%, #14664b 100%);
+  --hero-pill-text: #0b3b30;
   --hero-text: #f2fbf7;
   --hero-soft: rgba(255, 255, 255, 0.12);
   --page-glow:

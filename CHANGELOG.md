@@ -2,6 +2,17 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (213) — Rewolucja: zmiana STRUKTURY układu i przycisków (komputer)
+
+- **Nawigacja na górze zamiast paska bocznego:** logo, sześć pozycji z ikonami i podpisami (aktywna = ciemna pigułka), Ustawienia i stan połączenia po prawej; treść ma pełną szerokość (do 1440 px). Poniżej tytuł widoku i wyszukiwarka. Telefon bez zmian (dolny pasek).
+- **Akcje widoku jako pływający przycisk (FAB)** w prawym dolnym rogu („Dodaj książkę”, „Nowy skan”), zamiast wiersza nad treścią.
+- **Okazje: filtry w bocznym panelu** (pionowa lista przełączników, sortowanie, „Przegląd”, licznik) obok galerii kart, od 1100 px. **Karta okazji:** „Kupiłem” to zielony główny przycisk, „Obejrzane / Odłóż / Nie dla mnie” to zwarty pasek segmentowy, a ocena (4 przyciski) jest zwinięta pod jednym „Oceń”.
+- Wysokości paneli w Kolejce, Zestawach i Książkach przeliczone pod dwa paski u góry. Obejrzane w Edge na kopii bazy (1440 i 1280 px, telefon 390 px). Nie sprawdzone: tablet 901–1100 px, ciemny motyw po zmianie struktury, Okładki/Etykiety w katalogu, Skan i Ustawienia pod nową nawigacją, `css-snapshot`.
+
+## 2026-11-22 (212) — Rewolucja wizualna: poprawki po przeglądzie
+
+- Górny pasek znów ma półprzezroczyste tło z rozmyciem (bez tego przewijana treść przechodziła pod tytułem). Gradient hero jest ciemniejszy na końcu, a tekst na nim ma pełną jasność (kontrast ≥ 4,5:1 także w ciemnym motywie); białe pigułki na hero mają własny ciemnozielony tekst. Wyłączony przełącznik w ustawieniach ma obwódkę. Na telefonie i ekranach dotykowych małe przyciski i filtry mają 44 px; przy „zmniejsz ruch” karty nie unoszą się. Nagłówek formularza Łowcy jest prawdziwym nagłówkiem (czytnik ekranu), nie tekstem z CSS.
+
 ## 2026-11-22 (211) — Rewolucja wizualna, cz. 3: bez szeryfów, Rynek jako karty, telefon
 
 - Jedna rodzina pisma w całej aplikacji (tytuły książek bez szeryfów). Indeks rynku jako karty z niebieskim paskiem. Pusty Zapas jako karta z przerywaną ramką. Telefon: liczniki katalogu w jednym przewijanym wierszu zamiast czterech linii. Ciemny motyw obejrzany na komputerze (Dziś, Okazje): gradientowe hero i karty z kolorowymi paskami działają.

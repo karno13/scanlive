@@ -18,11 +18,9 @@
     border-radius: 24px;
     box-shadow: var(--shadow-card);
   }
+  /* No border, but the translucent bar and the blur stay: scrolled content must not run under the title. */
   .topbar {
     border-bottom: 0;
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 @media (min-width: 901px) and (max-width: 1180px) {
@@ -303,13 +301,13 @@ textarea:focus {
 }
 .today-lead small {
   color: var(--hero-text);
-  opacity: 0.82;
+  opacity: 0.94;
 }
 .today-lead em {
   padding: 14px 28px;
   border-radius: 999px;
   background: var(--hero-text);
-  color: var(--brand-fill-hover);
+  color: var(--hero-pill-text);
   font-weight: 700;
 }
 .today-plan {
@@ -420,16 +418,17 @@ textarea:focus {
   box-shadow: var(--btn-glow);
   color: var(--hero-text);
 }
-.hunter-form::before {
-  content: 'Sprawdź książkę w terenie';
+.hunter-form-title {
   grid-column: 1 / -1;
+  margin: 0;
+  color: inherit;
   font-size: 22px;
   font-weight: 760;
   letter-spacing: -0.02em;
 }
 .hunter-form .field > span {
   color: var(--hero-text);
-  opacity: 0.88;
+  opacity: 0.94;
 }
 .hunter-form input:not([type='checkbox']):not([type='radio']) {
   min-height: 54px;
@@ -441,7 +440,7 @@ textarea:focus {
   min-height: 54px;
   padding: 0 28px;
   background: var(--hero-text);
-  color: var(--brand-fill-hover);
+  color: var(--hero-pill-text);
   box-shadow: none;
 }
 .hunter-form .button.primary:hover {
@@ -485,7 +484,7 @@ textarea:focus {
   margin: 0 0 10px;
   color: inherit;
   font-size: 16px;
-  opacity: 0.86;
+  opacity: 0.94;
 }
 .bp-head small {
   color: inherit;
@@ -539,6 +538,7 @@ textarea:focus {
 /* ---------- Przełączniki zamiast pól zaznaczenia w ustawieniach ---------- */
 .pref input[type='checkbox'] {
   position: relative;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   flex: none;
   appearance: none;
   width: 50px;
@@ -627,4 +627,339 @@ textarea:focus {
   background: var(--surface);
   text-align: center;
   font-size: 15px;
+}
+
+/* ---------- Dotyk, ruch, wysoki kontrast ---------- */
+@media (pointer: coarse), (max-width: 900px) {
+  .button.compact,
+  .check-row,
+  .subtabs > button,
+  .queue-types > button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button.primary:hover,
+  .deal-row:hover,
+  .today-lead:hover,
+  .label-card:hover {
+    transform: none;
+  }
+}
+@media (forced-colors: active) {
+  .pref input[type='checkbox'] {
+    border: 2px solid ButtonText;
+  }
+}
+
+/* =====================================================================================
+   STRUKTURA: górna nawigacja zamiast paska bocznego (komputer), akcje widoku jako
+   pływający przycisk (FAB), filtry Okazji w bocznym panelu.
+   ===================================================================================== */
+@media (min-width: 901px) {
+  .app-shell {
+    display: block;
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 18px;
+    height: auto;
+    margin: 0;
+    padding: 10px max(24px, calc((100vw - 1440px) / 2 + 24px));
+    overflow: visible;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--topbar-bg);
+    box-shadow: none;
+    -webkit-backdrop-filter: saturate(1.4) blur(16px);
+    backdrop-filter: saturate(1.4) blur(16px);
+  }
+  .sidebar .brand {
+    flex: none;
+    padding: 0;
+  }
+  .sidebar .brand-word small,
+  .sidebar .sidebar-caption {
+    display: none;
+  }
+  .sidebar .nav-list {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .sidebar .nav-list:not(.nav-secondary) {
+    flex: 1;
+    justify-content: center;
+  }
+  .sidebar .nav-item {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 16px;
+    border-radius: 999px;
+    font-size: 14px;
+  }
+  .sidebar .nav-item .nav-glyph {
+    width: auto;
+  }
+  .sidebar .nav-item small {
+    display: none;
+  }
+  .sidebar .nav-item .nav-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  .sidebar .nav-item.active {
+    background: var(--text);
+    color: var(--bg);
+  }
+  .sidebar .nav-item.active .nav-glyph {
+    color: var(--bg);
+  }
+  .sidebar .nav-secondary {
+    margin: 0;
+    padding: 0;
+  }
+  .sidebar .sidebar-footer {
+    display: flex;
+    flex: none;
+    margin: 0;
+    padding: 0 0 0 4px;
+    border: 0;
+  }
+  .sidebar .sidebar-footer > div {
+    display: none;
+  }
+  .sidebar .brand-word {
+    display: inline;
+  }
+  .topbar {
+    top: 63px;
+    height: 70px;
+    padding: 0 max(24px, calc((100vw - 1440px) / 2 + 24px));
+  }
+  .app-frame {
+    max-width: none;
+  }
+  .view {
+    padding-inline: max(24px, calc((100vw - 1440px) / 2 + 24px));
+  }
+}
+@media (min-width: 901px) and (max-width: 1180px) {
+  .sidebar .nav-item {
+    padding: 0 12px;
+  }
+  .sidebar .nav-item .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* ---------- Akcje widoku: pływający przycisk w prawym dolnym rogu ---------- */
+@media (min-width: 901px) {
+  #mainContent > .view > .view-heading:has(> :nth-child(n + 2)),
+  #mainContent > #view-catalog#view-catalog > .view-heading {
+    position: fixed;
+    top: auto;
+    right: 32px;
+    bottom: 32px;
+    z-index: 45;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 10px;
+    margin: 0;
+  }
+  #mainContent > .view > .view-heading > .state-badge {
+    display: none;
+  }
+  #mainContent > .view > .view-heading .button {
+    min-height: 54px;
+    padding: 0 28px;
+    font-size: 15px;
+    box-shadow: var(--shadow-lift);
+  }
+  #mainContent > .view > .view-heading .button.primary {
+    box-shadow: var(--btn-glow);
+  }
+}
+
+/* ---------- Nawigacja: ikona i podpis w jednej osi ---------- */
+@media (min-width: 901px) {
+  .sidebar .nav-item .nav-glyph {
+    grid-row: auto;
+    display: grid;
+    place-items: center;
+  }
+  .sidebar .nav-item > span:not(.nav-glyph) {
+    grid-row: auto;
+    grid-column: auto;
+    align-self: center;
+  }
+}
+
+/* ---------- Okazje: filtry w bocznym panelu, karty obok ---------- */
+@media (min-width: 1100px) {
+  #dealsPane {
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr);
+    column-gap: 28px;
+    align-items: start;
+  }
+  #dealsPane > * {
+    grid-column: 2;
+  }
+  #dealsPane > .deals-toolbar {
+    position: sticky;
+    top: 150px;
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 18px;
+    border-radius: 22px;
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+  #dealsPane > .deals-toolbar::before {
+    content: '';
+  }
+  #dealsPane > .deals-toolbar .check-row {
+    width: 100%;
+    min-height: 42px;
+    justify-content: flex-start;
+    border-radius: 14px;
+    white-space: normal;
+  }
+  #dealsPane > .deals-toolbar .deals-sort {
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 6px;
+  }
+  #dealsPane > .deals-toolbar .button {
+    width: 100%;
+  }
+  #dealsPane > .deals-toolbar .state-badge {
+    margin: 4px 0 0;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* ---------- Karta okazji: akcje jako zwarty pasek, ocena zwinięta ---------- */
+.deal-actions {
+  gap: 8px;
+}
+.deal-actions .deal-triage {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.deal-actions .deal-triage .deal-triage-button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+}
+.deal-actions .deal-triage .deal-triage-button:hover {
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.deal-actions .deal-bought {
+  padding: 0;
+  background: transparent;
+}
+.deal-actions .deal-bought .deal-triage-button {
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+}
+.deal-rate {
+  margin-left: auto;
+}
+.deal-rate > summary {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 36px;
+  list-style: none;
+  cursor: pointer;
+}
+.deal-rate > summary::-webkit-details-marker {
+  display: none;
+}
+.deal-rate[open] > summary {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.deal-rate[open] {
+  flex-basis: 100%;
+}
+.deal-rate .deal-verdict {
+  margin-top: 8px;
+}
+.deal-actions .deal-bought.deal-triage {
+  padding: 0;
+  background: transparent;
+}
+.deal-actions .deal-bought.deal-triage .deal-triage-button {
+  border: 0;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  box-shadow: var(--btn-glow);
+  font-weight: 700;
+}
+.deal-actions .deal-bought.deal-triage .deal-triage-button:hover {
+  background: var(--hero-bg);
+  filter: brightness(1.08);
+}
+@media (min-width: 901px) {
+  /* Room under the content for the floating action button. */
+  .view {
+    padding-bottom: 110px;
+  }
+}
+
+/* ---------- Dwa paski u góry (nawigacja + tytuł) ≈ 133 px: wysokości i „lepkie” panele ---------- */
+@media (min-width: 901px) {
+  #view-review.active:not([hidden]) {
+    height: calc(100dvh - 160px);
+    max-height: calc(100dvh - 160px);
+  }
+  #reviewDetail,
+  #view-review .review-list,
+  .sets-main,
+  #view-catalog#view-catalog .catalog-list-panel {
+    top: 150px;
+    max-height: calc(100dvh - 166px);
+  }
+  body.review-focus #view-review #reviewDetail {
+    max-height: calc(100dvh - 166px);
+  }
 }

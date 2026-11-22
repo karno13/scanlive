@@ -122,9 +122,10 @@ export function boughtMarkup(item, escapeHtml) {
 function verdictMarkup(item, escapeHtml) {
   if (item.verdict)
     return `<div class="deal-verdict is-rated"><small>Ocena: <b>${escapeHtml(VERDICT_LABELS[item.verdict] || item.verdict)}</b></small><button type="button" class="link-button" data-deal-unrate="${escapeHtml(item.offerId)}">Cofnij</button></div>`;
-  return `<div class="deal-verdict" role="group" aria-label="Oceń okazję"><small>Oceń:</small>${Object.entries(VERDICT_LABELS)
+  // Rating is rare next to the buying decision: folded behind one "Oceń" button.
+  return `<details class="deal-rate"><summary>Oceń</summary><div class="deal-verdict" role="group" aria-label="Oceń okazję">${Object.entries(VERDICT_LABELS)
     .map(([key, label]) => `<button type="button" class="deal-verdict-chip" data-deal-rate="${escapeHtml(item.offerId)}" data-verdict="${key}" title="${escapeHtml(VERDICT_HINTS[key])}">${escapeHtml(label)}</button>`)
-    .join('')}</div>`;
+    .join('')}</div></details>`;
 }
 
 const loose = (value) => String(value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ł]+/g, ' ').trim();
