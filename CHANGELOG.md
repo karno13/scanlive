@@ -6,6 +6,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 
 - Partia snajpera (10 fraz) rezerwuje do 2 slotów dla fraz, które w ostatnich 14 dniach dały najwięcej okazji na żądanie do Vinted (wygładzone: (okazje + 1) / (żądania + 50), więc mała próba nie wygrywa sama). Sloty obracają się po 6 najlepszych frazach, pomijają frazy wyłączone w „Frazach” i te już w partii; liczba żądań na przebieg bez zmian (sloty z puli zwykłych celów).
 - Na kopii bazy (532 ms, raz na przebieg) wybrałoby dziś: Harry Potter (15 okazji / 10 żądań, głównie pierwsze wczytanie), Terry Pratchett (39 / 160), Legion (6 / 20), Ucieczka Eisensteina, Fourth Wing, Margaret Weis. Cele z obrotu miały w pomiarze 0 okazji na powtórkach.
+- Koszt: przy pełnych slotach (niska pewność 3, uniwersa 2, wydajność 2) na zwykłe cele z obrotu zostają 3 miejsca z 10, więc pełny obieg ok. 40 takich celów trwa ok. 14 przebiegów (ok. 4,5 h przy 20 min) zamiast ok. 7. Ranking wydajności liczy się najwyżej raz na godzinę, a jego błąd zostawia tylko puste sloty wydajności — przebieg snajpera idzie dalej.
 
 ## 2026-11-22 (245) — Okładki etykiety: podział na podetykiety i przeciąganie między nimi
 

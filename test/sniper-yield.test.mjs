@@ -116,3 +116,21 @@ test('yieldTargets needs saved evidence: no deals means no yield phrases', () =>
     repo.close();
   }
 });
+
+test('a failing yield ranking leaves the yield slots empty and the sniper still scans', async () => {
+  let asked = 0;
+  const { repo, calls, next } = setup({
+    getYieldTargets: () => {
+      asked++;
+      throw new Error('no such table: deals');
+    },
+  });
+  try {
+    assert.equal((await next()).result, 'ok');
+    assert.equal(calls[0].queries.length, SNIPER_BATCH);
+    await next();
+    assert.equal(asked, 1, 'the ranking is worked out at most once an hour');
+  } finally {
+    repo.close();
+  }
+});

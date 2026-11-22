@@ -325,6 +325,21 @@ export function createScanScheduler({
   clearTimer = clearInterval,
 }) {
   let timer = null;
+  // The yield ranking is a 14-day view (about half a second of synchronous SQLite): worked out at
+  // most once an hour, and a failure only leaves the yield slots empty, never stops the sniper run.
+  let yieldCache = { at: -Infinity, phrases: [] };
+  const YIELD_CACHE_MS = 3_600_000;
+  function yieldPhrases(repository) {
+    if (now() - yieldCache.at < YIELD_CACHE_MS) return yieldCache.phrases;
+    let phrases = [];
+    try {
+      phrases = getYieldTargets(repository).map((target) => target.phrase);
+    } catch {
+      phrases = [];
+    }
+    yieldCache = { at: now(), phrases };
+    return phrases;
+  }
   let running = false;
 
   async function tick() {
@@ -535,10 +550,7 @@ export function createScanScheduler({
         const takenKeys = new Set([...boostedKeys, ...priority.map(fold)]);
         const yieldAll = [
           ...new Map(
-            enabledPhrases(
-              repository,
-              getYieldTargets(repository).map((target) => target.phrase),
-            )
+            enabledPhrases(repository, yieldPhrases(repository))
               .filter((phrase) => !takenKeys.has(fold(phrase)))
               .map((phrase) => [fold(phrase), phrase]),
           ).values(),
