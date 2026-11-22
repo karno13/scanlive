@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (228) — Nowe źródło: Insignis (sklep wydawcy, Warcraft)
+
+- Sklep wydawcy Insignis (sklep.insignis.pl, PrestaShop, nowe książki) jest czytany po dwóch kategoriach: „World of Warcraft” (10 pozycji) i „Outlet” (18 pozycji), po jednej stronie na kategorię (rozmiar strony 80 jest częścią adresu sklepu), w tempie bramki, raz na dobę jak pozostałe źródła kategorii. Rodzaj oferty: „Nowe w sklepie”. `robots.txt` zakazuje `order=`, `n=`, `search_query=` i `controller=search` — skan używa tylko ścieżek kategorii z `resultsPerPage=`.
+- Na liście jest tytuł, autor (z opisu okładki), bieżąca cena (nie przekreślona regularna), ISBN w adresie produktu (7 z 10 książek Warcraft) i „Obecnie brak na stanie” — taka pozycja nie jest ofertą. Na żywych stronach (2026-11-22): Warcraft 10 pozycji, z tego 9 dostępnych; outlet 18, z tego 17 dostępnych (to głównie poradniki, bez Warcrafta). Trafienia: **Warcraft 10**, Warhammer 0, Dragonlance 0.
+
 ## 2026-11-22 (227) — Nowe źródło: Antykwariat Gelber
 
 - Antykwariat Gelber (Warszawa, WordPress) jest czytany po kategoriach „Fantastyka, fantasy, SF i horror — zagraniczna” (43 strony) i „— polska” (20 stron), po 10 pozycji na stronę, w tempie bramki, raz na dobę jak pozostałe antykwaria. `robots.txt` niczego nie zakazuje. Na liście jest wszystko: ISBN, wydawca, oprawa, stan (db/bdb/dst), cena i „Pozycja dostępna”; egzemplarz „obecnie niedostępny” zostaje na liście bez ceny i nie jest ofertą. Zamówienie idzie e-mailem lub telefonem (bez koszyka).

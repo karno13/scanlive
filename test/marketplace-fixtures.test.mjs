@@ -33,6 +33,7 @@ const hosts = {
   'Antykwariat Gelber': 'antykwariatgelber.pl',
   Lagano: 'lagano.pl',
   Vanaheim: 'vanaheim.pl',
+  Insignis: 'sklep.insignis.pl',
 };
 for (const filename of files) {
   test('marketplace fixture: ' + filename, () => {

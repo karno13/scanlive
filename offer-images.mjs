@@ -28,6 +28,7 @@ const IMAGE_HOSTS = [
   // Bookshops with new books (antiquarian-sources.mjs).
   /^lagano\.pl$/,
   /^vanaheim\.pl$/,
+  /^sklep\.insignis\.pl$/,
   /^covers\.openlibrary\.org$/,
 ];
 const MAX_BYTES = 4 * 1024 * 1024;

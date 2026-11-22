@@ -21,6 +21,7 @@ const allowedSources = new Set([
   'Antykwariat Gelber',
   'Lagano',
   'Vanaheim',
+  'Insignis',
 ]);
 function fail(code, statusCode = 400) {
   throw Object.assign(Error(code), { statusCode });

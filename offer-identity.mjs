@@ -38,6 +38,7 @@ const allowedMarketplaces = new Map([
   ['Antykwariat Gelber', ['antykwariatgelber.pl']],
   ['Lagano', ['lagano.pl']],
   ['Vanaheim', ['vanaheim.pl']],
+  ['Insignis', ['sklep.insignis.pl']],
 ]);
 export function trustedOfferUrl(source, raw) {
   const normalized = normalizeOfferUrl(raw);

@@ -362,3 +362,52 @@ test('Gelber: a blog post per book — ISBN, state and price from its lines, una
   const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
   assert.deepEqual(count, { Warhammer: 1, 'Dave Duncan': 1, 'Terry Pratchett': 0 });
 });
+
+test('Insignis: publisher shop tiles — price, author from the cover text, ISBN from the address, out of stock left out', async () => {
+  const insignis = fixture('insignis-category-captured.json');
+  const rows = parseMarketplace(insignis.html, task('Insignis'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  const blood = byTitle('Więzy krwi');
+  assert.equal(blood.title, 'World of Warcraft: Więzy krwi - Christie Golden');
+  // The current price, not the regular one (49,99 zł).
+  assert.equal(blood.price, 2749);
+  // A newer book has no ISBN in its address; an older one has.
+  assert.equal(blood.isbn, undefined);
+  assert.equal(byTitle('Dzień smoka').isbn, '9788367323000');
+  assert.equal(byTitle('Dzień smoka').publisher, 'Insignis Media');
+  // Out of stock ("Obecnie brak na stanie"): on the list, but not an offer.
+  assert.match(insignis.html, /Obecnie brak na stanie/);
+  assert.equal(byTitle('Brudne pranie'), undefined);
+  assert.equal(offerKind({ source: 'Insignis' }), 'new_shop');
+  // The page size is part of the category address; there is no pager on a short list.
+  assert.equal(
+    categoryPageUrl(task('Insignis')),
+    'https://sklep.insignis.pl/30-world-of-warcraft?resultsPerPage=80',
+  );
+  assert.equal(categoryPageInfo(insignis.html, task('Insignis'), []).state, 'end');
+  const second = categoryPageInfo(
+    `${insignis.html}<a href="https://sklep.insignis.pl/30-world-of-warcraft?resultsPerPage=80&amp;page=2">2</a>`,
+    task('Insignis'),
+    [],
+  );
+  assert.equal(second.state, 'more');
+  assert.equal(
+    second.nextUrl,
+    'https://sklep.insignis.pl/30-world-of-warcraft?resultsPerPage=80&page=2',
+  );
+  // Through the scan: the phrase "Warcraft" finds all three novels, an author finds his own.
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(insignis.html, { headers: { 'content-type': 'text/html' } }),
+    });
+  const result = await searchOffers(
+    { queries: ['Warcraft', 'Richard A. Knaak', 'Terry Pratchett'], sources: ['Insignis'] },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warcraft: 3, 'Richard A. Knaak': 1, 'Terry Pratchett': 0 });
+});

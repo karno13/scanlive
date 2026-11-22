@@ -591,6 +591,58 @@ function parseGelber(html, book, origin) {
   return rows;
 }
 
+// Insignis (publisher's own shop, PrestaShop, new books): "Title |Author" in the cover's alt text,
+// the current price in <span class="price" content="27.49"> (the regular price of a sale sits next
+// to it and is not used), the ISBN at the end of the product address for most books. A book
+// that is out is marked by a class of the tile and „Obecnie brak na stanie”.
+/** @type {CategorySource['parse']} */
+function parseInsignis(html, book, origin) {
+  const cards = segments(html, /<article\b[^>]*\bjs-product-miniature\b/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const link = card.match(/<h2\b[^>]*product-title[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+    const name = textOnly(link?.[2]);
+    const alt = decodeHtml(attribute(card.match(/<img\b([^>]*)>/i)?.[1], 'alt'));
+    const author = alt.includes('|') ? alt.slice(alt.lastIndexOf('|') + 1).trim() : '';
+    const title = [name, author].filter(Boolean).join(' - ');
+    if (!link || !name || !book.accept(title)) continue;
+    const url = new URL(decodeHtml(attribute(link[1], 'href')), origin).href;
+    const price = attribute(card.match(/<span class="price"([^>]*)>/i)?.[1], 'content');
+    const outOfStock =
+      /^<article\b[^>]*\bclass="[^"]*\bout-of-stock\b/.test(card) ||
+      /product-flag out_of_stock/.test(card);
+    if (outOfStock || !(Number(price) > 0)) {
+      rows.push({
+        title,
+        url,
+        price: 0,
+        available: false,
+        availabilityKnown: true,
+        sellerBusiness: true,
+      });
+      continue;
+    }
+    const image = attribute(card.match(/<img\b([^>]*)>/i)?.[1], 'src');
+    const isbn = isbn13(url.split('/').pop() || '');
+    const id = attribute(card.match(/^<article\b([^>]*)>/i)?.[1], 'data-id-product');
+    rows.push({
+      title,
+      url,
+      price,
+      available: true,
+      availabilityKnown: true,
+      sellerBusiness: true,
+      ...(/^https:\/\//.test(image) ? { image } : {}),
+      ...(isbn ? { isbn } : {}),
+      publisher: 'Insignis Media',
+      ...(id ? { externalOfferId: id } : {}),
+    });
+  }
+  return rows;
+}
+
 /** @type {Record<string, CategorySource>} */
 export const ANTIQUARIAN_SOURCES = {
   'Antykwariat Toruń': {
@@ -739,6 +791,21 @@ export const ANTIQUARIAN_SOURCES = {
     card: /<article\b[^>]*\bjs-product-miniature\b/gi,
     parse: parseVanaheim,
     topic: 'Warhammer',
+  },
+  Insignis: {
+    host: 'sklep.insignis.pl',
+    // The publisher's shop: World of Warcraft novels (about 10 titles) and the outlet (18). The page
+    // size is the shop's own link; "?n=", "?order=" and the search are forbidden by robots.txt. Titles
+    // name the universe ("World of Warcraft: …"), so no `topic` is needed.
+    categories: ['/30-world-of-warcraft?resultsPerPage=80', '/22-outlet?resultsPerPage=80'],
+    perPage: 80,
+    pageUrl: (category, page) => (page > 1 ? `${category}&page=${page}` : category),
+    pageNumber: (url, category) =>
+      url.pathname === category.split('?')[0]
+        ? Number(url.searchParams.get('page') || 1) || null
+        : null,
+    card: /<article\b[^>]*\bjs-product-miniature\b/gi,
+    parse: parseInsignis,
   },
 };
 
