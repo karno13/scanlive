@@ -5,6 +5,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 ## 2026-11-22 (247) — Okładki etykiety: lista „Przenieś do podetykiety” zwijała się od razu
 
 - **Błąd:** w widoku Okładki lub Etykiety każde kliknięcie gdziekolwiek na stronie przerysowywało cały katalog, więc rozwinięta lista podetykiety na okładce od razu się zamykała (i traciła fokus). Przyczyną był przycisk przełączania widoku katalogu, którego obsługa łapała też całą stronę. Teraz lista zostaje otwarta, a katalog nie jest już przerysowywany przy zwykłych kliknięciach. Dodatkowo okładka nie daje się przeciągać, dopóki używasz jej listy.
+- Po wybraniu podetykiety z listy na okładce widok zostaje tam, gdzie był (nie przeskakuje do sekcji, do której trafiła książka); fokus przechodzi na okładkę, która zajęła jej miejsce.
 
 ## 2026-11-22 (246) — Snajper: dwa sloty dla fraz o najlepszej wydajności okazji
 

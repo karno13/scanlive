@@ -311,6 +311,13 @@ export function createCoverOrder({ state, $, json, toast, render, reload }) {
     const own = [...list.querySelectorAll('[data-cover-move]')].filter((button) => button.dataset.coverId === id && !button.disabled);
     const row = [...list.querySelectorAll('[data-catalog-id]')].find((button) => button.dataset.catalogId === id);
     const pick = [...list.querySelectorAll('[data-cover-group-pick]')].find((select) => select.dataset.coverId === id);
+    if (focus.stay) {
+      // Moved with its list: the page stays where the owner was; focus goes to the cover that took its place.
+      const near = [...list.querySelectorAll('[data-catalog-id]')].find((button) => button.dataset.catalogId === focus.next);
+      near?.focus({ preventScroll: true });
+      window.scrollTo({ top: focus.scrollY, behavior: 'instant' });
+      return;
+    }
     const target = focus.pick ? pick || row : focus.row ? row : own.find((button) => button.dataset.coverMove === String(focus.delta)) || own[0] || row;
     target?.focus();
   }
@@ -331,7 +338,10 @@ export function createCoverOrder({ state, $, json, toast, render, reload }) {
   list.addEventListener('change', (event) => {
     const select = event.target.closest?.('[data-cover-group-pick]');
     if (!select) return;
-    void moveToGroup(select.dataset.coverId, select.value === '' ? null : Number(select.value), { focus: { pick: true } });
+    const id = select.dataset.coverId;
+    // The cover leaves for another section, the view does not follow it (stays at the same scroll).
+    const next = sibling(id, 1) || sibling(id, -1);
+    void moveToGroup(id, select.value === '' ? null : Number(select.value), { focus: { stay: true, next, scrollY: window.scrollY } });
   });
   // Precaution: a press on a <select> inside a draggable element can start a drag gesture in some
   // browsers, so the cover stops being draggable while its sub-label list is in use.
