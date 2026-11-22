@@ -69,7 +69,7 @@ One line per file: `docs/REPOSITORY-MAP.md`. Database: `docs/SCHEMA.sql` (genera
 
 ## Rules
 
-- Never touch the owner's database or `%LOCALAPPDATA%\BookFlip\data`.
+- Never touch the owner's live database or `%LOCALAPPDATA%\BookFlip\data` (reading it through `scripts/backup-catalog.mjs` is the only allowed contact). Since 2026-11-22 (owner's order) the project has its own working copy of it, `data/bookflip-catalog.sqlite` (gitignored; a snapshot taken 2026-11-22, refreshed only by a new backup, never written back): agents may run, migrate and measure on this copy (`BOOKFLIP_CATALOG_DB=<repo>\data\bookflip-catalog.sqlite`, a port other than 4317); tests still use isolated temp data.
 - Manual assignments and sets always win over automation.
 - ISBN evidence only — no assignment from title similarity alone; a title proposal only fills the ISBN field.
 - Offer prices are integer grosze (`offers.current_price`, `offer_price_history.price`); a price of 10 000 zł or more is treated as unknown. Trading and buyback amounts are złoty.
