@@ -24,6 +24,12 @@ export function marketSummary(data) {
 }
 
 /** „Jak trafne są wyceny”: last price of vanished (sold) offers against the valuation from before they vanished. Pure (tested). */
+/** A second table of the backtest (by price, by sales behind the valuation); empty when the server sent none. */
+function splitTable(title, groups, row) {
+  if (!Array.isArray(groups) || !groups.length) return '';
+  return `<table class="backtest-table"><thead><tr><th scope="col">${title}</th><th scope="col">Próby</th><th scope="col">Mediana</th><th scope="col">Środek (25–75%)</th><th scope="col">W pasie</th></tr></thead><tbody>${groups.map((group) => row(group.label, group)).join('')}</tbody></table>`;
+}
+
 export function backtestMarkup(data, { escapeHtml }) {
   if (!data?.overall) return '<p class="inline-note">Nie udało się odczytać sprawdzianu wycen.</p>';
   const pct = (value) => Math.round(value * 100) + '%';
@@ -32,7 +38,7 @@ export function backtestMarkup(data, { escapeHtml }) {
     group.enough
       ? `<tr><th scope="row">${escapeHtml(label)}</th><td>${group.samples}</td><td>${ratio(group.median)}</td><td>${ratio(group.p25)}–${ratio(group.p75)}</td><td>${pct(group.inBandShare)}</td></tr>`
       : `<tr><th scope="row">${escapeHtml(label)}</th><td>${group.samples}</td><td colspan="3">za mało danych (od ${data.minSamples} prób)</td></tr>`;
-  return `<p class="inline-note">Ostatnia cena ofert sprzedanych w ostatnich ${data.days} dniach, podzielona przez wycenę ich wydania sprzed sprzedaży (bez danych z późniejszego czasu). 1,0 = wycena trafiła; pas ${ratio(data.band.low)}–${ratio(data.band.high)} = trafiona.</p><table class="backtest-table"><thead><tr><th scope="col">Pewność wyceny</th><th scope="col">Próby</th><th scope="col">Mediana</th><th scope="col">Środek (25–75%)</th><th scope="col">W pasie</th></tr></thead><tbody>${row('Wszystkie', data.overall)}${row('Wysoka', data.byConfidence.high)}${row('Średnia', data.byConfidence.medium)}${row('Niska', data.byConfidence.low)}</tbody></table>`;
+  return `<p class="inline-note">Ostatnia cena ofert sprzedanych w ostatnich ${data.days} dniach, podzielona przez wycenę ich wydania sprzed sprzedaży (bez danych z późniejszego czasu). 1,0 = wycena trafiła; pas ${ratio(data.band.low)}–${ratio(data.band.high)} = trafiona.</p><table class="backtest-table"><thead><tr><th scope="col">Pewność wyceny</th><th scope="col">Próby</th><th scope="col">Mediana</th><th scope="col">Środek (25–75%)</th><th scope="col">W pasie</th></tr></thead><tbody>${row('Wszystkie', data.overall)}${row('Wysoka', data.byConfidence.high)}${row('Średnia', data.byConfidence.medium)}${row('Niska', data.byConfidence.low)}</tbody></table>${splitTable('Cena sprzedanej książki', data.byPrice, row)}${splitTable('Podstawa wyceny', data.bySales, row)}`;
 }
 
 const span = (minutes) => (minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} h`);

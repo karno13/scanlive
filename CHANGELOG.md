@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (201) — Sprawdzian wycen: gdzie wycena myli się najbardziej
+
+- „Jak trafne są wyceny” ma dwie dodatkowe tabele: według ceny sprzedanej książki (do 15, 15–30, 30–60, od 60 zł) i według tego, czy wycenę wspierała potwierdzona sprzedaż. Na kopii Twojej bazy (163 próby): książki sprzedane poniżej 15 zł wyceniane są średnio prawie dwa razy za wysoko (mediana 0,58, w pasie 0%), a wyceny bez żadnej potwierdzonej wcześniejszej sprzedaży trafiają w pas w ok. 30% (z potwierdzoną sprzedażą: 56–80%). Wniosek na teraz: ufaj wycenie tanich książek i wycenie bez sprzedaży najmniej; poprawki samego liczenia wyceny jeszcze nie ma (próba jest mała, a oferty ofertowe mogą po prostu być zawyżone w stosunku do cen sprzedaży). Tylko odczyt.
+
 ## 2026-11-22 (200) — Pierwszy przegląd na kopii bazy; Paczki: „drożej o”
 
 - Nowe ekrany obejrzane na kopii Twojej bazy (Okazje z „Prawie okazje”, Paczki, Rynek z „Oknem przewagi” i sprawdzianem wycen, Zapas; komputer i telefon 390 px): bez błędów JS. **Błąd:** paczka sprzedawcy droższa niż wycena pokazywała „oszczędność -2,00 zł”; teraz „drożej o 2,00 zł” (w kopii wszystkie 21 paczek są droższe niż wycena). Wyniki z kopii: „Prawie okazje” 15 ofert (709 zaobserwowanych obniżek), „Okno przewagi” za mało danych (26 okazji, 17 bez czasu wystawienia), sprawdzian wycen: mediana ceny sprzedaży do wyceny 1,03, ale w pasie 0,8–1,2 tylko 41% ofert (wysoka pewność 76%, średnia 41%, niska 31%).

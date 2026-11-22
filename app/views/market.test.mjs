@@ -25,3 +25,11 @@ test('backtest shows figures only for groups with enough samples', () => {
   assert.equal((html.match(/za mało danych/g) ?? []).length, 2);
   assert.match(backtestMarkup(null, { escapeHtml }), /Nie udało się/);
 });
+
+test('the backtest shows the price and sales tables when the server sends them', () => {
+  const group = { samples: 3, enough: false };
+  const data = { overall: group, byConfidence: { high: group, medium: group, low: group }, byPrice: [{ label: 'do 15 zł', ...group }], bySales: [{ label: 'bez potwierdzonej sprzedaży', ...group }], minSamples: 20, days: 90, band: { low: 0.8, high: 1.2 } };
+  const html = backtestMarkup(data, { escapeHtml: (value) => String(value) });
+  assert.match(html, /Cena sprzedanej książki/);
+  assert.match(html, /bez potwierdzonej sprzedaży/);
+});

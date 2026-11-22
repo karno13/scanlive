@@ -235,3 +235,15 @@ test('an offer gone with no usable time never counts as a live price', () => {
     repository.close();
   }
 });
+
+test('the result also splits by the price of the sold copy and by sales behind the valuation', () => {
+  const result = valuationBacktest(new SqliteCatalogRepository(':memory:'));
+  assert.deepEqual(
+    result.byPrice.map((group) => group.label),
+    ['do 15 zł', '15–30 zł', '30–60 zł', 'od 60 zł'],
+  );
+  assert.deepEqual(
+    result.bySales.map((group) => group.samples),
+    [0, 0],
+  );
+});

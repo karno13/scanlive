@@ -17,6 +17,13 @@ export const MIN_SAMPLES = 20;
 export const BAND = { low: 0.8, high: 1.2 };
 export const BACKTEST_DAYS = 90;
 const MAX_PRICE = 1_000_000;
+/** Price bands (grosze) of the sold copy for the second table: label, from, to (exclusive). @type {[string, number, number][]} */
+const PRICE_BANDS = [
+  ['do 15 zł', 0, 1500],
+  ['15–30 zł', 1500, 3000],
+  ['30–60 zł', 3000, 6000],
+  ['od 60 zł', 6000, Infinity],
+];
 /** Ratio buckets of the distribution: [from, to). */
 const BUCKETS = [
   [0, 0.6],
@@ -155,7 +162,7 @@ function computeBacktest(database, at, days) {
     });
   }
   const options = valuationOptions(database);
-  /** @type {{ ratio: number, confidence: string }[]} */
+  /** @type {{ ratio: number, confidence: string, price: number, sold: number }[]} */
   const samples = [];
   for (const offers of byEdition.values()) {
     for (const target of offers) {
@@ -202,7 +209,12 @@ function computeBacktest(database, at, days) {
       }
       const valuation = estimateValue(observations, t, options);
       if (valuation.estimate == null || valuation.confidence === 'none') continue;
-      samples.push({ ratio: target.price / valuation.estimate, confidence: valuation.confidence });
+      samples.push({
+        ratio: target.price / valuation.estimate,
+        confidence: valuation.confidence,
+        price: target.price,
+        sold: valuation.sold,
+      });
     }
   }
   const of = (/** @type {string} */ level) =>
@@ -214,5 +226,21 @@ function computeBacktest(database, at, days) {
     band: BAND,
     overall: summarizeRatios(samples.map((s) => s.ratio)),
     byConfidence: { high: of('high'), medium: of('medium'), low: of('low') },
+    // Where the valuation misses: by the sold copy's price and by whether any sale backed the valuation.
+    byPrice: PRICE_BANDS.map(([label, from, to]) => ({
+      label,
+      ...summarizeRatios(
+        samples.filter((s) => s.price >= from && s.price < to).map((s) => s.ratio),
+      ),
+    })),
+    bySales: [
+      ['bez potwierdzonej sprzedaży', 0, 0],
+      ['z potwierdzoną sprzedażą', 1, Infinity],
+    ].map(([label, from, to]) => ({
+      label,
+      ...summarizeRatios(
+        samples.filter((s) => s.sold >= Number(from) && s.sold <= Number(to)).map((s) => s.ratio),
+      ),
+    })),
   };
 }
