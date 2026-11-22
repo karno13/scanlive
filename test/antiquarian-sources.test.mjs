@@ -464,3 +464,46 @@ test('Copernicus Corporation: WooCommerce list without author or ISBN, sale pric
   const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
   assert.deepEqual(count, { Warhammer: 3, 'Komisarz Gaunt': 1, 'Terry Pratchett': 0 });
 });
+
+test('Królicza Jama: a gone copy stays on the list with its price but is not an offer', async () => {
+  const jama = fixture('kroliczajama-category-captured.json');
+  const rows = parseMarketplace(jama.html, task('Antykwariat Królicza Jama'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  assert.equal(rows.length, 2);
+  assert.equal(byTitle('Eryk Promiennooki').title, 'H. Rider Haggard • Eryk Promiennooki');
+  assert.equal(byTitle('Eryk Promiennooki').price, 1600);
+  assert.equal(byTitle('Eryk Promiennooki').externalOfferId, '85456');
+  assert.equal(byTitle('Powrót z gwiazd').price, 4500);
+  // „Produkt niedostępny”: 45,00 zł on the list, no offer.
+  assert.match(jama.html, /view_stock_info_text_not/);
+  assert.equal(byTitle('Gemina'), undefined);
+  assert.equal(offerKind({ source: 'Antykwariat Królicza Jama' }), 'antiquarian');
+  // Page 2 is ",1.html" (RedCart counts from zero).
+  const info = categoryPageInfo(jama.html, task('Antykwariat Królicza Jama'), []);
+  assert.equal(info.state, 'more');
+  assert.equal(info.nextUrl, 'https://kroliczajama.pl/52-fantasy,1.html');
+  assert.equal(
+    categoryPageUrl(task('Antykwariat Królicza Jama', { categoryUrl: '/54-horror', page: 3 })),
+    'https://kroliczajama.pl/54-horror,2.html',
+  );
+  // Through the scan: an author's name finds the available book only.
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(jama.html.replace(/<div class="pagination"[\s\S]*?<\/div>/, ''), {
+          headers: { 'content-type': 'text/html' },
+        }),
+    });
+  const result = await searchOffers(
+    {
+      queries: ['Stanisław Lem', 'Kristoff', 'Warhammer'],
+      sources: ['Antykwariat Królicza Jama'],
+    },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { 'Stanisław Lem': 1, Kristoff: 0, Warhammer: 0 });
+});

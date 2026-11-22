@@ -38,6 +38,7 @@ const allowedMarketplaces = new Map([
   ['Antykwariat Gelber', ['antykwariatgelber.pl']],
   ['Lagano', ['lagano.pl']],
   ['Vanaheim', ['vanaheim.pl']],
+  ['Antykwariat Królicza Jama', ['kroliczajama.pl']],
   ['Copernicus Corporation', ['copcorp.pl']],
   ['Insignis', ['sklep.insignis.pl']],
 ]);

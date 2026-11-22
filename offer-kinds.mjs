@@ -28,6 +28,7 @@ const RULES = [
       'Bookway',
       'Antykwariat Gryf',
       'Antykwariat Gelber',
+      'Antykwariat Królicza Jama',
     ],
     kind: 'antiquarian',
   },

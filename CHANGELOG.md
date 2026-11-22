@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (230) — Nowe źródło: Antykwariat Królicza Jama
+
+- Antykwariat Królicza Jama (kroliczajama.pl, RedCart) jest czytany po kategoriach fantasy (52 strony), science fiction (50) i horror (16), po 24 pozycje, w tempie bramki (`robots.txt`: `Crawl-delay: 1`, reszta dozwolona; regulamin bez zakazu), raz na dobę jak pozostałe antykwaria. Tytuł ma postać „Autor • Tytuł”. Egzemplarz niedostępny zostaje na liście ze starą ceną i napisem „Produkt niedostępny” — nie jest ofertą.
+- Na żywych stronach (2026-11-22, 118 stron): 2790 pozycji, z czego tylko **121 dostępnych** (reszta to archiwum sprzedanych). Trafienia na frazy właściciela: Warhammer 2, Dragonlance 10, Warcraft 4 — **wszystkie niedostępne, więc 0 ofert**. Źródło jest więc dziś głównie odniesieniem cenowym i sygnałem sprzedaży; koszt to ok. 118 zapytań na przebieg.
+
 ## 2026-11-22 (229) — Nowe źródło: Copernicus Corporation (Black Library po polsku)
 
 - Sklep Copernicus Corporation (copcorp.pl, WooCommerce, nowe książki; rodzaj oferty „Nowe w sklepie”) jest czytany po kategoriach „Książki Warhammer 40.000” (4 strony), „Książki Warhammer” (2 strony) i „Age of Sigmar” (1 strona), po 24 pozycje, w tempie bramki, raz na dobę. `robots.txt` zakazuje tylko `?add-to-cart=` oraz katalogów administracyjnych. Tytuł może leżeć w dwóch kategoriach — jest zapisywany raz, po adresie.

@@ -256,6 +256,52 @@ function parseStaraDobraKsiazka(html, book, origin) {
   return rows;
 }
 
+// Antykwariat Królicza Jama (RedCart, like Stara Dobra Książka): "Author • Title", price and a stock
+// line. A copy that is gone stays on the list with its old price and „Produkt niedostępny” (most of
+// the list), so only a listing with „Produkt dostępny!” is an offer.
+/** @type {CategorySource['parse']} */
+function parseKroliczaJama(html, book, origin) {
+  const cards = segments(html, /<article\b[^>]*\bproduct-inside\b/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const url = attribute(card.match(/^<article\b([^>]*)>/i)?.[1], 'data-url');
+    const title = attribute(
+      card.match(/<h2\b[^>]*product-name[^>]*>\s*<a\b([^>]*)>/i)?.[1],
+      'title',
+    );
+    if (!url || !title || !book.accept(title)) continue;
+    const stock = card.match(/view_stock_info_text_(ok|not)\b/)?.[1];
+    const price = attribute(card.match(/<span\b([^>]*itemprop="price"[^>]*)>/i)?.[1], 'content');
+    if (stock !== 'ok' || !(Number(price) > 0)) {
+      rows.push({
+        title,
+        url,
+        price: 0,
+        available: false,
+        ...(stock ? { availabilityKnown: true } : {}),
+        sellerBusiness: true,
+      });
+      continue;
+    }
+    const image = card.match(/<img\b[^>]*\bsrc="(https:[^"]+)"/i)?.[1];
+    const id = url.match(/\/(\d+)-/)?.[1];
+    rows.push({
+      title,
+      url: new URL(url, origin).href,
+      price,
+      available: true,
+      availabilityKnown: true,
+      sourceAvailability: 'InStock',
+      sellerBusiness: true,
+      ...(image ? { image: decodeHtml(image) } : {}),
+      ...(id ? { externalOfferId: id } : {}),
+    });
+  }
+  return rows;
+}
+
 // Antykwariat NWS (Kraków, own shop, ISO-8859-2 pages): "TITLE - Author, First", edition with year,
 // price. No ISBN on the list.
 /** @type {CategorySource['parse']} */
@@ -746,6 +792,24 @@ export const ANTIQUARIAN_SOURCES = {
     },
     card: /<article\b[^>]*\bproduct-inside\b/gi,
     parse: parseStaraDobraKsiazka,
+  },
+  'Antykwariat Królicza Jama': {
+    host: 'kroliczajama.pl',
+    // Fantasy (about 1,250 listings), science fiction and horror; most listed copies are gone
+    // ("Produkt niedostępny"). robots.txt: Crawl-delay 1, everything else allowed.
+    categories: ['/52-fantasy', '/53-science-fiction', '/54-horror'],
+    perPage: 24,
+    // Page 2 is ",1.html", page 3 ",2.html"…
+    pageUrl: (category, page) => (page > 1 ? category + ',' + (page - 1) + '.html' : category),
+    pageNumber: (url, category) => {
+      if (url.pathname === category) return 1;
+      const match = url.pathname.match(
+        new RegExp('^' + escapeRegExp(category) + ',(\\d+)\\.html$'),
+      );
+      return match ? Number(match[1]) + 1 : null;
+    },
+    card: /<article\b[^>]*\bproduct-inside\b/gi,
+    parse: parseKroliczaJama,
   },
   'Antykwariat NWS': {
     host: 'www.antykwariatnws.pl',
