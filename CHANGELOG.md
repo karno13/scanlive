@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-22 (197) — Okno przewagi
+
+- W „Rynku” zwijana sekcja „Okno przewagi”: mediana minut od wystawienia oferty do ogłoszenia okazji oraz czas życia okazji (połowa i 75% tych, które zniknęły). Oferty wciąż aktywne są liczone osobno (czas życia „co najmniej”), oferty bez czasu wystawienia też; poniżej 30 okazji „za mało danych”. Tylko odczyt, bez migracji i bez żądań; nie zmienia snajpera ani rankingu. Nie oglądane w przeglądarce ani na prawdziwych danych — nie wiadomo jeszcze, czy ogłoszone okazje mają wypełniony czas wystawienia.
+
 ## 2026-11-22 (196) — Obserwowany sprzedawca
 
 - „Obserwuj sprzedawcę” przy okazji i „Obserwuj” na karcie paczki (migracja 147). Oferta obserwowanego sprzedawcy trafia do listy Okazji już wtedy, gdy jest poniżej dolnej granicy wyceny, choćby mniej niż o 20% i 5 zł (tylko na tej liście: alerty snajpera, plan dnia, statystyki fraz i eksport mają zwykłe progi), z plakietką „obserwowany”; pole „Tylko od obserwowanych sprzedawców” filtruje listę. Obserwacja nie zmienia kolejności innych okazji i nie wysyła żadnych żądań — widać tylko oferty, które skan i snajper i tak pobrały. Oferta bez id sprzedawcy nie ma przycisku. Nie oglądane w przeglądarce; nie zmierzono, czy obserwowanie ma sens (czy sprzedawcy z okazjami wystawiają kolejne) — to wymaga kopii Twojej bazy.

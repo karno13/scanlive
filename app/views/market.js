@@ -35,6 +35,18 @@ export function backtestMarkup(data, { escapeHtml }) {
   return `<p class="inline-note">Ostatnia cena ofert sprzedanych w ostatnich ${data.days} dniach, podzielona przez wycenę ich wydania sprzed sprzedaży (bez danych z późniejszego czasu). 1,0 = wycena trafiła; pas ${ratio(data.band.low)}–${ratio(data.band.high)} = trafiona.</p><table class="backtest-table"><thead><tr><th scope="col">Pewność wyceny</th><th scope="col">Próby</th><th scope="col">Mediana</th><th scope="col">Środek (25–75%)</th><th scope="col">W pasie</th></tr></thead><tbody>${row('Wszystkie', data.overall)}${row('Wysoka', data.byConfidence.high)}${row('Średnia', data.byConfidence.medium)}${row('Niska', data.byConfidence.low)}</tbody></table>`;
 }
 
+const span = (minutes) => (minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} h`);
+/** „Okno przewagi”: delay between listing and announcement, and how long a deal lives. Pure (tested). */
+export function lifetimeMarkup(data) {
+  if (!data || data.deals == null) return '<p class="inline-note">Nie udało się odczytać okna przewagi.</p>';
+  const tail = `Okazje z ostatnich ${data.days} dni: ${data.deals}; bez czasu wystawienia ${data.noListingTime}; wciąż aktywne ${data.alive}.`;
+  if (!data.enough) return `<p class="inline-note">Za mało danych (od ${data.minDeals} okazji z czasem wystawienia). ${tail}</p>`;
+  const life = data.lifeMinutes
+    ? ` Połowa okazji, które zniknęły, żyła do ${span(data.lifeMinutes.p50)}, 75% do ${span(data.lifeMinutes.p75)} (${data.gone} zniknęło).`
+    : ' Żadna okazja jeszcze nie zniknęła.';
+  return `<p class="inline-note">Okazję zauważasz mediana ${span(data.medianDelayMinutes)} po wystawieniu.${life} ${tail}</p>`;
+}
+
 export function installMarket({ $, json, escapeHtml, openWork }) {
   const list = $('#marketList');
   if (!list) return { refresh: async () => {} };
@@ -83,6 +95,18 @@ export function installMarket({ $, json, escapeHtml, openWork }) {
       panel.dataset.loaded = '';
     }
     $('#backtestBody').innerHTML = backtestMarkup(data, { escapeHtml });
+  });
+  $('#lifetimePanel')?.addEventListener('toggle', async (event) => {
+    const panel = event.target;
+    if (!panel.open || panel.dataset.loaded) return;
+    panel.dataset.loaded = '1';
+    let data = null;
+    try {
+      data = await json('/api/deals/lifetime');
+    } catch {
+      panel.dataset.loaded = '';
+    }
+    $('#lifetimeBody').innerHTML = lifetimeMarkup(data);
   });
   $('#marketSort').addEventListener('change', () => void load());
   $('#marketReliable').addEventListener('change', () => void load());

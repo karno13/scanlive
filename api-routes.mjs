@@ -22,6 +22,7 @@ import {
   moveStock,
   undoStock,
 } from './stock.mjs';
+import { dealLifetime } from './deal-lifetime.mjs';
 import { listWatched, unwatchSeller, watchSeller } from './watched-sellers.mjs';
 import { sellerBundles } from './seller-bundles.mjs';
 import { searchEntities } from './entity-search.mjs';
@@ -822,6 +823,7 @@ export const apiRoutes = createRouter()
     mergeCatalogWorks(repo, input?.sourceId, input?.targetId, input?.confirm === true),
   )
   .add('GET', '/api/data/overview', ({ repo }) => dataOverview(repo))
+  .add('GET', '/api/deals/lifetime', ({ repo }) => dealLifetime(repo))
   .add('GET', '/api/valuation/backtest', ({ repo }) => valuationBacktest(repo))
   .add('POST', '/api/data/backup/verify', async ({ repo, input }) => {
     if (repo.path === ':memory:') fail('BACKUP_REQUIRES_FILE', 409);
