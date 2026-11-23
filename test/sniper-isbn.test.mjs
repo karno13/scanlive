@@ -178,3 +178,45 @@ test('a one-word title takes its universe instead of the surname when its listin
     repo.close();
   }
 });
+
+test('with several universes the one the listings use wins, not the first by name', async () => {
+  const { learnedPhrases } = await import('../market-index.mjs');
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    repo.createWork({ id: 'arthas', title: 'Arthas', authors: ['Christie Golden'] });
+    const edition = repo.createEditionForISBN({
+      workId: 'arthas',
+      isbn: '9788375780307',
+      title: 'Arthas',
+    });
+    for (const name of ['Blizzard Legends', 'Warcraft'])
+      repo.database
+        .prepare(
+          "INSERT INTO edition_series(edition_id, name, normalized_name, kind, source) VALUES (?,?,?,'universe','test')",
+        )
+        .run(edition.id, name, name.toLowerCase());
+    [
+      'Warcraft Arthas',
+      'Arthas World of Warcraft',
+      'Arthas warcraft',
+      'Arthas przebudzenie Warcraft',
+      'Arthas',
+    ].forEach((title, index) => {
+      repo.upsertOffer({
+        id: `a${index}`,
+        source: 'Vinted',
+        normalizedUrl: `https://www.vinted.pl/items/7${index}-x`,
+        originalTitle: title,
+        currentPrice: 3000,
+      });
+      repo.assignOfferToEdition(`a${index}`, edition.id, {
+        id: `ma${index}`,
+        method: 'manual',
+        status: 'active',
+      });
+    });
+    assert.deepEqual([...learnedPhrases(repo)], [['arthas', 'Arthas Warcraft']]);
+  } finally {
+    repo.close();
+  }
+});

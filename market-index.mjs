@@ -253,11 +253,14 @@ export function learnedPhrases(repository) {
   const universes = new Map(
     database
       .prepare(
-        `SELECT e.work_id AS workId, min(s.name) AS name FROM edition_series s JOIN editions e ON e.id=s.edition_id
+        `SELECT e.work_id AS workId, json_group_array(DISTINCT s.name) AS names FROM edition_series s JOIN editions e ON e.id=s.edition_id
          WHERE s.kind='universe' GROUP BY 1`,
       )
       .all()
-      .map((/** @type {any} */ row) => [String(row.workId), String(row.name)]),
+      .map((/** @type {any} */ row) => [
+        String(row.workId),
+        /** @type {string[]} */ (JSON.parse(String(row.names))),
+      ]),
   );
   /** @type {Map<string, { title: string, authors: string, listings: string[] }>} */
   const works = new Map();
@@ -302,11 +305,22 @@ export function learnedPhrases(repository) {
     // Only the one-word-title-plus-surname phrases have a surname to swap.
     if (parts.length !== 2 || fold(mainTitle(work.title)).split(' ').filter(Boolean).length !== 1)
       continue;
-    const universeWord = String(universes.get(id)).split(/\s+/).pop() ?? '';
-    if (!universeWord || fold(universeWord) === fold(parts[0])) continue;
-    const candidate = `${parts[0]} ${universeWord}`;
-    const gain = covers(candidate, work.listings) - covers(base, work.listings);
-    if (gain >= Math.max(2, work.listings.length * 0.1)) learned.set(id, candidate);
+    // Every universe of the work is tried (a work can carry „Warcraft” and „World of Warcraft”).
+    const baseCovers = covers(base, work.listings);
+    let best = null;
+    let bestCovers = baseCovers;
+    for (const name of universes.get(id) ?? []) {
+      const universeWord = String(name).split(/\s+/).pop() ?? '';
+      if (!universeWord || fold(universeWord) === fold(parts[0])) continue;
+      const candidate = `${parts[0]} ${universeWord}`;
+      const count = covers(candidate, work.listings);
+      if (count > bestCovers) {
+        best = candidate;
+        bestCovers = count;
+      }
+    }
+    if (best && bestCovers - baseCovers >= Math.max(2, work.listings.length * 0.1))
+      learned.set(id, best);
   }
   return learned;
 }

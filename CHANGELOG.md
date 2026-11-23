@@ -12,7 +12,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 ## 2026-11-23 (258) — Frazy snajpera uczą się od ogłoszeń: „Durotan Warcraft” zamiast „Durotan Golden”
 
 - Fraza dzieła o jednowyrazowym tytule dostaje nazwisko autora („Mort Pratchett”), ale sprzedawcy Warcrafta piszą uniwersum, nie autora („Warcraft Durotan”). Teraz, gdy dzieło ma uniwersum i co najmniej 5 ogłoszeń Vinted przypisanych po ISBN, aplikacja sprawdza na nich, czy „tytuł + uniwersum” obejmuje wyraźnie więcej (co najmniej 2 i 10% więcej) niż „tytuł + nazwisko”, i wtedy go używa: w snajperze i w strumieniu.
-- Na kopii bazy zmieniły się 3 frazy: Durotan (ogłoszenia objęte frazą: 15 → 49 z 54), Illidan (21 → 35 z 44), Wędrowiec (3 → 5 z 6); wszystkie frazy razem 82% → 84% z 2100 ogłoszeń. Liczone ok. 30 ms. Pratchett i inne dzieła, których sprzedawcy piszą autora, bez zmian.
+- Na kopii bazy zmieniły się 3 frazy: Durotan (ogłoszenia objęte frazą: 15 → 49 z 54), Illidan (21 → 35 z 44), Wędrowiec (3 → 5 z 6); wszystkie frazy razem 82% → 84% z 2100 ogłoszeń. Liczone ok. 30 ms. Pratchett i inne dzieła, których sprzedawcy piszą autora, bez zmian. Po poprawce z przeglądu QA (dzieło z kilkoma uniwersami sprawdza każde, nie tylko pierwsze alfabetycznie) dochodzi czwarta: „Arthas Warcraft” zamiast „Arthas Golden”.
 
 ## 2026-11-23 (257) — Snajper szuka najcenniejszych wydań po ISBN
 
