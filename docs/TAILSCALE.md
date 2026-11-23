@@ -18,6 +18,7 @@ BookFlip **pozostaje programem uruchomionym na Twoim komputerze**; telefon otwie
 4. Skrypt pobierze z lokalnego klienta Tailscale nazwę MagicDNS komputera i login jego właściciela; automatycznie ustawi ochronę BookFlip oraz uruchomi `tailscale serve --bg 4317`. Jeżeli tailnet wymaga zgody na HTTPS/Serve, wykonaj wskazaną przez Tailscale konfigurację i uruchom ponownie.
 5. Na telefonie włącz aplikację Tailscale i w przeglądarce otwórz **dokładny adres wyświetlony przez skrypt**, na przykład `https://bookflip-pc.example-tailnet.ts.net/` (to przykład, nie Twój adres).
 6. Możesz dodać stronę do ekranu głównego telefonu przez opcję przeglądarki „Dodaj do ekranu początkowego”.
+7. „Skanuj aparatem” w Łowcy działa tylko na tym adresie HTTPS (przeglądarka nie daje aparatu stronom HTTP). Przy pierwszym użyciu przeglądarka zapyta o zgodę na aparat.
 
 Nie potrzebujesz stałego publicznego IP, VPN na routerze ani przekierowania portów.
 

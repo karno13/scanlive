@@ -267,6 +267,7 @@ function showView(name, options = {}) {
   if (name === 'offers') renderOffers();
   if (name === 'deals') showDealsTab(tab);
   if (name === 'hunter') hunterView?.focus();
+  else hunterView?.stop?.();
   if (name === 'stock') void stockView?.refresh();
   if (name === 'phrases') void phrasesView?.refresh();
   if (name === 'settings') { renderSettings(); void tradingControls?.refreshSettings(); void ruleSettings?.refresh(); }

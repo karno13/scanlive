@@ -60,12 +60,78 @@ test('caution, empty valuation and no listings are said in Polish', () => {
 });
 
 test('unknown and invalid ISBN, and outside strings are escaped', () => {
-  assert.match(render({ found: false, reason: 'not_in_catalogue', isbn: '9780306406157' }), /Tej książki nie ma w katalogu — dodaj ISBN w Weryfikacji\./);
+  assert.match(render({ found: false, reason: 'not_in_catalogue', isbn: '9780306406157' }), /Tej książki nie ma w katalogu ani w zapisanych ofertach/);
   assert.match(render({ found: false, reason: 'invalid_isbn', isbn: null }), /To nie wygląda na ISBN\./);
   assert.doesNotMatch(render(found({ edition: { title: '<img onerror=x>', authors: ['<b>'], publisher: null, year: null } })), /<img|<b>(?!4)/);
   assert.equal(render(null), '');
   assert.equal(huntLiquidityLabel(null), '');
   assert.match(huntLiquidityLabel({ chance: 0.1, medianDays: 400, level: 'slow' }), /schodzi wolno · zwykle ponad rok/);
+});
+
+import { scanFeedback, scanStripMarkup } from './hunter.js';
+
+test('the strip under the camera: verdict, title and „opłaca się do” in one line, escaped', () => {
+  const strip = (result) => scanStripMarkup(result, { escapeHtml, money });
+  assert.equal(strip(found({ worthUpTo: 3000 })), '<p class="hunter-strip is-good"><b>✔ Warto brać</b> · Mort &#60;1&#62; · opłaca się do 30 zł · półka 15 zł</p>');
+  assert.match(strip(found({ verdict: { verdict: 'drogo' }, targetMet: true, worthUpTo: null })), /is-good"><b>✔ W Twoim celu<\/b> · Mort &#60;1&#62; · bez wyceny/);
+  assert.match(strip(found({ verdict: { verdict: 'drogo' } })), /is-bad"><b>✖ Drogo/);
+  assert.match(strip(found({ verdict: null, price: null })), /is-neutral"><b>Bez werdyktu/);
+  assert.match(strip({ found: false, reason: 'not_in_catalogue', isbn: '9780306406157' }), /9780306406157: brak w katalogu i w ofertach/);
+  assert.equal(strip(null), '');
+});
+
+const outside = (extra) => ({
+  found: false,
+  reason: 'not_in_catalogue',
+  isbn: '9780306406157',
+  market: { title: 'Zabójca <z> sąsiedztwa', offers: 5, value: { estimate: 3000, low: 2600, high: 3400, confidence: 'medium', confidenceLabel: 'średnia' }, listed: { count: 3, cheapest: 2800 } },
+  price: 1000,
+  verdict: { verdict: 'warto', label: 'Warto: wyraźnie poniżej wyceny', ratio: 0.33 },
+  worthUpTo: 2200,
+  caution: null,
+  ...extra,
+});
+
+test('a book outside the catalogue with offers of its ISBN gets a valuation from them, marked as such', () => {
+  const html = render(outside());
+  assert.match(html, /hunter-card is-outside/);
+  assert.match(html, /Wycena z 5 ofert z tym samym ISBN \(tytuł z ogłoszeń, nie z katalogu\)/);
+  assert.match(html, /Zabójca &#60;z&#62; sąsiedztwa/);
+  assert.match(html, /Wycena z ofert<\/span><b>30 zł<\/b>/);
+  assert.match(html, /Opłaca się do<\/span><b>22 zł<\/b>/);
+  assert.match(html, /3 oferty, najtańsza 28 zł/);
+  assert.match(html, /Warto brać/);
+});
+
+test('owner’s target, „opłaca się do”, copies in stock and a removed work are on the card', () => {
+  const html = render(found({ target: 2500, targetMet: true, worthUpTo: 3000, inStock: 2, removed: true, valueBasis: 'isbn_offers' }));
+  assert.match(html, /hunter-target is-met[\s\S]*Twój cel „Kupuję do”<\/span><b>25 zł<\/b>[\s\S]*bierz/);
+  assert.match(html, /Opłaca się do<\/span><b>30 zł<\/b>/);
+  assert.match(html, /Masz już 2 sztuki w zapasie\./);
+  assert.match(html, /Usunąłeś to dzieło z katalogu\./);
+  assert.match(html, /Wycena z ofert z tym ISBN/);
+  const plain = render(found());
+  assert.doesNotMatch(plain, /Twój cel|Opłaca się do|w zapasie|Usunąłeś/);
+});
+
+test('scan feedback: worth it or within the target is good, a known book is known, nothing is unknown', () => {
+  assert.equal(scanFeedback(found()), 'good');
+  assert.equal(scanFeedback(found({ verdict: { verdict: 'drogo' } })), 'known');
+  assert.equal(scanFeedback(found({ verdict: { verdict: 'drogo' }, targetMet: true })), 'good');
+  assert.equal(scanFeedback(outside({ verdict: null })), 'known');
+  assert.equal(scanFeedback({ found: false, reason: 'not_in_catalogue', isbn: '1' }), 'unknown');
+  assert.equal(scanFeedback(null), 'unknown');
+});
+
+test('a session row of a book outside the catalogue keeps the sellers’ title and cannot be bought into stock', () => {
+  const item = sessionItemFromResult(outside(), '', '10');
+  assert.deepEqual(item, { isbn: '9780306406157', title: 'Zabójca <z> sąsiedztwa', shelf: 1000, estimate: 3000, verdict: 'warto', take: false, outside: true });
+  const taken = { ...item, take: true };
+  assert.deepEqual(sessionToBuy([taken]), []);
+  assert.deepEqual(parseSession(serializeSession([taken]))[0].outside, true);
+  const html = sessionListMarkup([taken], deps);
+  assert.match(html, /Spoza katalogu/);
+  assert.doesNotMatch(html, /data-hunter-bought/);
 });
 
 import {

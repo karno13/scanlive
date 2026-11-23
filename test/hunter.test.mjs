@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { hunterLookup, priceVerdict } from '../hunter.mjs';
+import { hunterLookup, priceVerdict, worthUpTo } from '../hunter.mjs';
+import { setPriceTarget } from '../price-targets.mjs';
+import { addStock } from '../stock.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 
@@ -94,6 +96,120 @@ test('unknown and invalid ISBNs say so, without a network request', () => {
       reason: 'invalid_isbn',
       isbn: null,
     });
+  } finally {
+    repository.close();
+  }
+});
+
+test('„opłaca się do” is the highest whole-złoty price still at most 75% of the valuation', () => {
+  assert.equal(worthUpTo(4000), 3000);
+  assert.equal(worthUpTo(4150), 3100);
+  assert.equal(worthUpTo(100), null);
+  assert.equal(worthUpTo(null), null);
+});
+
+/** Unassigned offers whose own listing carries `isbn` (sold ones sold `soldDaysAgo` days ago). */
+function addIsbnOffers(repository, isbn, prices, { sold = 0, set = false } = {}) {
+  prices.forEach((price, index) => {
+    const id = `x${isbn}-${index}`;
+    repository.upsertOffer({
+      id,
+      source: 'Vinted',
+      normalizedUrl: `https://example.test/${id}`,
+      originalTitle: index % 2 ? 'Zabójca z sąsiedztwa pocket' : 'Zabójca z sąsiedztwa',
+      currentPrice: price,
+      conditionClass: 'good',
+      availability: index < sold ? 'sold' : 'available',
+      firstSeenAt: daysAgo(15),
+      observedIsbn: index === 0 ? isbn.replace(/^(\d{3})(\d{2})/, '$1-$2-') : isbn,
+    });
+    if (index < sold)
+      repository.database
+        .prepare('UPDATE offers SET availability_changed_at=? WHERE id=?')
+        .run(daysAgo(5), id);
+    if (set)
+      repository.database
+        .prepare('INSERT INTO offer_sets(offer_id, created_at, updated_at) VALUES (?,?,?)')
+        .run(id, daysAgo(1), daysAgo(1));
+  });
+}
+
+test('an ISBN outside the catalogue is valued from the offers carrying it, without assigning them', () => {
+  const repository = shop();
+  try {
+    const isbn = '9780306406157';
+    addIsbnOffers(repository, isbn, [3000, 3200, 3400, 2800, 3100], { sold: 2 });
+    const result = hunterLookup(repository, '0-306-40615-2', { price: 1000, at: AT });
+    assert.equal(result.found, false);
+    assert.equal(result.reason, 'not_in_catalogue');
+    assert.equal(result.market.offers, 5);
+    assert.equal(result.market.title, 'Zabójca z sąsiedztwa');
+    assert.equal(result.market.listed.count, 3);
+    assert.equal(result.market.listed.cheapest, 2800);
+    assert.ok(result.market.value.estimate > 2000, String(result.market.value.estimate));
+    assert.equal(result.verdict.verdict, 'warto');
+    assert.equal(result.worthUpTo, worthUpTo(result.market.value.estimate));
+    const matches = repository.database.prepare('SELECT count(*) AS n FROM offer_matches').get();
+    assert.equal(matches.n, 7, 'only the catalogue edition’s own offers are assigned');
+    // An offer with the ISBN that the owner assigned to another edition is not counted.
+    const elsewhere = hunterLookup(repository, ISBN13, { at: AT }).edition.id;
+    repository.assignOfferToEdition(`x${isbn}-4`, elsewhere, {
+      id: 'elsewhere',
+      method: 'manual',
+      status: 'active',
+    });
+    assert.equal(hunterLookup(repository, isbn, { at: AT }).market.offers, 4);
+    // The other way round: an offer listing the ISBN-10 is found by its ISBN-13.
+    addIsbnOffers(repository, '0306406152', [2500]);
+    assert.equal(hunterLookup(repository, isbn, { at: AT }).market.offers, 5);
+    // A set's price is not one book's: a set alone gives no market.
+    addIsbnOffers(repository, '9788375780307', [9000], { set: true });
+    assert.deepEqual(hunterLookup(repository, '9788375780307', { at: AT }), {
+      found: false,
+      reason: 'not_in_catalogue',
+      isbn: '9788375780307',
+    });
+  } finally {
+    repository.close();
+  }
+});
+
+test('a catalogue book says the owner’s target, copies in stock and a removal from the catalogue', () => {
+  const repository = shop();
+  try {
+    const edition = hunterLookup(repository, ISBN13, { at: AT }).edition;
+    assert.equal(hunterLookup(repository, ISBN13, { at: AT }).target, null);
+    setPriceTarget(repository, { workId: 'w', maxPrice: 2500 });
+    const under = hunterLookup(repository, ISBN13, { price: 2400, at: AT });
+    assert.equal(under.target, 2500);
+    assert.equal(under.targetMet, true);
+    assert.equal(hunterLookup(repository, ISBN13, { price: 2600, at: AT }).targetMet, false);
+    assert.equal(under.inStock, 0);
+    addStock(repository, { editionId: edition.id });
+    assert.equal(hunterLookup(repository, ISBN13, { at: AT }).inStock, 1);
+    assert.equal(under.removed, false);
+    assert.equal(under.valueBasis, 'edition');
+    repository.database
+      .prepare('INSERT INTO removed_works(work_id, title, removed_at) VALUES (?,?,?)')
+      .run('w', 'Mort', daysAgo(1));
+    assert.equal(hunterLookup(repository, ISBN13, { at: AT }).removed, true);
+  } finally {
+    repository.close();
+  }
+});
+
+test('a catalogue edition without assigned prices is valued from offers with its ISBN', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    repository.createWork({ id: 'z', title: 'Zabójca z sąsiedztwa', authors: [] });
+    repository.createEditionForISBN({ workId: 'z', isbn: '9780306406157', title: 'Zabójca' });
+    addIsbnOffers(repository, '9780306406157', [3000, 3200, 3400]);
+    const result = hunterLookup(repository, '9780306406157', { price: 1000, at: AT });
+    assert.equal(result.found, true);
+    assert.equal(result.valueBasis, 'isbn_offers');
+    assert.ok(result.value.estimate > 2000);
+    assert.equal(result.listed.count, 3);
+    assert.equal(result.verdict.verdict, 'warto');
   } finally {
     repository.close();
   }

@@ -3,6 +3,7 @@
 // valuation, how fast the edition sells and what is listed now. Render functions are pure.
 import { plural, valuationRange, zl } from '../core/valuation.js';
 import { recordSessionPurchase } from './stock.js';
+import { cameraAvailable, startBarcodeScanner } from '../core/barcode.js';
 
 const VERDICT_STYLE = {
   warto: { tone: 'good', icon: '✔', text: 'Warto brać' },
@@ -49,27 +50,81 @@ function verdictMarkup(result, escapeHtml) {
   return `<div class="hunter-verdict is-${style.tone}" role="status"><span class="hunter-verdict-icon" aria-hidden="true">${style.icon}</span><div><strong>${escapeHtml(style.text)}</strong><small>${escapeHtml(verdict.label)} · cena to ${percent}% wyceny</small></div></div>`;
 }
 
+/** „Opłaca się do 22 zł” and the owner's own „Kupuję do”, when there is one. */
+function limitsMarkup(result, { escapeHtml, money }) {
+  const parts = [];
+  if (result.target != null)
+    parts.push(`<p class="hunter-fact hunter-target${result.targetMet ? ' is-met' : ''}"><span>Twój cel „Kupuję do”</span><b>${escapeHtml(money(result.target))}</b>${result.targetMet ? ' <small>cena mieści się w celu — bierz</small>' : ''}</p>`);
+  if (result.worthUpTo != null)
+    parts.push(`<p class="hunter-fact hunter-limit"><span>Opłaca się do</span><b>${escapeHtml(money(result.worthUpTo))}</b> <small>75% wyceny, bez kosztów i opłat</small></p>`);
+  return parts.join('');
+}
+
+function listedText(listed, { escapeHtml, money }) {
+  const count = listed?.count ?? 0;
+  return count ? `${count} ${plural(count, 'oferta', 'oferty', 'ofert')}, najtańsza ${escapeHtml(money(listed.cheapest))}` : 'brak ofert';
+}
+
+function worthMarkup(value, escapeHtml, note = '') {
+  return value
+    ? `<p class="hunter-fact"><span>Wycena${note}</span><b>${escapeHtml(zl(value.estimate))}</b> <small>(${escapeHtml(valuationRange(value))}) · wiarygodność ${escapeHtml(value.confidenceLabel || value.confidence)}</small></p>`
+    : '<p class="hunter-fact"><span>Wycena</span><b>brak</b></p>';
+}
+
+/** Not in the catalogue, but offers with this very ISBN were seen: a valuation from them. */
+function marketMarkup(result, helpers) {
+  const { escapeHtml } = helpers;
+  const market = result.market;
+  const caution = CAUTIONS[result.caution] ? `<p class="hunter-message is-warn">${escapeHtml(CAUTIONS[result.caution])}</p>` : '';
+  const offers = `${market.offers} ${plural(market.offers, 'oferty', 'ofert', 'ofert')}`;
+  return `<article class="hunter-card is-outside">${verdictMarkup(result, escapeHtml)}${caution}<p class="hunter-message is-warn" role="status">Tej książki nie ma w katalogu. Wycena z ${escapeHtml(offers)} z tym samym ISBN (tytuł z ogłoszeń, nie z katalogu).</p><h3>${escapeHtml(market.title || result.isbn)}</h3><p class="hunter-meta">ISBN ${escapeHtml(result.isbn)}</p>${worthMarkup(market.value, escapeHtml, ' z ofert')}${limitsMarkup(result, helpers)}<p class="hunter-fact"><span>Teraz w ofertach</span>${listedText(market.listed, helpers)}</p></article>`;
+}
+
 /** HTML of one lookup result; every outside string goes through escapeHtml. */
 export function hunterResultMarkup(result, { escapeHtml, money }) {
   if (!result || result.found === undefined) return '';
+  const helpers = { escapeHtml, money };
   if (!result.found) {
-    return result.reason === 'invalid_isbn'
-      ? '<p class="hunter-message is-bad" role="alert">To nie wygląda na ISBN.</p>'
-      : '<p class="hunter-message is-warn" role="status">Tej książki nie ma w katalogu — dodaj ISBN w Weryfikacji.</p>';
+    if (result.reason === 'invalid_isbn') return '<p class="hunter-message is-bad" role="alert">To nie wygląda na ISBN.</p>';
+    if (result.market) return marketMarkup(result, helpers);
+    return '<p class="hunter-message is-warn" role="status">Tej książki nie ma w katalogu ani w zapisanych ofertach — nie da się jej wycenić.</p>';
   }
   const { edition, value, liquidity, listed } = result;
   const authors = (edition.authors || []).join(', ');
   const meta = [authors, edition.publisher, edition.year].filter((part) => part != null && part !== '').map((part) => escapeHtml(part)).join(' · ');
-  const worth = value
-    ? `<p class="hunter-fact"><span>Wycena</span><b>${escapeHtml(zl(value.estimate))}</b> <small>(${escapeHtml(valuationRange(value))}) · wiarygodność ${escapeHtml(value.confidenceLabel || value.confidence)}</small></p>`
-    : '<p class="hunter-fact"><span>Wycena</span><b>brak</b></p>';
   const chance = huntLiquidityLabel(liquidity);
-  const count = listed?.count ?? 0;
-  const live = count
-    ? `${count} ${plural(count, 'oferta', 'oferty', 'ofert')}, najtańsza ${escapeHtml(money(listed.cheapest))}`
-    : 'brak ofert';
   const caution = CAUTIONS[result.caution] ? `<p class="hunter-message is-warn">${escapeHtml(CAUTIONS[result.caution])}</p>` : '';
-  return `<article class="hunter-card">${verdictMarkup(result, escapeHtml)}${caution}<h3>${escapeHtml(edition.title)}</h3><p class="hunter-meta">${meta}</p>${worth}<p class="hunter-fact"><span>Sprzedaż</span>${escapeHtml(chance || 'brak danych')}</p><p class="hunter-fact"><span>Teraz w ofertach</span>${live}</p></article>`;
+  const notes = [
+    result.inStock > 0 ? `<p class="hunter-message is-warn">Masz już ${result.inStock} ${plural(result.inStock, 'sztukę', 'sztuki', 'sztuk')} w zapasie.</p>` : '',
+    result.removed ? '<p class="hunter-message is-warn">Usunąłeś to dzieło z katalogu.</p>' : '',
+  ].join('');
+  const basis = result.valueBasis === 'isbn_offers' ? ' z ofert z tym ISBN' : '';
+  return `<article class="hunter-card">${verdictMarkup(result, escapeHtml)}${caution}${notes}<h3>${escapeHtml(edition.title)}</h3><p class="hunter-meta">${meta}</p>${worthMarkup(value, escapeHtml, basis)}${limitsMarkup(result, helpers)}<p class="hunter-fact"><span>Sprzedaż</span>${escapeHtml(chance || 'brak danych')}</p><p class="hunter-fact"><span>Teraz w ofertach</span>${listedText(listed, helpers)}</p></article>`;
+}
+
+/**
+ * One line under the camera, so the verdict is seen without scrolling away from the books:
+ * „✔ Warto brać · Miecz przeznaczenia · opłaca się do 52 zł”.
+ */
+export function scanStripMarkup(result, { escapeHtml, money }) {
+  if (!result || result.found === undefined) return '';
+  if (!result.found && !result.market)
+    return `<p class="hunter-strip is-neutral">${escapeHtml(result.reason === 'invalid_isbn' ? 'To nie wygląda na ISBN' : `${result.isbn || ''}: brak w katalogu i w ofertach`)}</p>`;
+  const style = result.verdict ? VERDICT_STYLE[result.verdict.verdict] || VERDICT_FALLBACK : null;
+  const tone = result.targetMet ? 'good' : style?.tone || 'neutral';
+  const head = result.targetMet ? '✔ W Twoim celu' : style ? `${style.icon} ${style.text}` : 'Bez werdyktu';
+  const title = result.found ? result.edition?.title : result.market?.title;
+  const limit = result.worthUpTo != null ? `opłaca się do ${money(result.worthUpTo)}` : 'bez wyceny';
+  // The shelf price stays for the next book (a box at one price): say which price was judged.
+  const shelf = result.price != null ? ` · półka ${money(result.price)}` : '';
+  return `<p class="hunter-strip is-${tone}"><b>${escapeHtml(head)}</b> · ${escapeHtml(title || result.isbn || '')} · ${escapeHtml(limit + shelf)}</p>`;
+}
+
+/** Phone feedback for a scanned book: 'good' (worth it or the owner's target), 'known', 'unknown'. */
+export function scanFeedback(result) {
+  if (!result || result.found === undefined || (!result.found && !result.market)) return 'unknown';
+  if (result.targetMet || ['warto', 'raczej_tak'].includes(result.verdict?.verdict)) return 'good';
+  return 'known';
 }
 
 // --- Shop session: a series of checks kept as a list with a running total (price against valuation only).
@@ -88,13 +143,17 @@ export function sessionItemFromResult(result, typedIsbn, priceText) {
   const isbn = String(result.isbn || typedIsbn || '').trim();
   if (!isbn) return null;
   const found = result.found === true;
+  // Outside the catalogue with offers of this ISBN: the sellers' title and the valuation from them.
+  const market = !found && result.market ? result.market : null;
+  const value = found ? result.value : market?.value;
   return {
     isbn,
-    title: found ? result.edition?.title || null : null,
+    title: found ? result.edition?.title || null : market?.title || null,
     shelf: result.price ?? shelfGrosze(priceText),
-    estimate: found && Number.isFinite(result.value?.estimate) ? result.value.estimate : null,
-    verdict: found ? result.verdict?.verdict || null : null,
+    estimate: Number.isFinite(value?.estimate) ? value.estimate : null,
+    verdict: found || market ? result.verdict?.verdict || null : null,
     take: false,
+    ...(market ? { outside: true } : {}),
   };
 }
 
@@ -112,9 +171,9 @@ export function markSessionBought(items, isbns, bought = true) {
   return (items || []).map((entry) => (set.has(entry.isbn) ? { ...entry, bought } : entry));
 }
 
-/** ISBNs of the rows picked with "Biorę" that are not in the stock register yet. */
+/** ISBNs of the rows picked with "Biorę" that are not in the stock register yet (catalogue books only). */
 export function sessionToBuy(items) {
-  return (items || []).filter((entry) => entry.take && !entry.bought).map((entry) => entry.isbn);
+  return (items || []).filter((entry) => entry.take && !entry.bought && !entry.outside).map((entry) => entry.isbn);
 }
 
 export function removeSessionItem(items, isbn) {
@@ -166,6 +225,7 @@ export function parseSession(text) {
       verdict: typeof raw.verdict === 'string' ? raw.verdict : null,
       take: raw.take === true,
       ...(raw.bought === true ? { bought: true } : {}),
+      ...(raw.outside === true ? { outside: true } : {}),
     });
   }
   return rows.slice(-SESSION_LIMIT);
@@ -185,12 +245,14 @@ export function sessionListMarkup(items, { escapeHtml, money }) {
       const isbn = escapeHtml(entry.isbn);
       const shelf = entry.shelf != null ? escapeHtml(money(entry.shelf)) : 'bez ceny';
       const worth = entry.estimate != null ? ` · wycena ${escapeHtml(money(entry.estimate))}` : '';
+      const outside = entry.outside ? '<span class="hunter-chip is-neutral">Spoza katalogu</span>' : '';
+      // A book outside the catalogue has no edition, so it cannot be a stock copy yet.
       const buy = entry.bought
         ? '<span class="hunter-chip is-good">W zapasie</span>'
-        : entry.take
+        : entry.take && !entry.outside
           ? `<button class="button" type="button" data-hunter-bought="${isbn}" title="Dodaje tę sztukę do zapasu jako kupioną">Kupiłem</button>`
           : '';
-      return `<li class="hunter-session-row${entry.take ? ' is-taken' : ''}"><div class="hunter-session-main"><strong>${label}</strong><small>${entry.title ? `${isbn} · ` : ''}półka ${shelf}${worth}</small>${verdict}</div><div class="hunter-session-actions"><button class="button${entry.take ? ' primary' : ''}" type="button" data-hunter-take="${isbn}" aria-pressed="${entry.take ? 'true' : 'false'}">Biorę</button>${buy}<button class="button" type="button" data-hunter-remove="${isbn}" aria-label="Usuń z sesji: ${label}">Usuń</button></div></li>`;
+      return `<li class="hunter-session-row${entry.take ? ' is-taken' : ''}"><div class="hunter-session-main"><strong>${label}</strong><small>${entry.title ? `${isbn} · ` : ''}półka ${shelf}${worth}</small>${verdict}${outside}</div><div class="hunter-session-actions"><button class="button${entry.take ? ' primary' : ''}" type="button" data-hunter-take="${isbn}" aria-pressed="${entry.take ? 'true' : 'false'}">Biorę</button>${buy}<button class="button" type="button" data-hunter-remove="${isbn}" aria-label="Usuń z sesji: ${label}">Usuń</button></div></li>`;
     })
     .join('');
 }
@@ -290,6 +352,26 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     isbn.focus();
   });
   renderSession();
+  /**
+   * Looks the typed ISBN up; the result, or null when the request failed. Every result goes to the
+   * session; only the card shows the newest check (a slower answer does not overwrite it).
+   */
+  async function check() {
+    const request = ++serial;
+    const typed = isbn.value;
+    const shelf = price.value;
+    out.innerHTML = '<p class="hunter-hint" role="status">Sprawdzanie…</p>';
+    try {
+      const result = await json(hunterUrl(typed, shelf));
+      const item = sessionItemFromResult(result, typed, shelf);
+      if (item) setSession(upsertSessionItem(session, item));
+      if (request === serial) out.innerHTML = hunterResultMarkup(result, { escapeHtml, money });
+      return result;
+    } catch {
+      if (request === serial) out.innerHTML = '<p class="hunter-message is-bad" role="alert">Nie udało się sprawdzić książki — spróbuj ponownie.</p>';
+      return null;
+    }
+  }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!isbn.value.trim()) {
@@ -297,20 +379,126 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
       isbn.focus();
       return;
     }
-    const request = ++serial;
-    out.innerHTML = '<p class="hunter-hint" role="status">Sprawdzanie…</p>';
-    try {
-      const result = await json(hunterUrl(isbn.value, price.value));
-      if (request !== serial) return;
-      out.innerHTML = hunterResultMarkup(result, { escapeHtml, money });
-      const item = sessionItemFromResult(result, isbn.value, price.value);
-      if (item) setSession(upsertSessionItem(session, item));
-    } catch {
-      if (request !== serial) return;
-      out.innerHTML = '<p class="hunter-message is-bad" role="alert">Nie udało się sprawdzić książki — spróbuj ponownie.</p>';
-    }
+    await check();
     // Ready for the next book: the ISBN is selected, the price stays for books at the same price.
     isbn.select();
   });
-  return { focus: () => isbn.focus() };
+  const strip = $('#hunterScanStrip');
+  const camera = installCamera({ $, onCode: async (code) => {
+    isbn.value = code;
+    const result = await check();
+    if (strip) strip.innerHTML = result ? scanStripMarkup(result, { escapeHtml, money }) : '<p class="hunter-strip is-bad">Brak połączenia — nie sprawdzono tej książki.</p>';
+    return result;
+  } });
+  return { focus: () => (camera.running() ? undefined : isbn.focus()), stop: camera.stop };
+}
+
+const HTTPS_HINT = 'Aparat działa tylko na bezpiecznym adresie: HTTPS przez Tailscale (na telefonie) albo na tym komputerze. Wpisz ISBN ręcznie.';
+const TONES = { good: [[880, 0.09], [1175, 0.12]], known: [[520, 0.07]], unknown: [[220, 0.16]], error: [[220, 0.08], [165, 0.08], [220, 0.08]] };
+const VIBRATION = { good: [70, 50, 70], known: [35], unknown: [200], error: [120, 60, 120, 60, 120] };
+
+/** A short sound and vibration after a scan, so the phone can stay on the books, not on the screen. */
+function signal(audio, kind) {
+  try {
+    navigator.vibrate?.(VIBRATION[kind]);
+  } catch {
+    /* no vibration on this device */
+  }
+  if (!audio) return;
+  let at = audio.currentTime;
+  for (const [frequency, length] of TONES[kind]) {
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.18, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(at);
+    oscillator.stop(at + length);
+    at += length + 0.03;
+  }
+}
+
+/**
+ * „Skanuj aparatem”: the back camera reads the barcode, every book is checked at once; with
+ * „Skanuj ciągle” the camera stays on for the next book (a whole box), otherwise it stops.
+ */
+function installCamera({ $, onCode }) {
+  const toggle = $('#hunterCameraToggle');
+  const wrap = $('#hunterVideoWrap');
+  const video = $('#hunterVideo');
+  const hint = $('#hunterCameraHint');
+  const continuous = $('#hunterContinuous');
+  let scanner = null;
+  let starting = false;
+  // Bumped by every stop: a start still waiting for the camera (the permission prompt can take
+  // seconds) sees it and turns the camera off instead of leaving it on in a hidden view.
+  let generation = 0;
+  // Scans are checked one after another: a whole box can be scanned faster than the answers come.
+  let queue = Promise.resolve();
+  let audio = null;
+  const say = (text) => {
+    if (!hint) return;
+    hint.textContent = text;
+    hint.hidden = !text;
+  };
+  const stop = () => {
+    generation += 1;
+    scanner?.stop();
+    scanner = null;
+    if (wrap) wrap.hidden = true;
+    if (toggle) {
+      toggle.textContent = 'Skanuj aparatem';
+      toggle.setAttribute('aria-pressed', 'false');
+    }
+  };
+  if (!toggle || !video) return { stop, running: () => false };
+  if (!cameraAvailable()) {
+    toggle.disabled = true;
+    say(HTTPS_HINT);
+    return { stop, running: () => false };
+  }
+  const start = async () => {
+    if (starting) return;
+    starting = true;
+    try {
+      // Sound needs a tap to start on phones: create it on the button press.
+      const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!audio && Audio) audio = new Audio();
+      void audio?.resume?.();
+      wrap.hidden = false;
+      say('Uruchamianie aparatu…');
+      const mine = generation;
+      const started = await startBarcodeScanner(video, (code) => {
+        // Single mode: the first book stops the camera at once, later frames are not checked.
+        if (!continuous?.checked) stop();
+        queue = queue.then(async () => {
+          const result = await onCode(code);
+          signal(audio, result ? scanFeedback(result) : 'error');
+        });
+      });
+      if (mine !== generation) {
+        started.stop();
+        return;
+      }
+      scanner = started;
+      toggle.textContent = 'Zatrzymaj aparat';
+      toggle.setAttribute('aria-pressed', 'true');
+      say(scanner.native ? 'Nakieruj na kod kreskowy z tyłu książki.' : 'Nakieruj na kod kreskowy i trzymaj go poziomo w ramce.');
+    } catch (error) {
+      stop();
+      say(error?.name === 'NotAllowedError' ? 'Brak zgody na aparat — zezwól na nią w przeglądarce albo wpisz ISBN ręcznie.' : 'Nie udało się włączyć aparatu — wpisz ISBN ręcznie.');
+    } finally {
+      starting = false;
+    }
+  };
+  toggle.addEventListener('click', () => (scanner ? (stop(), say('')) : void start()));
+  // A hidden page keeps no camera on.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && (scanner || starting)) {
+      stop();
+      say('');
+    }
+  });
+  return { stop, running: () => Boolean(scanner) };
 }
