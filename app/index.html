@@ -104,14 +104,14 @@
             <div class="hunter-pack"><p class="hunter-hint" id="hunterPackStatus" role="status"></p><button class="button" type="button" id="hunterPackRefresh">Pobierz dane do pracy bez sieci</button></div>
           </div>
           <form class="hunter-form" id="hunterForm" autocomplete="off" aria-labelledby="hunterFormTitle"><h3 class="hunter-form-title" id="hunterFormTitle">Sprawdź książkę w terenie</h3>
-            <label class="field"><span>ISBN, tytuł lub autor</span><input id="hunterIsbn" type="search" enterkeyhint="search" autofocus placeholder="978… albo np. smoki jesieni" aria-describedby="hunterResult" aria-controls="hunterSearch"></label>
+            <label class="field"><span>ISBN, tytuł lub autor</span><input id="hunterIsbn" type="text" enterkeyhint="search" autofocus placeholder="978… albo np. smoki jesieni" aria-describedby="hunterResult"></label>
             <label class="field"><span>Cena na półce (zł)</span><input id="hunterPrice" type="text" inputmode="decimal" placeholder="np. 15,00"></label>
             <button class="button primary" type="submit">Sprawdź</button>
           </form>
           <div class="hunter-search" id="hunterSearch" aria-live="polite"></div>
           <div class="hunter-result" id="hunterResult" aria-live="polite"></div>
           <details class="hunter-cheat" id="hunterCheat"><summary>Ściąga na kiermasz: czego wypatrywać na półce</summary>
-            <p class="hunter-hint">Książki z katalogu z pewną wyceną albo Twoim celem „Kupuję do”, z ceną, do której warto brać (75% wyceny albo Twój cel). Działa też bez sieci; „Drukuj” daje kartkę do kieszeni.</p>
+            <p class="hunter-hint">Książki z katalogu z pewną wyceną albo Twoim celem „Kupuję do”, z ceną, do której warto brać (<span id="hunterCheatShare">75</span>% wyceny albo Twój cel). Działa też bez sieci; „Drukuj” daje kartkę do kieszeni.</p>
             <div class="hunter-cheat-controls"><label class="field"><span>Kolejność</span><select id="hunterCheatSort"><option value="value">Najcenniejsze najpierw</option><option value="author">Po autorze (jak na półce)</option></select></label><label class="field"><span>Zawęź (np. warhammer, pratchett)</span><input id="hunterCheatQuery" type="search" placeholder="tytuł, autor, wydawca"></label><button class="button" type="button" id="hunterCheatPrint">Drukuj</button></div>
             <div id="hunterCheatList"></div>
           </details>

@@ -311,6 +311,7 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   // „Łowca bez sieci”: the pack kept on this device and its status line.
   let pack = loadPack();
   let packRefreshing = null;
+  let packFailed = false;
   const packStatus = $('#hunterPackStatus');
   const packButton = $('#hunterPackRefresh');
   const showPack = (state = {}) => {
@@ -324,17 +325,31 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
         const fresh = validPack(await json('/api/hunter/pack'));
         if (!fresh) throw Error('INVALID_PACK');
         pack = fresh;
+        packFailed = false;
         showPack({ unsaved: !savePack(pack) });
-        renderSearch();
-        renderCheat();
       } catch {
+        packFailed = true;
         showPack({ failed: true });
       } finally {
         packRefreshing = null;
+        // Search and sheet waiting for the pack show the result either way (never „pobieranie…” for good).
+        renderSearch();
+        renderCheat();
       }
     })());
-  packButton?.addEventListener('click', () => void refreshPack());
+  packButton?.addEventListener('click', () => {
+    packFailed = false;
+    void refreshPack();
+  });
   showPack();
+  /** No pack on this device: start the download once, or say why there is nothing (offline, failed). */
+  function noPackMarkup(what) {
+    const offline = navigator.onLine === false;
+    if (!offline && !packFailed) void refreshPack();
+    return packRefreshing && !offline
+      ? `<p class="hunter-hint">${what} korzysta z danych do pracy bez sieci — pobieranie…</p>`
+      : `<p class="hunter-message is-warn">${what} korzysta z danych do pracy bez sieci, a na tym urządzeniu ich nie ma. Połącz się z komputerem i użyj „Pobierz dane do pracy bez sieci”.</p>`;
+  }
   // Title / author search: in the pack, so it answers the same with and without a connection.
   const searchBox = $('#hunterSearch');
   let lastSearch = null;
@@ -348,8 +363,7 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
       return null;
     }
     if (!pack) {
-      searchBox.innerHTML = '<p class="hunter-hint" role="status">Szukanie po tytule korzysta z danych do pracy bez sieci — pobieranie…</p>';
-      if (navigator.onLine !== false) void refreshPack();
+      searchBox.innerHTML = noPackMarkup('Szukanie po tytule');
       return null;
     }
     lastSearch = packSearch(pack, text, { price: shelfGrosze(price.value) });
@@ -381,10 +395,12 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   function renderCheat() {
     if (!cheat?.open || !cheatList) return;
     if (!pack) {
-      cheatList.innerHTML = '<p class="hunter-hint" role="status">Ściąga korzysta z danych do pracy bez sieci — pobieranie…</p>';
-      if (navigator.onLine !== false) void refreshPack();
+      cheatList.innerHTML = noPackMarkup('Ściąga');
       return;
     }
+    // The share of „opłaca się do” comes with the pack (hunter.mjs VERDICTS), not from the page.
+    const shareNote = $('#hunterCheatShare');
+    if (shareNote) shareNote.textContent = String(Math.round((pack.worthUpToShare ?? 0.75) * 100));
     const options = { sort: $('#hunterCheatSort')?.value === 'author' ? 'author' : 'value', query: $('#hunterCheatQuery')?.value || '' };
     cheatList.innerHTML = `<p class="hunter-hint">Dane z ${escapeHtml(packDate(pack.generatedAt))}.</p>${cheatSheetMarkup(cheatSheet(pack, options), { escapeHtml, money })}`;
   }
@@ -392,9 +408,17 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   $('#hunterCheatSort')?.addEventListener('change', renderCheat);
   $('#hunterCheatQuery')?.addEventListener('input', renderCheat);
   $('#hunterCheatPrint')?.addEventListener('click', () => {
-    // Print only the sheet: a class on <body> hides the rest of the page for the print.
+    if (!cheatList?.querySelector('table')) return;
+    // Print only the sheet: a copy at the top of <body>; the print rule hides every other child.
+    const sheet = document.createElement('div');
+    sheet.id = 'hunterPrintSheet';
+    sheet.innerHTML = `<h1>Ściąga na kiermasz</h1>${cheatList.innerHTML}`;
+    document.body.append(sheet);
     document.body.classList.add('printing-hunter-cheat');
-    const done = () => document.body.classList.remove('printing-hunter-cheat');
+    const done = () => {
+      document.body.classList.remove('printing-hunter-cheat');
+      sheet.remove();
+    };
     globalThis.addEventListener('afterprint', done, { once: true });
     globalThis.print();
   });

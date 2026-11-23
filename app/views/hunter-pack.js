@@ -29,7 +29,8 @@ export function isbn13(text) {
 
 /** A stored pack that this version can read, else null. */
 export function validPack(pack) {
-  return pack && pack.version === PACK_VERSION && Array.isArray(pack.entries) && Array.isArray(pack.verdicts) ? pack : null;
+  // A v2 pack (before authors and series) still answers by ISBN: fields 0–14 are the same.
+  return pack && pack.version >= 2 && pack.version <= PACK_VERSION && Array.isArray(pack.entries) && Array.isArray(pack.verdicts) ? pack : null;
 }
 
 const indexes = new WeakMap();
@@ -113,7 +114,7 @@ export function packStatusText(pack, { refreshing = false, failed = false, unsav
 
 /** The pack needs refreshing: none, another version, or older than PACK_STALE_MS. */
 export function packIsStale(pack, now = Date.now()) {
-  return !pack || !(now - Date.parse(pack.generatedAt) < PACK_STALE_MS);
+  return !pack || pack.version !== PACK_VERSION || !(now - Date.parse(pack.generatedAt) < PACK_STALE_MS);
 }
 
 /**

@@ -45,6 +45,10 @@ test('foldText and looksLikeIsbn tell a title from an ISBN', () => {
   assert.ok(looksLikeIsbn('ISBN 83-7319-603-X'));
   assert.ok(!looksLikeIsbn('smoki 1997'));
   assert.ok(!looksLikeIsbn('  '));
+  // Titles made of digits are searched, not checked as an ISBN.
+  assert.ok(!looksLikeIsbn('1984'));
+  assert.ok(!looksLikeIsbn('451'));
+  assert.ok(looksLikeIsbn('8373196032'));
   assert.equal(sortName('Weis, Margaret, Hickman, Tracy'), 'Weis');
   assert.equal(sortName('Terry Pratchett, Neil Gaiman'), 'Pratchett');
 });

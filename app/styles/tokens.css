@@ -115,6 +115,13 @@
   --font-mono: 'Cascadia Mono', ui-monospace, Consolas, monospace;
   color-scheme: light;
 }
+/* Paper is white in both themes: the printed fair sheet (Łowca); no dark value on purpose. */
+:root {
+  --print-text: #000000;
+  --print-muted: #333333;
+  --print-line: #999999;
+  --print-bg: #ffffff;
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #0f141a;

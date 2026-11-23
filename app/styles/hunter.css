@@ -488,16 +488,40 @@
   font-weight: 700;
 }
 @media print {
-  body.printing-hunter-cheat * {
-    visibility: hidden;
+  /* „Drukuj” kopiuje ściągę do #hunterPrintSheet na początku <body>; reszta strony nie zajmuje miejsca. */
+  body.printing-hunter-cheat {
+    background: var(--print-bg);
   }
-  body.printing-hunter-cheat #hunterCheatList,
-  body.printing-hunter-cheat #hunterCheatList * {
-    visibility: visible;
+  body.printing-hunter-cheat > :not(#hunterPrintSheet) {
+    display: none !important;
   }
-  body.printing-hunter-cheat #hunterCheatList {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 100%;
+  #hunterPrintSheet {
+    color: var(--print-text);
+    background: var(--print-bg);
+  }
+  /* Table and theme rules colour cells for the screen (light text in the dark theme): not on paper. */
+  #hunterPrintSheet * {
+    color: inherit;
+    background: transparent;
+  }
+  #hunterPrintSheet h1 {
+    font-size: 16pt;
+    margin: 0 0 8pt;
+  }
+  #hunterPrintSheet small,
+  #hunterPrintSheet .hunter-hint {
+    color: var(--print-muted);
+  }
+  #hunterPrintSheet th,
+  #hunterPrintSheet td {
+    border-bottom: 1px solid var(--print-line);
+  }
+  #hunterPrintSheet tr {
+    break-inside: avoid;
+  }
+}
+@media screen {
+  #hunterPrintSheet {
+    display: none;
   }
 }

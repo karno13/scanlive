@@ -21,7 +21,8 @@ export function foldText(text) {
 /** Typed text that is an ISBN (digits, X, dashes, spaces, an „ISBN” prefix), not a title. */
 export function looksLikeIsbn(text) {
   const clean = String(text ?? '').trim().replace(/^ISBN(?:-1[03])?:?/i, '');
-  return /^[\d\sXx-]+$/.test(clean) && /\d/.test(clean);
+  // 9–13 digits or X: „1984” or „451” are titles and are searched.
+  return /^[\d\sXx-]+$/.test(clean) && /^\d[\dXx]{8,12}$/.test(clean.replace(/[\s-]/g, ''));
 }
 
 /** Shortest text worth searching („Mort” has four letters, „It” is too short to mean anything). */
@@ -152,7 +153,7 @@ function rowMeta(row) {
 /** Search results as buttons; picking one checks its ISBN. Outside strings through escapeHtml. */
 export function searchMarkup(result, query, { escapeHtml, money }) {
   if (foldText(query).replace(/ /g, '').length < MIN_QUERY) return '';
-  if (!result.rows.length) return `<p class="hunter-message is-warn" role="status">Nic nie pasuje do „${escapeHtml(query.trim())}” w katalogu ani w zapisanych ofertach. Spróbuj innego słowa z tytułu albo nazwiska autora.</p>`;
+  if (!result.rows.length) return `<p class="hunter-message is-warn">Nic nie pasuje do „${escapeHtml(query.trim())}” w katalogu ani w zapisanych ofertach. Spróbuj innego słowa z tytułu albo nazwiska autora.</p>`;
   const items = result.rows
     .map((row) => {
       const limit = row.worthUpTo != null ? `opłaca się do ${money(row.worthUpTo)}` : 'bez wyceny';
@@ -168,7 +169,7 @@ export function searchMarkup(result, query, { escapeHtml, money }) {
     })
     .join('');
   const more = result.more ? `<p class="hunter-hint">i ${result.more} więcej — dopisz słowo, aby zawęzić.</p>` : '';
-  return `<p class="hunter-hint" role="status">Wybierz wydanie, które masz w ręku (wydawca, rok):</p><ul class="hunter-picks">${items}</ul>${more}`;
+  return `<p class="hunter-hint">Wybierz wydanie, które masz w ręku (wydawca, rok):</p><ul class="hunter-picks">${items}</ul>${more}`;
 }
 
 /** The cheat sheet as a table that also prints well. */
