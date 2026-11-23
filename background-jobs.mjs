@@ -208,9 +208,10 @@ function scheduleListingAgeBackfill(catalogStore) {
 // Editions of deals whose valuation is not sure yet (low or medium): a sale checked there is the
 // evidence they lack (≥ 8 observations make a valuation about twice as accurate). Worked out at
 // most once an hour (listDeals ~0.4 s on the catalogue copy); a failure only drops the priority.
-let evidenceCache = { at: -Infinity, editions: /** @type {string[]} */ ([]) };
+let evidenceCache = { at: -Infinity, repository: null, editions: /** @type {string[]} */ ([]) };
 function evidenceEditions(repository) {
-  if (Date.now() - evidenceCache.at < 3_600_000) return evidenceCache.editions;
+  if (evidenceCache.repository === repository && Date.now() - evidenceCache.at < 3_600_000)
+    return evidenceCache.editions;
   let editions = [];
   try {
     editions = [
@@ -224,7 +225,7 @@ function evidenceEditions(repository) {
     // A failure is tried again at the next round, not kept for an hour.
     return [];
   }
-  evidenceCache = { at: Date.now(), editions };
+  evidenceCache = { at: Date.now(), repository, editions };
   return editions;
 }
 
