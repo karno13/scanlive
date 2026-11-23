@@ -184,14 +184,28 @@ function saveSeen(repository, seen, at = new Date()) {
  * One stream reading for the sniper: the new listings since the previous run and the catalogue
  * phrases they point at. `readPage(page)` gives the parsed listings of a stream page (through the
  * gate in the app; injected in tests). The remembered ids are saved only after a full reading.
+ * `extra`: more phrases a listing may pick (the sniper's universe phrases).
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
  * @param {(page: number) => Promise<{ url: string, title: string }[]>} readPage
  */
-export async function sniperStream(repository, readPage, { now = () => new Date() } = {}) {
+export async function sniperStream(
+  repository,
+  readPage,
+  { now = () => new Date(), extra = /** @type {string[]} */ ([]) } = {},
+) {
   const read = await readStream(readPage, { seen: loadSeen(repository) });
   saveSeen(repository, read.seen, now());
+  // The owner's universe phrases („Warhammer”) count too; a work's own phrase is longer, so it wins.
+  const candidates = [...catalogPhrases(repository)];
+  const known = new Set(candidates.map((candidate) => fold(candidate.phrase)));
+  for (const phrase of extra) {
+    const words = fold(phrase)
+      .split(' ')
+      .filter((word) => word.length > 1);
+    if (words.length && !known.has(fold(phrase))) candidates.push({ phrase, words });
+  }
   return {
-    phrases: streamPhrases(read.listings, catalogPhrases(repository)),
+    phrases: streamPhrases(read.listings, candidates),
     listings: read.listings.length,
     pages: read.pages,
     caughtUp: read.caughtUp,

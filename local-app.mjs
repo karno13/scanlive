@@ -9,7 +9,7 @@ import { todaySummary } from './today.mjs';
 import { sourceStatus } from './source-status.mjs';
 import { getPolishOnly } from './language-policy.mjs';
 import { createAutoBackupScheduler } from './auto-backup.mjs';
-import { createScanScheduler, localScanRunner } from './scan-schedule.mjs';
+import { createScanScheduler, localScanRunner, SNIPER_PRIORITY_PHRASES } from './scan-schedule.mjs';
 import { sniperStream, vintedStreamPage } from './vinted-stream.mjs';
 import { rescoreStoredProposals } from './title-proposals.mjs';
 import { repairCatalogTitles } from './title-repair.mjs';
@@ -407,7 +407,9 @@ async function main() {
     readStream: (repository, { signal } = {}) =>
       String(process.env.BOOKFLIP_SNIPER_STREAM ?? '1') === '0'
         ? Promise.resolve(null)
-        : sniperStream(repository, (page) => vintedStreamPage(page, { signal })),
+        : sniperStream(repository, (page) => vintedStreamPage(page, { signal }), {
+            extra: SNIPER_PRIORITY_PHRASES,
+          }),
     onEvent: (event) => recordProgress(event),
   });
   // Daily integrity-checked copy of the catalogue (newest seven kept; BOOKFLIP_BACKUP_DIR for a second disk).

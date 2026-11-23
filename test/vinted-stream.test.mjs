@@ -123,6 +123,17 @@ test('the sniper stream remembers what it saw between runs', async () => {
       listing(1, 'Kuchnia'),
     ];
     assert.deepEqual((await sniperStream(repo, async () => page1)).phrases, ['Mort Pratchett']);
+    // Universe phrases given as extra are picked too; a work's own phrase still wins over them.
+    page1 = [
+      listing(5, 'Warhammer 40k Duchy Ognia'),
+      listing(4, 'Mort Pratchett Warhammer'),
+      ...page1,
+    ];
+    assert.deepEqual(
+      (await sniperStream(repo, async () => page1, { extra: ['Warhammer', 'Mort Pratchett'] }))
+        .phrases,
+      ['Warhammer', 'Mort Pratchett'],
+    );
   } finally {
     repo.close();
   }
