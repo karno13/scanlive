@@ -189,6 +189,23 @@ export function sourcesToScan(repository, allSources, at = Date.now()) {
 }
 
 /** Sources that reported errors in the scan saved at or after `since` (not the ones without legal access). */
+/** The errors of the newest scan run since `since` ({ source, query, code, retryable? }). */
+export function scanErrors(repository, since) {
+  try {
+    const row = repository.database
+      .prepare(
+        'SELECT summary_json FROM scan_runs WHERE scanned_at>=? ORDER BY scanned_at DESC LIMIT 1',
+      )
+      .get(since);
+    const errors = row ? JSON.parse(row.summary_json).errors || [] : [];
+    return errors.filter(
+      (/** @type {any} */ error) => error?.source && !hasNoLegalAccess(error.source),
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function scanProblems(repository, since) {
   try {
     const row = repository.database
@@ -514,6 +531,8 @@ export function createScanScheduler({
     let yieldCursor = schedule.sniper.yieldCursor;
     /** @type {any} */
     let stream = null;
+    // The cursors move after an ok run (and after a partial one whose errors cannot be retried).
+    let advance = false;
     try {
       const everyTarget = getTargets(repository);
       const allowed = new Set(
@@ -643,7 +662,9 @@ export function createScanScheduler({
           if (status === 409 && !cancelled) return { skipped: 'scan-running' };
           const success = status >= 200 && status < 300;
           // 2xx with a failed source inside is partial: the phrases were not really checked, so the
-          // cursor stays (below) and the next round tries them again.
+          // cursor stays (below) and the next round tries them again, unless every error says a
+          // retry will not help (a 404 on one phrase): then the rotation moves on instead of
+          // asking the same batch for ever.
           result = cancelled
             ? 'cancelled'
             : success
@@ -651,6 +672,8 @@ export function createScanScheduler({
                 ? 'partial'
                 : 'ok'
               : `http-${status}`;
+          if (result === 'partial')
+            advance = scanErrors(repository, startedAt).every((error) => error.retryable === false);
         }
       }
     } catch (error) {
@@ -670,10 +693,11 @@ export function createScanScheduler({
           // The profile is worked out again once a day (new offers move the busy hours).
           profile: refreshedProfile(repository, fresh.sniper, now()),
           // A failed scan must not skip the phrases it did not check.
-          cursor: result === 'ok' ? cursor : schedule.sniper.cursor,
-          boostCursor: result === 'ok' ? boostCursor : schedule.sniper.boostCursor,
-          priorityCursor: result === 'ok' ? priorityCursor : schedule.sniper.priorityCursor,
-          yieldCursor: result === 'ok' ? yieldCursor : schedule.sniper.yieldCursor,
+          cursor: result === 'ok' || advance ? cursor : schedule.sniper.cursor,
+          boostCursor: result === 'ok' || advance ? boostCursor : schedule.sniper.boostCursor,
+          priorityCursor:
+            result === 'ok' || advance ? priorityCursor : schedule.sniper.priorityCursor,
+          yieldCursor: result === 'ok' || advance ? yieldCursor : schedule.sniper.yieldCursor,
           lastPhrases: phrases,
           lastStream: stream ?? null,
         },

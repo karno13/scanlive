@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-23 (255) — Snajper: jedna nieudana fraza nie zatrzymuje kolejki
+
+- **Błąd:** gdy w przebiegu snajpera jedna fraza dostała błąd, którego ponowienie nic nie da (np. 404 z Vinted), przebieg był „częściowy”, a kolejka fraz stała w miejscu, więc kolejny przebieg pytał o te same 10 fraz. Przy trwałym błędzie jednej frazy obieg celów zatrzymałby się na dobre. Teraz kolejka idzie dalej, gdy wszystkie błędy przebiegu są tego rodzaju; przy błędzie przejściowym (np. 429) zostaje jak dotąd. Zauważone w próbnym przebiegu na kopii bazy (23.11: „Warhammer” dostał jednorazowo 404, kolejne zapytanie przeszło).
+- Ten sam próbny przebieg potwierdził strumień (wpis 254) na żywo: 1 strona, 95 nowych ogłoszeń, 0 z katalogu (przy ok. 0,5% dopasowań to oczekiwane), partia jak zwykle.
+
 ## 2026-11-23 (254) — Snajper: „strumień” najnowszych ogłoszeń całej kategorii książek
 
 - Każdy przebieg snajpera zaczyna się od przeczytania najnowszych ogłoszeń **całej kategorii książek Vinted** (do 3 stron, ok. 290 ogłoszeń, przez tę samą bramkę co skany). Gdy któreś ogłoszenie ma w tytule wszystkie słowa frazy dzieła z katalogu, ta fraza idzie na początek partii (do 6 z 10 miejsc), a dalej wszystko jak dotąd: najnowsze ogłoszenia tej frazy, sprawdzenie języka, ISBN ze strony ogłoszenia, okazje, powiadomienia. Dotąd snajper obracał ok. 40 dzieł o najlepszym obrocie; strumień dotyczy każdego dzieła katalogu (na kopii bazy 486 fraz).

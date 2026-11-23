@@ -188,6 +188,42 @@ test('a scan that answers 200 but failed inside keeps the sniper cursor and is p
   }
 });
 
+test('a partial run whose only errors cannot be retried (404 on one phrase) moves the rotation on', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 20 });
+    let clock = Date.parse('2026-11-23T12:00:00Z');
+    let errors = [
+      { source: 'Vinted', query: 'Warhammer', code: 'SOURCE_HTTP_404', retryable: false },
+    ];
+    const scheduler = createScanScheduler({
+      getPriorityPhrases: () => [],
+      getRepository: () => repo,
+      runScan: async () => {
+        const at = new Date(clock + 1000).toISOString();
+        repo.database
+          .prepare('INSERT INTO scan_runs(scanned_at,summary_json,created_at) VALUES(?,?,?)')
+          .run(at, JSON.stringify({ errors }), at);
+        return 200;
+      },
+      getTargets: () => targets,
+      now: () => clock,
+    });
+    assert.equal((await scheduler.tick()).result, 'partial');
+    assert.equal(getScanSchedule(repo).sniper.cursor, SNIPER_BATCH);
+    // A retryable error among them keeps the cursor, as before.
+    errors = [
+      ...errors,
+      { source: 'Vinted', query: 'Legion', code: 'SOURCE_HTTP_429', retryable: true },
+    ];
+    clock += 20 * 60_000;
+    assert.equal((await scheduler.tick()).result, 'partial');
+    assert.equal(getScanSchedule(repo).sniper.cursor, SNIPER_BATCH);
+  } finally {
+    repo.close();
+  }
+});
+
 test('PUT and GET /api/sniper pass adaptive through and drop the profile when it is switched off', async () => {
   const repo = new SqliteCatalogRepository(':memory:');
   const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });
