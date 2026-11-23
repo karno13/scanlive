@@ -6,7 +6,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 
 - Wyszukiwarka Vinted znajduje ogłoszenie także po numerze ISBN wpisanym w opis albo pole ISBN (sprawdzone na żywo: 3 z 4 znanych ogłoszeń). Snajper ma teraz jedno miejsce w partii na wyszukanie po ISBN: po kolei 24 najcenniejsze wydania z pewną wyceną (od 40 zł; na kopii bazy od Mort, Fantastyka 1996, 270 zł, przez Diablo: Wojna grzechu, 170 zł, do Zabójcy smoków, 60 zł). Przy przebiegu co 20 min każde z nich co ok. 8 godzin. Liczba fraz w partii bez zmian (10).
 - Po co: tak wychodzą ogłoszenia z literówką albo z tytułem bez słów frazy. W próbie na 6 najcenniejszych wydaniach po 1 takim ogłoszeniu znalazło się w 3 z nich („Diablo. Wojna grzechów”, „World of Warcraft kronika tom 2”), raz trafiło się coś zupełnie innego („The kissing booth 2”).
-- Wynik wyszukania po ISBN nie jest odsiewany po tytule (tytuł zwykle nie ma numeru); odpada tylko to, co nie jest książką. Dowodem przypisania pozostaje wyłącznie ISBN odczytany ze strony ogłoszenia, więc przypadkowe ogłoszenie zostaje nieprzypisane. W „Frazach” i w panelu snajpera ISBN widać jako frazę.
+- Wynik wyszukania po ISBN nie jest odsiewany po tytule (tytuł zwykle nie ma numeru); odpada tylko to, co nie jest książką. Dowodem przypisania pozostaje wyłącznie ISBN odczytany ze strony ogłoszenia, więc przypadkowe ogłoszenie zostaje nieprzypisane. W „Frazach” i w panelu snajpera ISBN widać jako frazę. Sprawdzone na żywo na kopii bazy przez zwykły skan „najnowsze”: ISBN Diablo: Wojna grzechu dał 7 ogłoszeń, 0 odrzuconych, 7 zapisanych.
 
 ## 2026-11-23 (256) — Sprawdzanie statusu ofert: najpierw tam, gdzie wycenie brakuje sprzedaży
 
