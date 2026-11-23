@@ -5,6 +5,7 @@
 import { listDeals } from './deals.mjs';
 import { marketIndex } from './market-index.mjs';
 import { reviewUnlockPlan } from './review-unlock.mjs';
+import { getScanSchedule } from './scan-schedule.mjs';
 
 /** How many entries a card shows; the rest is behind its link. */
 export const CARD_ENTRIES = 3;
@@ -80,6 +81,24 @@ export function dayPlan(repository, { at = Date.now(), entries = CARD_ENTRIES } 
         turnover: item.turnover,
       })),
       go: { view: 'market' },
+    });
+
+  // 4. The sniper is off: new listings are seen only at the next full scan (hours), not within
+  // minutes. One card with a switch, so the start view says it (2026-11-23: off on the owner's
+  // catalogue copy, so the stream, ISBN slot and learned phrases did nothing).
+  const watchable = repository.database
+    .prepare(
+      `SELECT 1 FROM works w WHERE EXISTS (SELECT 1 FROM editions e WHERE e.work_id=w.id AND e.is_unknown=0)
+         AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id=w.id) LIMIT 1`,
+    )
+    .get();
+  if (watchable && !getScanSchedule(repository).sniper.enabled)
+    cards.push({
+      id: 'sniper-off',
+      title: 'Snajper jest wyłączony',
+      count: 1,
+      entries: [],
+      go: { view: 'deals' },
     });
 
   return { at: new Date(at).toISOString(), cards };

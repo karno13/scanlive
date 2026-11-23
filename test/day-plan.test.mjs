@@ -85,3 +85,35 @@ test('an empty catalogue has an empty plan, and Dziś carries it', () => {
     repository.close();
   }
 });
+
+test('a catalogue with the sniper off gets one card to switch it on; switched on, the card is gone', async () => {
+  const { saveSniper } = await import('../scan-schedule.mjs');
+  const { planHtml } = await import('../app/views/today.js');
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    repository.createWork({ id: 'w', title: 'Mort', authors: [] });
+    repository.createEditionForISBN({ workId: 'w', isbn: '9788373196032', title: 'Mort' });
+    const cards = dayPlan(repository, { at: AT }).cards;
+    assert.deepEqual(
+      cards.map((card) => card.id),
+      ['sniper-off'],
+    );
+    const html = planHtml(
+      { cards },
+      (value) => String(value),
+      (value) => String(value),
+    );
+    assert.match(html, /data-plan-sniper-on/);
+    assert.match(html, /Snajper jest wyłączony/);
+    saveSniper(repository, { enabled: true });
+    assert.deepEqual(dayPlan(repository, { at: AT }).cards, []);
+    // A removed work alone is nothing to watch.
+    saveSniper(repository, { enabled: false });
+    repository.database
+      .prepare('INSERT INTO removed_works(work_id, title, removed_at) VALUES (?,?,?)')
+      .run('w', 'Mort', '2026-11-20T00:00:00Z');
+    assert.deepEqual(dayPlan(repository, { at: AT }).cards, []);
+  } finally {
+    repository.close();
+  }
+});

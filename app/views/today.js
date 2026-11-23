@@ -126,6 +126,8 @@ export function planHtml(plan, money, escapeHtml, reactionMinutes = null) {
   const cards = Array.isArray(plan?.cards) ? plan.cards : [];
   if (!cards.length) return '<section class="today-plan" aria-labelledby="todayPlanTitle"><h3 id="todayPlanTitle">Plan dnia</h3><p class="inline-note">Na dziś nic nie czeka.</p></section>';
   const card = (item) => {
+    if (item.id === 'sniper-off')
+      return `<article class="today-plan-card" data-plan="sniper-off"><h4>${escapeHtml(item.title)}</h4><p class="inline-note">Nowe ogłoszenia z Vinted widać wtedy dopiero przy pełnym skanie, czyli po godzinach. Włączony snajper co 20 min sprawdza 10 fraz, a co 5 min przegląda najnowsze ogłoszenia książek i od razu sprawdza te z Twojego katalogu; nowe okazje mogą przyjść jako powiadomienie na telefon.</p><button type="button" class="button primary" data-plan-sniper-on>Włącz snajpera</button> <button type="button" class="button secondary" data-plan-card="sniper-off">Ustawienia w Okazjach</button></article>`;
     const entries = (item.entries || [])
       .map((entry) => {
         const text = escapeHtml(planEntryText(item.id, entry, money));
@@ -331,6 +333,17 @@ export function installTodayView({ $, json, escapeHtml, showView, openOffers }) 
         }
       }),
     );
+    root.querySelector('[data-plan-sniper-on]')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await json('/api/sniper', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
+        button.closest('[data-plan]')?.remove();
+      } catch {
+        button.disabled = false;
+        button.textContent = 'Nie udało się — spróbuj ponownie';
+      }
+    });
     root.querySelector('[data-go-view]')?.addEventListener('click', () => showView('scanner'));
     root.querySelector('[data-lead]')?.addEventListener('click', () => showView('review'));
     void pulse.refresh();

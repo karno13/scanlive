@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-23 (260) — „Dziś”: karta „Snajper jest wyłączony” z przyciskiem
+
+- Na kopii bazy snajper był wyłączony i ani razu nie uruchomiony, więc strumień, wyszukiwanie po ISBN i nowe frazy (wpisy 254–259) nic by nie robiły. Teraz „Plan dnia” na „Dziś” pokazuje kartę „Snajper jest wyłączony” z wyjaśnieniem, co daje, i przyciskiem „Włącz snajpera” (co 20 min, jak domyślnie w „Okazjach”); drugi przycisk otwiera ustawienia w „Okazjach”. Po włączeniu karta znika. Nic nie włącza się samo: decyzja jest Twoja.
+- Karty nie ma przy pustym katalogu ani gdy wszystkie dzieła są usunięte (snajper nie miałby czego pilnować). Gdy automatyczne skany są wyłączone dla całej aplikacji (`BOOKFLIP_SCHEDULED_SCANS=0`), przycisk zapisuje ustawienie, ale snajper i tak nie ruszy (wyjaśnia to panel w „Okazjach”).
+
 ## 2026-11-23 (259) — Strumień co 5 minut, osobno od partii snajpera
 
 - Strumień (wpis 254) nie siedzi już w partii snajpera co 20 min, tylko ma własny rytm: przy włączonym snajperze co 5 minut czyta najnowsze ogłoszenia całej kategorii książek Vinted (do 3 stron), a gdy któreś wskazuje dzieło z katalogu, robi skan „najnowsze” tylko tych fraz (do 6). Gdy nic nie pasuje, skanu nie ma. Partia snajpera wróciła do dawnego składu (10 fraz z obrotu, niepewnych okazji, uniwersów, wydajności i ISBN).
