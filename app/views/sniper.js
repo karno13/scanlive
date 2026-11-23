@@ -18,7 +18,15 @@ export function sniperStatusLabel(status, now = new Date()) {
   const results = { ok: 'ostatnio', 'source-down': 'Vinted nie odpowiadał', 'no-targets': 'brak celów', cancelled: 'anulowany' };
   const last = status.lastRunAt ? `${results[status.lastResult] || 'błąd'} ${time(status.lastRunAt)} (${status.lastPhrases.length} fraz)` : 'jeszcze nie skanował';
   const next = status.nextRunAt && status.nextRunAt > now.getTime() ? ` · następnie ${time(status.nextRunAt)}` : ' · rusza w ciągu minuty';
-  return `Obserwuje ${status.targets} książek, po ${status.batch} na przebieg, co ${status.everyMinutes} min · ${last}${next}`;
+  return `Obserwuje ${status.targets} książek, po ${status.batch} na przebieg, co ${status.everyMinutes} min · ${last}${next}${streamLabel(status.lastStream)}`;
+}
+
+/** „ · strumień: 87 nowych ogłoszeń książek, 2 z katalogu (Mort Pratchett, Legion)”; empty without a reading. */
+export function streamLabel(stream) {
+  if (!stream) return '';
+  if (stream.error) return ' · strumień nowych ogłoszeń nie odpowiedział';
+  const names = stream.phrases.length ? ` (${stream.phrases.slice(0, 3).join(', ')}${stream.phrases.length > 3 ? '…' : ''})` : '';
+  return ` · strumień: ${stream.listings} nowych ogłoszeń książek, ${stream.phrases.length} z katalogu${names}`;
 }
 
 const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];

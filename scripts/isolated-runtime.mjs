@@ -16,6 +16,8 @@ process.env.BOOKFLIP_STARTER_PROFILES ??= '0';
 process.env.BOOKFLIP_AUTO_BACKUP ??= '0';
 // Scheduled scans read real shops; a run on a copy of the owner's data must not start one.
 process.env.BOOKFLIP_SCHEDULED_SCANS ??= '0';
+// The sniper's stream reads Vinted's newest book listings.
+process.env.BOOKFLIP_SNIPER_STREAM ??= '0';
 // Push messages go to the browser vendors' push services.
 process.env.BOOKFLIP_PUSH ??= '0';
 process.once('exit', () => {

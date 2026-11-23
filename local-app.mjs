@@ -10,6 +10,7 @@ import { sourceStatus } from './source-status.mjs';
 import { getPolishOnly } from './language-policy.mjs';
 import { createAutoBackupScheduler } from './auto-backup.mjs';
 import { createScanScheduler, localScanRunner } from './scan-schedule.mjs';
+import { sniperStream, vintedStreamPage } from './vinted-stream.mjs';
 import { rescoreStoredProposals } from './title-proposals.mjs';
 import { repairCatalogTitles } from './title-repair.mjs';
 import {
@@ -402,6 +403,11 @@ async function main() {
   const scanScheduler = createScanScheduler({
     getRepository: () => getProductionCatalog()?.repository ?? null,
     runScan: localScanRunner(port),
+    // „Strumień”: the newest Vinted book listings pick the sniper's phrases (BOOKFLIP_SNIPER_STREAM=0 off).
+    readStream: (repository) =>
+      String(process.env.BOOKFLIP_SNIPER_STREAM ?? '1') === '0'
+        ? Promise.resolve(null)
+        : sniperStream(repository, (page) => vintedStreamPage(page)),
     onEvent: (event) => recordProgress(event),
   });
   // Daily integrity-checked copy of the catalogue (newest seven kept; BOOKFLIP_BACKUP_DIR for a second disk).

@@ -34,6 +34,7 @@
     "phrase-yield.mjs",
     "hunter.mjs",
     "hunter-pack.mjs",
+    "vinted-stream.mjs",
     "push-notify.mjs",
     "web-push.mjs",
     "deal-triage.mjs",

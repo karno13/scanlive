@@ -11,6 +11,7 @@ import { fold } from './title-proposals.mjs';
 import { enabledPhrases } from './phrase-stats.mjs';
 import { yieldTargets } from './phrase-yield.mjs';
 import { SLOTS, slotOf, sniperProfile } from './inflow-profile.mjs';
+import { STREAM_SLOTS } from './vinted-stream.mjs';
 
 const KEY = 'scan_schedule';
 // Schedule value meaning "every saved profile in turn": one profile per run, alphabetical.
@@ -109,6 +110,18 @@ function sniperSchedule(saved = {}) {
     yieldCursor:
       Number.isInteger(saved.yieldCursor) && saved.yieldCursor >= 0 ? saved.yieldCursor : 0,
     lastPhrases: Array.isArray(saved.lastPhrases) ? saved.lastPhrases.map(String) : [],
+    // The last stream reading: new listings seen, pages read, phrases it put in the batch.
+    lastStream:
+      saved.lastStream && typeof saved.lastStream === 'object'
+        ? {
+            listings: Number(saved.lastStream.listings) || 0,
+            pages: Number(saved.lastStream.pages) || 0,
+            phrases: Array.isArray(saved.lastStream.phrases)
+              ? saved.lastStream.phrases.map(String)
+              : [],
+            error: saved.lastStream.error ? String(saved.lastStream.error) : null,
+          }
+        : null,
     // "Dopasuj do godzin napływu": the interval follows the hours new listings appear in (off by default).
     adaptive: saved.adaptive === true,
     profile:
@@ -318,6 +331,9 @@ export function createScanScheduler({
   getBoostTargets = (repository) => lowConfidenceDealTargets(repository),
   getPriorityPhrases = () => SNIPER_PRIORITY_PHRASES,
   getYieldTargets = (repository) => yieldTargets(repository),
+  // The Vinted stream (vinted-stream.mjs sniperStream): resolves { phrases, listings, pages } or
+  // null when switched off. A failure leaves the batch as it would be without it.
+  readStream = async (/** @type {any} */ _repository) => null,
   now = Date.now,
   checkEveryMs = 60_000,
   onEvent = () => {},
@@ -493,6 +509,8 @@ export function createScanScheduler({
     let boostCursor = schedule.sniper.boostCursor;
     let priorityCursor = schedule.sniper.priorityCursor;
     let yieldCursor = schedule.sniper.yieldCursor;
+    /** @type {any} */
+    let stream = null;
     try {
       const everyTarget = getTargets(repository);
       const allowed = new Set(
@@ -509,10 +527,28 @@ export function createScanScheduler({
       if (!targets.length && !anyPriority) result = 'no-targets';
       else if (!plan.sources.length) result = 'source-down';
       else {
+        // The stream first: works that got a new listing since the last run are certain to have
+        // something to see. Phrases the owner switched off stay off.
+        let streamed = [];
+        try {
+          stream = await readStream(repository);
+          if (stream)
+            streamed = enabledPhrases(repository, stream.phrases ?? []).slice(0, STREAM_SLOTS);
+        } catch (error) {
+          stream = {
+            listings: 0,
+            pages: 0,
+            phrases: [],
+            error: String(error?.message ?? error).slice(0, 60),
+          };
+        }
+        if (stream) stream = { ...stream, phrases: streamed };
+        const streamKeys = new Set(streamed.map(fold));
+        let left = SNIPER_BATCH - streamed.length;
         // Low-confidence-deal works the regular rotation does not cover take a few slots of the batch.
         const covered = new Set(targets.map((target) => fold(target.phrase)));
         const boostAll = getBoostTargets(repository).filter(
-          (target) => !covered.has(fold(target.phrase)),
+          (target) => !covered.has(fold(target.phrase)) && !streamKeys.has(fold(target.phrase)),
         );
         const boostAllowed = new Set(
           enabledPhrases(
@@ -521,7 +557,8 @@ export function createScanScheduler({
           ),
         );
         const boostable = boostAll.filter((target) => boostAllowed.has(target.phrase));
-        const boostCount = Math.min(SNIPER_BOOST_SLOTS, boostable.length);
+        const boostCount = Math.min(SNIPER_BOOST_SLOTS, boostable.length, left);
+        left -= boostCount;
         const boostStart = boostable.length ? boostCursor % boostable.length : 0;
         const boosted = [...boostable.slice(boostStart), ...boostable.slice(0, boostStart)]
           .slice(0, boostCount)
@@ -530,7 +567,7 @@ export function createScanScheduler({
         // The owner's universes: a phrase the owner switched off stays off, and one the boost
         // already asks is not asked twice. A universe phrase that is also a regular target gets its
         // priority slot and is skipped among the regular ones (no double request in one batch).
-        const boostedKeys = new Set(boosted.map(fold));
+        const boostedKeys = new Set([...boosted, ...streamed].map(fold));
         const priorityAll = [
           ...new Map(
             enabledPhrases(repository, getPriorityPhrases(repository))
@@ -538,7 +575,8 @@ export function createScanScheduler({
               .map((phrase) => [fold(phrase), phrase]),
           ).values(),
         ];
-        const priorityCount = Math.min(SNIPER_PRIORITY_SLOTS, priorityAll.length);
+        const priorityCount = Math.min(SNIPER_PRIORITY_SLOTS, priorityAll.length, left);
+        left -= priorityCount;
         const priorityStart = priorityAll.length ? priorityCursor % priorityAll.length : 0;
         const priority = [
           ...priorityAll.slice(priorityStart),
@@ -555,15 +593,16 @@ export function createScanScheduler({
               .map((phrase) => [fold(phrase), phrase]),
           ).values(),
         ];
-        const yieldCount = Math.min(SNIPER_YIELD_SLOTS, yieldAll.length);
+        const yieldCount = Math.min(SNIPER_YIELD_SLOTS, yieldAll.length, left);
+        left -= yieldCount;
         const yieldStart = yieldAll.length ? yieldCursor % yieldAll.length : 0;
         const yielded = [...yieldAll.slice(yieldStart), ...yieldAll.slice(0, yieldStart)].slice(
           0,
           yieldCount,
         );
         if (yieldAll.length) yieldCursor = (yieldStart + yieldCount) % yieldAll.length;
-        const priorityKeys = new Set([...priority, ...yielded].map(fold));
-        const room = Math.max(0, SNIPER_BATCH - boostCount - priorityCount - yieldCount);
+        const priorityKeys = new Set([...priority, ...yielded, ...streamed].map(fold));
+        const room = Math.max(0, left);
         const start = targets.length ? cursor % targets.length : 0;
         const regular = [];
         let looked = 0;
@@ -573,7 +612,7 @@ export function createScanScheduler({
           if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
         }
         if (targets.length) cursor = (start + looked) % targets.length;
-        phrases = [...regular, ...boosted, ...priority, ...yielded];
+        phrases = [...streamed, ...regular, ...boosted, ...priority, ...yielded];
         const startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
           await runScan({
@@ -617,11 +656,17 @@ export function createScanScheduler({
           priorityCursor: result === 'ok' ? priorityCursor : schedule.sniper.priorityCursor,
           yieldCursor: result === 'ok' ? yieldCursor : schedule.sniper.yieldCursor,
           lastPhrases: phrases,
+          lastStream: stream ?? null,
         },
       },
       now(),
     );
-    onEvent({ type: 'sniper_scan', phrases: phrases.length, result });
+    onEvent({
+      type: 'sniper_scan',
+      phrases: phrases.length,
+      result,
+      stream: stream?.phrases?.length ?? null,
+    });
     return { ran: true, sniper: true, result, phrases };
   }
 

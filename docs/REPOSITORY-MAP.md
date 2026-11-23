@@ -62,26 +62,27 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 
 ### Skanowanie i źródła
 
-| Plik                                                        | Rola                                                                              |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `marketplaces.mjs`                                          | Adaptery źródeł, `readSourceHtml`, filtr książek                                  |
-| `antiquarian-sources.mjs`                                   | Antykwariaty czytane po kategorii: adresy kategorii, stronicowanie i parsery list |
-| `html-text.mjs`                                             | Tekst i atrybuty z HTML bez DOM (wspólne dla parserów)                            |
-| `marketplace-gate.mjs`                                      | Wspólne, adaptacyjne tempo zapytań na źródło; każde zapytanie przechodzi tędy     |
-| `local-scan.mjs`                                            | Hosty źródeł i uruchomienie skanu z wiersza poleceń                               |
-| `search-policy.mjs`                                         | Dopasowanie oferty do frazy i odsiewanie nie-książek                              |
-| `query-yield.mjs`                                           | Analiza fraz na zapisanych wynikach: duplikaty, szum, propozycje fraz             |
-| `scan-schedule.mjs`                                         | Harmonogram skanów profilu i szybki skan najnowszych                              |
-| `scan-cancellation.mjs`                                     | Anulowanie trwającego skanu                                                       |
-| `scan-diagnostics.mjs`                                      | Ograniczona diagnostyka przebiegu skanu                                           |
-| `source-blocks.mjs`                                         | Źródła blokujące odczyt i „brak legalnego dostępu” (Allegro, OLX)                 |
-| `source-status.mjs`                                         | Czy źródło działa, od kiedy nie i dlaczego                                        |
-| `source-details.mjs`                                        | Fakty ze strony produktu (JSON-LD, atrybuty)                                      |
-| `vinted-detail.mjs`                                         | Odczyt strony ogłoszenia Vinted: język, ISBN, stan, zdjęcia                       |
-| `vinted-detail-cache.mjs`, `vinted-detail-sqlite-cache.mjs` | Pamięć podręczna stron Vinted: w procesie i w SQLite                              |
-| `language-policy.mjs`                                       | „Tylko polskie wydania”: odrzucanie wydań obcojęzycznych                          |
-| `starter-profiles.mjs`                                      | Profile skanowania tworzone przy pierwszym uruchomieniu                           |
-| `reference-parsers.mjs`                                     | Parsery stron przeniesione z dawnego skanera                                      |
+| Plik                                                        | Rola                                                                                                                                                                                                            |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marketplaces.mjs`                                          | Adaptery źródeł, `readSourceHtml`, filtr książek                                                                                                                                                                |
+| `antiquarian-sources.mjs`                                   | Antykwariaty czytane po kategorii: adresy kategorii, stronicowanie i parsery list                                                                                                                               |
+| `html-text.mjs`                                             | Tekst i atrybuty z HTML bez DOM (wspólne dla parserów)                                                                                                                                                          |
+| `marketplace-gate.mjs`                                      | Wspólne, adaptacyjne tempo zapytań na źródło; każde zapytanie przechodzi tędy                                                                                                                                   |
+| `local-scan.mjs`                                            | Hosty źródeł i uruchomienie skanu z wiersza poleceń                                                                                                                                                             |
+| `search-policy.mjs`                                         | Dopasowanie oferty do frazy i odsiewanie nie-książek                                                                                                                                                            |
+| `query-yield.mjs`                                           | Analiza fraz na zapisanych wynikach: duplikaty, szum, propozycje fraz                                                                                                                                           |
+| `scan-schedule.mjs`                                         | Harmonogram skanów profilu i szybki skan najnowszych                                                                                                                                                            |
+| `vinted-stream.mjs`                                         | „Strumień” snajpera: najnowsze ogłoszenia całej kategorii książek Vinted (przez bramkę), pamięć widzianych id, dopasowanie tytułów do fraz dzieł katalogu; frazy idą pierwsze w partii, nic nie jest zapisywane |
+| `scan-cancellation.mjs`                                     | Anulowanie trwającego skanu                                                                                                                                                                                     |
+| `scan-diagnostics.mjs`                                      | Ograniczona diagnostyka przebiegu skanu                                                                                                                                                                         |
+| `source-blocks.mjs`                                         | Źródła blokujące odczyt i „brak legalnego dostępu” (Allegro, OLX)                                                                                                                                               |
+| `source-status.mjs`                                         | Czy źródło działa, od kiedy nie i dlaczego                                                                                                                                                                      |
+| `source-details.mjs`                                        | Fakty ze strony produktu (JSON-LD, atrybuty)                                                                                                                                                                    |
+| `vinted-detail.mjs`                                         | Odczyt strony ogłoszenia Vinted: język, ISBN, stan, zdjęcia                                                                                                                                                     |
+| `vinted-detail-cache.mjs`, `vinted-detail-sqlite-cache.mjs` | Pamięć podręczna stron Vinted: w procesie i w SQLite                                                                                                                                                            |
+| `language-policy.mjs`                                       | „Tylko polskie wydania”: odrzucanie wydań obcojęzycznych                                                                                                                                                        |
+| `starter-profiles.mjs`                                      | Profile skanowania tworzone przy pierwszym uruchomieniu                                                                                                                                                         |
+| `reference-parsers.mjs`                                     | Parsery stron przeniesione z dawnego skanera                                                                                                                                                                    |
 
 ### Identyfikacja: ISBN i metadane
 
