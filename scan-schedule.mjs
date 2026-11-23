@@ -11,7 +11,7 @@ import { fold } from './title-proposals.mjs';
 import { enabledPhrases } from './phrase-stats.mjs';
 import { yieldTargets } from './phrase-yield.mjs';
 import { SLOTS, slotOf, sniperProfile } from './inflow-profile.mjs';
-import { STREAM_DEADLINE_MS, STREAM_SLOTS } from './vinted-stream.mjs';
+import { STREAM_DEADLINE_MS, STREAM_EVERY_MS, STREAM_SLOTS } from './vinted-stream.mjs';
 
 const KEY = 'scan_schedule';
 // Schedule value meaning "every saved profile in turn": one profile per run, alphabetical.
@@ -99,6 +99,7 @@ export const SNIPER_YIELD_SLOTS = 2;
  * batch, in turn. Catches listings whose title has a typo or no searchable words (2026-11-23).
  */
 export const SNIPER_ISBN_SLOTS = 1;
+const ISBN_PHRASE = /^97[89]\d{10}$/;
 function sniperSchedule(saved = {}) {
   return {
     enabled: saved.enabled === true,
@@ -120,6 +121,8 @@ function sniperSchedule(saved = {}) {
     lastStream:
       saved.lastStream && typeof saved.lastStream === 'object'
         ? {
+            at: saved.lastStream.at ? String(saved.lastStream.at) : null,
+            result: saved.lastStream.result ? String(saved.lastStream.result) : null,
             listings: Number(saved.lastStream.listings) || 0,
             pages: Number(saved.lastStream.pages) || 0,
             phrases: Array.isArray(saved.lastStream.phrases)
@@ -319,6 +322,13 @@ export function nextSniperRunAt(schedule) {
   return last + minutes * 60_000;
 }
 
+/** When the stream (streamTick) reads next: STREAM_EVERY_MS after its last reading, while the sniper is on. */
+export function nextStreamRunAt(schedule) {
+  if (!schedule.sniper?.enabled) return null;
+  const last = schedule.sniper.lastStream?.at ? Date.parse(schedule.sniper.lastStream.at) : 0;
+  return (Number.isFinite(last) ? last : 0) + STREAM_EVERY_MS;
+}
+
 /** The profile after `last` in name order (wrapping), for the rotating schedule. */
 export function nextProfile(profiles, last) {
   if (!profiles.length) return null;
@@ -357,10 +367,10 @@ export function createScanScheduler({
   getIsbnTargets = (repository) => isbnTargets(repository),
   // The Vinted stream (vinted-stream.mjs sniperStream): resolves { phrases, listings, pages } or
   // null when switched off. A failure leaves the batch as it would be without it.
-  readStream = async (
-    /** @type {any} */ _repository,
-    /** @type {{ signal?: AbortSignal }} */ _options = {},
-  ) => /** @type {any} */ (null),
+  // null: no stream tick at all (BOOKFLIP_SNIPER_STREAM=0, tests that do not test it).
+  readStream = /** @type {null | ((repository: any, options: { signal?: AbortSignal }) => Promise<any>)} */ (
+    null
+  ),
   now = Date.now,
   checkEveryMs = 60_000,
   onEvent = () => {},
@@ -410,6 +420,8 @@ export function createScanScheduler({
       if (quickDue !== null && now() >= quickDue) return quickTick(repository, schedule);
       const sniperDue = nextSniperRunAt(schedule);
       if (sniperDue !== null && now() >= sniperDue) return sniperTick(repository, schedule);
+      const streamDue = readStream ? nextStreamRunAt(schedule) : null;
+      if (streamDue !== null && now() >= streamDue) return streamTick(repository);
       return {
         skipped: due === null && quickDue === null && sniperDue === null ? 'off' : 'not-due',
       };
@@ -550,8 +562,6 @@ export function createScanScheduler({
     let priorityCursor = schedule.sniper.priorityCursor;
     let yieldCursor = schedule.sniper.yieldCursor;
     let isbnCursor = schedule.sniper.isbnCursor;
-    /** @type {any} */
-    let stream = null;
     // The cursors move after an ok run (and after a partial one whose errors cannot be retried).
     let advance = false;
     try {
@@ -570,142 +580,110 @@ export function createScanScheduler({
       if (!targets.length && !anyPriority) result = 'no-targets';
       else if (!plan.sources.length) result = 'source-down';
       else {
-        // The stream first: works that got a new listing since the last run are certain to have
-        // something to see. Phrases the owner switched off stay off.
-        let streamed = [];
-        // Vinted refused the stream (403/429): the gate is cooling down, so the scan would only
-        // wait or be refused too; this run ends as „source-down” and the cursors stay.
-        let streamRefused = false;
-        try {
-          // A deadline: a long gate cooldown must not hold the sniper (and the running flag).
-          const signal = AbortSignal.timeout(STREAM_DEADLINE_MS);
-          let timer;
-          stream = await Promise.race([
-            readStream(repository, { signal }),
-            new Promise((_, reject) => {
-              timer = setTimeout(() => reject(Error('STREAM_TIMEOUT')), STREAM_DEADLINE_MS + 1000);
-              timer.unref?.();
-            }),
-          ]).finally(() => clearTimeout(timer));
-          if (stream)
-            streamed = enabledPhrases(repository, stream.phrases ?? []).slice(0, STREAM_SLOTS);
-        } catch (error) {
-          streamRefused = [403, 429].includes(Number(error?.status));
-          stream = {
-            listings: 0,
-            pages: 0,
-            phrases: [],
-            error: String(error?.message ?? error).slice(0, 60),
-          };
+        let left = SNIPER_BATCH;
+        // Low-confidence-deal works the regular rotation does not cover take a few slots of the batch.
+        const covered = new Set(targets.map((target) => fold(target.phrase)));
+        const boostAll = getBoostTargets(repository).filter(
+          (target) => !covered.has(fold(target.phrase)),
+        );
+        const boostAllowed = new Set(
+          enabledPhrases(
+            repository,
+            boostAll.map((target) => target.phrase),
+          ),
+        );
+        const boostable = boostAll.filter((target) => boostAllowed.has(target.phrase));
+        const boostCount = Math.min(SNIPER_BOOST_SLOTS, boostable.length, left);
+        left -= boostCount;
+        const boostStart = boostable.length ? boostCursor % boostable.length : 0;
+        const boosted = [...boostable.slice(boostStart), ...boostable.slice(0, boostStart)]
+          .slice(0, boostCount)
+          .map((target) => target.phrase);
+        if (boostable.length) boostCursor = (boostStart + boostCount) % boostable.length;
+        // The owner's universes: a phrase the owner switched off stays off, and one the boost
+        // already asks is not asked twice. A universe phrase that is also a regular target gets its
+        // priority slot and is skipped among the regular ones (no double request in one batch).
+        const boostedKeys = new Set(boosted.map(fold));
+        const priorityAll = [
+          ...new Map(
+            enabledPhrases(repository, getPriorityPhrases(repository))
+              .filter((phrase) => !boostedKeys.has(fold(phrase)))
+              .map((phrase) => [fold(phrase), phrase]),
+          ).values(),
+        ];
+        const priorityCount = Math.min(SNIPER_PRIORITY_SLOTS, priorityAll.length, left);
+        left -= priorityCount;
+        const priorityStart = priorityAll.length ? priorityCursor % priorityAll.length : 0;
+        const priority = [
+          ...priorityAll.slice(priorityStart),
+          ...priorityAll.slice(0, priorityStart),
+        ].slice(0, priorityCount);
+        if (priorityAll.length)
+          priorityCursor = (priorityStart + priorityCount) % priorityAll.length;
+        // The best-yield phrases: not switched off, not already asked as boost or priority.
+        const takenKeys = new Set([...boostedKeys, ...priority.map(fold)]);
+        const yieldAll = [
+          ...new Map(
+            enabledPhrases(repository, yieldPhrases(repository))
+              // ISBN phrases have their own slot (they reach phrase-yield through offer_queries).
+              .filter((phrase) => !takenKeys.has(fold(phrase)) && !ISBN_PHRASE.test(phrase))
+              .map((phrase) => [fold(phrase), phrase]),
+          ).values(),
+        ];
+        const yieldCount = Math.min(SNIPER_YIELD_SLOTS, yieldAll.length, left);
+        left -= yieldCount;
+        const yieldStart = yieldAll.length ? yieldCursor % yieldAll.length : 0;
+        const yielded = [...yieldAll.slice(yieldStart), ...yieldAll.slice(0, yieldStart)].slice(
+          0,
+          yieldCount,
+        );
+        if (yieldAll.length) yieldCursor = (yieldStart + yieldCount) % yieldAll.length;
+        // The most valuable editions by ISBN, in turn.
+        const isbnAll = enabledPhrases(repository, isbnPhrases(repository));
+        const isbnCount = Math.min(SNIPER_ISBN_SLOTS, isbnAll.length, left);
+        left -= isbnCount;
+        const isbnStart = isbnAll.length ? isbnCursor % isbnAll.length : 0;
+        const isbned = [...isbnAll.slice(isbnStart), ...isbnAll.slice(0, isbnStart)].slice(
+          0,
+          isbnCount,
+        );
+        if (isbnAll.length) isbnCursor = (isbnStart + isbnCount) % isbnAll.length;
+        const priorityKeys = new Set([...priority, ...yielded, ...isbned].map(fold));
+        const room = Math.max(0, left);
+        const start = targets.length ? cursor % targets.length : 0;
+        const regular = [];
+        let looked = 0;
+        for (const target of [...targets.slice(start), ...targets.slice(0, start)]) {
+          if (regular.length >= room) break;
+          looked++;
+          if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
         }
-        if (stream) stream = { ...stream, phrases: streamed };
-        if (streamRefused) result = 'source-down';
-        else {
-          const streamKeys = new Set(streamed.map(fold));
-          let left = SNIPER_BATCH - streamed.length;
-          // Low-confidence-deal works the regular rotation does not cover take a few slots of the batch.
-          const covered = new Set(targets.map((target) => fold(target.phrase)));
-          const boostAll = getBoostTargets(repository).filter(
-            (target) => !covered.has(fold(target.phrase)) && !streamKeys.has(fold(target.phrase)),
-          );
-          const boostAllowed = new Set(
-            enabledPhrases(
-              repository,
-              boostAll.map((target) => target.phrase),
-            ),
-          );
-          const boostable = boostAll.filter((target) => boostAllowed.has(target.phrase));
-          const boostCount = Math.min(SNIPER_BOOST_SLOTS, boostable.length, left);
-          left -= boostCount;
-          const boostStart = boostable.length ? boostCursor % boostable.length : 0;
-          const boosted = [...boostable.slice(boostStart), ...boostable.slice(0, boostStart)]
-            .slice(0, boostCount)
-            .map((target) => target.phrase);
-          if (boostable.length) boostCursor = (boostStart + boostCount) % boostable.length;
-          // The owner's universes: a phrase the owner switched off stays off, and one the boost
-          // already asks is not asked twice. A universe phrase that is also a regular target gets its
-          // priority slot and is skipped among the regular ones (no double request in one batch).
-          const boostedKeys = new Set([...boosted, ...streamed].map(fold));
-          const priorityAll = [
-            ...new Map(
-              enabledPhrases(repository, getPriorityPhrases(repository))
-                .filter((phrase) => !boostedKeys.has(fold(phrase)))
-                .map((phrase) => [fold(phrase), phrase]),
-            ).values(),
-          ];
-          const priorityCount = Math.min(SNIPER_PRIORITY_SLOTS, priorityAll.length, left);
-          left -= priorityCount;
-          const priorityStart = priorityAll.length ? priorityCursor % priorityAll.length : 0;
-          const priority = [
-            ...priorityAll.slice(priorityStart),
-            ...priorityAll.slice(0, priorityStart),
-          ].slice(0, priorityCount);
-          if (priorityAll.length)
-            priorityCursor = (priorityStart + priorityCount) % priorityAll.length;
-          // The best-yield phrases: not switched off, not already asked as boost or priority.
-          const takenKeys = new Set([...boostedKeys, ...priority.map(fold)]);
-          const yieldAll = [
-            ...new Map(
-              enabledPhrases(repository, yieldPhrases(repository))
-                .filter((phrase) => !takenKeys.has(fold(phrase)))
-                .map((phrase) => [fold(phrase), phrase]),
-            ).values(),
-          ];
-          const yieldCount = Math.min(SNIPER_YIELD_SLOTS, yieldAll.length, left);
-          left -= yieldCount;
-          const yieldStart = yieldAll.length ? yieldCursor % yieldAll.length : 0;
-          const yielded = [...yieldAll.slice(yieldStart), ...yieldAll.slice(0, yieldStart)].slice(
-            0,
-            yieldCount,
-          );
-          if (yieldAll.length) yieldCursor = (yieldStart + yieldCount) % yieldAll.length;
-          // The most valuable editions by ISBN, in turn.
-          const isbnAll = enabledPhrases(repository, isbnPhrases(repository));
-          const isbnCount = Math.min(SNIPER_ISBN_SLOTS, isbnAll.length, left);
-          left -= isbnCount;
-          const isbnStart = isbnAll.length ? isbnCursor % isbnAll.length : 0;
-          const isbned = [...isbnAll.slice(isbnStart), ...isbnAll.slice(0, isbnStart)].slice(
-            0,
-            isbnCount,
-          );
-          if (isbnAll.length) isbnCursor = (isbnStart + isbnCount) % isbnAll.length;
-          const priorityKeys = new Set([...priority, ...yielded, ...streamed, ...isbned].map(fold));
-          const room = Math.max(0, left);
-          const start = targets.length ? cursor % targets.length : 0;
-          const regular = [];
-          let looked = 0;
-          for (const target of [...targets.slice(start), ...targets.slice(0, start)]) {
-            if (regular.length >= room) break;
-            looked++;
-            if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
-          }
-          if (targets.length) cursor = (start + looked) % targets.length;
-          phrases = [...streamed, ...regular, ...boosted, ...priority, ...yielded, ...isbned];
-          const startedAt = new Date(now()).toISOString();
-          const { status, cancelled } = scanReply(
-            await runScan({
-              queries: phrases,
-              sources: plan.sources,
-              mode: 'newest',
-              trigger: 'sniper',
-            }),
-          );
-          if (status === 409 && !cancelled) return { skipped: 'scan-running' };
-          const success = status >= 200 && status < 300;
-          // 2xx with a failed source inside is partial: the phrases were not really checked, so the
-          // cursor stays (below) and the next round tries them again, unless every error says a
-          // retry will not help (a 404 on one phrase): then the rotation moves on instead of
-          // asking the same batch for ever.
-          result = cancelled
-            ? 'cancelled'
-            : success
-              ? scanProblems(repository, startedAt).length
-                ? 'partial'
-                : 'ok'
-              : `http-${status}`;
-          if (result === 'partial')
-            advance = scanErrors(repository, startedAt).every((error) => error.retryable === false);
-        }
+        if (targets.length) cursor = (start + looked) % targets.length;
+        phrases = [...regular, ...boosted, ...priority, ...yielded, ...isbned];
+        const startedAt = new Date(now()).toISOString();
+        const { status, cancelled } = scanReply(
+          await runScan({
+            queries: phrases,
+            sources: plan.sources,
+            mode: 'newest',
+            trigger: 'sniper',
+          }),
+        );
+        if (status === 409 && !cancelled) return { skipped: 'scan-running' };
+        const success = status >= 200 && status < 300;
+        // 2xx with a failed source inside is partial: the phrases were not really checked, so the
+        // cursor stays (below) and the next round tries them again, unless every error says a
+        // retry will not help (a 404 on one phrase): then the rotation moves on instead of
+        // asking the same batch for ever.
+        result = cancelled
+          ? 'cancelled'
+          : success
+            ? scanProblems(repository, startedAt).length
+              ? 'partial'
+              : 'ok'
+            : `http-${status}`;
+        if (result === 'partial')
+          advance = scanErrors(repository, startedAt).every((error) => error.retryable === false);
       }
     } catch (error) {
       result = `error:${String(error?.message ?? error).slice(0, 60)}`;
@@ -731,18 +709,106 @@ export function createScanScheduler({
           yieldCursor: result === 'ok' || advance ? yieldCursor : schedule.sniper.yieldCursor,
           isbnCursor: result === 'ok' || advance ? isbnCursor : schedule.sniper.isbnCursor,
           lastPhrases: phrases,
-          lastStream: stream ?? null,
+        },
+      },
+      now(),
+    );
+    onEvent({ type: 'sniper_scan', phrases: phrases.length, result });
+    return { ran: true, sniper: true, result, phrases };
+  }
+
+  /**
+   * „Strumień”: every STREAM_EVERY_MS while the sniper is on, the newest listings of the whole
+   * Vinted books category (vinted-stream.mjs); when some point at catalogue works, a newest scan of
+   * just those phrases (at most STREAM_SLOTS). Nothing new: no scan at all.
+   */
+  async function streamTick(repository) {
+    running = true;
+    const at = new Date(now()).toISOString();
+    /** @type {any} */
+    let stream = null;
+    let result = 'nothing-new';
+    /** @type {string[]} */
+    let phrases = [];
+    try {
+      const plan = sourcesToScan(repository, [SNIPER_SOURCE], now());
+      if (!plan.sources.length) result = 'source-down';
+      else {
+        try {
+          // A deadline: a long gate cooldown must not hold the scheduler (and the running flag).
+          const signal = AbortSignal.timeout(STREAM_DEADLINE_MS);
+          let timer;
+          stream = await Promise.race([
+            /** @type {NonNullable<typeof readStream>} */ (readStream)(repository, { signal }),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => reject(Error('STREAM_TIMEOUT')), STREAM_DEADLINE_MS + 1000);
+              timer.unref?.();
+            }),
+          ]).finally(() => clearTimeout(timer));
+        } catch (error) {
+          stream = {
+            listings: 0,
+            pages: 0,
+            phrases: [],
+            error: String(error?.message ?? error).slice(0, 60),
+          };
+          result = [403, 429].includes(Number(error?.status)) ? 'source-down' : 'error';
+        }
+        if (!stream) result = 'off';
+        else if (!stream.error) {
+          phrases = enabledPhrases(repository, stream.phrases ?? []).slice(0, STREAM_SLOTS);
+          if (phrases.length) {
+            const startedAt = new Date(now()).toISOString();
+            const { status, cancelled } = scanReply(
+              await runScan({
+                queries: phrases,
+                sources: plan.sources,
+                mode: 'newest',
+                trigger: 'sniper',
+              }),
+            );
+            if (status === 409 && !cancelled) return { skipped: 'scan-running' };
+            result = cancelled
+              ? 'cancelled'
+              : status >= 200 && status < 300
+                ? scanProblems(repository, startedAt).length
+                  ? 'partial'
+                  : 'ok'
+                : `http-${status}`;
+          }
+        }
+      }
+    } catch (error) {
+      result = `error:${String(error?.message ?? error).slice(0, 60)}`;
+    } finally {
+      running = false;
+    }
+    const fresh = getScanSchedule(repository);
+    store(
+      repository,
+      {
+        ...fresh,
+        sniper: {
+          ...fresh.sniper,
+          lastStream: {
+            at,
+            listings: Number(stream?.listings) || 0,
+            pages: Number(stream?.pages) || 0,
+            phrases,
+            error: stream?.error ?? null,
+            result,
+          },
         },
       },
       now(),
     );
     onEvent({
-      type: 'sniper_scan',
+      type: 'sniper_stream',
+      listings: stream?.listings ?? 0,
       phrases: phrases.length,
       result,
-      stream: stream?.phrases?.length ?? null,
     });
-    return { ran: true, sniper: true, result, phrases };
+    return { ran: true, stream: true, result, phrases };
   }
 
   return {

@@ -15,6 +15,7 @@ import {
   readStream,
   sniperStream,
   STREAM_DEADLINE_MS,
+  STREAM_EVERY_MS,
   STREAM_MAX_PAGES,
   STREAM_SLOTS,
   streamPageUrl,
@@ -168,109 +169,116 @@ test('a stream page is read through the given reader at the category URL, newest
   assert.ok(rows.every((row) => row.title.length > 0));
 });
 
-function setup(readStream) {
+function setup(readStream, extra = {}) {
   const repo = new SqliteCatalogRepository(':memory:');
   saveSniper(repo, { enabled: true, everyMinutes: 20 });
   const calls = [];
-  const state = { clock: Date.parse('2026-11-23T12:00:00Z') };
+  const state = { clock: Date.parse('2026-11-23T12:00:00Z'), status: 200 };
   const scheduler = createScanScheduler({
     getRepository: () => repo,
-    runScan: async (input) => (calls.push(input), 200),
+    runScan: async (input) => (calls.push(input), state.status),
     getTargets: () => Array.from({ length: 14 }, (_, i) => ({ phrase: `Tytuł ${i}` })),
-    getBoostTargets: () => [
-      { phrase: 'Niepewna' },
-      { phrase: 'Niepewna 2' },
-      { phrase: 'Niepewna 3' },
-    ],
-    getPriorityPhrases: () => ['Warhammer', 'Dragonlance'],
-    getYieldTargets: () => [{ phrase: 'Pratchett' }, { phrase: 'Weis' }],
+    getBoostTargets: () => [],
+    getPriorityPhrases: () => [],
+    getYieldTargets: () => [],
+    getIsbnTargets: () => [],
     readStream,
     now: () => state.clock,
+    ...extra,
   });
-  return { repo, calls, tick: () => scheduler.tick() };
+  return { repo, calls, state, tick: () => scheduler.tick() };
 }
 
-test('stream phrases come first in the batch, the batch size stays and nothing is asked twice', async () => {
-  const streamed = ['Mort Pratchett', 'Tytuł 0', 'Smoki', 'Legion', 'Ucieczka', 'Diablo', 'Siódma'];
-  const { repo, calls, tick } = setup(async () => ({ phrases: streamed, listings: 40, pages: 1 }));
+test('between sniper runs the stream is read every 5 minutes; only new catalogue works are scanned', async () => {
+  let reply = { phrases: ['Mort Pratchett', 'Smoki', 'Legion'], listings: 40, pages: 1 };
+  const { repo, calls, state, tick } = setup(async () => reply);
   try {
     setPhraseDisabled(repo, 'Smoki', true);
+    // First tick: the sniper itself is due (its batch has no stream phrases any more).
     await tick();
-    const queries = calls[0].queries;
-    assert.equal(queries.length, SNIPER_BATCH);
-    assert.equal(new Set(queries).size, queries.length);
-    // Switched-off phrases stay off; at most STREAM_SLOTS from the stream.
-    const fromStream = streamed.filter((phrase) => phrase !== 'Smoki').slice(0, STREAM_SLOTS);
-    assert.deepEqual(queries.slice(0, STREAM_SLOTS), fromStream);
-    assert.equal(queries.filter((phrase) => phrase === 'Tytuł 0').length, 1);
-    // The other slot kinds share the rest: boost first, as before.
-    assert.deepEqual(queries.slice(STREAM_SLOTS), [
-      'Niepewna',
-      'Niepewna 2',
-      'Niepewna 3',
-      'Warhammer',
-    ]);
-    const sniper = getScanSchedule(repo).sniper;
-    assert.deepEqual(sniper.lastStream, {
-      listings: 40,
-      pages: 1,
-      phrases: fromStream,
-      error: null,
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].queries.length, SNIPER_BATCH);
+    // Next tick: the stream is due; a newest scan of just its phrases (switched-off ones stay off).
+    const result = await tick();
+    assert.equal(result.stream, true);
+    assert.deepEqual(calls[1], {
+      queries: ['Mort Pratchett', 'Legion'],
+      sources: ['Vinted'],
+      mode: 'newest',
+      trigger: 'sniper',
     });
+    const last = getScanSchedule(repo).sniper.lastStream;
+    assert.deepEqual(
+      [last.listings, last.phrases, last.result],
+      [40, ['Mort Pratchett', 'Legion'], 'ok'],
+    );
+    // Not due again within 5 minutes; nothing new means no scan at all.
+    assert.equal((await tick()).skipped, 'not-due');
+    state.clock += STREAM_EVERY_MS;
+    reply = { phrases: [], listings: 12, pages: 1 };
+    assert.equal((await tick()).result, 'nothing-new');
+    assert.equal(calls.length, 2);
+    // Never more than STREAM_SLOTS phrases in one stream scan.
+    state.clock += STREAM_EVERY_MS;
+    reply = { phrases: Array.from({ length: 9 }, (_, i) => `Dzieło ${i}`), listings: 90, pages: 1 };
+    await tick();
+    assert.equal(calls[2].queries.length, STREAM_SLOTS);
   } finally {
     repo.close();
   }
 });
 
-test('a failing or switched-off stream leaves the batch as it was', async () => {
-  const off = setup(async () => null);
+test('no stream reader (BOOKFLIP_SNIPER_STREAM=0): only the sniper runs', async () => {
+  const { repo, calls, tick } = setup(null);
+  try {
+    await tick();
+    assert.equal((await tick()).skipped, 'not-due');
+    assert.equal(calls.length, 1);
+    assert.equal(getScanSchedule(repo).sniper.lastStream, null);
+  } finally {
+    repo.close();
+  }
+});
+
+test('a refused stream (429) is source-down, a broken one an error; no scan either way', async () => {
+  const refused = setup(async () => {
+    throw Object.assign(Error('SOURCE_HTTP_429'), { status: 429 });
+  });
   const broken = setup(async () => {
-    throw Error('SOURCE_HTTP_429');
+    throw Error('VINTED_PAGE_NOT_MATCHED');
   });
   try {
-    await off.tick();
-    await broken.tick();
-    assert.deepEqual(broken.calls[0].queries, off.calls[0].queries);
-    assert.equal(off.calls[0].queries.length, SNIPER_BATCH);
-    assert.equal(getScanSchedule(off.repo).sniper.lastStream, null);
-    assert.match(getScanSchedule(broken.repo).sniper.lastStream.error, /SOURCE_HTTP_429/);
+    for (const { tick } of [refused, broken]) {
+      await tick();
+      await tick();
+    }
+    assert.equal(refused.calls.length, 1);
+    assert.equal(broken.calls.length, 1);
+    assert.equal(getScanSchedule(refused.repo).sniper.lastStream.result, 'source-down');
+    assert.match(getScanSchedule(refused.repo).sniper.lastStream.error, /429/);
+    assert.equal(getScanSchedule(broken.repo).sniper.lastStream.result, 'error');
   } finally {
-    off.repo.close();
+    refused.repo.close();
     broken.repo.close();
   }
 });
 
-test('Vinted refusing the stream (429) ends the run as source-down without a scan; cursors stay', async () => {
-  const { repo, calls, tick } = setup(async () => {
-    throw Object.assign(Error('SOURCE_HTTP_429'), { status: 429 });
-  });
-  try {
-    await tick();
-    assert.equal(calls.length, 0);
-    const sniper = getScanSchedule(repo).sniper;
-    assert.equal(sniper.lastResult, 'source-down');
-    assert.equal(sniper.cursor, 0);
-    assert.match(sniper.lastStream.error, /429/);
-  } finally {
-    repo.close();
-  }
-});
-
-test('the stream gets an abort signal and a reading that never ends does not hold the run', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('the stream gets an abort signal and a reading that never ends does not hold the scheduler', async (t) => {
   let given = null;
-  const { repo, calls, tick } = setup(async (_repo, { signal }) => {
+  const { repo, tick } = setup(async (_repo, { signal }) => {
     given = signal;
     return new Promise(() => {});
   });
   try {
+    await tick();
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const run = tick();
     await Promise.resolve();
     t.mock.timers.tick(STREAM_DEADLINE_MS + 1000);
     await run;
     assert.ok(given instanceof AbortSignal);
-    assert.equal(calls.length, 1);
     assert.match(getScanSchedule(repo).sniper.lastStream.error, /STREAM_TIMEOUT/);
+    assert.equal((await tick()).skipped, 'not-due');
   } finally {
     repo.close();
   }

@@ -23,7 +23,9 @@ export const STREAM_MAX_PAGES = 3;
 export const STREAM_SEEN_LIMIT = 1500;
 /** The whole stream reading may take this long (a gate cooldown after a refusal can be hours). */
 export const STREAM_DEADLINE_MS = 40_000;
-/** Phrases the stream may put in one sniper batch (taken from the batch, not added to it). */
+/** How often the stream is read while the sniper is on (its own tick, between sniper runs). */
+export const STREAM_EVERY_MS = 5 * 60_000;
+/** Phrases one stream reading may scan at most. */
 export const STREAM_SLOTS = 6;
 
 /** The page URL of the stream. @param {number} page */

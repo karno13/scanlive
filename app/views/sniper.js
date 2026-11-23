@@ -26,7 +26,7 @@ export function streamLabel(stream) {
   if (!stream) return '';
   if (stream.error) return ' · strumień nowych ogłoszeń nie odpowiedział';
   const names = stream.phrases.length ? ` (${stream.phrases.slice(0, 3).join(', ')}${stream.phrases.length > 3 ? '…' : ''})` : '';
-  return ` · strumień: ${stream.listings} nowych ogłoszeń książek, ${stream.phrases.length} z katalogu${names}`;
+  return ` · strumień (co 5 min): ${stream.listings} nowych ogłoszeń książek, ${stream.phrases.length} z katalogu${names}`;
 }
 
 const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];

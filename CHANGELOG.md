@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-23 (259) — Strumień co 5 minut, osobno od partii snajpera
+
+- Strumień (wpis 254) nie siedzi już w partii snajpera co 20 min, tylko ma własny rytm: przy włączonym snajperze co 5 minut czyta najnowsze ogłoszenia całej kategorii książek Vinted (do 3 stron), a gdy któreś wskazuje dzieło z katalogu, robi skan „najnowsze” tylko tych fraz (do 6). Gdy nic nie pasuje, skanu nie ma. Partia snajpera wróciła do dawnego składu (10 fraz z obrotu, niepewnych okazji, uniwersów, wydajności i ISBN).
+- Po co: przy ok. 90 nowych ogłoszeniach na minutę 3 strony to ok. 3 minuty. Co 20 min strumień widział ok. 15% nowych ogłoszeń, co 5 min ok. 60%. Koszt: 1–3 żądania co 5 min plus skan tylko przy dopasowaniu (przy ok. 0,5% dopasowań zwykle 1–2 frazy), łącznie ok. 25–50 żądań na godzinę więcej do Vinted, przez tę samą bramkę i jej przerwy. Odmowa Vinted (403/429) kończy odczyt bez skanu; odczyt, który nie skończy się w 40 s, jest przerywany.
+- W panelu snajpera: „strumień (co 5 min): 287 nowych ogłoszeń książek, 1 z katalogu (…)”. Wyłączenie: `BOOKFLIP_SNIPER_STREAM=0` (snajper działa wtedy bez strumienia).
+- Przy okazji (z przeglądu QA): wyjątek od filtra tytułu dla wyszukań po ISBN dotyczy tylko Vinted; frazy ISBN nie trafiają do miejsc „najlepsza wydajność” (mają własne miejsce); błąd liczenia listy okazji dla kolejności sprawdzeń nie jest zapamiętywany na godzinę.
+
 ## 2026-11-23 (258) — Frazy snajpera uczą się od ogłoszeń: „Durotan Warcraft” zamiast „Durotan Golden”
 
 - Fraza dzieła o jednowyrazowym tytule dostaje nazwisko autora („Mort Pratchett”), ale sprzedawcy Warcrafta piszą uniwersum, nie autora („Warcraft Durotan”). Teraz, gdy dzieło ma uniwersum i co najmniej 5 ogłoszeń Vinted przypisanych po ISBN, aplikacja sprawdza na nich, czy „tytuł + uniwersum” obejmuje wyraźnie więcej (co najmniej 2 i 10% więcej) niż „tytuł + nazwisko”, i wtedy go używa: w snajperze i w strumieniu.

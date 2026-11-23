@@ -221,7 +221,8 @@ function evidenceEditions(repository) {
       ),
     ];
   } catch {
-    editions = [];
+    // A failure is tried again at the next round, not kept for an hour.
+    return [];
   }
   evidenceCache = { at: Date.now(), editions };
   return editions;
