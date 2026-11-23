@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-23 (256) — Sprawdzanie statusu ofert: najpierw tam, gdzie wycenie brakuje sprzedaży
+
+- Aplikacja sprawdza w tle, czy oferty, które zniknęły ze skanów, zostały sprzedane (20 stron na rundę). Teraz w pierwszej kolejności sprawdza oferty wydań, które mają okazję z wyceną o niskiej lub średniej wiarygodności: potwierdzona sprzedaż jest dokładnie tym, czego tej wycenie brakuje (wycena z co najmniej 8 obserwacji jest ok. dwa razy trafniejsza). Liczba żądań bez zmian, zmienia się tylko kolejność; reszta zostaje w dotychczasowym sprawiedliwym porządku. Lista takich wydań liczona najwyżej raz na godzinę.
+- Na kopii bazy: 216 takich okazji na 148 wydaniach; z kolejki sprawdzeń 47 ofert, które zniknęły ze skanów, i 194 nigdy nie sprawdzone leżą na tych wydaniach. Kolejka i tak schodzi w ok. dobę, więc zysk to sprzedaże potwierdzone kilka do kilkunastu godzin wcześniej, nie nowe dane. Na działającej aplikacji nie sprawdzone.
+- Przy okazji sprawdzone i odrzucone na kopii bazy: strumień po wszystkich wycenionych ISBN (spoza katalogu tylko 11 z pewną wyceną, bez cofania usuniętych dzieł), koszyk u jednego sprzedawcy (12% oszczędności w grupach ≥ 2 okazji). Szczegóły: `docs/pomysly/kreatywna-2026-11-23-wieczor.md`.
+
 ## 2026-11-23 (255) — Snajper: jedna nieudana fraza nie zatrzymuje kolejki
 
 - **Błąd:** gdy w przebiegu snajpera jedna fraza dostała błąd, którego ponowienie nic nie da (np. 404 z Vinted), przebieg był „częściowy”, a kolejka fraz stała w miejscu, więc kolejny przebieg pytał o te same 10 fraz. Przy trwałym błędzie jednej frazy obieg celów zatrzymałby się na dobre. Teraz kolejka idzie dalej, gdy wszystkie błędy przebiegu są tego rodzaju; przy błędzie przejściowym (np. 429) zostaje jak dotąd. Zauważone w próbnym przebiegu na kopii bazy (23.11: „Warhammer” dostał jednorazowo 404, kolejne zapytanie przeszło).

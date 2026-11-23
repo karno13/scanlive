@@ -70,16 +70,20 @@ export function confirmFromListingCodes(
  */
 export function pendingConfirmations(
   repository,
-  { limit = 8, sources = [...LIFECYCLE_SOURCES] } = {},
+  {
+    limit = 8,
+    sources = [...LIFECYCLE_SOURCES],
+    priorityEditions = /** @type {string[]} */ ([]),
+  } = {},
 ) {
   const marks = sources.map(() => '?').join(',');
   return repository.database
     .prepare(
       `SELECT id, source, normalized_url AS url, availability, current_price AS price FROM offers
        WHERE source IN (${marks}) AND availability='unconfirmed' AND availability_checked_at IS NULL
-       ORDER BY coalesce(current_price,0) DESC, last_seen_at DESC LIMIT ?`,
+       ORDER BY ${priorityOrder(priorityEditions)}coalesce(current_price,0) DESC, last_seen_at DESC LIMIT ?`,
     )
-    .all(...sources, Math.max(1, Math.min(100, limit)));
+    .all(...sources, ...priorityArgs(priorityEditions), Math.max(1, Math.min(100, limit)));
 }
 
 /** 'sold' | 'reserved' | 'hidden' | 'available' | null (cannot tell) from a Vinted item page. */
@@ -116,11 +120,30 @@ export function parseVintedStatus(html, itemId) {
   return /"can_buy":true/.test(seller) ? 'available' : null;
 }
 
+/**
+ * ORDER BY prefix that puts offers of the given editions first (deals whose valuation still lacks
+ * sales: one checked sale there can make a „do sprawdzenia” deal sure). Empty without editions.
+ * @param {string[]} editions
+ */
+function priorityOrder(editions) {
+  return editions.length
+    ? `EXISTS (SELECT 1 FROM offer_matches pm WHERE pm.offer_id=offers.id AND pm.status='active'
+         AND pm.edition_id IN (SELECT value FROM json_each(?))) DESC, `
+    : '';
+}
+const priorityArgs = (/** @type {string[]} */ editions) =>
+  editions.length ? [JSON.stringify(editions)] : [];
+
 const vintedId = (url) => String(url).match(/\/items\/(\d+)/)?.[1] ?? null;
 
 export function pendingLifecycleChecks(
   repository,
-  { limit = 8, now = () => new Date(), sources = [...LIFECYCLE_SOURCES] } = {},
+  {
+    limit = 8,
+    now = () => new Date(),
+    sources = [...LIFECYCLE_SOURCES],
+    priorityEditions = /** @type {string[]} */ ([]),
+  } = {},
 ) {
   const at = now().getTime();
   const marks = sources.map(() => '?').join(',');
@@ -139,12 +162,13 @@ export function pendingLifecycleChecks(
       `SELECT id, source, normalized_url AS url, availability, current_price AS price FROM offers
        WHERE source IN (${marks}) AND availability IN ('unconfirmed','not_seen','available','reserved','hidden')
          AND last_seen_at < ${tier()} AND (availability_checked_at IS NULL OR availability_checked_at < ${tier()})
-       ORDER BY availability_checked_at IS NOT NULL, availability_checked_at, coalesce(current_price,0) DESC, last_seen_at LIMIT ?`,
+       ORDER BY ${priorityOrder(priorityEditions)}availability_checked_at IS NOT NULL, availability_checked_at, coalesce(current_price,0) DESC, last_seen_at LIMIT ?`,
     )
     .all(
       ...sources,
       ...cutoffs('notSeenMs'),
       ...cutoffs('recheckMs'),
+      ...priorityArgs(priorityEditions),
       Math.max(1, Math.min(100, limit)),
     );
 }
@@ -171,6 +195,8 @@ export async function checkOfferLifecycle(
     signal = null,
     // Sources left alone this round (they refused recently); the caller keeps the pause.
     skipSources = [],
+    // Editions whose offers are checked first among the due ones (same budget, other order).
+    priorityEditions = /** @type {string[]} */ ([]),
   } = {},
 ) {
   const report = {
@@ -192,14 +218,16 @@ export async function checkOfferLifecycle(
   const blocked = new Set();
   const pagesRead = new Map();
   const sources = [...LIFECYCLE_SOURCES].filter((source) => !skipSources.includes(source));
-  const gone = sources.length ? pendingLifecycleChecks(repository, { limit, now, sources }) : [];
+  const gone = sources.length
+    ? pendingLifecycleChecks(repository, { limit, now, sources, priorityEditions })
+    : [];
   // Left over budget goes to offers that are still listed but were never checked on their page.
   const goneIds = new Set(gone.map((offer) => offer.id));
   const due = [
     ...gone,
     // The same offer can be in both lists (left the scans and never checked): once is enough.
     ...(gone.length < limit && sources.length
-      ? pendingConfirmations(repository, { limit: limit + gone.length, sources })
+      ? pendingConfirmations(repository, { limit: limit + gone.length, sources, priorityEditions })
           .filter((offer) => !goneIds.has(offer.id))
           .slice(0, limit - gone.length)
       : []),

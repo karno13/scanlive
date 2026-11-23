@@ -7,6 +7,7 @@ import { rejectOffersOfRemovedWorks } from './catalog-removal.mjs';
 import { enrichOffers } from './offer-enrichment.mjs';
 import { DETAIL_SOURCES } from './source-details.mjs';
 import { checkOfferLifecycle } from './offer-lifecycle.mjs';
+import { listDeals } from './deals.mjs';
 import { fillSetsFromDescriptions } from './set-descriptions.mjs';
 import { fillShippingCosts } from './shipping-backfill.mjs';
 import { fillListingAges } from './listing-age-backfill.mjs';
@@ -204,6 +205,28 @@ function scheduleListingAgeBackfill(catalogStore) {
     });
 }
 
+// Editions of deals whose valuation is not sure yet (low or medium): a sale checked there is the
+// evidence they lack (≥ 8 observations make a valuation about twice as accurate). Worked out at
+// most once an hour (listDeals ~0.4 s on the catalogue copy); a failure only drops the priority.
+let evidenceCache = { at: -Infinity, editions: /** @type {string[]} */ ([]) };
+function evidenceEditions(repository) {
+  if (Date.now() - evidenceCache.at < 3_600_000) return evidenceCache.editions;
+  let editions = [];
+  try {
+    editions = [
+      ...new Set(
+        listDeals(repository)
+          .items.filter((item) => !item.hidden && item.confidence !== 'high')
+          .map((item) => String(item.editionId)),
+      ),
+    ];
+  } catch {
+    editions = [];
+  }
+  evidenceCache = { at: Date.now(), editions };
+  return editions;
+}
+
 function scheduleLifecycleCheck(catalogStore) {
   if (
     runningLifecycle ||
@@ -215,6 +238,7 @@ function scheduleLifecycleCheck(catalogStore) {
   lifecycleNextAt = Date.now() + 10 * 60_000;
   runningLifecycle = checkOfferLifecycle(catalogStore.repository, {
     limit: 20,
+    priorityEditions: evidenceEditions(catalogStore.repository),
     skipSources: [...lifecyclePausedUntil]
       .filter(([, until]) => until > Date.now())
       .map(([source]) => source),

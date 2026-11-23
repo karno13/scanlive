@@ -96,3 +96,11 @@ Wąskim gardłem nie jest wycena ani rozpoznawanie, tylko **zasięg**: strumień
 - Strażnik bramki (marketplace-gate): budżet żądań dla pomysłów 1 i 2.
 - Właściciel (przez koordynatora): czy okazje spoza katalogu i spoza usuniętych dzieł mają być pokazywane, i dlaczego usunął 791 dzieł.
 - Specjalista od wyceny: czy ISBN z wyceną „średnią" wystarcza do alertu push, czy tylko „wysoka".
+
+## Wyniki sprawdzenia na kopii bazy (koordynator, 2026-11-23 wieczorem)
+
+- **#1 strumień po wszystkich wycenionych ISBN — no-go.** Z 2122 wycenionych ISBN 971 to wydania dzieł usuniętych przez właściciela (tych nie ruszam: to jego decyzja), 828 to żywy katalog (już w strumieniu przez frazy dzieł), a spoza katalogu jest 323, z czego tylko 11 ma pewną wycenę; ich tytuły to tytuły sprzedawców („Każdy Salvatore Scibona książka”). Zysk pomijalny bez cofania usunięć.
+- **#2 zegar rynku — za mało danych.** `dealLifetime` na 60 dni: 36 okazji, 16 bez czasu wystawienia, 19 nadal żywych, 1 zniknęła. Wrócić po kilku tygodniach snajpera.
+- **#4 koszyk u jednego sprzedawcy — no-go.** 225 okazji, 157 ze znanym sprzedawcą, 10 sprzedawców z ≥ 2 okazjami (głównie po 2), w grupach 12% oszczędności (próg go 25%).
+- **#3 aktywne uczenie wyceny — zbudowane w wersji „tylko kolejność”.** 216 widocznych okazji bez wysokiej wiarygodności na 148 wydaniach; w kolejce sprawdzeń statusu 959 ofert „do sprawdzenia, zniknęły ze skanów” i 1259 nigdy nie sprawdzonych, z czego 47 i 194 na tych wydaniach. Sprawdzenia (20 na rundę) idą teraz najpierw do nich; budżet żądań bez zmian. Kolejka i tak schodzi w ok. dobę (1–5 tys. sprawdzeń dziennie), więc zysk to godziny, nie dni.
+- **#5, #6, #7** — nie sprawdzane w tej sesji.
