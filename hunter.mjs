@@ -42,32 +42,27 @@ const BUYABLE = new Set(['available', 'unconfirmed']);
 /** SQL: the offer's own ISBN in the same spelling as normalizeISBN (no dashes or spaces, upper case). */
 const OBSERVED_ISBN_SQL = "replace(replace(upper(o.observed_isbn),'-',''),' ','')";
 
+/** SQL: offers that may value an ISBN: priced, in złoty, not a set (its price is not one book's)
+ * and not assigned to an edition (an offer the owner assigned elsewhere is left out: manual wins;
+ * a removed work's offers are rejected, so they count). Columns as read by isbnMarketFromRows. */
+export const ISBN_OFFER_SQL = `SELECT o.observed_isbn AS isbn, o.original_title AS title, o.current_price AS price,
+    o.availability AS availability, coalesce(o.condition_class,'unknown') AS condition,
+    ${offerKindSql('o')} AS kind, o.first_seen_at AS firstSeenAt, o.availability_changed_at AS changedAt
+  FROM offers o
+  WHERE o.observed_isbn IS NOT NULL AND o.currency='PLN' AND o.current_price>0 AND o.current_price<1000000
+    AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
+    AND NOT EXISTS (SELECT 1 FROM offer_matches m WHERE m.offer_id=o.id AND m.status='active')`;
+
 /**
- * Valuation of an ISBN from the offers whose own listing carries it and that are not assigned to an
- * edition (a removed work's offers are rejected, so they count). An offer the owner assigned
- * elsewhere is left out (manual wins), and so are sets: their price is not one book's. Nothing is
- * written. null when no such priced offer has the ISBN.
- * @param {any} database @param {string} isbn normalized @param {number} at
+ * Valuation, sellers' title and live listings from the offer rows of one ISBN (ISBN_OFFER_SQL);
+ * shared by Łowca and its offline pack so both answer the same.
+ * @param {any[]} rows @param {number} at @param {{ trackedSince?: number|null }} options
  */
-export function isbnOfferMarket(database, isbn, at) {
-  const rows = database
-    .prepare(
-      `SELECT o.id, o.original_title AS title, o.current_price AS price, o.availability AS availability,
-         coalesce(o.condition_class,'unknown') AS condition, ${offerKindSql('o')} AS kind,
-         o.first_seen_at AS firstSeenAt, o.availability_changed_at AS changedAt
-       FROM offers o
-       WHERE o.observed_isbn IS NOT NULL AND ${OBSERVED_ISBN_SQL} IN (SELECT value FROM json_each(?))
-         AND o.currency='PLN' AND o.current_price>0 AND o.current_price<1000000
-         AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
-         AND NOT EXISTS (SELECT 1 FROM offer_matches m WHERE m.offer_id=o.id AND m.status='active')`,
-    )
-    .all(JSON.stringify(isbnKeys(isbn)));
-  if (!rows.length) return null;
+export function isbnMarketFromRows(rows, at, options) {
   /** @type {import('./market-valuation.mjs').Observation[]} */
-  const observations = rows.map((/** @type {any} */ row) => {
+  const observations = rows.map((row) => {
     const availability = String(row.availability);
     return {
-      offerId: String(row.id),
       price: Number(row.price),
       state:
         availability === 'sold'
@@ -82,8 +77,7 @@ export function isbnOfferMarket(database, isbn, at) {
       firstPrice: null,
     };
   });
-  const valuation = estimateValue(observations, at, valuationOptions(database));
-  const live = rows.filter((/** @type {any} */ row) => BUYABLE.has(String(row.availability)));
+  const live = rows.filter((row) => BUYABLE.has(String(row.availability)));
   // The title sellers use most often, as a hint of what the book is (not a bibliographic record).
   const titles = new Map();
   for (const row of rows) {
@@ -94,14 +88,24 @@ export function isbnOfferMarket(database, isbn, at) {
   return {
     title: title ? title.slice(0, 200) : null,
     offers: rows.length,
-    valuation,
+    valuation: estimateValue(observations, at, options),
     listed: {
       count: live.length,
-      cheapest: live.length
-        ? Math.min(...live.map((/** @type {any} */ row) => Number(row.price)))
-        : null,
+      cheapest: live.length ? Math.min(...live.map((row) => Number(row.price))) : null,
     },
   };
+}
+
+/**
+ * Valuation of one ISBN from the offers whose own listing carries it (ISBN_OFFER_SQL). Nothing is
+ * written. null when no such offer has the ISBN.
+ * @param {any} database @param {string} isbn normalized @param {number} at
+ */
+export function isbnOfferMarket(database, isbn, at) {
+  const rows = database
+    .prepare(`${ISBN_OFFER_SQL} AND ${OBSERVED_ISBN_SQL} IN (SELECT value FROM json_each(?))`)
+    .all(JSON.stringify(isbnKeys(isbn)));
+  return rows.length ? isbnMarketFromRows(rows, at, valuationOptions(database)) : null;
 }
 
 /** @param {any} valuation */

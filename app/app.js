@@ -1159,6 +1159,9 @@ const ruleSettings = mountRuleSettings({ $, json, toast, escapeHtml });
 const sourcesView = installSources({ $, json, escapeHtml, openOffers });
 const openWorkPage = (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); };
 const hunterView = installHunter({ $, json, escapeHtml, money, toast });
+// The service worker keeps a copy of the app's files so the page (and Łowca's offline pack) opens
+// without a connection; only on a secure page (HTTPS through Tailscale, or this computer).
+if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 const stockView = installStock({ $, json, escapeHtml, toast });
 const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, toast });
 const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast });

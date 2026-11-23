@@ -33,6 +33,7 @@
     "phrase-stats.mjs",
     "phrase-yield.mjs",
     "hunter.mjs",
+    "hunter-pack.mjs",
     "deal-triage.mjs",
     "day-plan.mjs",
     "safety-backup.mjs",

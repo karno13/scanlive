@@ -19,6 +19,7 @@ BookFlip **pozostaje programem uruchomionym na Twoim komputerze**; telefon otwie
 5. Na telefonie włącz aplikację Tailscale i w przeglądarce otwórz **dokładny adres wyświetlony przez skrypt**, na przykład `https://bookflip-pc.example-tailnet.ts.net/` (to przykład, nie Twój adres).
 6. Możesz dodać stronę do ekranu głównego telefonu przez opcję przeglądarki „Dodaj do ekranu początkowego”.
 7. „Skanuj aparatem” w Łowcy działa tylko na tym adresie HTTPS (przeglądarka nie daje aparatu stronom HTTP). Przy pierwszym użyciu przeglądarka zapyta o zgodę na aparat.
+8. Bez zasięgu (Tailscale potrzebuje internetu) Łowca odpowiada z danych zapisanych na telefonie: otwórz Łowcę raz z połączeniem, żeby je pobrać („Pobierz dane do pracy bez sieci”).
 
 Nie potrzebujesz stałego publicznego IP, VPN na routerze ani przekierowania portów.
 

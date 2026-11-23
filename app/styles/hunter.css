@@ -261,6 +261,15 @@
   border: 1px solid var(--line);
   color: var(--muted);
 }
+.hunter-pack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.hunter-pack .button {
+  min-height: 44px;
+}
 .hunter-card.is-outside {
   border: 2px dashed var(--line-strong);
 }

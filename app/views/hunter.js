@@ -4,6 +4,7 @@
 import { plural, valuationRange, zl } from '../core/valuation.js';
 import { recordSessionPurchase } from './stock.js';
 import { cameraAvailable, startBarcodeScanner } from '../core/barcode.js';
+import { LOOKUP_TIMEOUT_MS, isConnectionError, loadPack, packDate, packIsStale, packLookup, packStatusText, savePack, validPack } from './hunter-pack.js';
 
 const VERDICT_STYLE = {
   warto: { tone: 'good', icon: '✔', text: 'Warto brać' },
@@ -81,7 +82,13 @@ function marketMarkup(result, helpers) {
 }
 
 /** HTML of one lookup result; every outside string goes through escapeHtml. */
-export function hunterResultMarkup(result, { escapeHtml, money }) {
+export function hunterResultMarkup(result, helpers) {
+  const html = resultMarkup(result, helpers);
+  // Answered from the pack on this phone: say so, with the pack's date.
+  return html && result?.offline ? `<p class="hunter-message is-warn" role="status">Bez połączenia z komputerem — odpowiedź z danych z ${helpers.escapeHtml(packDate(result.offline))}.</p>${html}` : html;
+}
+
+function resultMarkup(result, { escapeHtml, money }) {
   if (!result || result.found === undefined) return '';
   const helpers = { escapeHtml, money };
   if (!result.found) {
@@ -299,6 +306,31 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   const sessionBar = $('#hunterSessionBar');
   let session = loadSession();
   let serial = 0;
+  // „Łowca bez sieci”: the pack kept on this device and its status line.
+  let pack = loadPack();
+  let packRefreshing = null;
+  const packStatus = $('#hunterPackStatus');
+  const packButton = $('#hunterPackRefresh');
+  const showPack = (state = {}) => {
+    if (packStatus) packStatus.textContent = packStatusText(pack, state);
+    if (packButton) packButton.textContent = pack ? 'Odśwież dane bez sieci' : 'Pobierz dane do pracy bez sieci';
+  };
+  const refreshPack = () =>
+    (packRefreshing ??= (async () => {
+      showPack({ refreshing: true });
+      try {
+        const fresh = validPack(await json('/api/hunter/pack'));
+        if (!fresh) throw Error('INVALID_PACK');
+        pack = fresh;
+        showPack({ unsaved: !savePack(pack) });
+      } catch {
+        showPack({ failed: true });
+      } finally {
+        packRefreshing = null;
+      }
+    })());
+  packButton?.addEventListener('click', () => void refreshPack());
+  showPack();
   const renderSession = () => {
     if (!sessionBox) return;
     sessionBox.hidden = session.length === 0;
@@ -362,7 +394,16 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     const shelf = price.value;
     out.innerHTML = '<p class="hunter-hint" role="status">Sprawdzanie…</p>';
     try {
-      const result = await json(hunterUrl(typed, shelf));
+      let result;
+      try {
+        // With a pack, a hung connection must not keep the shop waiting.
+        const signal = pack && globalThis.AbortSignal?.timeout ? AbortSignal.timeout(LOOKUP_TIMEOUT_MS) : undefined;
+        result = await json(hunterUrl(typed, shelf), signal ? { signal } : undefined);
+      } catch (error) {
+        // No connection to the computer (no signal, Tailscale down): answer from the pack.
+        if (!pack || !isConnectionError(error)) throw error;
+        result = packLookup(pack, typed, shelfGrosze(shelf));
+      }
       const item = sessionItemFromResult(result, typed, shelf);
       if (item) setSession(upsertSessionItem(session, item));
       if (request === serial) out.innerHTML = hunterResultMarkup(result, { escapeHtml, money });
@@ -390,7 +431,14 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     if (strip) strip.innerHTML = result ? scanStripMarkup(result, { escapeHtml, money }) : '<p class="hunter-strip is-bad">Brak połączenia — nie sprawdzono tej książki.</p>';
     return result;
   } });
-  return { focus: () => (camera.running() ? undefined : isbn.focus()), stop: camera.stop };
+  return {
+    focus: () => {
+      // Opening Łowca with a connection keeps the offline pack fresh, without waiting for it.
+      if (packIsStale(pack) && navigator.onLine !== false) void refreshPack();
+      if (!camera.running()) isbn.focus();
+    },
+    stop: camera.stop,
+  };
 }
 
 const HTTPS_HINT = 'Aparat działa tylko na bezpiecznym adresie: HTTPS przez Tailscale (na telefonie) albo na tym komputerze. Wpisz ISBN ręcznie.';
