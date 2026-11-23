@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-23 (258) — Frazy snajpera uczą się od ogłoszeń: „Durotan Warcraft” zamiast „Durotan Golden”
+
+- Fraza dzieła o jednowyrazowym tytule dostaje nazwisko autora („Mort Pratchett”), ale sprzedawcy Warcrafta piszą uniwersum, nie autora („Warcraft Durotan”). Teraz, gdy dzieło ma uniwersum i co najmniej 5 ogłoszeń Vinted przypisanych po ISBN, aplikacja sprawdza na nich, czy „tytuł + uniwersum” obejmuje wyraźnie więcej (co najmniej 2 i 10% więcej) niż „tytuł + nazwisko”, i wtedy go używa: w snajperze i w strumieniu.
+- Na kopii bazy zmieniły się 3 frazy: Durotan (ogłoszenia objęte frazą: 15 → 49 z 54), Illidan (21 → 35 z 44), Wędrowiec (3 → 5 z 6); wszystkie frazy razem 82% → 84% z 2100 ogłoszeń. Liczone ok. 30 ms. Pratchett i inne dzieła, których sprzedawcy piszą autora, bez zmian.
+
 ## 2026-11-23 (257) — Snajper szuka najcenniejszych wydań po ISBN
 
 - Wyszukiwarka Vinted znajduje ogłoszenie także po numerze ISBN wpisanym w opis albo pole ISBN (sprawdzone na żywo: 3 z 4 znanych ogłoszeń). Snajper ma teraz jedno miejsce w partii na wyszukanie po ISBN: po kolei 24 najcenniejsze wydania z pewną wyceną (od 40 zł; na kopii bazy od Mort, Fantastyka 1996, 270 zł, przez Diablo: Wojna grzechu, 170 zł, do Zabójcy smoków, 60 zł). Przy przebiegu co 20 min każde z nich co ok. 8 godzin. Liczba fraz w partii bez zmian (10).

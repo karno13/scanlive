@@ -12,7 +12,7 @@
 // pages per 20-minute run, so the stream reads at most STREAM_MAX_PAGES (the last ~3 minutes before
 // each run): a sample of the freshest listings, not full coverage.
 import { readSourceHtml } from './marketplaces.mjs';
-import { sniperPhrase } from './market-index.mjs';
+import { learnedPhrases, sniperPhrase } from './market-index.mjs';
 import { parseVinted } from './reference-parsers.mjs';
 import { fold } from './title-proposals.mjs';
 
@@ -85,7 +85,7 @@ export async function readStream(readPage, { seen = [], maxPages = STREAM_MAX_PA
 export function catalogPhrases(repository) {
   const rows = repository.database
     .prepare(
-      `SELECT w.title, w.authors_json AS authors FROM works w
+      `SELECT w.id, w.title, w.authors_json AS authors FROM works w
        WHERE NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id=w.id)
          AND EXISTS (SELECT 1 FROM editions e WHERE e.work_id=w.id AND e.is_unknown=0)
        ORDER BY w.rowid`,
@@ -93,12 +93,13 @@ export function catalogPhrases(repository) {
     .all();
   /** @type {Map<string, { phrase: string, words: string[] }>} */
   const phrases = new Map();
+  const learned = learnedPhrases(repository);
   for (const row of rows) {
     let authors = [];
     try {
       authors = JSON.parse(String(row.authors || '[]'));
     } catch {}
-    const phrase = sniperPhrase(String(row.title ?? ''), authors);
+    const phrase = learned.get(String(row.id)) ?? sniperPhrase(String(row.title ?? ''), authors);
     const words = fold(phrase)
       .split(' ')
       .filter((word) => word.length > 1);

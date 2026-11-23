@@ -240,6 +240,79 @@ export function sniperPhrase(title, authors) {
 }
 
 /**
+ * Phrases learned from the work's own listings: a one-word title gets the author's surname
+ * („Mort Pratchett”), but Warcraft sellers write the universe instead („Warcraft Durotan”). When the
+ * work has a universe (edition_series) and at least MIN_LEARN_TITLES Vinted listings assigned by
+ * ISBN, „word + universe word” replaces „word + surname” if it covers clearly more of them (at least
+ * 2 and 10% more). On the catalogue copy (2026-11-23): Durotan 15 → 49 of 54 listings, Illidan
+ * 21 → 35 of 44; all phrases 82% → 84% of 2 100 listings. Work id → phrase, only the changed ones.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ */
+export function learnedPhrases(repository) {
+  const database = repository.database;
+  const universes = new Map(
+    database
+      .prepare(
+        `SELECT e.work_id AS workId, min(s.name) AS name FROM edition_series s JOIN editions e ON e.id=s.edition_id
+         WHERE s.kind='universe' GROUP BY 1`,
+      )
+      .all()
+      .map((/** @type {any} */ row) => [String(row.workId), String(row.name)]),
+  );
+  /** @type {Map<string, { title: string, authors: string, listings: string[] }>} */
+  const works = new Map();
+  for (const row of /** @type {any[]} */ (
+    database
+      .prepare(
+        `SELECT w.id AS workId, w.title, w.authors_json AS authors, o.original_title AS listing
+         FROM offer_matches m JOIN offers o ON o.id=m.offer_id JOIN editions e ON e.id=m.edition_id JOIN works w ON w.id=e.work_id
+         WHERE m.status='active' AND o.source='Vinted'`,
+      )
+      .all()
+  )) {
+    const id = String(row.workId);
+    if (!universes.has(id)) continue;
+    const work = works.get(id) ?? {
+      title: String(row.title),
+      authors: String(row.authors || '[]'),
+      listings: [],
+    };
+    work.listings.push(String(row.listing ?? ''));
+    works.set(id, work);
+  }
+  const covers = (/** @type {string} */ phrase, /** @type {string[]} */ listings) => {
+    const words = fold(phrase)
+      .split(' ')
+      .filter((word) => word.length > 1);
+    return listings.filter((listing) => {
+      const have = new Set(fold(listing).split(' '));
+      return words.every((word) => have.has(word));
+    }).length;
+  };
+  /** @type {Map<string, string>} */
+  const learned = new Map();
+  for (const [id, work] of works) {
+    if (work.listings.length < MIN_LEARN_TITLES) continue;
+    let authors = [];
+    try {
+      authors = JSON.parse(work.authors);
+    } catch {}
+    const base = sniperPhrase(work.title, authors);
+    const parts = base.split(' ');
+    // Only the one-word-title-plus-surname phrases have a surname to swap.
+    if (parts.length !== 2 || fold(mainTitle(work.title)).split(' ').filter(Boolean).length !== 1)
+      continue;
+    const universeWord = String(universes.get(id)).split(/\s+/).pop() ?? '';
+    if (!universeWord || fold(universeWord) === fold(parts[0])) continue;
+    const candidate = `${parts[0]} ${universeWord}`;
+    const gain = covers(candidate, work.listings) - covers(base, work.listings);
+    if (gain >= Math.max(2, work.listings.length * 0.1)) learned.set(id, candidate);
+  }
+  return learned;
+}
+export const MIN_LEARN_TITLES = 5;
+
+/**
  * The most valuable editions as ISBN search phrases (ISBN-13): Vinted's search also matches the
  * ISBN a seller put in the description or the ISBN field, so a listing with a typo or a bare
  * title is found too (live check 2026-11-23: 1 extra listing in 3 of the 6 most valuable editions).
@@ -277,6 +350,7 @@ export function isbnTargets(repository, { limit = 24, minValue = 4000, at = Date
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
  */
 export function sniperTargets(repository, { limit = 40, minValue = 2500, at = Date.now() } = {}) {
+  const learned = learnedPhrases(repository);
   const { items } = marketIndex(repository, {
     sort: 'turnover',
     limit: 200,
@@ -288,7 +362,7 @@ export function sniperTargets(repository, { limit = 40, minValue = 2500, at = Da
   for (const item of items) {
     if (item.value < minValue || seen.has(item.workId)) continue;
     seen.add(item.workId);
-    const phrase = sniperPhrase(item.title, item.authors);
+    const phrase = learned.get(String(item.workId)) ?? sniperPhrase(item.title, item.authors);
     if (!phrase || targets.some((target) => fold(target.phrase) === fold(phrase))) continue;
     targets.push({
       workId: item.workId,

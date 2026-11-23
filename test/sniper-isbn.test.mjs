@@ -116,3 +116,65 @@ test('one batch slot asks the valuable editions by ISBN, in turn; the batch size
     repo.close();
   }
 });
+
+test('a one-word title takes its universe instead of the surname when its listings say so', async () => {
+  const { learnedPhrases } = await import('../market-index.mjs');
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    const work = (id, title, authors, isbn, universe, listings) => {
+      repo.createWork({ id, title, authors });
+      const edition = repo.createEditionForISBN({ workId: id, isbn, title });
+      if (universe)
+        repo.database
+          .prepare(
+            "INSERT INTO edition_series(edition_id, name, normalized_name, kind, source) VALUES (?,?,?,'universe','test')",
+          )
+          .run(edition.id, universe, universe.toLowerCase());
+      listings.forEach((listing, index) => {
+        const offerId = `${id}-${index}`;
+        repo.upsertOffer({
+          id: offerId,
+          source: 'Vinted',
+          normalizedUrl: `https://www.vinted.pl/items/${id.length}${index}${isbn.slice(-3)}-x`,
+          originalTitle: listing,
+          currentPrice: 3000,
+        });
+        repo.assignOfferToEdition(offerId, edition.id, {
+          id: 'm' + offerId,
+          method: 'manual',
+          status: 'active',
+        });
+      });
+    };
+    work(
+      'durotan',
+      'Durotan : oficjalny prequel filmu',
+      ['Christie Golden'],
+      '9788375780307',
+      'Warcraft',
+      [
+        'Warcraft Durotan',
+        'Durotan Warcraft książka',
+        'World of Warcraft Durotan',
+        'Durotan - Christie Golden',
+        'Warcraft: Durotan',
+      ],
+    );
+    // Sellers of this one write the author: the surname stays.
+    work('mort', 'Mort', ['Terry Pratchett'], '9788373196032', 'Świat Dysku', [
+      'Mort Pratchett',
+      'Terry Pratchett Mort',
+      'Mort - Pratchett',
+      'Mort Terry Pratchett',
+      'Pratchett Mort Świat Dysku',
+    ]);
+    // Too few listings to learn from.
+    work('illidan', 'Illidan', ['William King'], '9788324031511', 'Warcraft', [
+      'Warcraft Illidan',
+      'Illidan Warcraft',
+    ]);
+    assert.deepEqual([...learnedPhrases(repo)], [['durotan', 'Durotan Warcraft']]);
+  } finally {
+    repo.close();
+  }
+});
