@@ -43,7 +43,7 @@
       <nav class="nav-list" aria-label="Główna nawigacja">
         <button class="nav-item active" type="button" data-view="today" title="Dziś"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-today"/></svg></span><span class="nav-label">Dziś</span><small>Zmiany od ostatniej wizyty</small></button>
         <button class="nav-item" type="button" data-view="deals" title="Okazje"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-deals"/></svg></span><span class="nav-label">Okazje</span><small id="dealsNavCount">Poniżej wyceny</small></button>
-        <button class="nav-item" type="button" data-view="hunter" title="Łowca"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-hunter"/></svg></span><span class="nav-label">Łowca</span><small>Sprawdź książkę po ISBN</small></button>
+        <button class="nav-item" type="button" data-view="hunter" title="Łowca"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-hunter"/></svg></span><span class="nav-label">Łowca</span><small>Sprawdź książkę po ISBN lub tytule</small></button>
         <button class="nav-item" type="button" data-view="queue" title="Kolejka"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-queue"/></svg></span><span class="nav-label">Kolejka</span><small id="reviewNavCount">0 do decyzji</small></button>
         <button class="nav-item" type="button" data-view="catalog" title="Książki"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-books"/></svg></span><span class="nav-label">Książki</span><small id="offersNavCount">0 zapisanych</small></button>
         <button class="nav-item" type="button" data-view="scanner" title="Skan"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-sources"/></svg></span><span class="nav-label">Skan</span><small>Źródła i frazy</small></button>
@@ -95,7 +95,7 @@
           <div class="phrases-list" id="phrasesList"></div>
         </section>
         <section class="view" id="view-hunter" data-title="Łowca" hidden>
-          <div class="view-heading"><div><p class="section-eyebrow">Sprawdź książkę w terenie</p><h2>Łowca</h2><p>Zeskanuj aparatem kod kreskowy książki ze sklepu lub kiermaszu albo wpisz ISBN (i cenę z półki), a zobaczysz wycenę, szansę sprzedaży, „opłaca się do” i werdykt. Dane z katalogu i zapisanych ofert, bez kosztów wysyłki i opłat.</p></div></div>
+          <div class="view-heading"><div><p class="section-eyebrow">Sprawdź książkę w terenie</p><h2>Łowca</h2><p>Zeskanuj aparatem kod kreskowy książki ze sklepu lub kiermaszu albo wpisz ISBN, tytuł lub autora (i cenę z półki), a zobaczysz wycenę, szansę sprzedaży, „opłaca się do” i werdykt. Dane z katalogu i zapisanych ofert, bez kosztów wysyłki i opłat.</p></div></div>
           <div class="hunter-camera">
             <div class="hunter-camera-controls"><button class="button primary" type="button" id="hunterCameraToggle" aria-pressed="false" aria-controls="hunterVideoWrap">Skanuj aparatem</button><label class="hunter-continuous"><input type="checkbox" id="hunterContinuous" checked> Skanuj ciągle (całe pudło książek)</label></div>
             <p class="hunter-hint" id="hunterCameraHint" role="status" hidden></p>
@@ -104,11 +104,17 @@
             <div class="hunter-pack"><p class="hunter-hint" id="hunterPackStatus" role="status"></p><button class="button" type="button" id="hunterPackRefresh">Pobierz dane do pracy bez sieci</button></div>
           </div>
           <form class="hunter-form" id="hunterForm" autocomplete="off" aria-labelledby="hunterFormTitle"><h3 class="hunter-form-title" id="hunterFormTitle">Sprawdź książkę w terenie</h3>
-            <label class="field"><span>ISBN</span><input id="hunterIsbn" type="text" inputmode="numeric" autofocus placeholder="978…" aria-describedby="hunterResult"></label>
+            <label class="field"><span>ISBN, tytuł lub autor</span><input id="hunterIsbn" type="search" enterkeyhint="search" autofocus placeholder="978… albo np. smoki jesieni" aria-describedby="hunterResult" aria-controls="hunterSearch"></label>
             <label class="field"><span>Cena na półce (zł)</span><input id="hunterPrice" type="text" inputmode="decimal" placeholder="np. 15,00"></label>
             <button class="button primary" type="submit">Sprawdź</button>
           </form>
+          <div class="hunter-search" id="hunterSearch" aria-live="polite"></div>
           <div class="hunter-result" id="hunterResult" aria-live="polite"></div>
+          <details class="hunter-cheat" id="hunterCheat"><summary>Ściąga na kiermasz: czego wypatrywać na półce</summary>
+            <p class="hunter-hint">Książki z katalogu z pewną wyceną albo Twoim celem „Kupuję do”, z ceną, do której warto brać (75% wyceny albo Twój cel). Działa też bez sieci; „Drukuj” daje kartkę do kieszeni.</p>
+            <div class="hunter-cheat-controls"><label class="field"><span>Kolejność</span><select id="hunterCheatSort"><option value="value">Najcenniejsze najpierw</option><option value="author">Po autorze (jak na półce)</option></select></label><label class="field"><span>Zawęź (np. warhammer, pratchett)</span><input id="hunterCheatQuery" type="search" placeholder="tytuł, autor, wydawca"></label><button class="button" type="button" id="hunterCheatPrint">Drukuj</button></div>
+            <div id="hunterCheatList"></div>
+          </details>
           <section class="hunter-session" id="hunterSession" aria-label="Sesja w sklepie" hidden>
             <div class="hunter-session-head"><h3>Sesja w sklepie</h3><button class="button" type="button" id="hunterSessionReset">Nowa sesja</button></div>
             <ul class="hunter-session-list" id="hunterSessionList"></ul>

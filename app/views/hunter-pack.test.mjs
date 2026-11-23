@@ -108,7 +108,7 @@ test('ISBN-13 from any spelling, status line, staleness and storage', () => {
   assert.equal(isbn13('ISBN 978-83-7319-603-2'), '9788373196032');
   assert.equal(isbn13('9788373196033'), null);
   assert.equal(isbn13('0-306-40615-3'), null);
-  const pack = { version: 2, generatedAt: '2026-11-20T12:00:00Z', verdicts: [], worthUpToShare: 0.75, entries: [['9788373196032'], ['9780306406157']] };
+  const pack = { version: 3, generatedAt: '2026-11-20T12:00:00Z', verdicts: [], worthUpToShare: 0.75, entries: [['9788373196032'], ['9780306406157']] };
   assert.match(packStatusText(pack), /^Bez sieci: 2 książki, dane z \d\d\.11, \d\d:00\.$/);
   assert.equal(packStatusText(null), 'Dane do pracy bez sieci nie są jeszcze pobrane.');
   assert.equal(packStatusText(null, { refreshing: true }), 'Pobieranie danych do pracy bez sieci…');

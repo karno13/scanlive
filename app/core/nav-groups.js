@@ -24,7 +24,7 @@ export const NAV_GROUPS = [
     id: 'hunter',
     label: 'Łowca',
     tabs: [
-      { id: 'hunter', view: 'hunter', label: 'Łowca', hint: 'Sprawdź książkę po ISBN w terenie' },
+      { id: 'hunter', view: 'hunter', label: 'Łowca', hint: 'Sprawdź książkę po ISBN lub tytule w terenie' },
       { id: 'stock', view: 'stock', label: 'Zapas', hint: 'Kupione, wystawione, sprzedane — stany i daty' },
     ],
   },

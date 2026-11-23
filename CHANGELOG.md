@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-23 (253) — Łowca bez kodu kreskowego: szukanie po tytule i ściąga na kiermasz
+
+- Pole w Łowcy przyjmuje teraz ISBN **albo tytuł, autora lub wydawcę**. Stare książki, wyprzedaże bibliotek i kiermasze często nie mają kodu kreskowego (albo jest zaklejony ceną): wpisujesz np. „smoki jesien” i dostajesz listę wydań z wydawcą, rokiem, ISBN i „opłaca się do”; wybierasz to, które masz w ręku, i dostajesz zwykłą kartę z werdyktem. Z ceną z półki każde wydanie na liście ma od razu znacznik (np. „Warto”, „W Twoim celu”). Słowa można skracać i pisać bez polskich znaków; liczą się też uniwersum, cykl i seria wydawnicza wydania oraz Twoje etykiety („warhammer” znajduje „Szpon Ragnara”: na kopii bazy 157 książek, „dragonlance” 51, „warcraft” 53). Książki z katalogu są przed usuniętymi i przed tytułami z samych ogłoszeń. Nic nie jest przypisywane: wybór to Twoje oko, potem jak zawsze ISBN.
+- Szukanie działa na danych do pracy bez sieci, więc tak samo w piwnicy bez zasięgu. Paczka zawiera teraz autora, wydawcę i rok, więc karta bez sieci też je pokazuje. Na kopii bazy: 2115 książek, ok. 379 KB (90 KB w przesyle; było 215 / 57 KB), liczona ok. 210 ms; jedno szukanie ok. 1 ms (pierwsze ok. 14 ms). Sprawdzone w Edge przy szerokości telefonu na kopii bazy; na prawdziwym telefonie nie sprawdzone.
+- **Ściąga na kiermasz** (rozwijana pod formularzem): książki z katalogu z pewną wyceną (wysoka lub średnia) albo z Twoim celem „Kupuję do”, z ceną „bierz do” (75% wyceny albo cel, od 10 zł), najcenniejsze najpierw albo po nazwisku autora (jak stoją na półce), z polem „Zawęź” (np. „warhammer”: 20 książek). „Drukuj” drukuje samą tabelę (wydruku nie sprawdzałem na drukarce). Na kopii bazy: 113 książek, na górze Mort (Fantastyka 1996, bierz do 202 zł), Diablo: Wojna grzechu (Insignis, 127 zł), Malfurion (97 zł).
+- Odrzucone przy pomiarze: filtr „tylko te, których nie ma w ofertach” dawał 0 książek (pewna wycena wymaga ofert), więc go nie ma.
+
 ## 2026-11-23 (252) — Powiadomienia o nowych okazjach na telefonie
 
 - W „Okazjach”, w panelu snajpera, przycisk „Włącz powiadomienia na tym urządzeniu”. Telefon, który je włączy, dostaje powiadomienie, gdy pojawi się nowa okazja (te same, które dotąd widać było tylko przy otwartej aplikacji w „Nowych okazjach”), także przy zamkniętej stronie. Kilka okazji naraz to jedno powiadomienie, np. „BookFlip: 3 nowe okazje — Legion — 15 zł (Vinted), warta ok. 45 zł; i 2 inne”. Dotknięcie otwiera Okazje. „Wyślij próbne” sprawdza, czy działa.

@@ -11,7 +11,7 @@ import { marketValuations, valuationOptions } from './market-valuation.mjs';
 import { activeTargets } from './price-targets.mjs';
 
 /** Bumped when the entry layout changes: a phone with an older pack downloads a new one. */
-export const PACK_VERSION = 2;
+export const PACK_VERSION = 3;
 const CONFIDENCE = ['high', 'medium', 'low'];
 
 /** The ISBN-13 form of any valid ISBN (978 + ISBN-10 stem), or null. @param {string} value */
@@ -23,9 +23,14 @@ export function isbn13(value) {
  * @typedef {[isbn: string, title: string, estimate: number|null, low: number|null, high: number|null,
  *   confidence: string|null, target: number|null, inStock: number, flags: number, chance: number|null,
  *   level: string|null, medianDays: number|null, listed: number, cheapest: number|null,
- *   offers: number|null]} PackEntry
+ *   offers: number|null, authors: string, publisher: string|null, year: number|null,
+ *   work: string|null, tags: string]} PackEntry
  * chance/level: the edition's 30-day sale chance, only when it has listings of its own (as Łowca).
  * offers: how many offers with the ISBN gave the valuation (flags 1 and 4), else null.
+ * authors, publisher, year, work (the work's title): what a title search in the field matches and
+ * shows, so the owner can tell editions apart with the book in hand; tags: the edition's universe,
+ * cycle and publisher line and the owner's labels of the work, one line, searched but not shown
+ * („warhammer” finds „Szpon Ragnara”); empty / null outside the catalogue.
  * flags: 1 outside the catalogue (offers only), 2 removed work, 4 valued from offers with the ISBN.
  */
 export const FLAG = { outside: 1, removed: 2, isbnOffers: 4 };
@@ -33,6 +38,35 @@ export const FLAG = { outside: 1, removed: 2, isbnOffers: 4 };
 /** @param {any} valuation */
 const valued = (valuation) =>
   valuation?.estimate != null && CONFIDENCE.includes(String(valuation.confidence));
+
+/** The work's authors as one line („Terry Pratchett, Neil Gaiman”); '' when unknown. @param {unknown} json */
+function authorsText(json) {
+  try {
+    const list = JSON.parse(String(json || '[]'));
+    return Array.isArray(list) ? list.map(String).filter(Boolean).join(', ') : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Edition id → its series names, 'w:' + work id → the work's labels. @param {any} database */
+function editionTags(database) {
+  /** @type {Map<string, string[]>} */
+  const tags = new Map();
+  const add = (/** @type {string} */ key, /** @type {unknown} */ name) => {
+    const list = tags.get(key) ?? tags.set(key, []).get(key) ?? [];
+    if (name && !list.includes(String(name))) list.push(String(name));
+  };
+  for (const row of database
+    .prepare('SELECT edition_id AS id, name FROM edition_series ORDER BY position')
+    .all())
+    add(String(row.id), row.name);
+  for (const row of database
+    .prepare('SELECT work_id AS id, label FROM work_labels ORDER BY position')
+    .all())
+    add('w:' + String(row.id), row.label);
+  return tags;
+}
 
 /** ISBN-13 → isbnMarketFromRows result, for every ISBN in the offers, in one query. @param {any} database @param {number} at */
 function offersByIsbn(database, at) {
@@ -57,8 +91,9 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
   const editions = database
     .prepare(
       `SELECT i.normalized_value AS isbn, e.id AS editionId, e.work_id AS workId, e.title AS title,
+         e.publisher, e.publication_year AS year, w.title AS workTitle, w.authors_json AS authors,
          EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id=e.work_id) AS removed
-       FROM edition_identifiers i JOIN editions e ON e.id=i.edition_id
+       FROM edition_identifiers i JOIN editions e ON e.id=i.edition_id JOIN works w ON w.id=e.work_id
        WHERE e.is_unknown=0
        ORDER BY i.verification_status='manual' DESC, e.rowid`,
     )
@@ -89,6 +124,7 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
       .all()
       .map((/** @type {any} */ row) => [String(row.editionId), row]),
   );
+  const tags = editionTags(database);
   const byIsbn = offersByIsbn(database, at);
   /** @type {Map<string, PackEntry>} */
   const entries = new Map();
@@ -136,6 +172,11 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
       listed.count,
       listed.cheapest,
       offers,
+      authorsText(row.authors),
+      row.publisher == null || row.publisher === '' ? null : String(row.publisher),
+      Number.isInteger(Number(row.year)) && row.year != null ? Number(row.year) : null,
+      row.workTitle == null ? null : String(row.workTitle),
+      [...(tags.get(editionId) ?? []), ...(tags.get('w:' + String(row.workId)) ?? [])].join(' · '),
     ]);
   }
   // A catalogue ISBN is never "outside": with a valued market it took that valuation above.
@@ -158,6 +199,11 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
       market.listed.count,
       market.listed.cheapest,
       market.offers,
+      '',
+      null,
+      null,
+      null,
+      '',
     ]);
   }
   return {

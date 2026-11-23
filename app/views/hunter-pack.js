@@ -4,10 +4,10 @@
 // date) for the „bez sieci” note. Pure functions except loadPack/savePack (localStorage).
 
 export const PACK_KEY = 'bookflip.hunterPack.v1';
-export const PACK_VERSION = 2;
+export const PACK_VERSION = 3;
 /** An older pack is refreshed in the background when Łowca is opened with a connection. */
 export const PACK_STALE_MS = 6 * 60 * 60 * 1000;
-const FLAG = { outside: 1, removed: 2, isbnOffers: 4 };
+export const FLAG = { outside: 1, removed: 2, isbnOffers: 4 };
 const CONFIDENCE_LABELS = { high: 'wysoka', medium: 'średnia', low: 'niska' };
 
 /** ISBN-13 (barcode form) of a typed or scanned ISBN-10/13, or null when it is not a valid ISBN. */
@@ -42,14 +42,14 @@ function indexOf(pack) {
   return index;
 }
 
-function verdictOf(pack, estimate, price) {
+export function verdictOf(pack, estimate, price) {
   if (!(price > 0) || !(estimate > 0)) return null;
   const ratio = price / estimate;
   const [, verdict, label] = pack.verdicts.find(([max]) => max == null || ratio <= max) ?? pack.verdicts.at(-1);
   return { verdict, label, ratio: Math.round(ratio * 100) / 100 };
 }
 
-function worthUpTo(pack, estimate) {
+export function worthUpTo(pack, estimate) {
   if (!(estimate > 0)) return null;
   const zloty = Math.floor((estimate * pack.worthUpToShare) / 100 + 1e-9);
   return zloty >= 1 ? zloty * 100 : null;
@@ -65,7 +65,7 @@ export function packLookup(pack, isbnText, price = null) {
   if (!isbn) return { found: false, reason: 'invalid_isbn', isbn: null, offline };
   const entry = indexOf(pack).get(isbn);
   if (!entry) return { found: false, reason: 'not_in_catalogue', isbn, offline };
-  const [, title, estimate, low, high, confidence, target, inStock, flags, chance, level, medianDays, listedCount, cheapest, offers] = entry;
+  const [, title, estimate, low, high, confidence, target, inStock, flags, chance, level, medianDays, listedCount, cheapest, offers, authors, publisher, year] = entry;
   const value = estimate == null ? null : { estimate, low, high, confidence, confidenceLabel: CONFIDENCE_LABELS[confidence] || confidence, sold: null };
   const shelf = Number.isFinite(price) && price > 0 ? price : null;
   const common = {
@@ -80,7 +80,7 @@ export function packLookup(pack, isbnText, price = null) {
   if (flags & FLAG.outside) return { found: false, reason: 'not_in_catalogue', market: { title, offers, value, listed }, ...common };
   return {
     found: true,
-    edition: { id: null, title, authors: [], publisher: null, year: null },
+    edition: { id: null, title, authors: authors ? [authors] : [], publisher: publisher ?? null, year: year ?? null },
     value,
     // Only an edition with listings of its own carries a chance (as huntLiquidityLabel expects).
     liquidity: chance == null ? null : { chance, level, medianDays, sales: null, live: null, basis: 'pack' },

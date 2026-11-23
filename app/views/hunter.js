@@ -1,10 +1,12 @@
-// "Łowca": a book in hand (shop, fair), checked by ISBN against the catalogue through /api/hunter.
+// "Łowca": a book in hand (shop, fair), checked by ISBN against the catalogue through /api/hunter;
+// a typed title or author is searched in the offline pack (hunter-search.js) and the pick checked by ISBN.
 // The server answers from the catalogue only; this view shows the verdict on the shelf price, the
 // valuation, how fast the edition sells and what is listed now. Render functions are pure.
 import { plural, valuationRange, zl } from '../core/valuation.js';
 import { recordSessionPurchase } from './stock.js';
 import { cameraAvailable, startBarcodeScanner } from '../core/barcode.js';
 import { LOOKUP_TIMEOUT_MS, isConnectionError, loadPack, packDate, packIsStale, packLookup, packStatusText, savePack, validPack } from './hunter-pack.js';
+import { cheatSheet, cheatSheetMarkup, looksLikeIsbn, packSearch, searchMarkup } from './hunter-search.js';
 
 const VERDICT_STYLE = {
   warto: { tone: 'good', icon: '✔', text: 'Warto brać' },
@@ -323,6 +325,8 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
         if (!fresh) throw Error('INVALID_PACK');
         pack = fresh;
         showPack({ unsaved: !savePack(pack) });
+        renderSearch();
+        renderCheat();
       } catch {
         showPack({ failed: true });
       } finally {
@@ -331,6 +335,69 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     })());
   packButton?.addEventListener('click', () => void refreshPack());
   showPack();
+  // Title / author search: in the pack, so it answers the same with and without a connection.
+  const searchBox = $('#hunterSearch');
+  let lastSearch = null;
+  /** Renders the matches of the typed text; null when the text is an ISBN (or empty). */
+  function renderSearch() {
+    if (!searchBox) return null;
+    const text = isbn.value;
+    if (!text.trim() || looksLikeIsbn(text)) {
+      searchBox.innerHTML = '';
+      lastSearch = null;
+      return null;
+    }
+    if (!pack) {
+      searchBox.innerHTML = '<p class="hunter-hint" role="status">Szukanie po tytule korzysta z danych do pracy bez sieci — pobieranie…</p>';
+      if (navigator.onLine !== false) void refreshPack();
+      return null;
+    }
+    lastSearch = packSearch(pack, text, { price: shelfGrosze(price.value) });
+    searchBox.innerHTML = searchMarkup(lastSearch, text, { escapeHtml, money });
+    return lastSearch;
+  }
+  let searchTimer = 0;
+  const searchSoon = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderSearch, 120);
+  };
+  isbn.addEventListener('input', searchSoon);
+  price.addEventListener('input', () => {
+    if (lastSearch) searchSoon();
+  });
+  const pick = (value) => {
+    isbn.value = value;
+    if (searchBox) searchBox.innerHTML = '';
+    lastSearch = null;
+    void check().then(() => isbn.select());
+  };
+  searchBox?.addEventListener('click', (event) => {
+    const chosen = event.target.closest('[data-hunter-pick]');
+    if (chosen) pick(chosen.dataset.hunterPick);
+  });
+  // „Ściąga”: what to look out for on a shelf, from the same pack; printable.
+  const cheat = $('#hunterCheat');
+  const cheatList = $('#hunterCheatList');
+  function renderCheat() {
+    if (!cheat?.open || !cheatList) return;
+    if (!pack) {
+      cheatList.innerHTML = '<p class="hunter-hint" role="status">Ściąga korzysta z danych do pracy bez sieci — pobieranie…</p>';
+      if (navigator.onLine !== false) void refreshPack();
+      return;
+    }
+    const options = { sort: $('#hunterCheatSort')?.value === 'author' ? 'author' : 'value', query: $('#hunterCheatQuery')?.value || '' };
+    cheatList.innerHTML = `<p class="hunter-hint">Dane z ${escapeHtml(packDate(pack.generatedAt))}.</p>${cheatSheetMarkup(cheatSheet(pack, options), { escapeHtml, money })}`;
+  }
+  cheat?.addEventListener('toggle', renderCheat);
+  $('#hunterCheatSort')?.addEventListener('change', renderCheat);
+  $('#hunterCheatQuery')?.addEventListener('input', renderCheat);
+  $('#hunterCheatPrint')?.addEventListener('click', () => {
+    // Print only the sheet: a class on <body> hides the rest of the page for the print.
+    document.body.classList.add('printing-hunter-cheat');
+    const done = () => document.body.classList.remove('printing-hunter-cheat');
+    globalThis.addEventListener('afterprint', done, { once: true });
+    globalThis.print();
+  });
   const renderSession = () => {
     if (!sessionBox) return;
     sessionBox.hidden = session.length === 0;
@@ -392,6 +459,9 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     const request = ++serial;
     const typed = isbn.value;
     const shelf = price.value;
+    // A scanned or picked ISBN replaces whatever the title search listed.
+    if (searchBox) searchBox.innerHTML = '';
+    lastSearch = null;
     out.innerHTML = '<p class="hunter-hint" role="status">Sprawdzanie…</p>';
     try {
       let result;
@@ -416,8 +486,16 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!isbn.value.trim()) {
-      out.innerHTML = '<p class="hunter-message is-bad" role="alert">Wpisz ISBN książki.</p>';
+      out.innerHTML = '<p class="hunter-message is-bad" role="alert">Wpisz ISBN, tytuł lub autora książki.</p>';
       isbn.focus();
+      return;
+    }
+    if (!looksLikeIsbn(isbn.value)) {
+      // A title: one match is checked at once, several are listed to pick from.
+      clearTimeout(searchTimer);
+      const found = renderSearch();
+      if (found?.rows.length === 1 && !found.more) pick(found.rows[0].isbn);
+      else searchBox?.querySelector('[data-hunter-pick]')?.focus();
       return;
     }
     await check();
