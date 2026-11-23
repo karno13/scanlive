@@ -16,6 +16,7 @@ import { installTargetsList } from './views/price-targets.js';
 import { installBundles } from './views/bundles.js';
 import { installPhrases } from './views/phrases.js';
 import { installSniper } from './views/sniper.js';
+import { installPushPanel } from './views/push-panel.js';
 import { installDataTools } from './views/data-tools.js';
 import { installMarket } from './views/market.js';
 import { installLabelFilter } from './views/labels.js';
@@ -1168,6 +1169,7 @@ const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, op
 const targetsView = installTargetsList({ $, json, escapeHtml, money, toast, onChange: () => void dealsView.refresh() });
 const bundlesView = installBundles({ $, json, escapeHtml, money, toast });
 const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#sniperPanel').hidden });
+const pushPanel = installPushPanel({ $, json, toast });
 const marketView = installMarket({ $, json, escapeHtml, openWork: openWorkPage });
 // „Okazje” is one section with five panes (deals, bundles, targets, market, sniper); entering a
 // pane reads only that pane's data. The market index is read when first shown.
@@ -1178,7 +1180,10 @@ function showDealsTab(tab) {
   if (pane === 'deals') void dealsView?.refresh();
   else if (pane === 'bundles') void bundlesView?.refresh();
   else if (pane === 'targets') void targetsView?.refresh();
-  else if (pane === 'sniper') void sniperView?.refresh();
+  else if (pane === 'sniper') {
+    void sniperView?.refresh();
+    void pushPanel?.refresh();
+  }
   else if (!marketLoaded) {
     marketLoaded = true;
     void marketView.refresh();

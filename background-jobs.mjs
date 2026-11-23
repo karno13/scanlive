@@ -18,6 +18,7 @@ import { fillEditionGaps } from './edition-gaps.mjs';
 import { inferListingSeries } from './edition-series.mjs';
 import { recordProgress } from './app-runtime.mjs';
 import { recordDealAlerts } from './deal-alerts.mjs';
+import { pushDeals } from './push-notify.mjs';
 
 // Reads detail pages of shops that publish the ISBN in structured data, in small paced batches,
 // before the resolver runs so that new evidence is used in the same pass.
@@ -329,7 +330,11 @@ export function scheduleCatalogResolution(catalogStore) {
         if (result?.processed) {
           try {
             const fresh = recordDealAlerts(catalogStore.repository);
-            if (fresh.length) recordProgress({ type: 'deal_alerts', count: fresh.length });
+            if (fresh.length) {
+              recordProgress({ type: 'deal_alerts', count: fresh.length });
+              // Phones that asked for it hear of the new deals at once (never blocks the pass).
+              void pushDeals(catalogStore.repository, fresh).catch(() => {});
+            }
           } catch {}
         }
       }

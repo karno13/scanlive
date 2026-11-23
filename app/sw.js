@@ -5,7 +5,7 @@
 // Network first: with a connection every file comes fresh from the computer and the copy is
 // refreshed. The copy is used when the request fails, or when it hangs longer than SLOW_MS and a
 // copy exists (one bar of signal). API answers, images and anything else are never kept.
-const CACHE = 'bookflip-shell-v1';
+const CACHE = 'bookflip-shell-v2';
 const SLOW_MS = 5000;
 const KEPT = new Set(['document', 'script', 'style']);
 
@@ -53,5 +53,43 @@ self.addEventListener('fetch', (event) => {
         return (await keptCopy(request)) || Response.error();
       }
     })(),
+  );
+});
+
+// „Powiadomienia na telefonie” (push-notify.mjs): a new deal while the page is closed.
+self.addEventListener('push', (event) => {
+  let message = {};
+  try {
+    message = event.data ? event.data.json() : {};
+  } catch {
+    message = {};
+  }
+  const title = typeof message.title === 'string' ? message.title : 'BookFlip';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof message.body === 'string' ? message.body : 'Nowa okazja',
+      tag: typeof message.tag === 'string' ? message.tag : 'bookflip',
+      // Only an address of the app itself ("//host" would be another site).
+      data: { url: typeof message.url === 'string' && /^\/(?!\/)/.test(message.url) ? message.url : '/' },
+    }),
+  );
+});
+
+// A tap opens the app (an open tab is focused and sent to the address).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+      // navigate() is missing in some browsers and refused for a window this worker does not
+      // control: then a new window opens at the address.
+      if (open?.navigate)
+        return open
+          .focus()
+          .then((client) => client.navigate(url))
+          .catch(() => self.clients.openWindow(url));
+      return self.clients.openWindow(url);
+    }),
   );
 });

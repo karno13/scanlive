@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-23 (252) — Powiadomienia o nowych okazjach na telefonie
+
+- W „Okazjach”, w panelu snajpera, przycisk „Włącz powiadomienia na tym urządzeniu”. Telefon, który je włączy, dostaje powiadomienie, gdy pojawi się nowa okazja (te same, które dotąd widać było tylko przy otwartej aplikacji w „Nowych okazjach”), także przy zamkniętej stronie. Kilka okazji naraz to jedno powiadomienie, np. „BookFlip: 3 nowe okazje — Legion — 15 zł (Vinted), warta ok. 45 zł; i 2 inne”. Dotknięcie otwiera Okazje. „Wyślij próbne” sprawdza, czy działa.
+- Po co: pomiar z 22.11 pokazał, że alert był oglądany średnio po ok. 1,2 h, bo dało się go zobaczyć tylko w otwartej aplikacji.
+- Jak to działa: wiadomość idzie przez usługę powiadomień producenta przeglądarki (Google dla Chrome/Androida, Apple dla iPhone'a, Microsoft dla Edge, Mozilla dla Firefoksa). Każda jest zaszyfrowana kluczem tego telefonu (standard Web Push), więc usługa nie widzi treści. Komputer wysyła wiadomości tylko pod adresy tych usług. Bez dodatkowych programów. Usługi powiadomień nie dostają ani Twojego e-maila, ani nazwy komputera w Tailscale (podpis serwera ma stały, neutralny adres). Telefon, do którego 10 wysyłek z rzędu się nie uda (np. dłuższy brak internetu na komputerze), wypada z listy i trzeba włączyć powiadomienia ponownie. Wymaga adresu HTTPS przez Tailscale; na iPhonie najpierw „Dodaj do ekranu początkowego” (stąd nowy plik opisu aplikacji). Telefon, którego przeglądarka wycofała zgodę, jest usuwany z listy. Wyłączenie wszystkiego: `BOOKFLIP_PUSH=0`. Okazje powstają po przebiegu identyfikacji, więc najszybciej przy włączonym snajperze.
+- Sprawdzone: szyfrowanie odtwarza bajt w bajt przykład z RFC 8291, podpis VAPID weryfikuje się kluczem publicznym, wysyłka i usuwanie subskrypcji na atrapie usługi. **Na prawdziwym telefonie i prawdziwej usłudze powiadomień nie sprawdzone.**
+
 ## 2026-11-23 (251) — Łowca bez sieci
 
 - W piwnicy antykwariatu czy w hali kiermaszu często nie ma zasięgu, a telefon łączy się z komputerem przez Tailscale, który potrzebuje internetu. Teraz Łowca trzyma na telefonie paczkę danych: każdy ISBN, który umie ocenić (wycena, „opłaca się do”, Twój cel „Kupuję do”, sztuki w zapasie, „usunięte z katalogu”, oferty teraz). Gdy komputer nie odpowiada, odpowiedź przychodzi z paczki, z dopiskiem „Bez połączenia z komputerem — odpowiedź z danych z 23.11, 19:38”. Skanowanie aparatem działa tak samo.

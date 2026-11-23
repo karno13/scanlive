@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 150_deal_alert_seen_availability.sql applied to an empty database.
+-- All migrations up to 151_push_subscriptions.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -589,6 +589,17 @@ CREATE TABLE price_targets (
 ) STRICT;
 CREATE UNIQUE INDEX uq_price_targets_edition ON price_targets(edition_id) WHERE edition_id IS NOT NULL;
 CREATE UNIQUE INDEX uq_price_targets_work ON price_targets(work_id) WHERE work_id IS NOT NULL;
+
+-- push_subscriptions
+CREATE TABLE push_subscriptions (
+  endpoint TEXT PRIMARY KEY CHECK (length(endpoint) BETWEEN 10 AND 2000),
+  p256dh TEXT NOT NULL CHECK (length(p256dh) BETWEEN 80 AND 100),
+  auth TEXT NOT NULL CHECK (length(auth) BETWEEN 16 AND 32),
+  created_at TEXT NOT NULL,
+  last_sent_at TEXT,
+  last_error TEXT,
+  failures INTEGER NOT NULL DEFAULT 0 CHECK (failures >= 0)
+) STRICT;
 
 -- rejection_rules
 CREATE TABLE rejection_rules (

@@ -30,6 +30,12 @@ import { searchEntities } from './entity-search.mjs';
 import { weekReport } from './week-report.mjs';
 import { listPriceTargets, setPriceTarget, setPriceTargetActive } from './price-targets.mjs';
 import { hunterPack } from './hunter-pack.mjs';
+import {
+  pushStatus,
+  pushTest,
+  removePushSubscription,
+  savePushSubscription,
+} from './push-notify.mjs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { backupCatalog } from './scripts/backup-catalog.mjs';
@@ -629,6 +635,11 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/price-targets', ({ repo }) => ({ items: listPriceTargets(repo) }))
   // „Łowca bez sieci”: every ISBN Łowca can judge, for the phone to keep (hunter-pack.mjs).
   .add('GET', '/api/hunter/pack', ({ repo }) => hunterPack(repo))
+  // „Powiadomienia na telefonie” about new deals (push-notify.mjs).
+  .add('GET', '/api/push', ({ repo }) => pushStatus(repo))
+  .add('POST', '/api/push/subscribe', ({ repo, input }) => savePushSubscription(repo, input))
+  .add('POST', '/api/push/unsubscribe', ({ repo, input }) => removePushSubscription(repo, input))
+  .add('POST', '/api/push/test', ({ repo }) => pushTest(repo))
   .add('PUT', '/api/price-targets', ({ repo, input }) =>
     setPriceTarget(repo, {
       editionId: input?.editionId,
