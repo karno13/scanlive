@@ -92,8 +92,9 @@ export function dayPlan(repository, { at = Date.now(), entries = CARD_ENTRIES } 
          AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id=w.id) LIMIT 1`,
     )
     .get();
+  // First: the other cards are about what was found, this one about finding it in time.
   if (watchable && !getScanSchedule(repository).sniper.enabled)
-    cards.push({
+    cards.unshift({
       id: 'sniper-off',
       title: 'Snajper jest wyłączony',
       count: 1,

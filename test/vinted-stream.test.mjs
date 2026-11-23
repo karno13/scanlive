@@ -283,3 +283,19 @@ test('the stream gets an abort signal and a reading that never ends does not hol
     repo.close();
   }
 });
+
+test('a one-word work phrase is too generic for the stream', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    repo.createWork({ id: 'f', title: 'Fantasy', authors: [] });
+    repo.createEditionForISBN({ workId: 'f', isbn: '9788375780307', title: 'Fantasy' });
+    repo.createWork({ id: 'm', title: 'Mort', authors: ['Terry Pratchett'] });
+    repo.createEditionForISBN({ workId: 'm', isbn: '9788373196032', title: 'Mort' });
+    assert.deepEqual(
+      catalogPhrases(repo).map((row) => row.phrase),
+      ['Mort Pratchett'],
+    );
+  } finally {
+    repo.close();
+  }
+});

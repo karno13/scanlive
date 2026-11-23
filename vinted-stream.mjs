@@ -81,7 +81,7 @@ export async function readStream(readPage, { seen = [], maxPages = STREAM_MAX_PA
 
 /**
  * Every catalogue work (not removed, with an edition) as its sniper phrase and the folded words a
- * title must contain. One-letter words are ignored („I”, „W”).
+ * title must contain, when there are at least two. One-letter words are ignored („I”, „W”).
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
  */
 export function catalogPhrases(repository) {
@@ -105,7 +105,11 @@ export function catalogPhrases(repository) {
     const words = fold(phrase)
       .split(' ')
       .filter((word) => word.length > 1);
-    if (words.length && !phrases.has(fold(phrase))) phrases.set(fold(phrase), { phrase, words });
+    // A one-word phrase (a work titled „Fantasy”, „Pakiet”, „Codex” with no author) matches any
+    // listing that uses the word: live, 23.11, „Fantasy” fired on the first stream with a match.
+    // Those works stay in the sniper rotation; the stream needs two words.
+    if (words.length >= 2 && !phrases.has(fold(phrase)))
+      phrases.set(fold(phrase), { phrase, words });
   }
   return [...phrases.values()];
 }
