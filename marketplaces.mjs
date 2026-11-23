@@ -73,6 +73,9 @@ export function rejectionReason(task, title, metadata) {
   if (excludesProduct(title)) return 'product';
   // A category read keeps every book: the scan matches the phrases afterwards (readCategorySource).
   if (task.mode === 'category') return null;
+  // A search by ISBN: the shop matched the number in the description or ISBN field, which the
+  // title rarely carries. The ISBN read from the listing page stays the only evidence.
+  if (/^97[89]\d{10}$/.test(String(task.searchQuery ?? '').replace(/[\s-]/g, ''))) return null;
   // Empik searches series and descriptions inside its book category: a Black Library novel
   // ("Kosmiczny Wilk. Tom 1") found for "warhammer" rarely names the universe in its title.
   // Its own fantasy / SF genre is trusted; other genres must still name the topic.

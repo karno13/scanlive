@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-23 (257) — Snajper szuka najcenniejszych wydań po ISBN
+
+- Wyszukiwarka Vinted znajduje ogłoszenie także po numerze ISBN wpisanym w opis albo pole ISBN (sprawdzone na żywo: 3 z 4 znanych ogłoszeń). Snajper ma teraz jedno miejsce w partii na wyszukanie po ISBN: po kolei 24 najcenniejsze wydania z pewną wyceną (od 40 zł; na kopii bazy od Mort, Fantastyka 1996, 270 zł, przez Diablo: Wojna grzechu, 170 zł, do Zabójcy smoków, 60 zł). Przy przebiegu co 20 min każde z nich co ok. 8 godzin. Liczba fraz w partii bez zmian (10).
+- Po co: tak wychodzą ogłoszenia z literówką albo z tytułem bez słów frazy. W próbie na 6 najcenniejszych wydaniach po 1 takim ogłoszeniu znalazło się w 3 z nich („Diablo. Wojna grzechów”, „World of Warcraft kronika tom 2”), raz trafiło się coś zupełnie innego („The kissing booth 2”).
+- Wynik wyszukania po ISBN nie jest odsiewany po tytule (tytuł zwykle nie ma numeru); odpada tylko to, co nie jest książką. Dowodem przypisania pozostaje wyłącznie ISBN odczytany ze strony ogłoszenia, więc przypadkowe ogłoszenie zostaje nieprzypisane. W „Frazach” i w panelu snajpera ISBN widać jako frazę.
+
 ## 2026-11-23 (256) — Sprawdzanie statusu ofert: najpierw tam, gdzie wycenie brakuje sprzedaży
 
 - Aplikacja sprawdza w tle, czy oferty, które zniknęły ze skanów, zostały sprzedane (20 stron na rundę). Teraz w pierwszej kolejności sprawdza oferty wydań, które mają okazję z wyceną o niskiej lub średniej wiarygodności: potwierdzona sprzedaż jest dokładnie tym, czego tej wycenie brakuje (wycena z co najmniej 8 obserwacji jest ok. dwa razy trafniejsza). Liczba żądań bez zmian, zmienia się tylko kolejność; reszta zostaje w dotychczasowym sprawiedliwym porządku. Lista takich wydań liczona najwyżej raz na godzinę.

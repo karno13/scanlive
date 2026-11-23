@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import {
+  createScanScheduler,
+  getScanSchedule,
+  saveSniper,
+  SNIPER_BATCH,
+} from '../scan-schedule.mjs';
+import { isbnTargets } from '../market-index.mjs';
+import { rejectionReason } from '../marketplaces.mjs';
+
+const DAY = 86_400_000;
+const AT = Date.parse('2026-11-20T12:00:00Z');
+
+test('ISBN targets: valuable editions with a sure enough valuation, highest first, as ISBN-13', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    let n = 0;
+    const offers = (editionId, prices) => {
+      for (const price of prices) {
+        const id = `o${n++}`;
+        repo.upsertOffer({
+          id,
+          source: 'Vinted',
+          normalizedUrl: `https://www.vinted.pl/items/${n}-x`,
+          originalTitle: 'x',
+          currentPrice: price,
+          conditionClass: 'good',
+          availability: 'sold',
+          firstSeenAt: new Date(AT - 30 * DAY).toISOString(),
+        });
+        repo.database
+          .prepare('UPDATE offers SET availability_changed_at=? WHERE id=?')
+          .run(new Date(AT - 5 * DAY).toISOString(), id);
+        repo.assignOfferToEdition(id, editionId, {
+          id: 'm' + id,
+          method: 'manual',
+          status: 'active',
+        });
+      }
+    };
+    repo.createWork({ id: 'a', title: 'Mort', authors: ['Terry Pratchett'] });
+    const dear = repo.createEditionForISBN({ workId: 'a', isbn: '9788373196032', title: 'Mort' });
+    offers(dear.id, [20000, 21000, 19000, 20500, 19500, 20000, 20800, 19900]);
+    repo.createWork({ id: 'b', title: 'Legion', authors: [] });
+    const mid = repo.createEditionForISBN({ workId: 'b', isbn: '9788375780307', title: 'Legion' });
+    offers(mid.id, [6000, 6100, 5900, 6200, 6000, 5800, 6100, 6000]);
+    repo.createWork({ id: 'c', title: 'Tanie', authors: [] });
+    const cheap = repo.createEditionForISBN({ workId: 'c', isbn: '9788324031511', title: 'Tanie' });
+    offers(cheap.id, [1000, 1100, 900, 1000, 1050, 950, 1000, 1000]);
+    const targets = isbnTargets(repo, { at: AT });
+    assert.deepEqual(
+      targets.map((target) => target.phrase),
+      ['9788373196032', '9788375780307'],
+    );
+    assert.deepEqual(
+      isbnTargets(repo, { at: AT, limit: 1 }).map((target) => target.phrase),
+      ['9788373196032'],
+    );
+  } finally {
+    repo.close();
+  }
+});
+
+test('a search by ISBN keeps listings whose title does not carry the number', () => {
+  const task = {
+    source: 'Vinted',
+    mode: 'discovery',
+    title: '9788373196032',
+    category: '9788373196032',
+    searchQuery: '9788373196032',
+    language: 'pl',
+  };
+  assert.equal(rejectionReason(task, 'Diablo. Wojna grzechów, stan bdb', {}), null);
+  // Not a book is still left out, and a word phrase still needs its words.
+  assert.equal(rejectionReason(task, 'Figurka Warhammer plastikowa', {}), 'product');
+  assert.equal(
+    rejectionReason(
+      { ...task, title: 'Mort', category: 'Mort', searchQuery: 'Mort' },
+      'Kuchnia polska',
+      {},
+    ),
+    'topic',
+  );
+});
+
+test('one batch slot asks the valuable editions by ISBN, in turn; the batch size stays', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    saveSniper(repo, { enabled: true, everyMinutes: 20 });
+    const calls = [];
+    let clock = Date.parse('2026-11-23T12:00:00Z');
+    const scheduler = createScanScheduler({
+      getRepository: () => repo,
+      runScan: async (input) => (calls.push(input), 200),
+      getTargets: () => Array.from({ length: 14 }, (_, i) => ({ phrase: `Tytuł ${i}` })),
+      getBoostTargets: () => [],
+      getPriorityPhrases: () => [],
+      getYieldTargets: () => [],
+      getIsbnTargets: () => ['9788373196032', '9788375780307'].map((phrase) => ({ phrase })),
+      now: () => clock,
+    });
+    for (let run = 0; run < 3; run++) {
+      await scheduler.tick();
+      clock += 20 * 60_000;
+    }
+    assert.ok(calls.every((call) => call.queries.length === SNIPER_BATCH));
+    assert.deepEqual(
+      calls.map((call) => call.queries.at(-1)),
+      ['9788373196032', '9788375780307', '9788373196032'],
+    );
+    assert.equal(getScanSchedule(repo).sniper.isbnCursor, 1);
+  } finally {
+    repo.close();
+  }
+});

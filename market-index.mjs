@@ -11,6 +11,7 @@ import { editionCovers } from './catalog-api.mjs';
 import { marketValuations } from './market-valuation.mjs';
 import { firstSurname, mainTitle } from './work-grouping.mjs';
 import { fold } from './title-proposals.mjs';
+import { isbnKeys } from './isbn-normalization.mjs';
 
 const DAY = 86_400_000;
 /** Strength of the demand prior, in offer days: about ten listings watched for ten days. */
@@ -236,6 +237,38 @@ export function sniperPhrase(title, authors) {
   return words.length === 1 && surname && !words.includes(surname)
     ? `${main} ${surname[0].toUpperCase()}${surname.slice(1)}`
     : main;
+}
+
+/**
+ * The most valuable editions as ISBN search phrases (ISBN-13): Vinted's search also matches the
+ * ISBN a seller put in the description or the ISBN field, so a listing with a typo or a bare
+ * title is found too (live check 2026-11-23: 1 extra listing in 3 of the 6 most valuable editions).
+ * Medium or high valuations of at least `minValue` grosze, highest first, one ISBN per edition.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ */
+export function isbnTargets(repository, { limit = 24, minValue = 4000, at = Date.now() } = {}) {
+  const { items } = marketIndex(repository, {
+    sort: 'value',
+    limit: 200,
+    confidence: 'medium',
+    at,
+  });
+  const identifier = repository.database.prepare(
+    `SELECT normalized_value AS isbn FROM edition_identifiers WHERE edition_id=?
+     ORDER BY verification_status='manual' DESC, length(normalized_value) DESC LIMIT 1`,
+  );
+  const targets = [];
+  const seen = new Set();
+  for (const item of items) {
+    if (item.value < minValue) break;
+    const row = /** @type {any} */ (identifier.get(item.editionId));
+    const isbn = row ? isbnKeys(String(row.isbn)).find((key) => /^97[89]\d{10}$/.test(key)) : null;
+    if (!isbn || seen.has(isbn)) continue;
+    seen.add(isbn);
+    targets.push({ editionId: item.editionId, title: item.title, phrase: isbn, value: item.value });
+    if (targets.length >= limit) break;
+  }
+  return targets;
 }
 
 /**
