@@ -14,6 +14,7 @@ import {
   catalogPhrases,
   readStream,
   sniperStream,
+  STREAM_DEADLINE_MS,
   STREAM_MAX_PAGES,
   STREAM_SLOTS,
   streamPageUrl,
@@ -225,5 +226,41 @@ test('a failing or switched-off stream leaves the batch as it was', async () => 
   } finally {
     off.repo.close();
     broken.repo.close();
+  }
+});
+
+test('Vinted refusing the stream (429) ends the run as source-down without a scan; cursors stay', async () => {
+  const { repo, calls, tick } = setup(async () => {
+    throw Object.assign(Error('SOURCE_HTTP_429'), { status: 429 });
+  });
+  try {
+    await tick();
+    assert.equal(calls.length, 0);
+    const sniper = getScanSchedule(repo).sniper;
+    assert.equal(sniper.lastResult, 'source-down');
+    assert.equal(sniper.cursor, 0);
+    assert.match(sniper.lastStream.error, /429/);
+  } finally {
+    repo.close();
+  }
+});
+
+test('the stream gets an abort signal and a reading that never ends does not hold the run', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let given = null;
+  const { repo, calls, tick } = setup(async (_repo, { signal }) => {
+    given = signal;
+    return new Promise(() => {});
+  });
+  try {
+    const run = tick();
+    await Promise.resolve();
+    t.mock.timers.tick(STREAM_DEADLINE_MS + 1000);
+    await run;
+    assert.ok(given instanceof AbortSignal);
+    assert.equal(calls.length, 1);
+    assert.match(getScanSchedule(repo).sniper.lastStream.error, /STREAM_TIMEOUT/);
+  } finally {
+    repo.close();
   }
 });

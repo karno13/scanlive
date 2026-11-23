@@ -11,7 +11,7 @@ import { fold } from './title-proposals.mjs';
 import { enabledPhrases } from './phrase-stats.mjs';
 import { yieldTargets } from './phrase-yield.mjs';
 import { SLOTS, slotOf, sniperProfile } from './inflow-profile.mjs';
-import { STREAM_SLOTS } from './vinted-stream.mjs';
+import { STREAM_DEADLINE_MS, STREAM_SLOTS } from './vinted-stream.mjs';
 
 const KEY = 'scan_schedule';
 // Schedule value meaning "every saved profile in turn": one profile per run, alphabetical.
@@ -333,7 +333,10 @@ export function createScanScheduler({
   getYieldTargets = (repository) => yieldTargets(repository),
   // The Vinted stream (vinted-stream.mjs sniperStream): resolves { phrases, listings, pages } or
   // null when switched off. A failure leaves the batch as it would be without it.
-  readStream = async (/** @type {any} */ _repository) => null,
+  readStream = async (
+    /** @type {any} */ _repository,
+    /** @type {{ signal?: AbortSignal }} */ _options = {},
+  ) => /** @type {any} */ (null),
   now = Date.now,
   checkEveryMs = 60_000,
   onEvent = () => {},
@@ -530,11 +533,24 @@ export function createScanScheduler({
         // The stream first: works that got a new listing since the last run are certain to have
         // something to see. Phrases the owner switched off stay off.
         let streamed = [];
+        // Vinted refused the stream (403/429): the gate is cooling down, so the scan would only
+        // wait or be refused too; this run ends as „source-down” and the cursors stay.
+        let streamRefused = false;
         try {
-          stream = await readStream(repository);
+          // A deadline: a long gate cooldown must not hold the sniper (and the running flag).
+          const signal = AbortSignal.timeout(STREAM_DEADLINE_MS);
+          let timer;
+          stream = await Promise.race([
+            readStream(repository, { signal }),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => reject(Error('STREAM_TIMEOUT')), STREAM_DEADLINE_MS + 1000);
+              timer.unref?.();
+            }),
+          ]).finally(() => clearTimeout(timer));
           if (stream)
             streamed = enabledPhrases(repository, stream.phrases ?? []).slice(0, STREAM_SLOTS);
         } catch (error) {
+          streamRefused = [403, 429].includes(Number(error?.status));
           stream = {
             listings: 0,
             pages: 0,
@@ -543,96 +559,99 @@ export function createScanScheduler({
           };
         }
         if (stream) stream = { ...stream, phrases: streamed };
-        const streamKeys = new Set(streamed.map(fold));
-        let left = SNIPER_BATCH - streamed.length;
-        // Low-confidence-deal works the regular rotation does not cover take a few slots of the batch.
-        const covered = new Set(targets.map((target) => fold(target.phrase)));
-        const boostAll = getBoostTargets(repository).filter(
-          (target) => !covered.has(fold(target.phrase)) && !streamKeys.has(fold(target.phrase)),
-        );
-        const boostAllowed = new Set(
-          enabledPhrases(
-            repository,
-            boostAll.map((target) => target.phrase),
-          ),
-        );
-        const boostable = boostAll.filter((target) => boostAllowed.has(target.phrase));
-        const boostCount = Math.min(SNIPER_BOOST_SLOTS, boostable.length, left);
-        left -= boostCount;
-        const boostStart = boostable.length ? boostCursor % boostable.length : 0;
-        const boosted = [...boostable.slice(boostStart), ...boostable.slice(0, boostStart)]
-          .slice(0, boostCount)
-          .map((target) => target.phrase);
-        if (boostable.length) boostCursor = (boostStart + boostCount) % boostable.length;
-        // The owner's universes: a phrase the owner switched off stays off, and one the boost
-        // already asks is not asked twice. A universe phrase that is also a regular target gets its
-        // priority slot and is skipped among the regular ones (no double request in one batch).
-        const boostedKeys = new Set([...boosted, ...streamed].map(fold));
-        const priorityAll = [
-          ...new Map(
-            enabledPhrases(repository, getPriorityPhrases(repository))
-              .filter((phrase) => !boostedKeys.has(fold(phrase)))
-              .map((phrase) => [fold(phrase), phrase]),
-          ).values(),
-        ];
-        const priorityCount = Math.min(SNIPER_PRIORITY_SLOTS, priorityAll.length, left);
-        left -= priorityCount;
-        const priorityStart = priorityAll.length ? priorityCursor % priorityAll.length : 0;
-        const priority = [
-          ...priorityAll.slice(priorityStart),
-          ...priorityAll.slice(0, priorityStart),
-        ].slice(0, priorityCount);
-        if (priorityAll.length)
-          priorityCursor = (priorityStart + priorityCount) % priorityAll.length;
-        // The best-yield phrases: not switched off, not already asked as boost or priority.
-        const takenKeys = new Set([...boostedKeys, ...priority.map(fold)]);
-        const yieldAll = [
-          ...new Map(
-            enabledPhrases(repository, yieldPhrases(repository))
-              .filter((phrase) => !takenKeys.has(fold(phrase)))
-              .map((phrase) => [fold(phrase), phrase]),
-          ).values(),
-        ];
-        const yieldCount = Math.min(SNIPER_YIELD_SLOTS, yieldAll.length, left);
-        left -= yieldCount;
-        const yieldStart = yieldAll.length ? yieldCursor % yieldAll.length : 0;
-        const yielded = [...yieldAll.slice(yieldStart), ...yieldAll.slice(0, yieldStart)].slice(
-          0,
-          yieldCount,
-        );
-        if (yieldAll.length) yieldCursor = (yieldStart + yieldCount) % yieldAll.length;
-        const priorityKeys = new Set([...priority, ...yielded, ...streamed].map(fold));
-        const room = Math.max(0, left);
-        const start = targets.length ? cursor % targets.length : 0;
-        const regular = [];
-        let looked = 0;
-        for (const target of [...targets.slice(start), ...targets.slice(0, start)]) {
-          if (regular.length >= room) break;
-          looked++;
-          if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
+        if (streamRefused) result = 'source-down';
+        else {
+          const streamKeys = new Set(streamed.map(fold));
+          let left = SNIPER_BATCH - streamed.length;
+          // Low-confidence-deal works the regular rotation does not cover take a few slots of the batch.
+          const covered = new Set(targets.map((target) => fold(target.phrase)));
+          const boostAll = getBoostTargets(repository).filter(
+            (target) => !covered.has(fold(target.phrase)) && !streamKeys.has(fold(target.phrase)),
+          );
+          const boostAllowed = new Set(
+            enabledPhrases(
+              repository,
+              boostAll.map((target) => target.phrase),
+            ),
+          );
+          const boostable = boostAll.filter((target) => boostAllowed.has(target.phrase));
+          const boostCount = Math.min(SNIPER_BOOST_SLOTS, boostable.length, left);
+          left -= boostCount;
+          const boostStart = boostable.length ? boostCursor % boostable.length : 0;
+          const boosted = [...boostable.slice(boostStart), ...boostable.slice(0, boostStart)]
+            .slice(0, boostCount)
+            .map((target) => target.phrase);
+          if (boostable.length) boostCursor = (boostStart + boostCount) % boostable.length;
+          // The owner's universes: a phrase the owner switched off stays off, and one the boost
+          // already asks is not asked twice. A universe phrase that is also a regular target gets its
+          // priority slot and is skipped among the regular ones (no double request in one batch).
+          const boostedKeys = new Set([...boosted, ...streamed].map(fold));
+          const priorityAll = [
+            ...new Map(
+              enabledPhrases(repository, getPriorityPhrases(repository))
+                .filter((phrase) => !boostedKeys.has(fold(phrase)))
+                .map((phrase) => [fold(phrase), phrase]),
+            ).values(),
+          ];
+          const priorityCount = Math.min(SNIPER_PRIORITY_SLOTS, priorityAll.length, left);
+          left -= priorityCount;
+          const priorityStart = priorityAll.length ? priorityCursor % priorityAll.length : 0;
+          const priority = [
+            ...priorityAll.slice(priorityStart),
+            ...priorityAll.slice(0, priorityStart),
+          ].slice(0, priorityCount);
+          if (priorityAll.length)
+            priorityCursor = (priorityStart + priorityCount) % priorityAll.length;
+          // The best-yield phrases: not switched off, not already asked as boost or priority.
+          const takenKeys = new Set([...boostedKeys, ...priority.map(fold)]);
+          const yieldAll = [
+            ...new Map(
+              enabledPhrases(repository, yieldPhrases(repository))
+                .filter((phrase) => !takenKeys.has(fold(phrase)))
+                .map((phrase) => [fold(phrase), phrase]),
+            ).values(),
+          ];
+          const yieldCount = Math.min(SNIPER_YIELD_SLOTS, yieldAll.length, left);
+          left -= yieldCount;
+          const yieldStart = yieldAll.length ? yieldCursor % yieldAll.length : 0;
+          const yielded = [...yieldAll.slice(yieldStart), ...yieldAll.slice(0, yieldStart)].slice(
+            0,
+            yieldCount,
+          );
+          if (yieldAll.length) yieldCursor = (yieldStart + yieldCount) % yieldAll.length;
+          const priorityKeys = new Set([...priority, ...yielded, ...streamed].map(fold));
+          const room = Math.max(0, left);
+          const start = targets.length ? cursor % targets.length : 0;
+          const regular = [];
+          let looked = 0;
+          for (const target of [...targets.slice(start), ...targets.slice(0, start)]) {
+            if (regular.length >= room) break;
+            looked++;
+            if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
+          }
+          if (targets.length) cursor = (start + looked) % targets.length;
+          phrases = [...streamed, ...regular, ...boosted, ...priority, ...yielded];
+          const startedAt = new Date(now()).toISOString();
+          const { status, cancelled } = scanReply(
+            await runScan({
+              queries: phrases,
+              sources: plan.sources,
+              mode: 'newest',
+              trigger: 'sniper',
+            }),
+          );
+          if (status === 409 && !cancelled) return { skipped: 'scan-running' };
+          const success = status >= 200 && status < 300;
+          // 2xx with a failed source inside is partial: the phrases were not really checked, so the
+          // cursor stays (below) and the next round tries them again.
+          result = cancelled
+            ? 'cancelled'
+            : success
+              ? scanProblems(repository, startedAt).length
+                ? 'partial'
+                : 'ok'
+              : `http-${status}`;
         }
-        if (targets.length) cursor = (start + looked) % targets.length;
-        phrases = [...streamed, ...regular, ...boosted, ...priority, ...yielded];
-        const startedAt = new Date(now()).toISOString();
-        const { status, cancelled } = scanReply(
-          await runScan({
-            queries: phrases,
-            sources: plan.sources,
-            mode: 'newest',
-            trigger: 'sniper',
-          }),
-        );
-        if (status === 409 && !cancelled) return { skipped: 'scan-running' };
-        const success = status >= 200 && status < 300;
-        // 2xx with a failed source inside is partial: the phrases were not really checked, so the
-        // cursor stays (below) and the next round tries them again.
-        result = cancelled
-          ? 'cancelled'
-          : success
-            ? scanProblems(repository, startedAt).length
-              ? 'partial'
-              : 'ok'
-            : `http-${status}`;
       }
     } catch (error) {
       result = `error:${String(error?.message ?? error).slice(0, 60)}`;

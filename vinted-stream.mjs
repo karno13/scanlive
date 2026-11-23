@@ -21,6 +21,8 @@ export const STREAM_URL = 'https://www.vinted.pl/catalog/2312-books?order=newest
 export const STREAM_MAX_PAGES = 3;
 /** Ids remembered between runs: a page mostly made of them means the reading caught up. */
 export const STREAM_SEEN_LIMIT = 1500;
+/** The whole stream reading may take this long (a gate cooldown after a refusal can be hours). */
+export const STREAM_DEADLINE_MS = 40_000;
 /** Phrases the stream may put in one sniper batch (taken from the batch, not added to it). */
 export const STREAM_SLOTS = 6;
 
@@ -140,12 +142,13 @@ export function streamPhrases(listings, phrases) {
 export async function vintedStreamPage(
   page,
   {
-    read = /** @type {(url: string, options: { source: string }) => Promise<string>} */ (
+    read = /** @type {(url: string, options: { source: string, signal?: AbortSignal | null }) => Promise<string>} */ (
       readSourceHtml
     ),
+    signal = /** @type {AbortSignal | null | undefined} */ (null),
   } = {},
 ) {
-  const html = await read(streamPageUrl(page), { source: 'Vinted' });
+  const html = await read(streamPageUrl(page), { source: 'Vinted', signal: signal ?? null });
   return parseVinted(
     html,
     { title: '', query: '', accept: () => true },

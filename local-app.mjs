@@ -404,10 +404,10 @@ async function main() {
     getRepository: () => getProductionCatalog()?.repository ?? null,
     runScan: localScanRunner(port),
     // „Strumień”: the newest Vinted book listings pick the sniper's phrases (BOOKFLIP_SNIPER_STREAM=0 off).
-    readStream: (repository) =>
+    readStream: (repository, { signal } = {}) =>
       String(process.env.BOOKFLIP_SNIPER_STREAM ?? '1') === '0'
         ? Promise.resolve(null)
-        : sniperStream(repository, (page) => vintedStreamPage(page)),
+        : sniperStream(repository, (page) => vintedStreamPage(page, { signal })),
     onEvent: (event) => recordProgress(event),
   });
   // Daily integrity-checked copy of the catalogue (newest seven kept; BOOKFLIP_BACKUP_DIR for a second disk).
