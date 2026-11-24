@@ -8,6 +8,8 @@ test('the stream line says what the newest listings gave the batch', () => {
   assert.equal(streamLabel({ listings: 87, pages: 1, phrases: ['Mort Pratchett', 'Legion'], error: null }), ' · strumień (co 5 min): 87 nowych ogłoszeń książek, 2 z katalogu (Mort Pratchett, Legion)');
   assert.equal(streamLabel({ listings: 5, pages: 1, phrases: ['A', 'B', 'C', 'D'], error: null }), ' · strumień (co 5 min): 5 nowych ogłoszeń książek, 4 z katalogu (A, B, C…)');
   assert.equal(streamLabel({ listings: 0, pages: 0, phrases: [], error: 'SOURCE_HTTP_429' }), ' · strumień nowych ogłoszeń nie odpowiedział');
+  assert.equal(streamLabel({ listings: 9, pages: 1, phrases: ['A'], error: null, pending: ['A', 'B'] }), ' · strumień (co 5 min): 9 nowych ogłoszeń książek, 1 z katalogu (A), 2 czeka na skan');
+  assert.equal(streamLabel({ listings: 0, pages: 0, phrases: [], error: 'X', pending: ['A'] }), ' · strumień nowych ogłoszeń nie odpowiedział, 1 czeka na skan');
 });
 import { marketRowMarkup, marketSummary } from './market.js';
 import { liquidityLabel } from './deals.js';

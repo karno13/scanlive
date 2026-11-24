@@ -24,9 +24,11 @@ export function sniperStatusLabel(status, now = new Date()) {
 /** „ · strumień: 87 nowych ogłoszeń książek, 2 z katalogu (Mort Pratchett, Legion)”; empty without a reading. */
 export function streamLabel(stream) {
   if (!stream) return '';
-  if (stream.error) return ' · strumień nowych ogłoszeń nie odpowiedział';
+  // Phrases whose scan did not run this time (another scan busy, over the slots) go next time.
+  const waiting = stream.pending?.length ? `, ${stream.pending.length} czeka na skan` : '';
+  if (stream.error) return ` · strumień nowych ogłoszeń nie odpowiedział${waiting}`;
   const names = stream.phrases.length ? ` (${stream.phrases.slice(0, 3).join(', ')}${stream.phrases.length > 3 ? '…' : ''})` : '';
-  return ` · strumień (co 5 min): ${stream.listings} nowych ogłoszeń książek, ${stream.phrases.length} z katalogu${names}`;
+  return ` · strumień (co 5 min): ${stream.listings} nowych ogłoszeń książek, ${stream.phrases.length} z katalogu${names}${waiting}`;
 }
 
 const DAYS = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];

@@ -8,6 +8,7 @@ import {
   getScanSchedule,
   saveSniper,
   SNIPER_BATCH,
+  STREAM_PENDING_MS,
 } from '../scan-schedule.mjs';
 import { setPhraseDisabled } from '../phrase-stats.mjs';
 import {
@@ -223,6 +224,94 @@ test('between sniper runs the stream is read every 5 minutes; only new catalogue
     reply = { phrases: Array.from({ length: 9 }, (_, i) => `Dzieło ${i}`), listings: 90, pages: 1 };
     await tick();
     assert.equal(calls[2].queries.length, STREAM_SLOTS);
+  } finally {
+    repo.close();
+  }
+});
+
+test('stream phrases whose scan did not run (busy, over the slots) are scanned at the next tick', async () => {
+  let reply = {
+    phrases: Array.from({ length: 8 }, (_, i) => `Dzieło ${i}`),
+    listings: 50,
+    pages: 1,
+  };
+  const { repo, calls, state, tick } = setup(async () => reply);
+  try {
+    await tick(); // the sniper batch
+    // Another scan is running: the listings are already remembered as seen, so nothing may be lost.
+    state.status = 409;
+    assert.equal((await tick()).result, 'scan-running');
+    let last = getScanSchedule(repo).sniper.lastStream;
+    assert.equal(last.pending.length, 8);
+    assert.equal((await tick()).skipped, 'not-due');
+    // Next tick: the waiting phrases first, then the new one; what does not fit still waits.
+    state.status = 200;
+    state.clock += STREAM_EVERY_MS;
+    reply = { phrases: ['Nowe'], listings: 3, pages: 1 };
+    await tick();
+    assert.deepEqual(calls.at(-1).queries, [
+      'Dzieło 0',
+      'Dzieło 1',
+      'Dzieło 2',
+      'Dzieło 3',
+      'Dzieło 4',
+      'Dzieło 5',
+    ]);
+    last = getScanSchedule(repo).sniper.lastStream;
+    assert.deepEqual(last.pending, ['Dzieło 6', 'Dzieło 7', 'Nowe']);
+    state.clock += STREAM_EVERY_MS;
+    reply = { phrases: [], listings: 0, pages: 1 };
+    await tick();
+    assert.deepEqual(calls.at(-1).queries, ['Dzieło 6', 'Dzieło 7', 'Nowe']);
+    assert.deepEqual(getScanSchedule(repo).sniper.lastStream.pending, []);
+    // Waiting phrases do not outlive a long pause of the stream (sniper off for hours).
+    state.status = 409;
+    state.clock += STREAM_EVERY_MS;
+    reply = { phrases: ['Stare'], listings: 1, pages: 1 };
+    await tick();
+    state.status = 200;
+    state.clock += STREAM_PENDING_MS + 1;
+    reply = { phrases: [], listings: 0, pages: 1 };
+    await tick(); // the sniper batch is due first after such a pause
+    const before = calls.length;
+    assert.equal((await tick()).result, 'nothing-new');
+    assert.equal(calls.length, before);
+  } finally {
+    repo.close();
+  }
+});
+
+test('waiting stream phrases expire 30 minutes after they started waiting, even with a tick every 5 minutes', async () => {
+  let reply = { phrases: ['Czeka'], listings: 5, pages: 1 };
+  const { repo, calls, state, tick } = setup(async () => reply, {
+    runScan: async (input) => {
+      calls.push(input);
+      if (state.status === 'throw') throw Error('SCAN_BROKE');
+      // Only the stream scans meet a busy server; the sniper batch goes through.
+      return input.queries.length < SNIPER_BATCH ? state.status : 200;
+    },
+  });
+  try {
+    await tick(); // the sniper batch
+    // A scan that throws puts its phrases back too.
+    state.status = 'throw';
+    await tick();
+    assert.deepEqual(getScanSchedule(repo).sniper.lastStream.pending, ['Czeka']);
+    const since = getScanSchedule(repo).sniper.lastStream.pendingSince;
+    // Busy every time: retried every 5 minutes, but the start of waiting is kept, not refreshed.
+    state.status = 409;
+    reply = { phrases: [], listings: 0, pages: 1 };
+    let retried = 0;
+    for (let minutes = 5; minutes <= 40; minutes += 5) {
+      state.clock += STREAM_EVERY_MS;
+      const result = await tick();
+      if (!result.stream) continue; // the sniper batch took this tick
+      if (calls.at(-1).queries.includes('Czeka') && result.result === 'scan-running') retried += 1;
+    }
+    assert.ok(retried >= 3);
+    const last = getScanSchedule(repo).sniper.lastStream;
+    assert.deepEqual([last.pending, last.pendingSince], [[], null]);
+    assert.notEqual(since, null);
   } finally {
     repo.close();
   }

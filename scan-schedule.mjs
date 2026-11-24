@@ -129,6 +129,14 @@ function sniperSchedule(saved = {}) {
               ? saved.lastStream.phrases.map(String)
               : [],
             error: saved.lastStream.error ? String(saved.lastStream.error) : null,
+            // Phrases the stream picked but no scan checked yet (busy, cancelled, over the slots).
+            pending: Array.isArray(saved.lastStream.pending)
+              ? saved.lastStream.pending.map(String).slice(0, STREAM_PENDING_LIMIT)
+              : [],
+            // When the oldest of them started waiting (not refreshed by later ticks).
+            pendingSince: saved.lastStream.pendingSince
+              ? String(saved.lastStream.pendingSince)
+              : null,
           }
         : null,
     // "Dopasuj do godzin napływu": the interval follows the hours new listings appear in (off by default).
@@ -321,6 +329,10 @@ export function nextSniperRunAt(schedule) {
       : schedule.sniper.everyMinutes;
   return last + minutes * 60_000;
 }
+
+/** At most this many stream phrases wait for a later stream scan, for at most STREAM_PENDING_MS. */
+export const STREAM_PENDING_LIMIT = 12;
+export const STREAM_PENDING_MS = 30 * 60_000;
 
 /** When the stream (streamTick) reads next: STREAM_EVERY_MS after its last reading, while the sniper is on. */
 export function nextStreamRunAt(schedule) {
@@ -730,6 +742,16 @@ export function createScanScheduler({
     let result = 'nothing-new';
     /** @type {string[]} */
     let phrases = [];
+    // The listings are remembered as seen when read, so the phrases of a scan that did not run
+    // (another scan busy, cancelled, failed) or did not fit the slots wait for the next tick.
+    const previous = getScanSchedule(repository).sniper.lastStream;
+    // The age counts from when they started waiting, so failing ticks cannot keep them alive.
+    const since =
+      previous?.pending?.length && previous.pendingSince ? Date.parse(previous.pendingSince) : NaN;
+    const waited = now() - since;
+    const alive = waited >= 0 && waited <= STREAM_PENDING_MS;
+    /** @type {string[]} */
+    let pending = alive ? previous.pending : [];
     try {
       const plan = sourcesToScan(repository, [SNIPER_SOURCE], now());
       if (!plan.sources.length) result = 'source-down';
@@ -756,7 +778,11 @@ export function createScanScheduler({
         }
         if (!stream) result = 'off';
         else if (!stream.error) {
-          phrases = enabledPhrases(repository, stream.phrases ?? []).slice(0, STREAM_SLOTS);
+          const picked = enabledPhrases(repository, [
+            ...new Set([...pending, ...(stream.phrases ?? [])]),
+          ]);
+          phrases = picked.slice(0, STREAM_SLOTS);
+          pending = picked.slice(STREAM_SLOTS, STREAM_SLOTS + STREAM_PENDING_LIMIT);
           if (phrases.length) {
             const startedAt = new Date(now()).toISOString();
             const { status, cancelled } = scanReply(
@@ -767,14 +793,15 @@ export function createScanScheduler({
                 trigger: 'sniper',
               }),
             );
-            if (status === 409 && !cancelled) return { skipped: 'scan-running' };
             result = cancelled
               ? 'cancelled'
-              : status >= 200 && status < 300
-                ? scanProblems(repository, startedAt).length
-                  ? 'partial'
-                  : 'ok'
-                : `http-${status}`;
+              : status === 409
+                ? 'scan-running'
+                : status >= 200 && status < 300
+                  ? scanProblems(repository, startedAt).length
+                    ? 'partial'
+                    : 'ok'
+                  : `http-${status}`;
           }
         }
       }
@@ -783,6 +810,10 @@ export function createScanScheduler({
     } finally {
       running = false;
     }
+    // Not scanned (busy, cancelled, failed, thrown): back in front of the queue, before the overflow.
+    if (phrases.length && result !== 'ok' && result !== 'partial')
+      pending = [...phrases, ...pending].slice(0, STREAM_PENDING_LIMIT);
+    const pendingSince = !pending.length ? null : alive ? previous.pendingSince : at;
     const fresh = getScanSchedule(repository);
     store(
       repository,
@@ -797,6 +828,8 @@ export function createScanScheduler({
             phrases,
             error: stream?.error ?? null,
             result,
+            pending,
+            pendingSince,
           },
         },
       },

@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-25 (261) — Strumień nie gubi dzieł, gdy akurat trwa inny skan
+
+- **Błąd:** strumień (wpis 259) zapamiętuje przeczytane ogłoszenia jako „widziane” od razu po odczycie. Gdy wtedy trwał inny skan (np. ręczny albo partia snajpera), skan fraz ze strumienia się nie odbywał, a dzieła wskazane przez te ogłoszenia przepadały: kolejny odczyt już ich nie widział. Tak samo przepadały frazy ponad 6 miejsc skanu strumienia oraz te z przerwanego albo nieudanego skanu.
+- Teraz takie frazy czekają (do 12, najwyżej 30 minut) i idą na początek następnego skanu strumienia, za 5 minut. W panelu snajpera dopisek, np. „…, 2 czeka na skan”. Liczba żądań do Vinted bez zmian, zmienia się tylko to, które frazy dostaje skan.
+- Ile ogłoszeń przepadało, nie zmierzone (kopia bazy z 22.11 nie ma jeszcze przebiegów strumienia). Sprawdzone testami.
+
 ## 2026-11-23 (260) — „Dziś”: karta „Snajper jest wyłączony” z przyciskiem
 
 - Na kopii bazy snajper był wyłączony i ani razu nie uruchomiony, więc strumień, wyszukiwanie po ISBN i nowe frazy (wpisy 254–259) nic by nie robiły. Teraz „Plan dnia” na „Dziś” pokazuje kartę „Snajper jest wyłączony” z wyjaśnieniem, co daje, i przyciskiem „Włącz snajpera” (co 20 min, jak domyślnie w „Okazjach”); drugi przycisk otwiera ustawienia w „Okazjach”. Karta stoi na początku planu. Po włączeniu znika. Nic nie włącza się samo: decyzja jest Twoja. Sprawdzone w Edge na kopii bazy przy szerokości telefonu: karta widoczna, przycisk włącza snajpera, karta znika.
