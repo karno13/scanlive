@@ -274,7 +274,8 @@ export function learnedPhrases(repository) {
       .all()
   )) {
     const id = String(row.workId);
-    if (!universes.has(id)) continue;
+    // A work with a universe, or with a title of two parts („World of Warcraft : kronika”).
+    if (!universes.has(id) && !String(row.title).includes(':')) continue;
     const work = works.get(id) ?? {
       title: String(row.title),
       authors: String(row.authors || '[]'),
@@ -302,18 +303,47 @@ export function learnedPhrases(repository) {
     } catch {}
     const base = sniperPhrase(work.title, authors);
     const parts = base.split(' ');
-    // Only the one-word-title-plus-surname phrases have a surname to swap.
-    if (parts.length !== 2 || fold(mainTitle(work.title)).split(' ').filter(Boolean).length !== 1)
-      continue;
-    // Every universe of the work is tried (a work can carry „Warcraft” and „World of Warcraft”).
+    const main = mainTitle(work.title);
+    /** @type {string[]} */
+    const candidates = [];
+    // A one-word title plus surname: the surname may be swapped for a universe word. The cover
+    // branding mainTitle cut off counts as one („World of Warcraft : kronika” → „kronika Warcraft”).
+    // (One word of the phrase itself: „kronika. T. 2” is the title „kronika”.)
+    if (parts.length === 2 && sniperPhrase(work.title, []).split(' ').length === 1) {
+      const start = work.title.indexOf(main);
+      const prefix = start > 0 ? work.title.slice(0, start).replace(/[\s:.]+$/, '') : '';
+      // Every universe of the work is tried (a work can carry „Warcraft” and „World of Warcraft”).
+      for (const name of [...(universes.get(id) ?? []), ...(prefix ? [prefix] : [])]) {
+        const universeWord = String(name).split(/\s+/).pop() ?? '';
+        if (universeWord && fold(universeWord) !== fold(parts[0]))
+          candidates.push(`${parts[0]} ${universeWord}`);
+      }
+    }
+    // A title of two parts whose first part is the phrase: sellers may write the other one
+    // („Jaina Proudmoore : wichry wojny” → „wichry wojny”). Its own words only (no surname added),
+    // at least two, and it must keep every listing the base phrase had: a different phrase, not a
+    // narrower one.
+    const colon = work.title.indexOf(' : ');
+    /** @type {string | null} */
+    let subtitle = null;
+    if (colon > 0 && fold(main) === fold(work.title.slice(0, colon))) {
+      const phrase = sniperPhrase(work.title.slice(colon + 3), []);
+      if (
+        fold(phrase)
+          .split(' ')
+          .filter((word) => word.length > 1).length >= 2
+      ) {
+        subtitle = phrase;
+        candidates.push(phrase);
+      }
+    }
     const baseCovers = covers(base, work.listings);
+    const baseListings = work.listings.filter((listing) => covers(base, [listing]));
     let best = null;
     let bestCovers = baseCovers;
-    for (const name of universes.get(id) ?? []) {
-      const universeWord = String(name).split(/\s+/).pop() ?? '';
-      if (!universeWord || fold(universeWord) === fold(parts[0])) continue;
-      const candidate = `${parts[0]} ${universeWord}`;
+    for (const candidate of candidates) {
       const count = covers(candidate, work.listings);
+      if (candidate === subtitle && covers(candidate, baseListings) < baseListings.length) continue;
       if (count > bestCovers) {
         best = candidate;
         bestCovers = count;

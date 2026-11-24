@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-25 (262) — Frazy snajpera z tytułów dwuczęściowych: „kronika Warcraft”, „wichry wojny”
+
+- Fraza dzieła o tytule „World of Warcraft : kronika. T. 2” brzmiała „kronika Metzen” (pierwszy z 12 autorów), a żadne z 8 ogłoszeń tego dzieła nie ma słowa „Metzen”, więc ani strumień, ani snajper go nie łapały. Teraz przy uczeniu fraz z ogłoszeń (wpis 258) aplikacja próbuje też: odciętego z tytułu przedrostka („World of Warcraft”) jako uniwersum oraz drugiej części tytułu po dwukropku („Jaina Proudmoore : wichry wojny” → „wichry wojny”). Reguła bez zmian: nowa fraza tylko wtedy, gdy obejmuje wyraźnie więcej ogłoszeń dzieła (co najmniej 2 i 10% więcej), przy co najmniej 5 ogłoszeniach przypisanych po ISBN. Druga część tytułu musi mieć co najmniej 2 własne słowa (bez dopisywania nazwiska) i obejmować każde ogłoszenie, które obejmowała stara fraza, żeby strumień nie przestał widzieć tych, które sprzedawcy opisują po staremu.
+- Na kopii bazy zmieniły się 3 frazy: „kronika Warcraft” (ogłoszenia objęte frazą: 0 → 6 z 8), „wichry wojny” (3 → 13 z 13), „cienie hordy” zamiast „Vol'Jin” (5 → 9 z 9). Wszystkie frazy razem: 84,4% → 85,4% z 2095 ogłoszeń (1769 → 1789). Liczone ok. 40 ms. Tom 1 kroniki ma tylko 4 ogłoszenia, więc zostaje przy starej frazie.
+
 ## 2026-11-25 (261) — Strumień nie gubi dzieł, gdy akurat trwa inny skan
 
 - **Błąd:** strumień (wpis 259) zapamiętuje przeczytane ogłoszenia jako „widziane” od razu po odczycie. Gdy wtedy trwał inny skan (np. ręczny albo partia snajpera), skan fraz ze strumienia się nie odbywał, a dzieła wskazane przez te ogłoszenia przepadały: kolejny odczyt już ich nie widział. Tak samo przepadały frazy ponad 6 miejsc skanu strumienia oraz te z przerwanego albo nieudanego skanu.

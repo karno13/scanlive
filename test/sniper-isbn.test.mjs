@@ -179,6 +179,81 @@ test('a one-word title takes its universe instead of the surname when its listin
   }
 });
 
+test('a two-part title learns from its listings: the cut-off branding or the other part', async () => {
+  const { learnedPhrases } = await import('../market-index.mjs');
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    const work = (id, title, authors, isbn, listings) => {
+      repo.createWork({ id, title, authors });
+      const edition = repo.createEditionForISBN({ workId: id, isbn, title });
+      listings.forEach((listing, index) => {
+        const offerId = `${id}-${index}`;
+        repo.upsertOffer({
+          id: offerId,
+          source: 'Vinted',
+          normalizedUrl: `https://www.vinted.pl/items/${id.length}${index}${isbn.slice(-3)}-x`,
+          originalTitle: listing,
+          currentPrice: 3000,
+        });
+        repo.assignOfferToEdition(offerId, edition.id, {
+          id: 'm' + offerId,
+          method: 'manual',
+          status: 'active',
+        });
+      });
+    };
+    // No universe on the edition, but the title carries the branding: the first of many authors
+    // („kronika Metzen”) is in no listing.
+    work(
+      'kronika',
+      'World of Warcraft : kronika. T. 2',
+      ['Chris Metzen', 'Matt Burns'],
+      '9788375780307',
+      [
+        'World of Warcraft Kronika Tom 2',
+        'World of Warcraft kronika tom II',
+        'Kronika World of Warcraft tom 2',
+        'World of Warcraft - Kroniki Tom 2',
+        'WoW kronika 2',
+      ],
+    );
+    // Sellers write the subtitle, not the hero's name.
+    work('jaina', 'Jaina Proudmoore : wichry wojny', ['Christie Golden'], '9788373196032', [
+      'World of Warcraft wichry wojny',
+      'Wichry wojny Jaina Proudmoore',
+      'Warcraft - Wichry Wojny',
+      'Wichry wojny Christie Golden',
+      'Jaina Proudmoore wichry wojny',
+    ]);
+    // The subtitle would cover more, but would lose a listing the base phrase finds („Vol'Jin”
+    // alone): it stays. A one-word subtitle is never tried with a surname added.
+    work('voljin', "Vol'Jin : cienie hordy", ['Michael A. Stackpole'], '9788374800426', [
+      'Cienie hordy Warcraft',
+      'Warcraft cienie hordy',
+      'Cienie hordy Stackpole',
+      'Cienie hordy',
+      "Vol'Jin Stackpole",
+    ]);
+    // The first part is what sellers write: it stays.
+    work('arthas', 'Arthas : przebudzenie króla Lisza', ['Christie Golden'], '9788324031511', [
+      'Arthas Golden',
+      'Arthas Christie Golden',
+      'Golden Arthas przebudzenie',
+      'Arthas - Golden',
+      'Arthas przebudzenie króla Lisza Golden',
+    ]);
+    assert.deepEqual(
+      new Map(learnedPhrases(repo)),
+      new Map([
+        ['kronika', 'kronika Warcraft'],
+        ['jaina', 'wichry wojny'],
+      ]),
+    );
+  } finally {
+    repo.close();
+  }
+});
+
 test('with several universes the one the listings use wins, not the first by name', async () => {
   const { learnedPhrases } = await import('../market-index.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
