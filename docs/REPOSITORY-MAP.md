@@ -317,15 +317,17 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 
 ### Zespół agentów (lokalnie)
 
-| Plik                                   | Rola                                                                                                             |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `docs/AGENT-TEAM.md`                   | Architektura lokalnego, ciągłego cyklu pracy agentów, granice autonomii i uruchomienie                           |
-| `.claude/agents/product-triage.md`     | Triage produktu i priorytetyzacja backlogu                                                                       |
-| `.claude/agents/scanner-specialist.md` | Specjalista skanera i źródeł                                                                                     |
-| `.claude/agents/catalog-specialist.md` | Specjalista katalogu, ISBN i weryfikacji                                                                         |
-| `.claude/agents/ui-ux-specialist.md`   | Specjalista interfejsu: spójność wizualna, UX przepływów, responsywność, dostępność                              |
-| `.claude/agents/product-innovator.md`  | Niezależny wizjoner produktu: nowe możliwości, funkcje, AI, kwestionowanie wizji; pisze tylko do `docs/pomysly/` |
-| `.claude/agents/qa-reviewer.md`        | Niezależny przegląd zmian, domyślnie tylko do odczytu                                                            |
+| Plik                                     | Rola                                                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `docs/AGENT-TEAM.md`                     | Architektura lokalnego, ciągłego cyklu pracy agentów, granice autonomii i uruchomienie                                       |
+| `.claude/agents/product-triage.md`       | Triage produktu i priorytetyzacja backlogu                                                                                   |
+| `.claude/agents/scanner-specialist.md`   | Specjalista skanera i źródeł                                                                                                 |
+| `.claude/agents/catalog-specialist.md`   | Specjalista katalogu, ISBN i weryfikacji                                                                                     |
+| `.claude/agents/ui-ux-specialist.md`     | Specjalista interfejsu: spójność wizualna, UX przepływów, responsywność, dostępność                                          |
+| `.claude/agents/product-innovator.md`    | Niezależny wizjoner produktu: nowe możliwości, funkcje, AI, kwestionowanie wizji; `docs/pomysly/` i małe izolowane prototypy |
+| `.claude/agents/qa-reviewer.md`          | Niezależny przegląd zmian, domyślnie tylko do odczytu                                                                        |
+| `.claude/agents/market-intelligence.md`  | Ekspert rynku książek używanych: wyceny, płynność, anomalie cenowe, strategie zakupowe                                       |
+| `.claude/agents/reliability-engineer.md` | Niezawodność, wydajność, odporność na awarie i integralność danych                                                           |
 
 ### Dokumentacja
 
