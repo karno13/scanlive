@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-25 (263) — Okazje: głębszy próg przy mniej pewnej wycenie
+
+- Dotąd okazją była każda dostępna oferta co najmniej 20% i 5 zł poniżej wyceny, niezależnie od tego, jak pewna była wycena. Teraz próg zależy od wiarygodności: wysoka 20%, średnia 25%, niska 35%. Powód z danych (kopia bazy z 22.11, sprawdzenie wycen na sprzedażach z 90 dni): przy niskiej wycenie co czwarta sprzedaż szła za mniej niż 0,615 wyceny, przy średniej za mniej niż 0,769, przy wysokiej co dziesiąta za mniej niż 0,882. Przy 20% „okazja” z niską wyceną była prawdziwa (sprzedaż powyżej ceny zakupu) w ok. 65%; przy nowych progach w ok. 3 na 4 przypadki na każdym poziomie.
+- Na kopii bazy lista spada z 202 do 158 okazji: niska wiarygodność 119 → 84, średnia 80 → 71, wysoka bez zmian (3). Suma oszczędności 4966 → 4250 zł (−14%), bo odpadają płytkie okazje. Ten sam próg obowiązuje w powiadomieniach, planie dnia, snajperze, statystykach fraz, eksporcie i „prawie okazjach”. Bez zmian: oferty obserwowanych sprzedawców (wystarczy cena poniżej wyceny) i cele „Kupuję do”.
+- Zastrzeżenie: sprawdzenie wycen porównuje cenę sprzedaży bez wyrównania stanu egzemplarza, a próbka jest mała (21 / 56 / 86 sprzedaży); progi warto przeliczyć na nowszej kopii.
+
 ## 2026-11-25 (262) — Frazy snajpera z tytułów dwuczęściowych: „kronika Warcraft”, „wichry wojny”
 
 - Fraza dzieła o tytule „World of Warcraft : kronika. T. 2” brzmiała „kronika Metzen” (pierwszy z 12 autorów), a żadne z 8 ogłoszeń tego dzieła nie ma słowa „Metzen”, więc ani strumień, ani snajper go nie łapały. Teraz przy uczeniu fraz z ogłoszeń (wpis 258) aplikacja próbuje też: odciętego z tytułu przedrostka („World of Warcraft”) jako uniwersum oraz drugiej części tytułu po dwukropku („Jaina Proudmoore : wichry wojny” → „wichry wojny”). Reguła bez zmian: nowa fraza tylko wtedy, gdy obejmuje wyraźnie więcej ogłoszeń dzieła (co najmniej 2 i 10% więcej), przy co najmniej 5 ogłoszeniach przypisanych po ISBN. Druga część tytułu musi mieć co najmniej 2 własne słowa (bez dopisywania nazwiska) i obejmować każde ogłoszenie, które obejmowała stara fraza, żeby strumień nie przestał widzieć tych, które sprzedawcy opisują po staremu.

@@ -103,7 +103,7 @@ test('GET /api/deals returns the list', async () => {
   add('a', 4000);
   add('b', 4200);
   add('c', 4400);
-  add('cheap', 2500);
+  add('cheap', 2400);
   const server = createLocalAppServer({ catalogProvider: () => ({ repository }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
   try {

@@ -56,6 +56,22 @@ export function dealRank(confidence, expected) {
 
 /** An offer is a deal from this share below its worth, and at least this many grosze. */
 export const DEAL_MIN_DISCOUNT = 0.2;
+/**
+ * A less certain valuation needs a deeper discount. Backtest of 90 days on the owner's data
+ * (2026-11-22 copy, valuation-backtest.mjs, sold price / valuation): the 25th percentile is 0.615 for a
+ * low valuation and 0.769 for a medium one, the 10th 0.882 for a high one. At 35/25/20% about three in
+ * four real sales land above the price paid on every level (at 20% only about 65% on a low one).
+ */
+export const DEAL_MIN_DISCOUNT_BY_CONFIDENCE = { high: DEAL_MIN_DISCOUNT, medium: 0.25, low: 0.35 };
+
+/** @param {string} confidence */
+export function dealMinDiscount(confidence) {
+  return (
+    DEAL_MIN_DISCOUNT_BY_CONFIDENCE[
+      /** @type {keyof typeof DEAL_MIN_DISCOUNT_BY_CONFIDENCE} */ (confidence)
+    ] ?? DEAL_MIN_DISCOUNT_BY_CONFIDENCE.low
+  );
+}
 export const DEAL_MIN_SAVING = 500;
 /** This far below the worth is more often a wrong assignment than a bargain. */
 export const DEAL_SUSPICIOUS_DISCOUNT = 0.7;
@@ -273,14 +289,15 @@ export function listDeals(
     const price = Number(row.price);
     const saving = worth - price;
     const discount = saving / worth;
-    // A watched seller's offer only has to be below the worth (not 20% and 5 zł below it), but still
+    const minDiscount = dealMinDiscount(value.confidence);
+    // A watched seller's offer only has to be below the worth (not 20–35% and 5 zł below it), but still
     // below the low end of the range. Only the deals list asks for it (includeWatched): alerts, the
     // day plan, phrase statistics and the export keep the ordinary thresholds.
     const watched = isWatched(row);
     let nearHint = null;
     const fails =
       price >= value.low / factor ||
-      ((discount < DEAL_MIN_DISCOUNT || saving < DEAL_MIN_SAVING) &&
+      ((discount < minDiscount || saving < DEAL_MIN_SAVING) &&
         !(includeWatched && watched && saving > 0));
     if (fails) {
       // After the usual cut: would it be a deal? Only offers that are old or were cut before.
@@ -293,7 +310,7 @@ export function listDeals(
         hint < 100 ||
         price > worth * 1.3 ||
         worth - hint < DEAL_MIN_SAVING ||
-        (worth - hint) / worth < DEAL_MIN_DISCOUNT ||
+        (worth - hint) / worth < minDiscount ||
         hint >= value.low / factor
       )
         continue;
