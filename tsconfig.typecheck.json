@@ -21,6 +21,7 @@
     "routes/export-routes.mjs",
     "seller-bundles.mjs",
     "price-targets.mjs",
+    "isbn-rotation.mjs",
     "stock.mjs",
     "stock-aging.mjs",
     "activity.mjs",

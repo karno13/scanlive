@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-26 (267) — Snajper obraca wyszukiwanie po ISBN po wydaniach bez oferty
+
+- Do tej pory po ISBN szukało się tylko 24 najcenniejszych wydań (1 miejsce w partii). Teraz partia ma drugie miejsce ISBN: wydanie z ISBN-13 bez żadnej dostępnej oferty (polskie, nie z usuniętego dzieła, bez wyłączonych fraz), od najdawniej szukanego. Dzięki temu nowe ogłoszenie książki, której jeszcze nie mamy na sprzedaż, jest znajdowane po numerze, także gdy tytuł ma literówkę. Przypisanie nadal tylko po ISBN ze strony ogłoszenia.
+- Pamięć między uruchomieniami (bez nowej tabeli): kiedy ISBN był szukany i ile ofert dał. ISBN bez wyniku wraca po 3, potem 7, 14 i 30 dniach; wynik powyżej zera zaczyna od nowa, ale z co najmniej dobą przerwy (gdy znalezione ogłoszenia nie dały dostępnej oferty, np. bez ISBN na stronie); wpisy nieszukane od 60 dni są zapominane; wyszukiwanie, którego źródło nie dokończyło, nie liczy się jako pudło.
+- Koszt bez zmian: partia nadal 10 fraz co 20 min, drugie miejsce zajmuje tylko wtedy, gdy ktoś jest „do szukania”, kosztem zwykłego miejsca. Na kopii bazy (22.11): 65 wydań w obiegu (z 1045 wydań bez oferty 791 dzieł jest usuniętych z katalogu, więc odpadają), pierwszy obieg trwa niecałą dobę (65 żądań przy 72 przebiegach dziennie), potem kolejne po 3, 7, 14 i 30 dniach: gdy wszystkie są puste, średnio ok. 9 żądań dziennie w pierwszych 30 dniach, potem ok. 2.
+- Panel snajpera w „Okazjach” pokazuje, ile wydań jest w obiegu po ISBN i ile czeka na ponowienie, tak jak policzył to ostatni przebieg snajpera (przed pierwszym przebiegiem nic).
+
 ## 2026-11-26 (266) — Okazje: kilka egzemplarzy jednego sklepu w jednej cenie to jedna pozycja
 
 - Antykwariat albo sklep z kilkoma egzemplarzami tego samego wydania w tej samej cenie i stanie pokazywał się na liście „Okazji” kilka razy (np. 4 × „Panowie i damy” z Tezeusza). Teraz to jedna pozycja z dopiskiem „3 egz. w tej cenie”; w wycenie i tak liczyły się już jako jedna cena (wpis 264). Ta sama lista zasila powiadomienia, plan dnia i eksport, więc tam też jedna pozycja.

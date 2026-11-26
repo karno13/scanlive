@@ -5,6 +5,7 @@ import { request as httpRequest } from 'node:http';
 import { listScanProfiles } from './scan-profiles-api.mjs';
 import { NEWEST_ORDER_SOURCES } from './marketplaces.mjs';
 import { hasNoLegalAccess, scannableSources } from './source-blocks.mjs';
+import { isbnRotation, recordIsbnSearches, saveIsbnRotationStatus } from './isbn-rotation.mjs';
 import { isbnTargets, sniperPhrase, sniperTargets } from './market-index.mjs';
 import { listDeals } from './deals.mjs';
 import { fold } from './title-proposals.mjs';
@@ -99,6 +100,12 @@ export const SNIPER_YIELD_SLOTS = 2;
  * batch, in turn. Catches listings whose title has a typo or no searchable words (2026-11-23).
  */
 export const SNIPER_ISBN_SLOTS = 1;
+/**
+ * A second ISBN slot (2026-11-26): editions with an ISBN-13 and no buyable offer, the longest-unsearched
+ * first, with a growing gap after an empty search (isbn-rotation.mjs). Taken from the regular share
+ * like the others (the batch and its request count stay), only when the queue has something due.
+ */
+export const SNIPER_ISBN_ROTATION_SLOTS = 1;
 const ISBN_PHRASE = /^97[89]\d{10}$/;
 function sniperSchedule(saved = {}) {
   return {
@@ -377,6 +384,8 @@ export function createScanScheduler({
   getPriorityPhrases = () => SNIPER_PRIORITY_PHRASES,
   getYieldTargets = (repository) => yieldTargets(repository),
   getIsbnTargets = (repository) => isbnTargets(repository),
+  // The ISBN rotation queue (isbn-rotation.mjs): { due: [{ phrase }], ... }; a failure leaves the slot empty.
+  getIsbnRotation = (repository, options) => isbnRotation(repository, options),
   // The Vinted stream (vinted-stream.mjs sniperStream): resolves { phrases, listings, pages } or
   // null when switched off. A failure leaves the batch as it would be without it.
   // null: no stream tick at all (BOOKFLIP_SNIPER_STREAM=0, tests that do not test it).
@@ -565,6 +574,15 @@ export function createScanScheduler({
     return { ran: true, quick: true, result };
   }
 
+  // What the ISBN slots asked is remembered after a finished run (a failed one leaves it to try again).
+  function noteIsbns(repository, isbns, since) {
+    try {
+      recordIsbnSearches(repository, isbns, { since, at: now() });
+    } catch {
+      // The memory is a convenience: a failed save only repeats a search.
+    }
+  }
+
   async function sniperTick(repository, schedule) {
     running = true;
     let result;
@@ -574,6 +592,9 @@ export function createScanScheduler({
     let priorityCursor = schedule.sniper.priorityCursor;
     let yieldCursor = schedule.sniper.yieldCursor;
     let isbnCursor = schedule.sniper.isbnCursor;
+    /** @type {string[]} */
+    let isbnAsked = [];
+    let startedAt = '';
     // The cursors move after an ok run (and after a partial one whose errors cannot be retried).
     let advance = false;
     try {
@@ -660,7 +681,26 @@ export function createScanScheduler({
           isbnCount,
         );
         if (isbnAll.length) isbnCursor = (isbnStart + isbnCount) % isbnAll.length;
-        const priorityKeys = new Set([...priority, ...yielded, ...isbned].map(fold));
+        // The rotation: no cursor, the queue itself is ordered by when each ISBN was last searched.
+        let rotated = /** @type {string[]} */ ([]);
+        try {
+          const queue = getIsbnRotation(repository, {
+            at: now(),
+            exclude: isbnAll,
+            allow: (isbns) => enabledPhrases(repository, isbns),
+          });
+          try {
+            saveIsbnRotationStatus(repository, queue, now());
+          } catch {}
+          rotated = queue.due
+            .map((item) => item.phrase)
+            .slice(0, Math.min(SNIPER_ISBN_ROTATION_SLOTS, Math.max(0, left)));
+        } catch {
+          rotated = [];
+        }
+        left -= rotated.length;
+        isbnAsked = [...isbned, ...rotated];
+        const priorityKeys = new Set([...priority, ...yielded, ...isbned, ...rotated].map(fold));
         const room = Math.max(0, left);
         const start = targets.length ? cursor % targets.length : 0;
         const regular = [];
@@ -671,8 +711,8 @@ export function createScanScheduler({
           if (!priorityKeys.has(fold(target.phrase))) regular.push(target.phrase);
         }
         if (targets.length) cursor = (start + looked) % targets.length;
-        phrases = [...regular, ...boosted, ...priority, ...yielded, ...isbned];
-        const startedAt = new Date(now()).toISOString();
+        phrases = [...regular, ...boosted, ...priority, ...yielded, ...isbned, ...rotated];
+        startedAt = new Date(now()).toISOString();
         const { status, cancelled } = scanReply(
           await runScan({
             queries: phrases,
@@ -696,6 +736,7 @@ export function createScanScheduler({
             : `http-${status}`;
         if (result === 'partial')
           advance = scanErrors(repository, startedAt).every((error) => error.retryable === false);
+        if (result === 'ok' || advance) noteIsbns(repository, isbnAsked, startedAt);
       }
     } catch (error) {
       result = `error:${String(error?.message ?? error).slice(0, 60)}`;

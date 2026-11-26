@@ -8,6 +8,7 @@ import { listDeals, removeDealVerdict, saveDealVerdict } from './deals.mjs';
 import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
+import { readIsbnRotationStatus } from './isbn-rotation.mjs';
 import { valuationBacktest } from './valuation-backtest.mjs';
 import { dataHealth } from './data-health.mjs';
 import { dealForecasts } from './deal-forecasts.mjs';
@@ -924,6 +925,8 @@ function sniperStatus(repo) {
     batch: SNIPER_BATCH,
     targets: targets.length,
     phrases: targets.map((target) => target.phrase),
+    // As the last sniper run counted it (null before the first run).
+    isbn: readIsbnRotationStatus(repo),
     // Scheduled scans are switched off for this process (BOOKFLIP_SCHEDULED_SCANS=0).
     schedulerOff: String(process.env.BOOKFLIP_SCHEDULED_SCANS ?? '1') === '0',
   };

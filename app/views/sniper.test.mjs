@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { alertMarkup, inflowGridMarkup, inflowState, sniperStatusLabel, streamLabel } from './sniper.js';
+import { alertMarkup, inflowGridMarkup, inflowState, isbnLabel, sniperStatusLabel, streamLabel } from './sniper.js';
 
 test('the stream line says what the newest listings gave the batch', () => {
   assert.equal(streamLabel(null), '');
@@ -87,4 +87,11 @@ test('the inflow grid has 7 rows of 24 hours, Monday first, with the interval as
   assert.match(html, /<th scope="row">Pn<\/th>/);
   assert.ok(html.includes('<td class="inflow-fast" title="poniedziałek 9:00 — co 15 min">15</td>'));
   assert.ok(html.includes('<td class="inflow-slow" title="niedziela 0:00 — co 60 min">60</td>'));
+});
+
+test('the status says how many editions are searched by ISBN and how many wait', () => {
+  assert.equal(isbnLabel(null), '');
+  assert.equal(isbnLabel({ inRotation: 0, waiting: 0 }), '');
+  assert.equal(isbnLabel({ inRotation: 612, waiting: 0 }), ' · wydań wyszukiwanych po ISBN: 612');
+  assert.equal(isbnLabel({ inRotation: 612, waiting: 120 }), ' · wydań wyszukiwanych po ISBN: 612, 120 czeka na ponowienie');
 });
