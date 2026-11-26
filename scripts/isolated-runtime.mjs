@@ -20,6 +20,8 @@ process.env.BOOKFLIP_SCHEDULED_SCANS ??= '0';
 process.env.BOOKFLIP_SNIPER_STREAM ??= '0';
 // Push messages go to the browser vendors' push services.
 process.env.BOOKFLIP_PUSH ??= '0';
+// The deal pre-check reads one Vinted page per new deal.
+process.env.BOOKFLIP_DEAL_PRECHECK ??= '0';
 process.once('exit', () => {
   rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
 });

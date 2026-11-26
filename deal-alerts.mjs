@@ -5,16 +5,25 @@
 // „Okazje”, with a notification. Deals on a low-confidence valuation are not announced: they are
 // as often a wrong assignment as a bargain.
 import { listDeals } from './deals.mjs';
+import { checkOffersNow } from './offer-lifecycle.mjs';
+import { sharedMarketplaceGate } from './marketplace-gate.mjs';
 
 const HOUR = 3_600_000;
 /** Only offers first seen this recently are news. */
 export const ALERT_MAX_AGE_HOURS = 48;
 
+/** Deal pre-check: page reads per pass, and the only source whose page tells "sold"/"reserved". */
+export const PRECHECK_LIMIT = 3;
+/** The whole pre-check, waiting in the gate included: it runs inside the identification pass. */
+export const PRECHECK_TIMEOUT_MS = 25_000;
+/** A gate that would make the first read wait longer than this: no pre-check this pass. */
+const PRECHECK_MAX_WAIT_MS = 10_000;
+
 /**
- * Records the deals not announced yet; returns them.
+ * Deals that would be announced now (not announced yet, recent, not low-confidence).
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
  */
-export function recordDealAlerts(repository, { at = Date.now() } = {}) {
+function announceable(repository, at) {
   const database = repository.database;
   const known = new Set(
     database
@@ -22,13 +31,74 @@ export function recordDealAlerts(repository, { at = Date.now() } = {}) {
       .all()
       .map((row) => String(row.offer_id)),
   );
-  const fresh = listDeals(repository, { at }).items.filter(
+  return listDeals(repository, { at }).items.filter(
     (item) =>
       !known.has(item.offerId) &&
       item.confidence !== 'low' &&
       !item.verdict &&
       at - Date.parse(String(item.firstSeenAt || '')) <= ALERT_MAX_AGE_HOURS * HOUR,
   );
+}
+
+/**
+ * Before the announcement: reads the page of up to PRECHECK_LIMIT Vinted deals about to be announced
+ * and saves what it says. A sold, reserved or removed offer then leaves the deals by itself (and is
+ * not announced). A refusal or any failure changes nothing: the alert goes as it would have.
+ * Off with BOOKFLIP_DEAL_PRECHECK=0.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ */
+export async function precheckDealAlerts(
+  repository,
+  {
+    at = Date.now(),
+    fetchHtml = undefined,
+    env = process.env,
+    limit = PRECHECK_LIMIT,
+    paused = false,
+    gate = sharedMarketplaceGate,
+    now = Date.now,
+    timeoutMs = PRECHECK_TIMEOUT_MS,
+  } = {},
+) {
+  const none = { checked: 0, gone: [], errors: 0, blocked: false };
+  if (env.BOOKFLIP_DEAL_PRECHECK === '0' || paused) return none;
+  // Vinted asked to wait (Retry-After, a slowed pace): the alerts go unchecked rather than late.
+  const gateState = gate.snapshot('Vinted');
+  if (Math.max(gateState.cooldownUntil, gateState.nextAt) - now() > PRECHECK_MAX_WAIT_MS)
+    return none;
+  const picked = announceable(repository, at)
+    .filter((item) => item.source === 'Vinted')
+    .slice(0, limit);
+  if (!picked.length) return none;
+  // The stored availability: a check that finds no change must not move availability_changed_at.
+  const stored = new Map(
+    repository.database
+      .prepare(
+        'SELECT id, availability, normalized_url AS url FROM offers WHERE id IN (SELECT value FROM json_each(?))',
+      )
+      .all(JSON.stringify(picked.map((item) => item.offerId)))
+      .map((row) => [String(row.id), row]),
+  );
+  const offers = picked.map((item) => ({
+    id: item.offerId,
+    source: item.source,
+    url: String(stored.get(item.offerId)?.url ?? item.url),
+    availability: String(stored.get(item.offerId)?.availability ?? ''),
+  }));
+  return checkOffersNow(repository, offers, {
+    signal: AbortSignal.timeout(timeoutMs),
+    ...(fetchHtml ? { fetchHtml } : {}),
+    now: () => new Date(at),
+  });
+}
+
+/**
+ * Records the deals not announced yet; returns them.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ */
+export function recordDealAlerts(repository, { at = Date.now() } = {}) {
+  const database = repository.database;
+  const fresh = announceable(repository, at);
   if (!fresh.length) return [];
   const insert = database.prepare(
     `INSERT OR IGNORE INTO deal_alerts(offer_id, price, worth, saving, chance, alerted_at)

@@ -194,6 +194,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `valuation-backtest.mjs`                        | Backtest wycen (tylko odczyt): ostatnia cena zniknętych (sprzedanych) ofert do wyceny sprzed zniknięcia, bez danych z przyszłości (`/api/valuation/backtest`)                                                   |
 | `scripts/valuation-backtest.mjs`                | Backtest progów wiarygodności (tylko odczyt, na kopii bazy): błąd mediany i n per poziom oraz warianty progów; `test/valuation-backtest-script.test.mjs`                                                        |
 | `deal-alerts.mjs`                               | „Nowe okazje”: okazja na świeżej ofercie ogłaszana raz (`deal_alerts`), sonda `deals` w `/api/events`                                                                                                           |
+| `test/deal-precheck.test.mjs`                   | Sprawdzenie strony Vinted przed ogłoszeniem okazji (sprzedane/zarezerwowane odpadają, limit 3, odmowa bez ponowień)                                                                                             |
 | `buyback-quotes.mjs`, `buyback-skupksiazek.mjs` | Ceny skupu hurtowego (skupksiazek.pl)                                                                                                                                                                           |
 
 ### Frontend

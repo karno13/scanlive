@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-26 (265) — Okazja z Vinted jest sprawdzana na stronie tuż przed ogłoszeniem
+
+- Dotąd okazja mogła zostać ogłoszona (okno „Nowe okazje”, powiadomienie na telefonie) dla oferty, która w międzyczasie została sprzedana albo zarezerwowana: dostępność sprawdzał dopiero zwykły, rzadszy przebieg sprawdzania.
+- Teraz przed ogłoszeniem aplikacja czyta stronę 3 najlepszych nowych okazji z Vinted (jedno żądanie na ofertę, przez bramkę, bez ponowień). Sprzedana, zarezerwowana albo usunięta oferta nie jest ogłaszana, a jej stan zapisuje się jak przy zwykłym sprawdzeniu. Dalsze okazje z tej samej partii idą bez sprawdzenia, zmiana ceny nie jest sprawdzana, inne źródła też nie.
+- Sprawdzenie nie opóźnia ogłoszeń ani rozpoznawania ofert: trwa najwyżej 25 s, a nie odbywa się wcale, gdy Vinted kazał czekać (bramka) albo gdy sprawdzanie stron Vinted ma półgodzinną przerwę po odmowie. Odmowa (403/429) w samym sprawdzeniu też włącza tę przerwę. Odmowa, przekroczony czas albo nieczytelna strona nie zatrzymują ogłoszenia: okazja idzie jak dotąd.
+- Pomiar na kopii bazy: z 26 ogłoszonych okazji (20–22.11, 18 z Vinted) 3 (wszystkie z Vinted, 3 z 18, czyli 17%) wypadły z obiegu (nie pojawiły się w kolejnych skanach), cena żadnej się nie zmieniła. 22 mają stan „niepotwierdzona”, więc kopia nie mówi, ile było już sprzedanych w chwili ogłoszenia. Próba mała, wynik wstępny. Lista okazji liczy się przy tym dwa razy na przebieg (ok. 0,4 s każde liczenie na kopii bazy).
+- Wyłączenie: `BOOKFLIP_DEAL_PRECHECK=0`.
+
 ## 2026-11-26 (264) — Wycena: kilka egzemplarzy jednego sklepu w tej samej cenie to jedna cena
 
 - **Błąd:** antykwariat albo sklep wystawia często kilka egzemplarzy tego samego wydania w jednej cenie (Tezeusz: 4 × 164,19 zł za „Indomitus”). Wycena liczyła je jak cztery niezależne ceny rynku, więc jeden sprzedawca ustawiał wycenę i jej wiarygodność. Na kopii bazy (22.11) tak było w ponad połowie okazji, także na samej górze listy: „Mort” (100 zł wobec wyceny 284 zł) i „Zabójca Trolli” (120 zł wobec 379 zł, dwie identyczne oferty antykwariatu po 398,51 zł).

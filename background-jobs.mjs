@@ -18,7 +18,7 @@ import { offerEditionDraft, recheckOfferEditions } from './offer-editions.mjs';
 import { fillEditionGaps } from './edition-gaps.mjs';
 import { inferListingSeries } from './edition-series.mjs';
 import { recordProgress } from './app-runtime.mjs';
-import { recordDealAlerts } from './deal-alerts.mjs';
+import { precheckDealAlerts, recordDealAlerts } from './deal-alerts.mjs';
 import { pushDeals } from './push-notify.mjs';
 
 // Reads detail pages of shops that publish the ISBN in structured data, in small paced batches,
@@ -343,7 +343,7 @@ export function scheduleCatalogResolution(catalogStore) {
   runningCatalogResolution = new Promise((resolve) => setImmediate(resolve))
     .then(() => enrichPendingOffers(catalogStore))
     .then(() => catalogStore.processQueued())
-    .then((result) => {
+    .then(async (result) => {
       // Foreign editions found by this pass leave review at once while "Tylko polskie wydania" is on.
       if (catalogStore.repository?.database) {
         rejectForeignEditions(catalogStore.repository);
@@ -355,6 +355,12 @@ export function scheduleCatalogResolution(catalogStore) {
         // Offers identified by this pass that are deals: announced once ("Nowe okazje").
         if (result?.processed) {
           try {
+            // A few Vinted deals get one page read first: sold or reserved ones are not announced.
+            // The same half-hour pause as the page checks after a refusal; at most ~25 s.
+            const precheck = await precheckDealAlerts(catalogStore.repository, {
+              paused: (lifecyclePausedUntil.get('Vinted') ?? 0) > Date.now(),
+            }).catch(() => null);
+            if (precheck?.blocked) lifecyclePausedUntil.set('Vinted', Date.now() + 30 * 60_000);
             const fresh = recordDealAlerts(catalogStore.repository);
             if (fresh.length) {
               recordProgress({ type: 'deal_alerts', count: fresh.length });

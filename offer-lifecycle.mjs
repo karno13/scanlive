@@ -306,3 +306,57 @@ export function lifecycleSummary(offers = []) {
   const median = prices.length ? prices[Math.floor((prices.length - 1) / 2)] : null;
   return { sold: sold.length, medianSoldPrice: median };
 }
+
+/**
+ * One page read per given offer, right now (the deal pre-check, deal-alerts.mjs): saves what the
+ * page says exactly like a scheduled check. A refusal (403/429/challenge) stops the round, any
+ * other failure leaves the offer as it is; nothing is retried.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ * @param {{ id: string, source: string, url: string, availability?: string }[]} offers
+ */
+export async function checkOffersNow(
+  repository,
+  offers,
+  {
+    signal = /** @type {AbortSignal|null} */ (null),
+    fetchHtml = (url, source) => readSourceHtml(url, { source, signal }),
+    now = () => new Date(),
+  } = {},
+) {
+  const report = { checked: 0, gone: /** @type {string[]} */ ([]), errors: 0, blocked: false };
+  for (const offer of offers) {
+    if (signal?.aborted) break;
+    const at = now().toISOString();
+    let html;
+    try {
+      html = await fetchHtml(offer.url, offer.source);
+    } catch (error) {
+      if (error?.status === 404 || error?.status === 410) {
+        report.checked += 1;
+        report.gone.push(offer.id);
+        save(repository, offer, 'unavailable', at);
+        continue;
+      }
+      report.errors += 1;
+      if (error?.blocked || [403, 429].includes(error?.status)) {
+        report.blocked = true;
+        break;
+      }
+      continue;
+    }
+    report.checked += 1;
+    const status =
+      offer.source === 'Vinted'
+        ? parseVintedStatus(html, vintedId(offer.url))
+        : parseStoreAvailability(html);
+    if (
+      status === 'sold' ||
+      status === 'reserved' ||
+      status === 'hidden' ||
+      status === 'unavailable'
+    )
+      report.gone.push(offer.id);
+    save(repository, offer, status === 'hidden' ? 'unavailable' : status, at);
+  }
+  return report;
+}
