@@ -113,7 +113,8 @@ function computeBacktest(database, at, days) {
       `SELECT m.edition_id AS editionId, e.is_unknown AS unknownEdition, o.id AS offerId,
          o.current_price AS price, o.availability AS availability, o.last_seen_at AS lastSeenAt,
          coalesce(o.condition_class,'unknown') AS condition, ${offerKindSql('o')} AS kind,
-         o.first_seen_at AS firstSeenAt, o.availability_changed_at AS changedAt
+         o.first_seen_at AS firstSeenAt, o.availability_changed_at AS changedAt,
+         o.source || '|' || coalesce(o.seller_name,'') AS seller
        FROM offer_matches m JOIN editions e ON e.id=m.edition_id JOIN offers o ON o.id=m.offer_id
        WHERE m.status='active' AND o.currency='PLN' AND o.current_price>0 AND e.is_unknown=0
          AND m.edition_id IN (SELECT m2.edition_id FROM offer_matches m2 JOIN offers o2 ON o2.id=m2.offer_id
@@ -157,6 +158,7 @@ function computeBacktest(database, at, days) {
       lastSeenAt: Date.parse(String(row.lastSeenAt)),
       condition: String(row.condition),
       kind: String(row.kind),
+      seller: String(row.seller),
       firstSeenAt: Date.parse(String(row.firstSeenAt)),
       changedAt: row.changedAt == null ? NaN : Date.parse(String(row.changedAt)),
     });
@@ -201,6 +203,7 @@ function computeBacktest(database, at, days) {
           price,
           state,
           kind: other.kind,
+          seller: other.seller,
           condition: other.condition,
           firstSeenAt: new Date(other.firstSeenAt).toISOString(),
           soldAt: state === 'sold' ? new Date(goneAt).toISOString() : null,

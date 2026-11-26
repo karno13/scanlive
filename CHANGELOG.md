@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-26 (264) — Wycena: kilka egzemplarzy jednego sklepu w tej samej cenie to jedna cena
+
+- **Błąd:** antykwariat albo sklep wystawia często kilka egzemplarzy tego samego wydania w jednej cenie (Tezeusz: 4 × 164,19 zł za „Indomitus”). Wycena liczyła je jak cztery niezależne ceny rynku, więc jeden sprzedawca ustawiał wycenę i jej wiarygodność. Na kopii bazy (22.11) tak było w ponad połowie okazji, także na samej górze listy: „Mort” (100 zł wobec wyceny 284 zł) i „Zabójca Trolli” (120 zł wobec 379 zł, dwie identyczne oferty antykwariatu po 398,51 zł).
+- Teraz dostępne egzemplarze jednego sklepu lub antykwariatu (źródło i sprzedawca na Empiku) z tą samą ceną i stanem liczą się w wycenie raz. Oferty prywatne i sprzedaże bez zmian. Dotyczy wszystkich wycen: „Okazje”, Łowca (także paczka offline), wyszukiwarka, rynek w etykiecie, sprawdzenie wycen.
+- Wycena konkretnej oferty pomija też pozostałe egzemplarze jej sklepu w tej samej cenie (to ta sama cena, którą się ocenia), a podaż („rzadko dostępna”, „duża podaż”) dalej liczy każdy egzemplarz.
+- Na kopii bazy liczba okazji spada ze 158 do 152: odpada 16 (m.in. „Mort”, „Zabójca Trolli”, „Indomitus”, 4 × „Panowie i damy” z Tezeusza), dochodzi 10 ofert Tezeusza i Empiku („Zabójca bestii”, „Czas bliźniaków”, „W północ się odzieję”), których wycenę zaniżały ich własne powtórzone egzemplarze. Suma oszczędności 4250 → 3633 zł. Sprawdzenie wycen na 163 sprzedażach z 90 dni: trafienia w ±20% 40,5% → 41,1% (średnia wiarygodność 41,1% → 42,6%, wysoka bez zmian 76,2%), więc wycena się nie pogorszyła.
+- Do zrobienia: kilka egzemplarzy jednego sklepu w jednej cenie nadal pokazuje się na liście jako osobne okazje (tak było i wcześniej).
+
 ## 2026-11-25 (263) — Okazje: głębszy próg przy mniej pewnej wycenie
 
 - Dotąd okazją była każda dostępna oferta co najmniej 20% i 5 zł poniżej wyceny, niezależnie od tego, jak pewna była wycena. Teraz próg zależy od wiarygodności: wysoka 20%, średnia 25%, niska 35%. Powód z danych (kopia bazy z 22.11, sprawdzenie wycen na sprzedażach z 90 dni): przy niskiej wycenie co czwarta sprzedaż szła za mniej niż 0,615 wyceny, przy średniej za mniej niż 0,769, przy wysokiej co dziesiąta za mniej niż 0,882. Przy 20% „okazja” z niską wyceną była prawdziwa (sprzedaż powyżej ceny zakupu) w ok. 65%; przy nowych progach w ok. 3 na 4 przypadki na każdym poziomie.

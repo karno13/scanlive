@@ -9,6 +9,7 @@ import { isPolishLanguage } from './price-targets.mjs';
 import {
   CONDITION_FACTOR,
   estimateValue,
+  marketWithout,
   marketObservations,
   valuationOptions,
 } from './market-valuation.mjs';
@@ -90,8 +91,9 @@ export function labelMarket(repository, name, { at = Date.now() } = {}) {
     if (cheapest) {
       const price = Number(cheapest.price);
       // As in „Okazje”: the offer is not part of the market that values it.
-      const others = (observations.get(String(cheapest.editionId)) ?? []).filter(
-        (item) => item.offerId !== cheapest.offerId,
+      const others = marketWithout(
+        observations.get(String(cheapest.editionId)) ?? [],
+        String(cheapest.offerId),
       );
       const value = estimateValue(others, at, options);
       const valued =

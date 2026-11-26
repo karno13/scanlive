@@ -47,7 +47,8 @@ const OBSERVED_ISBN_SQL = "replace(replace(upper(o.observed_isbn),'-',''),' ',''
  * a removed work's offers are rejected, so they count). Columns as read by isbnMarketFromRows. */
 export const ISBN_OFFER_SQL = `SELECT o.observed_isbn AS isbn, o.original_title AS title, o.current_price AS price,
     o.availability AS availability, coalesce(o.condition_class,'unknown') AS condition,
-    ${offerKindSql('o')} AS kind, o.first_seen_at AS firstSeenAt, o.availability_changed_at AS changedAt
+    ${offerKindSql('o')} AS kind, o.first_seen_at AS firstSeenAt, o.availability_changed_at AS changedAt,
+    o.source || '|' || coalesce(o.seller_name,'') AS seller
   FROM offers o
   WHERE o.observed_isbn IS NOT NULL AND o.currency='PLN' AND o.current_price>0 AND o.current_price<1000000
     AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
@@ -71,6 +72,7 @@ export function isbnMarketFromRows(rows, at, options) {
             ? 'gone'
             : 'live',
       kind: String(row.kind),
+      seller: row.seller == null ? undefined : String(row.seller),
       condition: String(row.condition),
       firstSeenAt: row.firstSeenAt ?? null,
       soldAt: availability === 'sold' ? (row.changedAt ?? null) : null,

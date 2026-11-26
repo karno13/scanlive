@@ -12,6 +12,7 @@ import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import {
   CONDITION_FACTOR,
   estimateValue,
+  marketWithout,
   marketObservations,
   marketValuations,
   valuationOptions,
@@ -144,8 +145,9 @@ function sellerCards(database, needle, at, limit) {
       let worth = null;
       if (row.editionId && price > 0 && price < PRICE_LIMIT) {
         // As in "Okazje": the offer is not part of the market that values it.
-        const others = (observations.get(String(row.editionId)) ?? []).filter(
-          (item) => item.offerId !== row.offerId,
+        const others = marketWithout(
+          observations.get(String(row.editionId)) ?? [],
+          String(row.offerId),
         );
         const valuation = estimateValue(others, at, options);
         if (

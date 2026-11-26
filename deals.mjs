@@ -7,6 +7,7 @@
 import {
   CONDITION_FACTOR,
   estimateValue,
+  marketWithout,
   marketObservations,
   valuationOptions,
 } from './market-valuation.mjs';
@@ -277,9 +278,7 @@ export function listDeals(
   /** Not deals now, but would be after a cut like sellers usually make (a filter, never an alert). @type {any[]} */
   const near = [];
   for (const row of rows) {
-    const others = (observations.get(String(row.editionId)) ?? []).filter(
-      (item) => item.offerId !== row.id,
-    );
+    const others = marketWithout(observations.get(String(row.editionId)) ?? [], String(row.id));
     // New books in shops alone say what a new copy costs, not what a used one resells for.
     if (!others.some((item) => item.kind !== 'new_shop' && item.state !== 'gone')) continue;
     const value = estimateValue(others, at, options);

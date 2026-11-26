@@ -8,6 +8,7 @@ import { watchedKeys, watchKey } from './watched-sellers.mjs';
 import {
   CONDITION_FACTOR,
   estimateValue,
+  marketWithout,
   marketObservations,
   valuationOptions,
 } from './market-valuation.mjs';
@@ -48,8 +49,9 @@ export function sellerBundles(
   for (const row of rows) {
     // As in "Okazje": the offer is not part of the market that values it, and new-book shops alone
     // say nothing about a used copy.
-    const others = (observations.get(String(row.editionId)) ?? []).filter(
-      (item) => item.offerId !== row.offerId,
+    const others = marketWithout(
+      observations.get(String(row.editionId)) ?? [],
+      String(row.offerId),
     );
     if (!others.some((item) => item.kind !== 'new_shop' && item.state !== 'gone')) continue;
     const valuation = estimateValue(others, at, options);
