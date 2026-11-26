@@ -164,3 +164,8 @@ test('a low-confidence deal says „do sprawdzenia” with a range and a „Kupu
   assert.match(medium, /warta ~40 zł <small>\(35–45 zł\)<\/small>/);
   assert.doesNotMatch(medium, /do sprawdzenia|data-deal-target/);
 });
+
+test('a deal standing for several shop copies says how many', () => {
+  assert.match(dealMarkup(deal({ copies: 3 }), { escapeHtml, money }), /3 egz\. w tej cenie/);
+  assert.doesNotMatch(dealMarkup(deal({ copies: 1 }), { escapeHtml, money }), /egz\. w tej cenie/);
+});

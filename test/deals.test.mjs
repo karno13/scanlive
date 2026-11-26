@@ -201,3 +201,48 @@ test('an offer not seen for two weeks is no deal; a fresh one is', () => {
     ['fresh'],
   );
 });
+
+test("a shop's copies of one edition at one price are one deal, with the number of copies", () => {
+  const { repository, add } = catalogue();
+  try {
+    for (const [n, price] of [4000, 4200, 4100, 4300, 4000].entries())
+      add('s' + n, price, { availability: 'sold' });
+    add('a', 4400);
+    add('b', 4500);
+    for (const id of ['t1', 't2', 't3']) add(id, 2000, { source: 'Tezeusz.pl' });
+    add('t4', 2100, { source: 'Tezeusz.pl' });
+    add('v1', 1900);
+    add('v2', 1900);
+    const { items } = listDeals(repository);
+    const byId = new Map(items.map((item) => [item.offerId, item]));
+    assert.equal(byId.get('t1')?.copies, 3);
+    assert.ok(!byId.has('t2') && !byId.has('t3'));
+    assert.equal(byId.get('t4')?.copies, 1);
+    // Private copies stay separate deals.
+    assert.equal(byId.get('v1')?.copies, 1);
+    assert.equal(byId.get('v2')?.copies, 1);
+  } finally {
+    repository.close();
+  }
+});
+
+test("the copy standing for a shop's copies stays the one already rated, and is seen when any is", () => {
+  const { repository, add } = catalogue();
+  try {
+    for (const [n, price] of [4000, 4200, 4100, 4300, 4000].entries())
+      add('s' + n, price, { availability: 'sold' });
+    add('a', 4400);
+    add('b', 4500);
+    const shop = { source: 'Tezeusz.pl' };
+    add('t1', 2000, { ...shop, firstSeenAt: '2026-11-01T10:00:00Z' });
+    add('t2', 2000, { ...shop, firstSeenAt: '2026-11-05T10:00:00Z' });
+    const first = listDeals(repository).items.find((item) => item.copies === 2);
+    assert.equal(first?.offerId, 't1', 'the copy seen first stands for the group');
+    saveDealVerdict(repository, 't2', 'good');
+    const rated = listDeals(repository).items.find((item) => item.copies === 2);
+    assert.equal(rated?.offerId, 't2', 'a rated copy stands for the group, so its verdict holds');
+    assert.equal(rated?.verdict, 'good');
+  } finally {
+    repository.close();
+  }
+});

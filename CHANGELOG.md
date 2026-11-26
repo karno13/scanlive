@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-26 (266) — Okazje: kilka egzemplarzy jednego sklepu w jednej cenie to jedna pozycja
+
+- Antykwariat albo sklep z kilkoma egzemplarzami tego samego wydania w tej samej cenie i stanie pokazywał się na liście „Okazji” kilka razy (np. 4 × „Panowie i damy” z Tezeusza). Teraz to jedna pozycja z dopiskiem „3 egz. w tej cenie”; w wycenie i tak liczyły się już jako jedna cena (wpis 264). Ta sama lista zasila powiadomienia, plan dnia i eksport, więc tam też jedna pozycja.
+- Oferty prywatne (Vinted, Lokalnie) zostają osobno: to różne egzemplarze różnych osób albo jednego sprzedawcy.
+- Pozycję reprezentuje stale ten sam egzemplarz: najpierw ten, który był już ogłoszony, oceniony albo odłożony (żeby ocena i powiadomienie dotyczyły dalej tej samej pozycji), potem ten, który pojawił się najwcześniej. „Widziana” to najświeższe odświeżenie któregokolwiek egzemplarza, a „najtańsza” nie przegrywa z własnymi egzemplarzami w tej samej cenie. Gdy reprezentant zostanie sprzedany, jego miejsce zajmuje następny egzemplarz, bez oceny poprzedniego.
+- Na kopii bazy: 152 → 148 okazji, suma oszczędności 3633 → 3522 zł (bez liczenia tej samej oszczędności kilka razy).
+
 ## 2026-11-26 (265) — Okazja z Vinted jest sprawdzana na stronie tuż przed ogłoszeniem
 
 - Dotąd okazja mogła zostać ogłoszona (okno „Nowe okazje”, powiadomienie na telefonie) dla oferty, która w międzyczasie została sprzedana albo zarezerwowana: dostępność sprawdzał dopiero zwykły, rzadszy przebieg sprawdzania.

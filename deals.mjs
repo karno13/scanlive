@@ -101,6 +101,58 @@ export function editionDemand(counts) {
 export const DEAL_VERDICTS = ['good', 'wrong_match', 'condition', 'overvalued'];
 
 /**
+ * A shop or an antiquarian bookshop with several copies of one edition at one price and condition
+ * is one deal, not several. The copy that stands for them stays the same while it is there: first
+ * one already announced, rated or triaged (`marked`), then the one seen first, then by id. It carries
+ * `copies` (how many), `twinIds` (the others) and the latest time any of them was seen.
+ * @param {any[]} rows
+ * @param {Set<string>} marked
+ */
+function shopCopiesOnce(rows, marked) {
+  const order = (/** @type {any} */ row) => [
+    marked.has(String(row.id)) ? 0 : 1,
+    String(row.firstSeenAt ?? '9999'),
+    String(row.id),
+  ];
+  const sorted = [...rows].sort((a, b) => {
+    const x = order(a),
+      y = order(b);
+    for (let n = 0; n < x.length; n++) if (x[n] !== y[n]) return x[n] < y[n] ? -1 : 1;
+    return 0;
+  });
+  /** @type {Map<string, any>} */
+  const kept = new Map();
+  const out = [];
+  for (const row of sorted) {
+    if (offerKind({ source: row.source, sellerName: row.sellerName }) === 'private') {
+      out.push(row);
+      continue;
+    }
+    const key = [
+      String(row.source),
+      String(row.sellerName ?? '')
+        .trim()
+        .toLowerCase(),
+      row.editionId,
+      row.price,
+      row.condition,
+    ].join('|');
+    const first = kept.get(key);
+    if (first) {
+      first.copies += 1;
+      first.twinIds.push(String(row.id));
+      if (row.lastSeenAt && !(String(first.lastSeenAt ?? '') >= String(row.lastSeenAt)))
+        first.lastSeenAt = row.lastSeenAt;
+    } else {
+      const copy = { ...row, copies: 1, twinIds: [] };
+      kept.set(key, copy);
+      out.push(copy);
+    }
+  }
+  return out;
+}
+
+/**
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
  * @param {{ at?: number, includeWatched?: boolean, includeNear?: boolean }} [options]
  */
@@ -109,7 +161,7 @@ export function listDeals(
   { at = Date.now(), includeWatched = false, includeNear = false } = {},
 ) {
   const database = repository.database;
-  const rows = database
+  const allRows = database
     .prepare(
       `SELECT o.id, o.source, o.original_title AS title, o.normalized_url AS url, o.image_url AS image,
          o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
@@ -124,6 +176,15 @@ export function listDeals(
          AND (o.last_seen_at IS NULL OR o.last_seen_at >= ?)`,
     )
     .all(new Date(at - STALE_DAYS * 86_400_000).toISOString());
+  const marked = new Set(
+    database
+      .prepare(
+        'SELECT offer_id AS id FROM deal_alerts UNION SELECT offer_id FROM deal_verdicts UNION SELECT offer_id FROM deal_triage',
+      )
+      .all()
+      .map((row) => String(row.id)),
+  );
+  const rows = shopCopiesOnce(allRows, marked);
   const observations = marketObservations(database, 'edition', [
     ...new Set(rows.map((row) => String(row.editionId))),
   ]);
@@ -207,7 +268,10 @@ export function listDeals(
   }
   const cheapestLive = (/** @type {any} */ row) =>
     (livePrices.get(String(row.editionId)) ?? []).every(
-      (other) => other.id === String(row.id) || other.price > Number(row.price),
+      (other) =>
+        other.id === String(row.id) ||
+        row.twinIds?.includes(other.id) ||
+        other.price > Number(row.price),
     );
   const options = valuationOptions(database);
   const liquidity = liquidityModel(database, at);
@@ -326,6 +390,7 @@ export function listDeals(
       firstSeenAt: row.firstSeenAt,
       lastSeenAt: row.lastSeenAt ?? null,
       maybeGone: maybeGone(row),
+      copies: Number(row.copies ?? 1),
       editionId: String(row.editionId),
       editionTitle: String(row.editionTitle),
       workId: String(row.workId),
@@ -405,6 +470,7 @@ export function listDeals(
       firstSeenAt: row.firstSeenAt,
       lastSeenAt: row.lastSeenAt ?? null,
       maybeGone: maybeGone(row),
+      copies: Number(row.copies ?? 1),
       editionId: String(row.editionId),
       editionTitle: String(row.editionTitle),
       workId: String(row.workId),
