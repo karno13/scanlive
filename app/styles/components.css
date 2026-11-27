@@ -784,6 +784,14 @@
   font-weight: 700;
   color: var(--text);
 }
+.drawer-worth {
+  margin: -6px 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.drawer-worth.is-below b {
+  color: var(--brand);
+}
 .filter-chip[hidden] {
   display: none;
 }

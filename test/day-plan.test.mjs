@@ -117,3 +117,44 @@ test('a catalogue with the sniper off gets one card to switch it on; switched on
     repository.close();
   }
 });
+
+test('the unlock card names each decision by its offer: title, ISBN and the ids that open it in the queue', async () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    const job = (name, isbn, reason) => {
+      repository.upsertOffer({
+        id: name,
+        source: 'Vinted',
+        normalizedUrl: `https://example.test/${name}`,
+        originalTitle: `Tytuł ${name}`,
+        currentPrice: 2000,
+        observedIsbn: isbn,
+      });
+      repository.database
+        .prepare(
+          "INSERT INTO identification_jobs(id, offer_id, job_type, status, attempt_count, created_at, updated_at, result_json) VALUES(?,?,'identify_edition','review_required',0,?,?,?)",
+        )
+        .run(
+          `job-${name}`,
+          name,
+          `2026-11-01T00:00:0${name.length}Z`,
+          '2026-11-01T00:00:00Z',
+          JSON.stringify({ decision: 'review_required', reason: [reason] }),
+        );
+    };
+    const SAME = 'isbn_not_found_in_metadata_sources';
+    job('a1', '9788373196032', SAME);
+    job('a22', '978-83-7319-603-2', SAME);
+    job('solo', null, 'no_isbn');
+    const unlock = dayPlan(repository, { at: AT }).cards.find((card) => card.id === 'unlock');
+    const shared = unlock.entries.find((entry) => entry.key.startsWith('isbn:'));
+    assert.equal(shared.offers, 2);
+    assert.equal(shared.isbn, '9788373196032');
+    assert.equal(shared.title, 'Tytuł a1');
+    assert.deepEqual([shared.jobId, shared.offerId], ['job-a1', 'a1']);
+    const alone = unlock.entries.find((entry) => entry.key.startsWith('job:'));
+    assert.deepEqual([alone.title, alone.jobId, alone.offerId], ['Tytuł solo', 'job-solo', 'solo']);
+  } finally {
+    repository.close();
+  }
+});

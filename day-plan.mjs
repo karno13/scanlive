@@ -13,6 +13,36 @@ export const CARD_ENTRIES = 3;
 const FAST = 0.25;
 
 /**
+ * A readable name for a decision of the unlock card: the title, ISBN and ids of its first offer
+ * (`job:<id>` is one job, `isbn:<isbn>` the first review job whose offer has that ISBN). Read only.
+ * @param {{ database: any }} repository
+ * @param {string} key
+ */
+function unlockOffer(repository, key) {
+  const [kind, ...rest] = key.split(':');
+  const value = rest.join(':');
+  const select = `SELECT j.id AS jobId, o.id AS offerId, o.original_title AS title, o.observed_isbn AS isbn
+    FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
+    WHERE j.status='review_required' AND o.source<>'Empik'`;
+  const row =
+    kind === 'job'
+      ? repository.database.prepare(select + ' AND j.id=?').get(value)
+      : repository.database
+          .prepare(
+            select +
+              " AND upper(replace(replace(coalesce(o.observed_isbn,''),'-',''),' ','')) = ? ORDER BY j.created_at, j.id LIMIT 1",
+          )
+          .get(value);
+  if (!row) return {};
+  return {
+    title: String(row.title ?? ''),
+    isbn: row.isbn ? String(row.isbn) : null,
+    jobId: String(row.jobId),
+    offerId: String(row.offerId),
+  };
+}
+
+/**
  * @param {{ database: any }} repository
  * @param {{ at?: number, entries?: number }} [options]
  */
@@ -53,6 +83,7 @@ export function dayPlan(repository, { at = Date.now(), entries = CARD_ENTRIES } 
         key: item.key,
         offers: item.offers,
         price: item.price,
+        ...unlockOffer(repository, item.key),
       })),
       summary: { top: unlock.top, topOffers: unlock.topOffers, totalOffers: unlock.totalOffers },
       go: { view: 'review', sort: 'unlock' },

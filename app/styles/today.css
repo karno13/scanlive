@@ -226,8 +226,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.today-plan-card[data-plan='deals'] li {
+.today-plan-card[data-plan='deals'] li,
+.today-plan-card[data-plan='unlock'] li {
   white-space: normal;
+}
+.today-plan-card li .link-button {
+  display: block;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: left;
+  text-decoration: underline;
 }
 .today-plan-card li a {
   display: block;
@@ -240,7 +250,8 @@
   .today-plan-card li {
     padding: 0;
   }
-  .today-plan-card li a {
+  .today-plan-card li a,
+  .today-plan-card li .link-button {
     padding: 13px 0;
   }
   .today-sources .today-sources-ok > details > summary {

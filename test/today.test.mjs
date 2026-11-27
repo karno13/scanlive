@@ -478,3 +478,26 @@ test('planHtml puts the sniper switch-on card after the cards of work to do', ()
   const at = (id) => html.indexOf(`data-plan="${id}"`);
   assert.ok(at('deals') > 0 && at('deals') < at('unlock') && at('unlock') < at('sniper-off'));
 });
+
+test('an unlock entry is a readable name that opens its decision; without a title the key is the fallback', () => {
+  const money = (value) => String(value);
+  const entry = {
+    key: 'isbn:9788373196032',
+    title: 'Mort <x>',
+    isbn: '9788373196032',
+    offers: 2,
+    jobId: 'j1',
+    offerId: 'o1',
+  };
+  assert.equal(planEntryText('unlock', entry, money), 'Mort <x> (ISBN 9788373196032) · 2 oferty');
+  assert.equal(planEntryText('unlock', { key: 'job:j9', offers: 1 }, money), 'job:j9 · 1 oferta');
+  const html = planHtml(
+    { cards: [{ id: 'unlock', title: 'Decyzje', count: 1, entries: [entry] }] },
+    money,
+    escapeHtml,
+  );
+  assert.match(
+    html,
+    /<button type="button" class="link-button" data-plan-review data-offer="o1" data-job="j1">Mort &lt;x&gt;/,
+  );
+});

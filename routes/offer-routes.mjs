@@ -2,6 +2,7 @@
 // Routes of offers and sets: lists, details, assignment to an edition, notes and watching, set
 // composition.
 import { reassignOffer, unassignOffer } from '../offer-assignment.mjs';
+import { offerWorth } from '../offer-worth.mjs';
 import { editionForWorkAssignment } from '../edition-variants.mjs';
 import {
   listOfferWorkspace,
@@ -89,7 +90,11 @@ export function addOfferRoutes(routes) {
       const id = params.id;
       const data = getCatalogOffer(catalog.repository, id);
       return data
-        ? send(response, 200, JSON.stringify(data))
+        ? send(
+            response,
+            200,
+            JSON.stringify({ ...data, worth: offerWorth(catalog.repository, id) }),
+          )
         : send(response, 404, JSON.stringify({ error: 'OFFER_NOT_FOUND' }));
     })
     .add('GET', '/api/sets', async ({ catalog, request, response, url, params }) => {

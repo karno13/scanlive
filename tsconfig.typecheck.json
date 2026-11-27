@@ -108,6 +108,7 @@
     "valuation-backtest.mjs",
     "deal-alerts.mjs",
     "deals.mjs",
+    "offer-worth.mjs",
     "publisher-names.mjs",
     "rejected-offers.mjs",
     "review-batches.mjs",

@@ -106,7 +106,10 @@ const percent = (chance) => (typeof chance === 'number' ? Math.round(chance * 10
 export function planEntryText(cardId, entry, money) {
   if (cardId === 'deals')
     return `${entry.title} · ${money(entry.price)} (warta ${money(entry.worth)}, taniej o ${money(entry.saving)}) · szansa ${percent(entry.chance)} · ${entry.source}`;
-  if (cardId === 'unlock') return `${entry.key} · ${entry.offers} ${plural(entry.offers, 'oferta', 'oferty', 'ofert')}`;
+  if (cardId === 'unlock') {
+    const what = entry.title ? (entry.isbn ? `${entry.title} (ISBN ${entry.isbn})` : entry.title) : entry.key;
+    return `${what} · ${entry.offers} ${plural(entry.offers, 'oferta', 'oferty', 'ofert')}`;
+  }
   if (cardId === 'fast-markets') return `${entry.title} · wycena ${money(entry.value)} · szansa ${percent(entry.chance)}`;
   return '';
 }
@@ -133,9 +136,12 @@ export function planHtml(plan, money, escapeHtml, reactionMinutes = null) {
     const entries = (item.entries || [])
       .map((entry) => {
         const text = escapeHtml(planEntryText(item.id, entry, money));
-        return item.id === 'deals' && /^https?:\/\//.test(entry.url || '')
-          ? `<li><a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">${text}</a></li>`
-          : `<li>${text}</li>`;
+        if (item.id === 'deals' && /^https?:\/\//.test(entry.url || ''))
+          return `<li><a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">${text}</a></li>`;
+        // A decision opens in the review queue, on its own offer.
+        if (item.id === 'unlock' && entry.offerId && entry.jobId)
+          return `<li><button type="button" class="link-button" data-plan-review data-offer="${escapeHtml(entry.offerId)}" data-job="${escapeHtml(entry.jobId)}">${text}</button></li>`;
+        return `<li>${text}</li>`;
       })
       .join('');
     return `<article class="today-plan-card" data-plan="${escapeHtml(item.id)}"><h4>${escapeHtml(item.title)} <span class="today-plan-count">${escapeHtml(String(item.count))}</span></h4><ul>${entries}</ul><button type="button" class="button secondary" data-plan-card="${escapeHtml(item.id)}">Otwórz</button></article>`;
@@ -322,6 +328,11 @@ export function installTodayView({ $, json, escapeHtml, showView, openOffers }) 
     );
     root.querySelectorAll('[data-source]').forEach((button) =>
       button.addEventListener('click', () => openOffers({ source: button.dataset.source, sort: 'newest' })),
+    );
+    root.querySelectorAll('[data-plan-review]').forEach((button) =>
+      button.addEventListener('click', () =>
+        document.dispatchEvent(new CustomEvent('bookflip-review-offer', { detail: { offerId: button.dataset.offer, jobId: button.dataset.job } })),
+      ),
     );
     root.querySelectorAll('[data-plan-card]').forEach((button) =>
       button.addEventListener('click', () => {

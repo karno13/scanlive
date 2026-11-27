@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (276) — Czytelniejsze decyzje w „Dziś”, wycena w szufladzie oferty i mapa rynku zwinięta na telefonie
+
+- „Dziś”, karta „Decyzje, które odblokowują najwięcej”: zamiast `job:72ca…` albo `isbn:978…` widać tytuł oferty (przy wspólnym ISBN także numer), a kliknięcie otwiera tę decyzję w „Weryfikacji” — od razu z wybraną ofertą i przyciskiem „Pokaż całą kolejkę”.
+- Szuflada oferty (z „Ofert”, z „Okazji” i ze „Snajpera”): pod ceną jest linia „warta ~40 zł (34–46 zł) · −52% od wyceny · wiarygodność średnia”. To ta sama wycena wydania co w „Okazjach” (bez tej oferty, dla stanu egzemplarza), więc liczby się zgadzają. Bez wiarygodnej wyceny linii nie ma.
+- „Indeks rynku” na telefonie: „Mapa rynku” jest zwinięta (rozwijasz ją dotknięciem) i nie zajmuje pierwszego ekranu; na komputerze zostaje rozwinięta.
+- „Oczekiwany zysk ~21 zł” nazywa się teraz „wartość okazji ~21 zł” (tak samo przy sortowaniu). Podpowiedź wyjaśnia: oszczędność × szansa sprzedaży w 30 dni, liczba do porównywania okazji, nie zysk — bez kosztów i opłat.
+
 ## 2026-11-27 (275) — Okazje: cena i przycisk „Otwórz ogłoszenie” od razu pod ręką
 
 - Przejście ścieżki kupującego (Dziś, Okazje, Oferty, Łowca, Rynek) na telefonie 390 px i na komputerze 1280 px dało trzy poprawki w wyglądzie, bez zmian w logice.

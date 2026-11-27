@@ -39,3 +39,9 @@ export function marketMapSvg(items, { zl, escapeHtml }) {
     .join('');
   return `<svg class="mm-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="Mapa rynku: ${dots.length} wydań, szansa sprzedaży w poziomie, wycena w pionie. Z klawiatury dostępnych jest ${Math.min(KEYBOARD_DOTS, dots.length)} wydań o największym obrocie, resztę znajdziesz na liście poniżej."><text class="mm-corner" x="${W - RIGHT}" y="${TOP + 12}" text-anchor="end">wysoka wycena i dobra sprzedaż</text>${gridY}${gridX}<text class="mm-axis mm-title" x="${(LEFT + W - RIGHT) / 2}" y="${H - 4}" text-anchor="middle">szansa sprzedaży w 30 dni</text>${circles}</svg>`;
 }
+
+/** The map section: a fold (closed on a phone, where the wide chart would fill the first screen above the list). Empty without a chart. */
+export function marketMapMarkup(svg, { open = true } = {}) {
+  if (!svg) return '';
+  return `<details class="market-map-fold"${open ? ' open' : ''}><summary>Mapa rynku</summary><p class="inline-note">Każda kropka to wydanie z wiarygodną wyceną; wielkość = obrót (wycena × szansa). Prawy górny róg: warte sporo i szybko schodzą. Kliknij kropkę, żeby otworzyć książkę.</p>${svg}</details>`;
+}

@@ -76,7 +76,7 @@ export function discoveryMarkup(data, { escapeHtml }) {
   return `<p class="inline-note">Tytuły z ostatnich ogłoszeń Vinted, których nie ma w katalogu (${data.total} grup z ≥ 3 ogłoszeniami; ${data.listings} zapisanych tytułów spoza katalogu z ${data.days ?? 21} dni). Podpowiedź, co sprawdzić — nie dowód, że to ta książka.</p><div class="deals-list market-list">${cards}</div>`;
 }
 
-import { marketMapSvg } from './market-map.js';
+import { marketMapMarkup, marketMapSvg } from './market-map.js';
 
 export function installMarket({ $, json, escapeHtml, openWork }) {
   const list = $('#marketList');
@@ -103,7 +103,7 @@ export function installMarket({ $, json, escapeHtml, openWork }) {
       const data = await json('/api/market/index?' + new URLSearchParams({ sort: 'turnover', limit: '200', confidence: 'medium' }));
       const svg = marketMapSvg(data.items || [], { zl: (grosze) => `${Math.round(grosze / 100)} zł`, escapeHtml });
       box.hidden = !svg;
-      box.innerHTML = svg ? `<h3>Mapa rynku</h3><p class="inline-note">Każda kropka to wydanie z wiarygodną wyceną; wielkość = obrót (wycena × szansa). Prawy górny róg: warte sporo i szybko schodzą. Kliknij kropkę, żeby otworzyć książkę.</p>${svg}` : '';
+      box.innerHTML = marketMapMarkup(svg, { open: !matchMedia('(max-width: 900px)').matches });
     } catch {
       mapLoaded = false;
     }

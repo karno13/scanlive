@@ -19,3 +19,11 @@ test('too few points or no chance draw nothing', () => {
   assert.equal(marketMapSvg([item('a', 5000, 0.3, 1), item('b', 5000, 0.2, 1)], tools), '');
   assert.equal(marketMapSvg([item('a', 5000, 0, 1), item('b', 5000, 0, 1), item('c', 5000, 0, 1)], tools), '');
 });
+
+test('the map fold is open on a wide screen, closed on a phone, and absent without a chart', async () => {
+  const { marketMapMarkup } = await import('./market-map.js');
+  assert.equal(marketMapMarkup(''), '');
+  assert.match(marketMapMarkup('<svg></svg>', { open: true }), /<details class="market-map-fold" open>/);
+  assert.doesNotMatch(marketMapMarkup('<svg></svg>', { open: false }), / open>/);
+  assert.match(marketMapMarkup('<svg></svg>'), /<summary>Mapa rynku<\/summary>.*<svg><\/svg>/);
+});

@@ -178,3 +178,10 @@ test('a deal opens its listing with one primary button, first among the actions;
   assert.doesNotMatch(hostile, /javascript:/);
   assert.doesNotMatch(hostile, /<i>/);
 });
+
+test('the ranking number is not called profit and explains itself', () => {
+  const row = dealMarkup(deal({ expected: 2000 }), { escapeHtml, money });
+  assert.match(row, /class="deal-expected"[^>]*>wartość okazji ~20 zł</);
+  assert.match(row, /nie zysk/);
+  assert.doesNotMatch(row, /oczekiwany zysk/);
+});
