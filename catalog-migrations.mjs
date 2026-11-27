@@ -53,6 +53,31 @@ function allowExcludedReviewDecisions(database) {
   for (const object of objects) database.exec(object.sql);
 }
 
+/**
+ * Migration 152 (stream_listings) changed shape before it was committed (2026-11-27), and a database
+ * opened in between kept a draft of it. Its table holds only a cache of Vinted stream listings (no
+ * owner data), so such a draft is rebuilt with the committed migration instead of stopping the app.
+ * Any other checksum mismatch still stops it.
+ */
+const REBUILDABLE_DRAFTS = { 152: ['stream_listings'] };
+function rebuildDraftMigration(database, migration, at) {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    for (const table of REBUILDABLE_DRAFTS[migration.version])
+      database.exec(`DROP TABLE IF EXISTS ${table}`);
+    database.exec(migration.sql);
+    database
+      .prepare('UPDATE schema_migrations SET checksum=?, applied_at=? WHERE version=?')
+      .run(migration.checksum, at, migration.version);
+    database.exec('COMMIT');
+  } catch (error) {
+    try {
+      database.exec('ROLLBACK');
+    } catch {}
+    throw error;
+  }
+}
+
 export function applyCatalogMigrations(
   database,
   { directory = migrationsDirectory, now = () => new Date() } = {},
@@ -74,8 +99,12 @@ export function applyCatalogMigrations(
     if (applied.has(migration.version)) {
       if (
         ![migration.checksum, migration.legacyCrlfChecksum].includes(applied.get(migration.version))
-      )
-        throw Error(`MIGRATION_CHECKSUM_MISMATCH:${migration.version}`);
+      ) {
+        if (!REBUILDABLE_DRAFTS[migration.version])
+          throw Error(`MIGRATION_CHECKSUM_MISMATCH:${migration.version}`);
+        rebuildDraftMigration(database, migration, now().toISOString());
+        completed.push(migration.version);
+      }
       continue;
     }
     const rebuild = migration.name === '103_excluded_review_decisions.sql';

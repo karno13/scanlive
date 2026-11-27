@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (273) — Aplikacja znów startuje po błędzie migracji 152
+
+- **Błąd:** aplikacja zatrzymywała się przy starcie z komunikatem `MIGRATION_CHECKSUM_MISMATCH:152`. Przyczyna: baza została otwarta, gdy w folderze projektu leżała jeszcze robocza wersja migracji 152 (tabela strumienia Vinted dla „Odkrywcy rynku”), która potem została zmieniona przed zatwierdzeniem. Teraz przy starcie taka robocza wersja jest przebudowywana do właściwej: tabela strumienia jest tworzona od nowa (traci się tylko zapisane ogłoszenia strumienia z ostatnich godzin, żadnych Twoich danych), a zapis migracji poprawiany. Każda inna niezgodność migracji nadal zatrzymuje start, jak dotąd.
+- Zespół ma nową zasadę: plik migracji powstaje od razu w ostatecznej postaci i nie jest potem zmieniany, bo aplikacja uruchomiona z tego folderu stosuje go od razu.
+
 ## 2026-11-27 (272) — Szeroka fraza skanu nie zakłada już nowych dzieł
 
 - **Błąd:** skan jednowyrazowych fraz („Zabójca”, „Legion”, „Nemezis”…) zwracał z Vinted dowolne książki z tym słowem, a resolver zakładał z nich nowe dzieła („Cukier, cichy zabójca”, „Komar: najokrutniejszy zabójca…”), więc katalog wypełniał się szmelcem obok jednej właściwej książki. Teraz, gdy oferta z nieznanym ISBN znalazła się wyłącznie przez takie szerokie frazy, nowe dzieło nie powstaje: oferta czeka w weryfikacji z powodem „Nowa książka spoza katalogu znaleziona szeroką frazą” (znacznik „szeroka fraza”). Zatwierdzasz ją jak zwykle („Sprawdź ISBN” i zatwierdź).
