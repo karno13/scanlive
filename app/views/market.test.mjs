@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { backtestMarkup, discoveryMarkup } from './market.js';
+import { backtestMarkup, discoveryMarkup, trialLabel } from './market.js';
 
 const escapeHtml = (text) => String(text).replace(/</g, '&lt;');
 const group = (samples, extra = {}) =>
@@ -61,4 +61,18 @@ test('discovery shows phrase, counts, median, examples and escaped links; an emp
   assert.doesNotMatch(html, /<b>/);
   assert.match(discoveryMarkup({ listings: 4, total: 0, clusters: [] }, { escapeHtml }), /4 ogłoszeń/);
   assert.match(discoveryMarkup(null, { escapeHtml }), /Nie udało się/);
+});
+
+test('the trial state of a discovered cluster: tried and assigned, or dropped until a date', () => {
+  assert.equal(trialLabel(null), '');
+  assert.equal(
+    trialLabel({ tries: 2, offers: 14, assigned: 3, droppedUntil: null }),
+    'Snajper próbował 2×, ogłoszeń 14, przypisane po ISBN 3.',
+  );
+  assert.equal(
+    trialLabel({ tries: 3, offers: 5, assigned: 0, droppedUntil: '2026-12-27T10:00:00.000Z' }),
+    'Snajper odpuścił tę frazę do 2026-12-27 (3× bez przypisania).',
+  );
+  const cluster = { phrase: 'Dwór cierni', count: 7, count7: 3, medianPrice: 3500, q1Price: 3500, q3Price: 3500, examples: [], links: [], trial: { tries: 1, offers: 2, assigned: 0, droppedUntil: null } };
+  assert.match(discoveryMarkup({ listings: 9, total: 1, days: 21, clusters: [cluster] }, { escapeHtml }), /Snajper próbował 1×/);
 });

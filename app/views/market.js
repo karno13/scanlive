@@ -53,6 +53,13 @@ export function lifetimeMarkup(data) {
   return `<p class="inline-note">Okazję zauważasz mediana ${span(data.medianDelayMinutes)} po wystawieniu.${life} ${tail}</p>`;
 }
 
+/** „próbowana 2×, przypisane 1” / „odpadła do 2026-12-27”; empty before the first trial. Pure (tested). */
+export function trialLabel(trial) {
+  if (!trial) return '';
+  if (trial.droppedUntil) return `Snajper odpuścił tę frazę do ${String(trial.droppedUntil).slice(0, 10)} (${trial.tries}× bez przypisania).`;
+  return `Snajper próbował ${trial.tries}×, ogłoszeń ${trial.offers}, przypisane po ISBN ${trial.assigned}.`;
+}
+
 /** „Na rynku, a nie w katalogu”: title clusters from the Vinted stream that match no catalogue work. Pure (tested). */
 export function discoveryMarkup(data, { escapeHtml }) {
   if (!data || !Array.isArray(data.clusters)) return '<p class="inline-note">Nie udało się odczytać odkryć rynku.</p>';
@@ -62,7 +69,8 @@ export function discoveryMarkup(data, { escapeHtml }) {
     .map((cluster) => {
       const links = cluster.links.map((url, index) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">ogłoszenie ${index + 1}</a>`).join(' · ');
       const range = cluster.q1Price !== cluster.q3Price ? ` (${Math.round(cluster.q1Price / 100)}–${Math.round(cluster.q3Price / 100)} zł)` : '';
-      return `<article class="market-row discovery-row"><span class="market-copy"><b class="market-title">${escapeHtml(cluster.phrase)}</b><small>${cluster.count} ogłoszeń w ${data.days ?? 21} dni, ${cluster.count7} w 7 dni · mediana ${Math.round(cluster.medianPrice / 100)} zł${range}</small><small>${cluster.examples.map(escapeHtml).join(' | ')}</small><small>${links}</small></span></article>`;
+      const trial = trialLabel(cluster.trial);
+      return `<article class="market-row discovery-row"><span class="market-copy"><b class="market-title">${escapeHtml(cluster.phrase)}</b><small>${cluster.count} ogłoszeń w ${data.days ?? 21} dni, ${cluster.count7} w 7 dni · mediana ${Math.round(cluster.medianPrice / 100)} zł${range}</small><small>${cluster.examples.map(escapeHtml).join(' | ')}</small>${trial ? `<small>${escapeHtml(trial)}</small>` : ''}<small>${links}</small></span></article>`;
     })
     .join('');
   return `<p class="inline-note">Tytuły z ostatnich ogłoszeń Vinted, których nie ma w katalogu (${data.total} grup z ≥ 3 ogłoszeniami; ${data.listings} zapisanych tytułów spoza katalogu z ${data.days ?? 21} dni). Podpowiedź, co sprawdzić — nie dowód, że to ta książka.</p><div class="deals-list market-list">${cards}</div>`;

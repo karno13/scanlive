@@ -13,7 +13,13 @@
 // pages per 20-minute run, so the stream reads at most STREAM_MAX_PAGES (the last ~3 minutes before
 // each run): a sample of the freshest listings, not full coverage.
 import { readSourceHtml } from './marketplaces.mjs';
-import { catalogPhrases, clusterOf, coverIndex, removedPhrases } from './market-discovery.mjs';
+import {
+  catalogPhrases,
+  clusterOf,
+  coverIndex,
+  removedBlocker,
+  removedPhrases,
+} from './market-discovery.mjs';
 import { parseVinted } from './reference-parsers.mjs';
 import { fold } from './title-proposals.mjs';
 
@@ -148,7 +154,8 @@ export const STREAM_MAX_ROWS = 250_000;
 
 /**
  * Keeps the stream listings „Odkrywca rynku” can use (table stream_listings): those that match no
- * known phrase (catalogue works and removed works: the scan already serves them), are no bundle or
+ * known phrase (catalogue works and removed works: the scan already serves them), do not sit inside
+ * the words of a removed work (`blocked`, market-discovery.mjs removedBlocker), are no bundle or
  * school material and have a cluster key (market-discovery.mjs clusterOf, worked out here once).
  * Rows older than the retention and rows past STREAM_MAX_ROWS (oldest first) are removed. A failure
  * (locked database, missing table) stores nothing and never throws: the tick goes on.
@@ -161,7 +168,11 @@ export function saveStreamListings(
   repository,
   listings,
   at = new Date(),
-  { phrases = /** @type {{ words: string[] }[]} */ ([]), maxRows = STREAM_MAX_ROWS } = {},
+  {
+    phrases = /** @type {{ words: string[] }[]} */ ([]),
+    blocked = /** @type {((words: string[]) => boolean) | undefined} */ (undefined),
+    maxRows = STREAM_MAX_ROWS,
+  } = {},
 ) {
   try {
     const database = repository.database;
@@ -173,7 +184,7 @@ export function saveStreamListings(
       let added = 0;
       for (const row of listings) {
         const cluster = row.title.trim() ? clusterOf(row.title) : null;
-        if (!cluster || covered(row.title)) continue;
+        if (!cluster || covered(row.title) || blocked?.(cluster.words)) continue;
         added += Number(
           insert.run(
             row.id,
@@ -244,6 +255,7 @@ export async function sniperStream(
   const catalogue = catalogPhrases(repository);
   saveStreamListings(repository, read.listings, now(), {
     phrases: [...catalogue, ...removedPhrases(repository)],
+    blocked: removedBlocker(repository),
   });
   // The owner's universe phrases („Warhammer”) count too; a work's own phrase is longer, so it wins.
   const candidates = [...catalogue];

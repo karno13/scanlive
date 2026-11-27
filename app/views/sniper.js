@@ -18,7 +18,7 @@ export function sniperStatusLabel(status, now = new Date()) {
   const results = { ok: 'ostatnio', 'source-down': 'Vinted nie odpowiadał', 'no-targets': 'brak celów', cancelled: 'anulowany' };
   const last = status.lastRunAt ? `${results[status.lastResult] || 'błąd'} ${time(status.lastRunAt)} (${status.lastPhrases.length} fraz)` : 'jeszcze nie skanował';
   const next = status.nextRunAt && status.nextRunAt > now.getTime() ? ` · następnie ${time(status.nextRunAt)}` : ' · rusza w ciągu minuty';
-  return `Obserwuje ${status.targets} książek, po ${status.batch} na przebieg, co ${status.everyMinutes} min · ${last}${next}${streamLabel(status.lastStream)}${isbnLabel(status.isbn)}`;
+  return `Obserwuje ${status.targets} książek, po ${status.batch} na przebieg, co ${status.everyMinutes} min · ${last}${next}${streamLabel(status.lastStream)}${isbnLabel(status.isbn)}${trialsLabel(status.trials)}`;
 }
 
 /** „ · ISBN w obiegu: 612, 120 czeka na ponowienie”; empty without a rotation. */
@@ -26,6 +26,13 @@ export function isbnLabel(isbn) {
   if (!isbn?.inRotation) return '';
   const waiting = isbn.waiting ? `, ${isbn.waiting} czeka na ponowienie` : '';
   return ` · wydań wyszukiwanych po ISBN: ${isbn.inRotation}${waiting}`;
+}
+
+/** „ · próbne frazy z odkrywcy: 4 kandydaci, 2 z przypisaniem”; empty without candidates. */
+export function trialsLabel(trials) {
+  if (!trials?.candidates) return '';
+  const dropped = trials.dropped ? `, ${trials.dropped} odpuszczone` : '';
+  return ` · próbne frazy z odkrywcy: ${trials.candidates} kandydatów, ${trials.assigned} z przypisaniem${dropped}`;
 }
 
 /** „ · strumień: 87 nowych ogłoszeń książek, 2 z katalogu (Mort Pratchett, Legion)”; empty without a reading. */

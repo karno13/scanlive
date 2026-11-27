@@ -37,6 +37,7 @@
     "hunter-pack.mjs",
     "vinted-stream.mjs",
     "market-discovery.mjs",
+    "sniper-trials.mjs",
     "push-notify.mjs",
     "web-push.mjs",
     "deal-triage.mjs",

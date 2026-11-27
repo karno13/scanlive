@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { alertMarkup, inflowGridMarkup, inflowState, isbnLabel, sniperStatusLabel, streamLabel } from './sniper.js';
+import { alertMarkup, inflowGridMarkup, inflowState, isbnLabel, sniperStatusLabel, streamLabel, trialsLabel } from './sniper.js';
 
 test('the stream line says what the newest listings gave the batch', () => {
   assert.equal(streamLabel(null), '');
@@ -94,4 +94,11 @@ test('the status says how many editions are searched by ISBN and how many wait',
   assert.equal(isbnLabel({ inRotation: 0, waiting: 0 }), '');
   assert.equal(isbnLabel({ inRotation: 612, waiting: 0 }), ' · wydań wyszukiwanych po ISBN: 612');
   assert.equal(isbnLabel({ inRotation: 612, waiting: 120 }), ' · wydań wyszukiwanych po ISBN: 612, 120 czeka na ponowienie');
+});
+
+test('the trial phrases of the discoverer show candidates, assigned and dropped, and nothing without candidates', () => {
+  assert.equal(trialsLabel(null), '');
+  assert.equal(trialsLabel({ candidates: 0, tried: 0, assigned: 0, dropped: 0 }), '');
+  assert.equal(trialsLabel({ candidates: 4, tried: 3, assigned: 2, dropped: 0 }), ' · próbne frazy z odkrywcy: 4 kandydatów, 2 z przypisaniem');
+  assert.equal(trialsLabel({ candidates: 4, tried: 3, assigned: 2, dropped: 1 }), ' · próbne frazy z odkrywcy: 4 kandydatów, 2 z przypisaniem, 1 odpuszczone');
 });

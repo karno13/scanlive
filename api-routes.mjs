@@ -87,6 +87,7 @@ import {
 } from './label-collections.mjs';
 import { labelMarket } from './label-market.mjs';
 import { marketDiscovery } from './market-discovery.mjs';
+import { readTrialStatus, withTrials } from './sniper-trials.mjs';
 import { assignToGroup, createGroup, deleteGroup, renameGroup } from './label-groups.mjs';
 import {
   addToSeries,
@@ -859,7 +860,7 @@ export const apiRoutes = createRouter()
     mergeCatalogWorks(repo, input?.sourceId, input?.targetId, input?.confirm === true),
   )
   .add('GET', '/api/data/overview', ({ repo }) => dataOverview(repo))
-  .add('GET', '/api/discovery', ({ repo }) => marketDiscovery(repo))
+  .add('GET', '/api/discovery', ({ repo }) => withTrials(repo, marketDiscovery(repo)))
   .add('GET', '/api/deals/lifetime', ({ repo }) => dealLifetime(repo))
   .add('GET', '/api/valuation/backtest', ({ repo }) => valuationBacktest(repo))
   .add('POST', '/api/data/backup/verify', async ({ repo, input }) => {
@@ -929,6 +930,8 @@ function sniperStatus(repo) {
     phrases: targets.map((target) => target.phrase),
     // As the last sniper run counted it (null before the first run).
     isbn: readIsbnRotationStatus(repo),
+    // Trial phrases of „Odkrywca” as the last sniper run counted them (null before the first run).
+    trials: readTrialStatus(repo),
     // Scheduled scans are switched off for this process (BOOKFLIP_SCHEDULED_SCANS=0).
     schedulerOff: String(process.env.BOOKFLIP_SCHEDULED_SCANS ?? '1') === '0',
   };

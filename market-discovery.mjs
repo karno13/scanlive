@@ -101,11 +101,17 @@ export function coverIndex(phrases) {
 /**
  * @param {{ itemId: number, title: string, price: number | null, seenAt: string, clusterKey?: string, phrase?: string | null }[]} rows
  * Rows from the table carry their stored key and phrase; without them the cluster is worked out.
- * @param {{ phrases?: { words: string[] }[], now?: number, limit?: number, minCount?: number }} [options]
+ * @param {{ phrases?: { words: string[] }[], blocked?: (words: string[]) => boolean, now?: number, limit?: number, minCount?: number }} [options]
  */
 export function discoverClusters(
   rows,
-  { phrases = [], now = Date.now(), limit = DISCOVERY_LIMIT, minCount = DISCOVERY_MIN_COUNT } = {},
+  {
+    phrases = [],
+    blocked = undefined,
+    now = Date.now(),
+    limit = DISCOVERY_LIMIT,
+    minCount = DISCOVERY_MIN_COUNT,
+  } = {},
 ) {
   const covered = coverIndex(phrases);
   /** @type {Map<string, { key: string, rows: typeof rows, surfaces: Map<string, number> }>} */
@@ -115,7 +121,7 @@ export function discoverClusters(
     const computed = row.clusterKey ? null : clusterOf(row.title);
     const key = row.clusterKey ?? computed?.key;
     if (!key) continue;
-    if (covered(row.title)) {
+    if (blocked?.(key.split(' ')) || covered(row.title)) {
       skipped += 1;
       continue;
     }
@@ -218,6 +224,40 @@ export function removedPhrases(repository) {
 }
 
 /**
+ * The reverse of coverIndex for removed works: true when every word of a cluster or phrase (folded,
+ * no stop words) is among the words of the title and authors of some removed work. A removed
+ * „Harry Potter i Kamień Filozoficzny” blocks the cluster „harry potter” too, which its full phrase
+ * (all four words) would not. Stops the discoverer and the sniper's trial phrases from bringing back
+ * what the owner removed.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ * @returns {(words: string[]) => boolean}
+ */
+export function removedBlocker(repository) {
+  const rows = repository.database
+    .prepare(
+      `SELECT w.title, w.authors_json AS authors FROM removed_works r JOIN works w ON w.id=r.work_id`,
+    )
+    .all();
+  /** @type {Map<string, Set<string>[]>} */
+  const byWord = new Map();
+  for (const row of rows) {
+    let authors = [];
+    try {
+      authors = JSON.parse(String(row.authors || '[]'));
+    } catch {}
+    const set = new Set(titleTokens(`${row.title ?? ''} ${authors.join(' ')}`));
+    for (const word of set) {
+      const list = byWord.get(word) ?? [];
+      list.push(set);
+      byWord.set(word, list);
+    }
+  }
+  return (words) =>
+    words.length > 0 &&
+    (byWord.get(words[0]) ?? []).some((set) => words.every((word) => set.has(word)));
+}
+
+/**
  * @param {{ database: import('node:sqlite').DatabaseSync }} repository
  * @param {{ now?: number, limit?: number }} [options]
  */
@@ -254,6 +294,7 @@ export function marketDiscovery(repository, { now = Date.now(), limit = DISCOVER
   // The catalogue may have grown since the listings were saved: covered ones drop out here.
   const result = discoverClusters(rows, {
     phrases: [...catalogPhrases(repository), ...removedPhrases(repository)],
+    blocked: removedBlocker(repository),
     now,
     limit,
   });
