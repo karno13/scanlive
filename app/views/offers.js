@@ -358,7 +358,13 @@ async function openOfferDrawer(id) {
     // Rejecting from the offer: the same decision as "Odrzuć" in review, with the same undo. A manual
     // assignment is detached only after a confirmation (it is the owner's own choice either way).
     const rejectOffer = async () => {
-      if (active && !(await confirmDialog(`Oferta jest przypisana${active.method === 'manual' ? ' ręcznie' : ''} do „${active.editionTitle || 'wydania z katalogu'}”. Odrzucenie odłączy to przypisanie; „Cofnij” przywróci ofertę do weryfikacji, ale bez tego przypisania.`, { title: 'Odrzucić ofertę?', confirmLabel: 'Odrzuć', cancelLabel: 'Anuluj' }))) return false;
+      // Other listings of the same ISBN go too (wpis 271): their number is asked about first.
+      const isbn = String(offer.observedIsbn || '').replace(/[^0-9X]/gi, '');
+      const others = isbn ? allOffers().filter((item) => item.id !== offer.id && String(item.observedIsbn || '').replace(/[^0-9X]/gi, '') === isbn).length : 0;
+      const parts = [];
+      if (active) parts.push(`Oferta jest przypisana${active.method === 'manual' ? ' ręcznie' : ''} do „${active.editionTitle || 'wydania z katalogu'}”. Odrzucenie odłączy to przypisanie; „Cofnij” przywróci ofertę do weryfikacji, ale bez tego przypisania.`);
+      if (others) parts.push(`Odrzucone zostaną też inne ogłoszenia z ISBN ${isbn}: ${others} na liście, bez przypisanych ręcznie i zestawów, także nowe z kolejnych skanów.`);
+      if (parts.length && !(await confirmDialog(parts.join(' '), { title: 'Odrzucić ofertę?', confirmLabel: 'Odrzuć', cancelLabel: 'Anuluj' }))) return false;
       const saved = await json(`/api/identification-jobs/${encodeURIComponent(offer.identificationJob.id)}/decision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'excluded', reason: 'Odrzucono z listy ofert.', fromOffers: true }) });
       // The decision is saved: a failed refresh must not look like a failed rejection.
       try {
@@ -367,7 +373,8 @@ async function openOfferDrawer(id) {
       } catch {
         toast('Oferta odrzucona, ale nie udało się odświeżyć widoku. Odśwież listę.');
       }
-      toast('Oferta została odrzucona.', {
+      const more = saved.decision?.sameIsbnRejected || 0;
+      toast('Oferta została odrzucona' + (more ? `, a z nią ${more} ${more === 1 ? 'inne ogłoszenie' : 'innych ogłoszeń'} z tym samym ISBN (każde cofniesz w Ostatnich decyzjach).` : '.'), {
         label: 'Cofnij',
         onClick: async () => {
           await json(`/api/review-decisions/${encodeURIComponent(saved.decision.id)}/reopen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });

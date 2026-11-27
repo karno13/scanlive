@@ -2,11 +2,17 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (271) — Odrzucenie z „Ofert” odrzuca też inne ogłoszenia z tym samym ISBN
+
+- Na prośbę właściciela: „Odrzuć ofertę” w „Ofertach” odrzuca teraz także każde inne ogłoszenie z tym samym ISBN: czekające na weryfikację i te, które automat przypisał już do katalogu (przypisanie zostaje odłączone). Nowe ogłoszenia z tym ISBN z kolejnych skanów są odrzucane same, jak powtórki. Ogłoszenia o tym samym tytule bez tego ISBN zostają (tytuł to nie dowód).
+- Nie są ruszane ogłoszenia przypisane ręcznie, zestawy i ogłoszenia, które właśnie są rozpoznawane. Każde odrzucone ogłoszenie ma własną decyzję w „Ostatnich decyzjach” („To samo ISBN co odrzucona oferta: …”) i tam można je cofnąć; „Cofnij” w powiadomieniu cofa tylko to ogłoszenie, które odrzuciłeś. Powiadomienie podaje, ile innych ogłoszeń odpadło.
+- Skala na kopii bazy: 2187 numerów ISBN w ofertach, 1119 z nich ma więcej niż jedno ogłoszenie (mediana 2, co dziesiąty ISBN 7 lub więcej, najwięcej 221).
+
 ## 2026-11-27 (270) — „Odrzuć ofertę” także w „Ofertach”
 
 - Ofertę można teraz odrzucić z jej szczegółów w zakładce „Oferty”, nie tylko w weryfikacji: przyciski „Odrzuć ofertę” i „Odrzuć z regułą…” (ten sam wybór „odrzucaj takie zawsze”: sprzedawca, fraza, cena). To ta sama decyzja co „Odrzuć” w weryfikacji: widać ją w „Ostatnich decyzjach”, a powiadomienie ma „Cofnij” (oferta wraca wtedy do weryfikacji, ale bez wcześniejszego przypisania: wydanie wybierzesz tam jeszcze raz).
 - Działa też dla ofert, które są już w katalogu: przypisanie zostaje odłączone po potwierdzeniu. Dotyczy to również przypisań ręcznych (na kopii bazy 555 z 3622 aktywnych przypisań), bo odrzucenie z „Ofert” to Twoja własna decyzja; automaty nadal nie ruszają ręcznych przypisań.
-- Odrzucenie z „Ofert” dotyczy tylko tego ogłoszenia (np. za drogie, zły egzemplarz): w przeciwieństwie do odrzucenia w weryfikacji nie odrzuca innych ogłoszeń z tym samym ISBN lub tytułem. Oferty w zestawie i oferty, które właśnie są rozpoznawane, nie dają się tak odrzucić.
+- Oferty w zestawie i oferty, które właśnie są rozpoznawane, nie dają się tak odrzucić. (Co dzieje się z innymi ogłoszeniami tego samego ISBN: wpis 271.)
 - Odrzucona oferta ma w szczegółach znacznik „Odrzucona” zamiast przycisku. Gdy w „Odrzuć z regułą…” anulujesz odrzucenie, reguła też nie jest zapisywana.
 
 ## 2026-11-27 (269) — „Odkrywca” v2: snajper sam próbuje nowych fraz z rynku

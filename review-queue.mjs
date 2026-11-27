@@ -2,7 +2,7 @@
 // "sure" plan and its application, ISBN matching and decisions, local candidates for a job.
 // Read models for the catalogue lists stay in catalog-api.mjs.
 import { normalizeISBN } from './isbn-normalization.mjs';
-import { rejectRepeatsOfRejectedOffers } from './rejected-offers.mjs';
+import { rejectRepeatsOfRejectedOffers, rejectSameIsbnOffers } from './rejected-offers.mjs';
 import { randomUUID } from 'node:crypto';
 import { foldName, seriesUniverses } from './universes.mjs';
 import { excludesProduct } from './search-policy.mjs';
@@ -783,6 +783,10 @@ export function decideIdentificationJob(
       .run(status, action === 'requeued' ? 1 : 0, JSON.stringify(result), at, job.id);
     // Copies of a just-rejected offer already waiting in review are rejected now (reversibly, see
     // rejected-offers.mjs) instead of at the next start of the app.
+    // From Oferty: the other offers of the same ISBN go too (not by title); from review: repeats.
+    const sameIsbnRejected = fromOffers
+      ? rejectSameIsbnOffers(repository, job.offer_id, { now })
+      : 0;
     if (['not_book', 'excluded'].includes(action) && !fromOffers)
       rejectRepeatsOfRejectedOffers(repository, { now });
     return {
@@ -791,6 +795,7 @@ export function decideIdentificationJob(
         action,
         editionId,
         createdAt: at,
+        ...(fromOffers ? { sameIsbnRejected } : {}),
         ...(editionChoice
           ? { editionReason: editionChoice.reason, unknownEdition: Boolean(editionChoice.unknown) }
           : {}),

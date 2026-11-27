@@ -8,6 +8,10 @@ import {
   listCatalogWorks,
 } from '../catalog-api.mjs';
 import { decideIdentificationJob, listIdentificationJobs } from '../review-queue.mjs';
+import {
+  rejectRepeatsOfRejectedOffers,
+  undoUnconfirmedRepeatRejections,
+} from '../rejected-offers.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 
 const at = new Date('2026-10-31T10:00:00.000Z');
@@ -386,31 +390,66 @@ test("the owner's own rejection from Oferty detaches even a manual assignment; n
   }
 });
 
-test('a rejection from Oferty stays with that listing: copies wait, a repeat or a set is refused', () => {
-  const { repository } = fixture();
+test('a rejection from Oferty takes the other offers of the same ISBN, never manual ones or by title', () => {
+  const { repository, edition } = fixture();
   try {
-    // Another seller's listing of the same ISBN, waiting in review.
-    repository.upsertOffer({
-      id: 'offer-2',
-      source: 'fixture',
-      normalizedUrl: 'https://example.test/2',
-      originalTitle: 'Solaris Lem',
-      currentPrice: 3000,
-      observedIsbn: '9780306406157',
-      lastSeenAt: at.toISOString(),
+    const add = (id, extra = {}) =>
+      repository.upsertOffer({
+        id,
+        source: 'fixture',
+        normalizedUrl: `https://example.test/${id}`,
+        originalTitle: 'Solaris Lem',
+        currentPrice: 3000,
+        observedIsbn: '9780306406157',
+        lastSeenAt: at.toISOString(),
+        ...extra,
+      });
+    const job = (id, offerId, status = 'review_required') =>
+      repository.putIdentificationJob({ id, offerId, status, at });
+    add('waiting');
+    job('job-waiting', 'waiting');
+    add('auto');
+    job('job-auto', 'auto', 'completed');
+    repository.assignOfferToEdition('auto', edition.id, {
+      id: 'm-auto',
+      method: 'structured_isbn',
+      status: 'active',
     });
-    repository.putIdentificationJob({
-      id: 'job-2',
-      offerId: 'offer-2',
-      status: 'review_required',
-      at,
+    add('manual');
+    job('job-manual', 'manual', 'completed');
+    repository.assignOfferToEdition('manual', edition.id, {
+      id: 'm-manual',
+      method: 'manual',
+      status: 'active',
     });
+    add('title-only', { observedIsbn: null, normalizedUrl: 'https://example.test/title-only' });
+    job('job-title', 'title-only');
     const later = { now: () => new Date('2026-10-31T11:00:00Z'), idFactory: () => 'decision-x' };
-    decideIdentificationJob(repository, 'job-1', { action: 'excluded', fromOffers: true }, later);
-    const other = repository.database
-      .prepare('SELECT status FROM identification_jobs WHERE id=?')
-      .get('job-2');
-    assert.equal(other.status, 'review_required', 'the other listing is not rejected as a repeat');
+    const result = decideIdentificationJob(
+      repository,
+      'job-1',
+      { action: 'excluded', fromOffers: true },
+      later,
+    );
+    assert.equal(result.decision.sameIsbnRejected, 2);
+    const status = (id) =>
+      repository.database.prepare('SELECT status FROM identification_jobs WHERE id=?').get(id)
+        .status;
+    const active = (offerId) =>
+      repository.database
+        .prepare("SELECT method FROM offer_matches WHERE offer_id=? AND status='active'")
+        .get(offerId)?.method ?? null;
+    assert.equal(status('job-waiting'), 'completed');
+    assert.equal(active('auto'), null, 'an automatic assignment of the same ISBN is detached');
+    assert.equal(active('manual'), 'manual', 'a manual assignment stays');
+    assert.equal(status('job-title'), 'review_required', 'the same title without the ISBN stays');
+    // A later listing of the ISBN is rejected by the usual repeat rule.
+    add('later');
+    job('job-later', 'later');
+    rejectRepeatsOfRejectedOffers(repository, { now: () => new Date('2026-10-31T12:00:00Z') });
+    assert.equal(status('job-later'), 'completed');
+    // At start-up the ISBN repeats stay rejected.
+    assert.equal(undoUnconfirmedRepeatRejections(repository).reopened, 0);
     assert.throws(
       () =>
         decideIdentificationJob(
@@ -425,13 +464,15 @@ test('a rejection from Oferty stays with that listing: copies wait, a repeat or 
       /ALREADY_REJECTED/,
     );
     repository.database
-      .prepare("INSERT INTO offer_sets(offer_id, created_at, updated_at) VALUES('offer-2', ?, ?)")
+      .prepare(
+        "INSERT INTO offer_sets(offer_id, created_at, updated_at) VALUES('title-only', ?, ?)",
+      )
       .run(at.toISOString(), at.toISOString());
     assert.throws(
       () =>
         decideIdentificationJob(
           repository,
-          'job-2',
+          'job-title',
           { action: 'excluded', fromOffers: true },
           later,
         ),
