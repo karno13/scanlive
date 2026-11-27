@@ -122,6 +122,8 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | `offer-assignment.mjs` | Ręczna zmiana lub odłączenie przypisania oferty                                           |
 | `game-material.mjs`    | Podręczniki do gier i wydania obcojęzyczne poza katalogiem                                |
 | `bundle-detection.mjs` | Wykrywanie zestawów po słowach i tytułach z katalogu                                      |
+| `broad-phrase.mjs` | Szeroka jednowyrazowa fraza skanu: oferta znaleziona tylko nią nie zakłada nowego dzieła (do weryfikacji) |
+| `junk-works.mjs` | Dzieła powstałe tylko z szerokich fraz: lista kandydatów i usunięcie zbiorcze (przez catalog-removal) |
 | `rejected-offers.mjs`  | Odrzucanie powtórek wcześniej odrzuconych ofert                                           |
 | `catalog-removal.mjs`  | „Usuń z katalogu”: ukrycie dzieła, odrzucenie jego ofert (także przyszłych), przywracanie |
 | `rejection-rules.mjs`  | Reguły „odrzucaj takie zawsze” (sprzedawca, fraza, cena)                                  |

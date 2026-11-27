@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (272) — Szeroka fraza skanu nie zakłada już nowych dzieł
+
+- **Błąd:** skan jednowyrazowych fraz („Zabójca”, „Legion”, „Nemezis”…) zwracał z Vinted dowolne książki z tym słowem, a resolver zakładał z nich nowe dzieła („Cukier, cichy zabójca”, „Komar: najokrutniejszy zabójca…”), więc katalog wypełniał się szmelcem obok jednej właściwej książki. Teraz, gdy oferta z nieznanym ISBN znalazła się wyłącznie przez takie szerokie frazy, nowe dzieło nie powstaje: oferta czeka w weryfikacji z powodem „Nowa książka spoza katalogu znaleziona szeroką frazą” (znacznik „szeroka fraza”). Zatwierdzasz ją jak zwykle („Sprawdź ISBN” i zatwierdź).
+- Zaufane frazy: dwu- i więcej wyrazowe, ISBN, nazwy i linie uniwersów („Warhammer”, „Horus”) oraz słowo będące autorem rekordu („salvatore” przy Salvatorze). Dołączenie do istniejącego dzieła lub wydania, dopasowanie po znanym ISBN i przypisania ręczne działają bez zmian; oferta bez fraz nie jest blokowana. Istniejące dzieła nie są ruszane.
+- Pomiar na kopii bazy (1237 dzieł z resolvera: 448 zostawionych, 789 usuniętych przez Ciebie): reguła zatrzymałaby 366 z 789 usuniętych (46%) i 9 z 448 zostawionych (2%; m.in. „Legion 501”, „Nemezis”, „Joker: ostatni śmiech”). Wszystkie oferty w kopii mają frazy, także z antykwariatów czytanych kategoriami, więc osobnego wyjątku dla nich nie ma.
+- Już istniejące dzieła z szerokich fraz: w Katalog → „Dzieła z szerokich fraz (N)” (obok „Usuniętych z katalogu”) lista dzieł utworzonych przez skan, w których każda oferta przyszła tylko szeroką frazą (tytuł, autor, fraza, liczba ofert); zaznaczasz do usunięcia (albo „Zaznacz wszystkie” i odznaczasz dobre), „Usuń zaznaczone” po potwierdzeniu usuwa je jedną operacją zwykłym, odwracalnym „Usuń z katalogu” (przywrócisz z „Usuniętych z katalogu”). Pomijane są dzieła z ręcznym przypisaniem, etykietą, własną serią, celem „Kupuję do”, zapasem i ręcznym wariantem wydania oraz dzieła bez ofert z frazami. Na kopii bazy (z już usuniętymi 789 dziełami) lista ma 8 pozycji, w tym kilka dobrych (np. „Legion 501”, „Zaragoz”, „Nemezis”), dlatego nic nie jest zaznaczone z góry.
+
 ## 2026-11-27 (271) — Odrzucenie z „Ofert” odrzuca też inne ogłoszenia z tym samym ISBN
 
 - Na prośbę właściciela: „Odrzuć ofertę” w „Ofertach” odrzuca teraz także każde inne ogłoszenie z tym samym ISBN: czekające na weryfikację i te, które automat przypisał już do katalogu (przypisanie zostaje odłączone). Nowe ogłoszenia z tym ISBN z kolejnych skanów są odrzucane same, jak powtórki. Ogłoszenia o tym samym tytule bez tego ISBN zostają (tytuł to nie dowód).

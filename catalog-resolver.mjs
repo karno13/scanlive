@@ -11,6 +11,7 @@ import { operatorRejectedEditions } from './offer-assignment.mjs';
 import { titleConflict } from './title-consistency.mjs';
 import { notCatalogueMaterial } from './game-material.mjs';
 import { storeSeriesStatements } from './edition-series.mjs';
+import { broadPhraseOnly } from './broad-phrase.mjs';
 const TRUSTED = new Set(['structured', 'labelled_description']);
 const REVIEW_ONLY = new Set(['unlabelled_description', 'ocr', 'uncertain', 'legacy']);
 
@@ -543,6 +544,29 @@ export class CatalogResolver {
           selected.record.originalTitle,
         );
     const reuseWork = existingWork ?? sameBook;
+    // Only a NEW work is held back: a broad one-word scan phrase finds any book with that word.
+    // The operator's own ISBN (review) and joining a known work are not affected.
+    if (!reuseWork && offerId && !operatorEvidence(isbnEvidence)) {
+      const broad = broadPhraseOnly(this.repository, offerId, selected.record.authors ?? []);
+      if (broad)
+        return decision(
+          'review_required',
+          ['broad_phrase_new_work'],
+          proof,
+          {},
+          {
+            phrase: broad,
+            candidate: {
+              title: selected.record.title,
+              authors: selected.record.authors,
+              publisher: selected.record.publisher,
+              publicationYear: selected.record.publicationYear,
+              language: selected.record.language,
+              isbn,
+            },
+          },
+        );
+    }
     const workId =
       reuseWork?.id ?? stableId('resolver_work', selected.record.workExternalId ?? isbn);
     const editionId = stableId(

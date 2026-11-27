@@ -18,6 +18,7 @@ export function createScanInsights({ $, json, escapeHtml }) {
     offer_is_set: 'Oferta oznaczona jako zestaw',
     isbn_title_mismatch: 'ISBN innej książki niż w tytule',
     possible_bundle: 'Możliwy zestaw kilku książek',
+    broad_phrase_new_work: 'Nowa książka znaleziona szeroką frazą',
     manual_unassigned: 'Odłączono ręcznie',
     operator_rejected_edition: 'Wydanie odrzucone ręcznie',
     manual_assignment_conflicts_with_candidate: 'Ręczne przypisanie do innego wydania',

@@ -97,6 +97,7 @@ import {
   removeFromSeries,
   updateOwnSeries,
 } from './work-series-api.mjs';
+import { junkWorkCandidates, removeJunkWorks } from './junk-works.mjs';
 import { listRemovedWorks, removeCatalogWork, restoreCatalogWork } from './catalog-removal.mjs';
 function fail(code, statusCode = 400) {
   throw Object.assign(Error(code), { statusCode });
@@ -827,6 +828,11 @@ export const apiRoutes = createRouter()
   )
   .add('POST', '/api/catalog/works/:id/removal', ({ repo, params }) =>
     removeCatalogWork(repo, params.id, { confirm: true }),
+  )
+  // Works made only by broad one-word scan phrases (junk-works.mjs): listed, removed in one go.
+  .add('GET', '/api/catalog/junk-works', ({ repo }) => ({ items: junkWorkCandidates(repo) }))
+  .add('POST', '/api/catalog/junk-works/remove', ({ repo, input }) =>
+    removeJunkWorks(repo, input?.workIds),
   )
   .add('GET', '/api/catalog/removed-works', ({ repo }) => ({ items: listRemovedWorks(repo) }))
   .add('POST', '/api/catalog/removed-works/:id/restore', ({ repo, params }) =>
