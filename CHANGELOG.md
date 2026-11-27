@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (270) — „Odrzuć ofertę” także w „Ofertach”
+
+- Ofertę można teraz odrzucić z jej szczegółów w zakładce „Oferty”, nie tylko w weryfikacji: przyciski „Odrzuć ofertę” i „Odrzuć z regułą…” (ten sam wybór „odrzucaj takie zawsze”: sprzedawca, fraza, cena). To ta sama decyzja co „Odrzuć” w weryfikacji: widać ją w „Ostatnich decyzjach”, a powiadomienie ma „Cofnij” (oferta wraca wtedy do weryfikacji, ale bez wcześniejszego przypisania: wydanie wybierzesz tam jeszcze raz).
+- Działa też dla ofert, które są już w katalogu: przypisanie zostaje odłączone po potwierdzeniu. Dotyczy to również przypisań ręcznych (na kopii bazy 555 z 3622 aktywnych przypisań), bo odrzucenie z „Ofert” to Twoja własna decyzja; automaty nadal nie ruszają ręcznych przypisań.
+- Odrzucenie z „Ofert” dotyczy tylko tego ogłoszenia (np. za drogie, zły egzemplarz): w przeciwieństwie do odrzucenia w weryfikacji nie odrzuca innych ogłoszeń z tym samym ISBN lub tytułem. Oferty w zestawie i oferty, które właśnie są rozpoznawane, nie dają się tak odrzucić.
+- Odrzucona oferta ma w szczegółach znacznik „Odrzucona” zamiast przycisku. Gdy w „Odrzuć z regułą…” anulujesz odrzucenie, reguła też nie jest zapisywana.
+
 ## 2026-11-27 (269) — „Odkrywca” v2: snajper sam próbuje nowych fraz z rynku
 
 - Najlepsze klastry z „Na rynku, a nie w katalogu” (co najmniej 5 ogłoszeń w 21 dni, mediana ceny od 20 zł, fraza z co najmniej dwóch słów, nie wyłączona w „Frazach”) dostają jedno miejsce w partii snajpera jako „próbna fraza”: skan „najnowsze” tej frazy, kosztem zwykłego miejsca (partia 10 fraz i rytm bez zmian). Ta sama fraza wraca najwcześniej po 6 godzinach.

@@ -5,6 +5,8 @@ import { groszeToZloty, moneyFromZloty } from '../core/formatters.js';
 import { isWatchedOffer, mountOfferWorkspace, loadOfferWorkspace, allSavedOfferNotes, readOfferNotes } from './offer-workspace.js';
 import { confirmDialog, noticeDialog } from '../core/dialogs.js';
 import { coverMarkup, tidyOfferTitle } from '../core/bibliography.js';
+import { createRejectRule } from './reject-rule.js';
+import { offerRejectMarkup } from './offer-reject.js';
 const tradingMode = () => document.body.classList.contains('trading-mode');
 // What the source said about the copy and the listing; only what it actually gave.
 const CONDITION_LABELS = { new: 'nowa', very_good: 'bardzo dobra', good: 'dobra', satisfactory: 'zadowalająca' };
@@ -73,6 +75,7 @@ function offerState(item, matched) {
 }
 // offers workspace, preserving existing behavior while isolating its implementation.
 export function createOffersView({ state, $, $$, json, money, date, escapeHtml, allOffers, bookFor, showView, priceStats, onFiltersChange, toast, onAssignmentChanged }) {
+  const rejectRule = createRejectRule({ json, toast, escapeHtml, money });
 let drawerSerial=0;
 let drawerTrigger=null;
 let workspaceLoading = null;
@@ -275,7 +278,7 @@ async function openOfferDrawer(id) {
       active = offer.matches.find((item) => item.status === 'active');
     if(serial!==drawerSerial) return;
     $('#offerDrawerContent').innerHTML =
-      `<figure class="drawer-photo">${coverMarkup(offer.image || `/api/offers/${encodeURIComponent(offer.id)}/image`, offer.title, { size: 'xl', escapeHtml })}</figure><p class="drawer-pills">${drawerPills(offer, active)}</p><h2>${escapeHtml(offer.title)}</h2><p class="drawer-main-price">${money(offer.currentPrice)}</p><div class="detail-grid"><span><b>Źródło</b><small>${escapeHtml(offer.source)}</small></span><span><b>ISBN</b><small>${escapeHtml(offer.observedIsbn || 'brak')}</small></span><span><b>Ostatnio wykryto</b><small>${escapeHtml(date(offer.lastSeenAt))}</small></span><span><b>Wykrycia</b><small>${offer.seenCount || 0}</small></span><span><b>Wydanie</b><small>${escapeHtml(active?.editionTitle || 'nieprzypisane')}</small></span>${observationFacts(offer, { money, date, escapeHtml })}</div>${listingHistoryMarkup(offer, { money, date, escapeHtml })}${priceEvidenceMarkup(offer)}${scenarioCalculatorMarkup(offer)}<section class="detail-section"><details class="detail-disclosure price-history-disclosure"><summary>Historia cen ofertowych (${Array.isArray(offer.priceHistory) ? offer.priceHistory.length : 0} obserwacji)</summary><p class="inline-note">Historia zapisanych cen ogłoszenia; nie potwierdza transakcji ani dostępności.</p><div class="price-list">${offer.priceHistory.map((item) => `<span><small>${escapeHtml(date(item.observedAt))}</small><b>${money(item.price)}</b></span>`).join('') || '<p>Brak obserwacji.</p>'}</div></details></section><div class="detail-actions"><a class="button primary" href="${escapeHtml(safeOfferHref(offer.url))}" target="_blank" rel="noreferrer">Otwórz ogłoszenie</a>${offer.identificationJob && offer.identificationJob.status === 'review_required' ? '<button class="button secondary" type="button" id="drawerReview">Przejdź do weryfikacji</button>' : ''}<button class="button secondary" type="button" id="drawerMarkSet" title="Jedno ogłoszenie, kilka książek: skład ustalisz w zakładce Zestawy">${looksLikeSet(offer.title) ? 'Oznacz jako zestaw' : 'To zestaw kilku książek'}</button></div>`;
+      `<figure class="drawer-photo">${coverMarkup(offer.image || `/api/offers/${encodeURIComponent(offer.id)}/image`, offer.title, { size: 'xl', escapeHtml })}</figure><p class="drawer-pills">${drawerPills(offer, active)}</p><h2>${escapeHtml(offer.title)}</h2><p class="drawer-main-price">${money(offer.currentPrice)}</p><div class="detail-grid"><span><b>Źródło</b><small>${escapeHtml(offer.source)}</small></span><span><b>ISBN</b><small>${escapeHtml(offer.observedIsbn || 'brak')}</small></span><span><b>Ostatnio wykryto</b><small>${escapeHtml(date(offer.lastSeenAt))}</small></span><span><b>Wykrycia</b><small>${offer.seenCount || 0}</small></span><span><b>Wydanie</b><small>${escapeHtml(active?.editionTitle || 'nieprzypisane')}</small></span>${observationFacts(offer, { money, date, escapeHtml })}</div>${listingHistoryMarkup(offer, { money, date, escapeHtml })}${priceEvidenceMarkup(offer)}${scenarioCalculatorMarkup(offer)}<section class="detail-section"><details class="detail-disclosure price-history-disclosure"><summary>Historia cen ofertowych (${Array.isArray(offer.priceHistory) ? offer.priceHistory.length : 0} obserwacji)</summary><p class="inline-note">Historia zapisanych cen ogłoszenia; nie potwierdza transakcji ani dostępności.</p><div class="price-list">${offer.priceHistory.map((item) => `<span><small>${escapeHtml(date(item.observedAt))}</small><b>${money(item.price)}</b></span>`).join('') || '<p>Brak obserwacji.</p>'}</div></details></section><div class="detail-actions"><a class="button primary" href="${escapeHtml(safeOfferHref(offer.url))}" target="_blank" rel="noreferrer">Otwórz ogłoszenie</a>${offer.identificationJob && offer.identificationJob.status === 'review_required' ? '<button class="button secondary" type="button" id="drawerReview">Przejdź do weryfikacji</button>' : ''}${offerRejectMarkup(offer, active)}<button class="button secondary" type="button" id="drawerMarkSet" title="Jedno ogłoszenie, kilka książek: skład ustalisz w zakładce Zestawy">${looksLikeSet(offer.title) ? 'Oznacz jako zestaw' : 'To zestaw kilku książek'}</button></div>`;
     const primaryActions = $('#offerDrawerContent .detail-actions');
     $('#offerDrawerContent .drawer-main-price').after(primaryActions);
     await ensureWorkspaceLoaded();
@@ -352,6 +355,38 @@ async function openOfferDrawer(id) {
       const go = () => document.dispatchEvent(new CustomEvent('bookflip-open-set', { detail: { offerId: offer.id } }));
       if (closeOfferDrawer(go)) go();
     });
+    // Rejecting from the offer: the same decision as "Odrzuć" in review, with the same undo. A manual
+    // assignment is detached only after a confirmation (it is the owner's own choice either way).
+    const rejectOffer = async () => {
+      if (active && !(await confirmDialog(`Oferta jest przypisana${active.method === 'manual' ? ' ręcznie' : ''} do „${active.editionTitle || 'wydania z katalogu'}”. Odrzucenie odłączy to przypisanie; „Cofnij” przywróci ofertę do weryfikacji, ale bez tego przypisania.`, { title: 'Odrzucić ofertę?', confirmLabel: 'Odrzuć', cancelLabel: 'Anuluj' }))) return false;
+      const saved = await json(`/api/identification-jobs/${encodeURIComponent(offer.identificationJob.id)}/decision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'excluded', reason: 'Odrzucono z listy ofert.', fromOffers: true }) });
+      // The decision is saved: a failed refresh must not look like a failed rejection.
+      try {
+        await onAssignmentChanged();
+        if (serial === drawerSerial) await openOfferDrawerAgain(offer.id);
+      } catch {
+        toast('Oferta odrzucona, ale nie udało się odświeżyć widoku. Odśwież listę.');
+      }
+      toast('Oferta została odrzucona.', {
+        label: 'Cofnij',
+        onClick: async () => {
+          await json(`/api/review-decisions/${encodeURIComponent(saved.decision.id)}/reopen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          await onAssignmentChanged();
+          toast('Cofnięto: oferta wróciła do weryfikacji' + (active ? ' (bez wcześniejszego przypisania).' : '.'));
+        },
+        onError: () => toast('Nie udało się cofnąć decyzji. Oferta mogła zostać już zmieniona.'),
+      });
+      return true;
+    };
+    $('#drawerReject')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try { if (!(await rejectOffer())) button.disabled = false; }
+      catch (error) { button.disabled = false; toast('Nie odrzucono: ' + error.message); }
+    });
+    $('#drawerRejectRule')?.addEventListener('click', () =>
+      rejectRule.open({ offer, reject: async () => { try { return await rejectOffer(); } catch (error) { toast('Nie odrzucono: ' + error.message); return false; } } }),
+    );
     $('#drawerReview')?.addEventListener('click', () => {
       const go=()=>document.dispatchEvent(new CustomEvent('bookflip-review-offer',{detail:{offerId:offer.id,jobId:offer.identificationJob.id}}));
       if(closeOfferDrawer(go))go();

@@ -81,7 +81,8 @@ export function createRejectRule({ json, toast, escapeHtml, money }) {
         return;
       }
       dialog.close();
-      await reject();
+      // false: the offer was not rejected (cancelled or failed), so no rule either.
+      if ((await reject()) === false) return;
       if (!body) return;
       try {
         const rule = await json('/api/rejection-rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

@@ -680,8 +680,36 @@ export function decideIdentificationJob(
     const active = repository.database
       .prepare("SELECT * FROM offer_matches WHERE offer_id=? AND status='active'")
       .get(job.offer_id);
+    // A manual assignment is protected, except from the owner's own explicit rejection of one offer
+    // in Oferty ("Odrzuć ofertę", fromOffers): that is a manual decision too. Such a rejection is about
+    // this listing (price, copy), so it is never spread to other offers of the same title or ISBN.
+    const fromOffers = input.fromOffers === true && action === 'excluded';
+    if (fromOffers) {
+      if (
+        repository.database.prepare('SELECT 1 FROM offer_sets WHERE offer_id=?').get(job.offer_id)
+      )
+        throw Object.assign(Error('OFFER_IS_SET'), { statusCode: 409 });
+      if (job.status === 'running')
+        throw Object.assign(Error('IDENTIFICATION_IN_PROGRESS'), { statusCode: 409 });
+      const last = repository.database
+        .prepare(
+          'SELECT action FROM review_decisions WHERE offer_id=? ORDER BY created_at DESC, id DESC LIMIT 1',
+        )
+        .get(job.offer_id);
+      const assigned = repository.database
+        .prepare("SELECT 1 FROM offer_matches WHERE offer_id=? AND status='active'")
+        .get(job.offer_id);
+      if (
+        !assigned &&
+        job.status === 'completed' &&
+        ['excluded', 'not_book'].includes(String(last?.action))
+      )
+        throw Object.assign(Error('ALREADY_REJECTED'), { statusCode: 409 });
+    }
+    const ownRejection = fromOffers;
     if (
       active &&
+      !ownRejection &&
       ['manual', 'legacy_manual'].includes(active.method) &&
       (action !== 'approved' || active.edition_id !== editionId)
     )
@@ -746,6 +774,7 @@ export function decideIdentificationJob(
       editionId,
       reason: input.reason ?? null,
       decidedAt: at,
+      ...(fromOffers ? { fromOffers: true } : {}),
     };
     repository.database
       .prepare(
@@ -754,7 +783,7 @@ export function decideIdentificationJob(
       .run(status, action === 'requeued' ? 1 : 0, JSON.stringify(result), at, job.id);
     // Copies of a just-rejected offer already waiting in review are rejected now (reversibly, see
     // rejected-offers.mjs) instead of at the next start of the app.
-    if (['not_book', 'excluded'].includes(action))
+    if (['not_book', 'excluded'].includes(action) && !fromOffers)
       rejectRepeatsOfRejectedOffers(repository, { now });
     return {
       decision: {

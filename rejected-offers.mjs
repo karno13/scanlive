@@ -39,7 +39,10 @@ function isbnKey(value) {
   }
 }
 
-/** Offers whose latest decision is a rejection that still stands (the job was not reopened). */
+/**
+ * Offers whose latest decision is a rejection that still stands (the job was not reopened). A
+ * rejection of one listing from Oferty (fromOffers: price, copy) is not about the title or ISBN.
+ */
 function rejectedOffers(db) {
   return db
     .prepare(
@@ -47,7 +50,8 @@ function rejectedOffers(db) {
        JOIN identification_jobs j ON j.offer_id=o.id AND j.job_type='identify_edition'
        WHERE j.status='completed' AND json_valid(j.result_json)
          AND json_extract(j.result_json,'$.manualDecision') IN ${REJECTED}
-         AND coalesce(json_extract(j.result_json,'$.automatic'),0)=0`,
+         AND coalesce(json_extract(j.result_json,'$.automatic'),0)=0
+         AND coalesce(json_extract(j.result_json,'$.fromOffers'),0)=0`,
     )
     .all();
 }

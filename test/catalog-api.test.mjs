@@ -346,3 +346,98 @@ test('offer sort order applies before SQLite pagination for every direction', ()
     repository.close();
   }
 });
+
+test("the owner's own rejection from Oferty detaches even a manual assignment; nothing else does", () => {
+  const { repository } = fixture();
+  try {
+    decideIdentificationJob(
+      repository,
+      'job-1',
+      { action: 'approved', editionId: 'edition-1' },
+      { now: () => at, idFactory: () => 'decision-1' },
+    );
+    const later = { now: () => new Date('2026-10-31T11:00:00Z'), idFactory: () => 'decision-2' };
+    // fromOffers counts only for a rejection, never to move a manual assignment elsewhere.
+    assert.throws(
+      () =>
+        decideIdentificationJob(
+          repository,
+          'job-1',
+          { action: 'proposal_rejected', editionId: 'edition-1', fromOffers: true },
+          later,
+        ),
+      /MANUAL_ASSIGNMENT_PROTECTED/,
+    );
+    const result = decideIdentificationJob(
+      repository,
+      'job-1',
+      { action: 'excluded', reason: 'Odrzucono z listy ofert.', fromOffers: true },
+      later,
+    );
+    assert.equal(result.decision.action, 'excluded');
+    const detail = getCatalogOffer(repository, 'offer-1');
+    assert.equal(
+      detail.matches.find((item) => item.status === 'active'),
+      undefined,
+    );
+    assert.equal(detail.decisions.at(-1).action, 'excluded');
+  } finally {
+    repository.close();
+  }
+});
+
+test('a rejection from Oferty stays with that listing: copies wait, a repeat or a set is refused', () => {
+  const { repository } = fixture();
+  try {
+    // Another seller's listing of the same ISBN, waiting in review.
+    repository.upsertOffer({
+      id: 'offer-2',
+      source: 'fixture',
+      normalizedUrl: 'https://example.test/2',
+      originalTitle: 'Solaris Lem',
+      currentPrice: 3000,
+      observedIsbn: '9780306406157',
+      lastSeenAt: at.toISOString(),
+    });
+    repository.putIdentificationJob({
+      id: 'job-2',
+      offerId: 'offer-2',
+      status: 'review_required',
+      at,
+    });
+    const later = { now: () => new Date('2026-10-31T11:00:00Z'), idFactory: () => 'decision-x' };
+    decideIdentificationJob(repository, 'job-1', { action: 'excluded', fromOffers: true }, later);
+    const other = repository.database
+      .prepare('SELECT status FROM identification_jobs WHERE id=?')
+      .get('job-2');
+    assert.equal(other.status, 'review_required', 'the other listing is not rejected as a repeat');
+    assert.throws(
+      () =>
+        decideIdentificationJob(
+          repository,
+          'job-1',
+          { action: 'excluded', fromOffers: true },
+          {
+            now: () => new Date('2026-10-31T12:00:00Z'),
+            idFactory: () => 'decision-y',
+          },
+        ),
+      /ALREADY_REJECTED/,
+    );
+    repository.database
+      .prepare("INSERT INTO offer_sets(offer_id, created_at, updated_at) VALUES('offer-2', ?, ?)")
+      .run(at.toISOString(), at.toISOString());
+    assert.throws(
+      () =>
+        decideIdentificationJob(
+          repository,
+          'job-2',
+          { action: 'excluded', fromOffers: true },
+          later,
+        ),
+      /OFFER_IS_SET/,
+    );
+  } finally {
+    repository.close();
+  }
+});
