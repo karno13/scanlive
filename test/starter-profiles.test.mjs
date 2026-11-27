@@ -16,8 +16,10 @@ import {
   STARTER_PROFILES,
   STARTER_SOURCES,
   ensureStarterProfiles,
+  settleMeasurePhrases,
   upgradeStarterProfiles,
 } from '../starter-profiles.mjs';
+import { disabledPhrases } from '../phrase-stats.mjs';
 
 test('first run creates the niche profiles without blocked sources and a rotating schedule, once', () => {
   const repository = new SqliteCatalogRepository(':memory:');
@@ -199,6 +201,49 @@ test('the Polish Dragonlance profile is added once to an existing install, not a
       listScanProfiles(repository).some((p) => p.name === DRAGONLANCE_PROFILE.name),
       false,
     );
+  } finally {
+    repository.close();
+  }
+});
+
+test('a measured broad-market phrase whose works the owner removes is switched off, the kept ones stay', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    let n = 0;
+    // phrase, works brought, of them removed
+    const seed = (phrase, works, removed) => {
+      for (let i = 0; i < works; i++) {
+        const id = `${phrase}-${i}`;
+        repository.createWork({ id: 'w-' + id, title: 'T ' + id, authors: [] });
+        repository.createEdition({ id: 'e-' + id, workId: 'w-' + id, title: 'T ' + id });
+        repository.upsertOffer({
+          id: 'o-' + id,
+          source: 'Vinted',
+          normalizedUrl: `https://example.test/${n++}`,
+          originalTitle: 'T ' + id,
+          currentPrice: 2000,
+          matchedQueries: [phrase],
+        });
+        repository.assignOfferToEdition('o-' + id, 'e-' + id, {
+          id: 'm-' + id,
+          method: 'structured_isbn',
+          status: 'active',
+        });
+        if (i < removed)
+          repository.database
+            .prepare('INSERT INTO removed_works(work_id, title, removed_at) VALUES(?,?,?)')
+            .run('w-' + id, 'T ' + id, new Date().toISOString());
+      }
+    };
+    seed('Sarah J. Maas', 12, 12);
+    seed('Fourth Wing', 10, 2);
+    seed('Onyx Storm', 3, 3); // too few to judge
+    const result = settleMeasurePhrases(repository);
+    assert.deepEqual(
+      result.settled.map((item) => item.phrase),
+      ['Sarah J. Maas'],
+    );
+    assert.deepEqual(disabledPhrases(repository), ['Sarah J. Maas']);
   } finally {
     repository.close();
   }

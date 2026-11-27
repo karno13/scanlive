@@ -8,7 +8,7 @@ import { mergeWorkGroup } from './api-routes.mjs';
 import { findDuplicateWorkGroups } from './work-grouping.mjs';
 import { backupBeforeIrreversible } from './safety-backup.mjs';
 import { reviewAutomaticBundleMatches } from './bundle-detection.mjs';
-import { ensureStarterProfiles } from './starter-profiles.mjs';
+import { ensureStarterProfiles, settleMeasurePhrases } from './starter-profiles.mjs';
 import {
   rejectRepeatsOfRejectedOffers,
   undoUnconfirmedRepeatRejections,
@@ -217,6 +217,10 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   // Once: bookshop offers marked gone by an empty category read (layout change, Antykwariat NWS since 19.11.2026).
   report.emptyCategoryNotSeen = runOnce(repository, 'category_empty_not_seen_v1', () =>
     repairEmptyCategoryNotSeen(repository),
+  );
+  // Once: broad-market phrases whose works the owner removes (≥ 80% of ≥ 10) are switched off.
+  report.measureSettled = runOnce(repository, 'broad_market_measure_settled_v1', () =>
+    settleMeasurePhrases(repository, { now }),
   );
   // Not here any more: cycle and volume from listing titles (edition-series.mjs) are recomputed
   // every ten minutes by the server, the first time right after start.

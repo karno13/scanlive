@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (274) — Pomiar szerokiego rynku rozstrzygnięty: frazy, których wyniki usuwasz, są wyłączane
+
+- Profil „Pomiar: szeroki rynek” (dodany przez zespół, żeby sprawdzić, czy szeroki rynek się opłaca) ma odpowiedź w Twoich usunięciach. Na kopii bazy z 22.11 usunąłeś prawie wszystkie dzieła, które przyniosły frazy obejmujące całego autora: „Brandon Sanderson” 64 z 66, „Sarah J. Maas” 46 z 46, „Wiedźmin” 55 z 56, „Sapkowski” 49 z 50. Zostawiłeś za to konkretne bestsellery: „Fourth Wing” 8 z 10, „Harry Potter” 30 ze 102.
+- Przy najbliższym starcie aplikacja raz, na Twoich aktualnych danych, wyłącza we „Frazach” każdą frazę tego profilu, która przyniosła co najmniej 10 dzieł, a co najmniej 80% z nich usunąłeś. Na kopii bazy to te 4 frazy, ok. 16% żądań pełnego skanu. Włączysz je z powrotem jednym przełącznikiem we „Frazach”. „Fourth Wing”, „Harry Potter” i pozostałe zostają.
+- Sprawdzone i odrzucone przy okazji: automatyczne spowalnianie każdej frazy, której wyniki usuwasz. Z 15 takich fraz 11 to jednorazowe próby z 14 i 16.11, których nie ma w żadnym profilu (szczegóły w `docs/pomysly/2026-11-26-pomiary.md`).
+
 ## 2026-11-27 (273) — Aplikacja znów startuje po błędzie migracji 152
 
 - **Błąd:** aplikacja zatrzymywała się przy starcie z komunikatem `MIGRATION_CHECKSUM_MISMATCH:152`. Przyczyna: baza została otwarta, gdy w folderze projektu leżała jeszcze robocza wersja migracji 152 (tabela strumienia Vinted dla „Odkrywcy rynku”), która potem została zmieniona przed zatwierdzeniem. Teraz przy starcie taka robocza wersja jest przebudowywana do właściwej: tabela strumienia jest tworzona od nowa (traci się tylko zapisane ogłoszenia strumienia z ostatnich godzin, żadnych Twoich danych), a zapis migracji poprawiany. Każda inna niezgodność migracji nadal zatrzymuje start, jak dotąd.
