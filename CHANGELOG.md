@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (277) — Łowca: „Seria” — skanowanie całego pudła bez stukania
+
+- Nowy przycisk „Seria: całe pudło”: aparat zostaje włączony, a każda nowa książka od razu dostaje werdykt i wycenę (te same co przy pojedynczym skanie, także z danych bez sieci). Wynik dopisuje się na górę listy serii z dużym werdyktem („Warto brać”, „Drogo”…) i wyceną. Seria ma własne pole „Cena na półce w serii” dla całego pudła (np. „wszystko po 5 zł”); bez niego pozycje dostają wycenę bez werdyktu, a cena wpisana wcześniej przy pojedynczej książce nie jest brana.
+- Każdy wynik daje sygnał: dwa wznoszące tony i wibrację przy „bierz”, niski krótki ton przy „zostaw”, inny przy nieznanej książce; ta sama książka zeskanowana drugi raz tylko podbija licznik „×2” (cicho, bez ponownego sprawdzania), a ten sam kod w kadrze nie częściej niż co 3 s. Gdy brak zasięgu i paczki, sprawdzenie kończy się po 8 s komunikatem „Nie sprawdzono”, a seria idzie dalej.
+- Nad listą liczniki: ile książek, ile „Bierz”, „Zostaw”, „Nieznane”, „Biorę” i powtórek. „Biorę” zaznacza się samo przy werdykcie „bierz” (to tylko znacznik, nic się nie kupuje; można wyłączyć pole albo odznaczyć jednym stuknięciem; książek sprawdzonych już wcześniej w sesji nie zaznacza). Przy każdej pozycji duży przycisk „Biorę”, a „Kupiłem zaznaczone” działa jak w sesji w sklepie.
+- „Zakończ serię” wyłącza aparat, lista zostaje do podsumowania. Cele dotykowe mają co najmniej 52 px.
+
 ## 2026-11-27 (276) — Czytelniejsze decyzje w „Dziś”, wycena w szufladzie oferty i mapa rynku zwinięta na telefonie
 
 - „Dziś”, karta „Decyzje, które odblokowują najwięcej”: zamiast `job:72ca…` albo `isbn:978…` widać tytuł oferty (przy wspólnym ISBN także numer), a kliknięcie otwiera tę decyzję w „Weryfikacji” — od razu z wybraną ofertą i przyciskiem „Pokaż całą kolejkę”.

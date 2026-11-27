@@ -6,6 +6,7 @@ import { plural, valuationRange, zl } from '../core/valuation.js';
 import { recordSessionPurchase } from './stock.js';
 import { cameraAvailable, startBarcodeScanner } from '../core/barcode.js';
 import { LOOKUP_TIMEOUT_MS, isConnectionError, loadPack, packDate, packIsStale, packLookup, packStatusText, savePack, validPack } from './hunter-pack.js';
+import { SERIES_REPEAT_MS, emptySeries, endSeries, seriesListMarkup, seriesResolved, seriesScan, seriesSummaryMarkup } from './hunter-series.js';
 import { cheatSheet, cheatSheetMarkup, looksLikeIsbn, packSearch, searchMarkup } from './hunter-search.js';
 
 const VERDICT_STYLE = {
@@ -137,6 +138,8 @@ export function scanFeedback(result) {
 }
 
 // --- Shop session: a series of checks kept as a list with a running total (price against valuation only).
+// A series check that hangs (no signal, no pack) gives up after this and the next book is checked.
+const SERIES_TIMEOUT_MS = 8000;
 export const SESSION_KEY = 'bookflip.hunterSession.v1';
 export const SESSION_LIMIT = 200;
 
@@ -427,7 +430,57 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     sessionBox.hidden = session.length === 0;
     sessionList.innerHTML = sessionListMarkup(session, { escapeHtml, money });
     sessionBar.innerHTML = sessionBarMarkup(session, { escapeHtml, money }) + sessionBuyMarkup(session);
+    renderSeries();
   };
+  // „Seria”: the camera stays on, every new code is checked at once and lands at the top of this list.
+  const seriesBox = $('#hunterSeries');
+  const seriesList = $('#hunterSeriesList');
+  const seriesStop = $('#hunterSeriesStop');
+  const seriesPrice = $('#hunterSeriesPrice');
+  let series = null;
+  function renderSeries() {
+    if (!seriesBox || !series) return;
+    // A series that ended with nothing in it (camera refused) leaves no empty box.
+    seriesBox.hidden = !series.active && series.entries.length === 0;
+    $('#hunterSeriesTitle').textContent = series.active ? 'Seria: skanuję' : 'Seria zakończona';
+    if (seriesStop) seriesStop.hidden = !series.active;
+    $('#hunterSeriesSummary').innerHTML = seriesSummaryMarkup(series, session);
+    seriesList.innerHTML = seriesListMarkup(series, session, { escapeHtml, money, styleOf: (verdict) => VERDICT_STYLE[verdict] || VERDICT_FALLBACK });
+  }
+  // Every series has a token: a job of an ended or replaced series writes, plays and marks nothing.
+  let seriesToken = 0;
+  /** One code from the camera in a series: null (nothing to do) or the job that checks it (returns the signal kind, null when stale). */
+  function admitSeriesCode(code) {
+    if (!series?.active) return null;
+    const step = seriesScan(series, code, Date.now(), SERIES_REPEAT_MS);
+    series = step.series;
+    if (step.action === 'ignore') return null;
+    renderSeries();
+    // A repeat only counts: no sound, no vibration.
+    if (step.action === 'repeat') return null;
+    const token = seriesToken;
+    return async () => {
+      if (token !== seriesToken || !series?.active) return null;
+      const existed = session.some((entry) => entry.isbn === code);
+      isbn.value = code;
+      const result = await check({ shelfText: seriesPrice?.value ?? '', timeoutMs: SERIES_TIMEOUT_MS });
+      if (token !== seriesToken || !series) return null;
+      const kind = result ? scanFeedback(result) : 'error';
+      if (strip) strip.innerHTML = result ? scanStripMarkup(result, { escapeHtml, money }) : '<p class="hunter-strip is-bad">Brak połączenia — nie sprawdzono tej książki.</p>';
+      series = seriesResolved(series, code, kind, result ? sessionItemFromResult(result, code, result.shelfText) : null);
+      // A verdict „bierz” marks „Biorę” by itself (a mark, not a purchase), but never on a book that was in the session before: an owner's choice stays.
+      const row = session.find((entry) => entry.isbn === (result?.isbn || code));
+      if (kind === 'good' && !existed && $('#hunterSeriesAutoTake')?.checked && row && !row.take && !row.bought) setSession(toggleSessionTake(session, row.isbn));
+      else renderSeries();
+      return kind;
+    };
+  }
+  seriesList?.addEventListener('click', (event) => {
+    const take = event.target.closest('[data-hunter-take]');
+    if (!take) return;
+    setSession(toggleSessionTake(session, take.dataset.hunterTake));
+    seriesList.querySelector(`[data-hunter-take="${CSS.escape(take.dataset.hunterTake)}"]`)?.focus();
+  });
   const setSession = (next) => {
     session = next;
     saveSession(session);
@@ -479,10 +532,11 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
    * Looks the typed ISBN up; the result, or null when the request failed. Every result goes to the
    * session; only the card shows the newest check (a slower answer does not overwrite it).
    */
-  async function check() {
+  async function check({ shelfText = null, timeoutMs = 0 } = {}) {
     const request = ++serial;
     const typed = isbn.value;
-    const shelf = price.value;
+    // A series judges against its own price field, never the one left from a manual check.
+    const shelf = shelfText ?? price.value;
     // A scanned or picked ISBN replaces whatever the title search listed.
     if (searchBox) searchBox.innerHTML = '';
     lastSearch = null;
@@ -491,7 +545,8 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
       let result;
       try {
         // With a pack, a hung connection must not keep the shop waiting.
-        const signal = pack && globalThis.AbortSignal?.timeout ? AbortSignal.timeout(LOOKUP_TIMEOUT_MS) : undefined;
+        const limit = timeoutMs || (pack ? LOOKUP_TIMEOUT_MS : 0);
+        const signal = limit && globalThis.AbortSignal?.timeout ? AbortSignal.timeout(limit) : undefined;
         result = await json(hunterUrl(typed, shelf), signal ? { signal } : undefined);
       } catch (error) {
         // No connection to the computer (no signal, Tailscale down): answer from the pack.
@@ -501,7 +556,7 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
       const item = sessionItemFromResult(result, typed, shelf);
       if (item) setSession(upsertSessionItem(session, item));
       if (request === serial) out.innerHTML = hunterResultMarkup(result, { escapeHtml, money });
-      return result;
+      return Object.assign(result, { shelfText: shelf });
     } catch {
       if (request === serial) out.innerHTML = '<p class="hunter-message is-bad" role="alert">Nie udało się sprawdzić książki — spróbuj ponownie.</p>';
       return null;
@@ -527,12 +582,39 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     isbn.select();
   });
   const strip = $('#hunterScanStrip');
-  const camera = installCamera({ $, onCode: async (code) => {
+  const camera = installCamera({
+    $,
+    admitSeriesCode,
+    onStop: () => {
+      if (series?.active) {
+        seriesToken += 1;
+        series = endSeries(series);
+        renderSeries();
+      }
+    },
+    onCode: async (code) => {
     isbn.value = code;
     const result = await check();
     if (strip) strip.innerHTML = result ? scanStripMarkup(result, { escapeHtml, money }) : '<p class="hunter-strip is-bad">Brak połączenia — nie sprawdzono tej książki.</p>';
     return result;
-  } });
+  },
+  });
+  $('#hunterSeriesStart')?.addEventListener('click', () => {
+    if (camera.running() || !seriesBox) return;
+    series = emptySeries();
+    seriesToken += 1;
+    renderSeries();
+    void camera.start({ series: true }).then((ok) => {
+      if (!ok) {
+        series = endSeries(series);
+        renderSeries();
+      }
+    });
+  });
+  seriesStop?.addEventListener('click', () => {
+    camera.stop();
+    isbn.focus();
+  });
   return {
     focus: () => {
       // Opening Łowca with a connection keeps the offline pack fresh, without waiting for it.
@@ -573,7 +655,7 @@ function signal(audio, kind) {
  * „Skanuj aparatem”: the back camera reads the barcode, every book is checked at once; with
  * „Skanuj ciągle” the camera stays on for the next book (a whole box), otherwise it stops.
  */
-function installCamera({ $, onCode }) {
+function installCamera({ $, onCode, admitSeriesCode = () => null, onStop = () => {} }) {
   const toggle = $('#hunterCameraToggle');
   const wrap = $('#hunterVideoWrap');
   const video = $('#hunterVideo');
@@ -592,8 +674,11 @@ function installCamera({ $, onCode }) {
     hint.textContent = text;
     hint.hidden = !text;
   };
+  let seriesRun = false;
   const stop = () => {
     generation += 1;
+    seriesRun = false;
+    onStop();
     scanner?.stop();
     scanner = null;
     if (wrap) wrap.hidden = true;
@@ -602,14 +687,18 @@ function installCamera({ $, onCode }) {
       toggle.setAttribute('aria-pressed', 'false');
     }
   };
-  if (!toggle || !video) return { stop, running: () => false };
+  const none = { stop, running: () => false, start: async () => false };
+  if (!toggle || !video) return none;
   if (!cameraAvailable()) {
     toggle.disabled = true;
+    const seriesButton = $('#hunterSeriesStart');
+    if (seriesButton) seriesButton.disabled = true;
     say(HTTPS_HINT);
-    return { stop, running: () => false };
+    return none;
   }
-  const start = async () => {
-    if (starting) return;
+  /** Turns the camera on; true when it runs. A series ends with the camera (Zakończ serię = stop). */
+  const start = async ({ series = false } = {}) => {
+    if (starting) return false;
     starting = true;
     try {
       // Sound needs a tap to start on phones: create it on the button press.
@@ -619,25 +708,39 @@ function installCamera({ $, onCode }) {
       wrap.hidden = false;
       say('Uruchamianie aparatu…');
       const mine = generation;
+      const asSeries = series;
       const started = await startBarcodeScanner(video, (code) => {
+        if (asSeries) {
+          // Series: duplicates only count; new codes are checked one after another, each with its own signal.
+          const job = admitSeriesCode(code);
+          if (job)
+            queue = queue.then(async () => {
+              const kind = await job();
+              if (kind) signal(audio, kind);
+            });
+          return;
+        }
         // Single mode: the first book stops the camera at once, later frames are not checked.
         if (!continuous?.checked) stop();
         queue = queue.then(async () => {
           const result = await onCode(code);
           signal(audio, result ? scanFeedback(result) : 'error');
         });
-      });
+      }, asSeries ? { repeatMs: SERIES_REPEAT_MS } : undefined);
       if (mine !== generation) {
         started.stop();
-        return;
+        return false;
       }
+      seriesRun = asSeries;
       scanner = started;
       toggle.textContent = 'Zatrzymaj aparat';
       toggle.setAttribute('aria-pressed', 'true');
       say(scanner.native ? 'Nakieruj na kod kreskowy z tyłu książki.' : 'Nakieruj na kod kreskowy i trzymaj go poziomo w ramce.');
+      return true;
     } catch (error) {
       stop();
       say(error?.name === 'NotAllowedError' ? 'Brak zgody na aparat — zezwól na nią w przeglądarce albo wpisz ISBN ręcznie.' : 'Nie udało się włączyć aparatu — wpisz ISBN ręcznie.');
+      return false;
     } finally {
       starting = false;
     }
@@ -650,5 +753,5 @@ function installCamera({ $, onCode }) {
       say('');
     }
   });
-  return { stop, running: () => Boolean(scanner) };
+  return { stop, start, running: () => Boolean(scanner) || starting, seriesRunning: () => seriesRun };
 }

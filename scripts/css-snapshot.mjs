@@ -153,6 +153,7 @@ const STATES = {
   today: async (page) => view(page, 'today'),
   'today-tile': async (page) => click(page, '#todayBody .today-tile'),
   scanner: async (page) => view(page, 'scanner'),
+  hunter: async (page) => view(page, 'hunter'),
   'scanner-details': async (page) => {
     await view(page, 'scanner');
     await openDetails(page, '#view-scanner');

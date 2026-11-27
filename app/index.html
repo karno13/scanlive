@@ -98,10 +98,17 @@
         <section class="view" id="view-hunter" data-title="Łowca" hidden>
           <div class="view-heading"><div><p class="section-eyebrow">Sprawdź książkę w terenie</p><h2>Łowca</h2><p>Zeskanuj aparatem kod kreskowy książki ze sklepu lub kiermaszu albo wpisz ISBN, tytuł lub autora (i cenę z półki), a zobaczysz wycenę, szansę sprzedaży, „opłaca się do” i werdykt. Dane z katalogu i zapisanych ofert, bez kosztów wysyłki i opłat.</p></div></div>
           <div class="hunter-camera">
-            <div class="hunter-camera-controls"><button class="button primary" type="button" id="hunterCameraToggle" aria-pressed="false" aria-controls="hunterVideoWrap">Skanuj aparatem</button><label class="hunter-continuous"><input type="checkbox" id="hunterContinuous" checked> Skanuj ciągle (całe pudło książek)</label></div>
+            <div class="hunter-camera-controls"><button class="button primary" type="button" id="hunterCameraToggle" aria-pressed="false" aria-controls="hunterVideoWrap">Skanuj aparatem</button><button class="button" type="button" id="hunterSeriesStart" aria-controls="hunterSeries" title="Aparat zostaje włączony, każda książka z pudła dostaje werdykt od razu">Seria: całe pudło</button><label class="hunter-continuous"><input type="checkbox" id="hunterContinuous" checked> Skanuj ciągle (całe pudło książek)</label></div>
             <p class="hunter-hint" id="hunterCameraHint" role="status" hidden></p>
             <div class="hunter-video-wrap" id="hunterVideoWrap" hidden><video id="hunterVideo" playsinline muted aria-label="Podgląd aparatu"></video><span class="hunter-aim" aria-hidden="true"></span></div>
             <div id="hunterScanStrip" aria-live="polite"></div>
+            <section class="hunter-series" id="hunterSeries" aria-labelledby="hunterSeriesTitle" hidden>
+              <div class="hunter-series-head"><h3 id="hunterSeriesTitle">Seria</h3><button class="button" type="button" id="hunterSeriesStop">Zakończ serię</button></div>
+              <div class="hunter-series-summary" id="hunterSeriesSummary" aria-live="off"></div>
+              <label class="field"><span>Cena na półce w serii (zł), dla całego pudła</span><input id="hunterSeriesPrice" type="text" inputmode="decimal" placeholder="np. 5,00 — bez ceny nie ma werdyktu"></label>
+              <label class="hunter-continuous"><input type="checkbox" id="hunterSeriesAutoTake" checked> Zaznaczaj „Biorę” przy werdykcie „bierz”</label>
+              <ul class="hunter-series-list" id="hunterSeriesList"></ul>
+            </section>
             <div class="hunter-pack"><p class="hunter-hint" id="hunterPackStatus" role="status"></p><button class="button" type="button" id="hunterPackRefresh">Pobierz dane do pracy bez sieci</button></div>
           </div>
           <form class="hunter-form" id="hunterForm" autocomplete="off" aria-labelledby="hunterFormTitle"><h3 class="hunter-form-title" id="hunterFormTitle">Sprawdź książkę w terenie</h3>

@@ -277,12 +277,113 @@
 .hunter-limit b {
   color: var(--good);
 }
+/* Seria: lista z dużym werdyktem, najnowsza książka na górze. */
+.hunter-series {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+}
+.hunter-series[hidden] {
+  display: none;
+}
+.hunter-series-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hunter-series-head h3 {
+  margin: 0;
+}
+.hunter-series-head .button {
+  min-height: 52px;
+  padding: 0 20px;
+}
+.hunter-series-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 16px;
+}
+.hunter-series-summary .is-good {
+  color: var(--good);
+}
+.hunter-series-summary .is-warn {
+  color: var(--warn);
+}
+.hunter-series-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hunter-series-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  padding: 8px;
+}
+.hunter-series-row.is-taken {
+  border-color: var(--good);
+}
+.hunter-series-verdict {
+  grid-column: 1 / -1;
+  border-radius: var(--radius-xs);
+  padding: 10px 12px;
+}
+.hunter-series-verdict strong {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.hunter-series-verdict.is-good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.hunter-series-verdict.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.hunter-series-verdict.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.hunter-series-verdict.is-neutral {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.hunter-series-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hunter-series-main small {
+  color: var(--muted);
+}
+.hunter-series-count {
+  font-weight: 700;
+  color: var(--muted);
+}
+.hunter-series-row .button {
+  min-height: 52px;
+  min-width: 96px;
+  font-size: 17px;
+}
 @media (max-width: 600px) {
   .hunter-form {
     grid-template-columns: 1fr;
   }
   .hunter-camera-controls .button {
     width: 100%;
+  }
+  .hunter-series-head .button {
+    width: auto;
   }
 }
 @media (max-width: 900px) {
