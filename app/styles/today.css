@@ -226,6 +226,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.today-plan-card[data-plan='deals'] li {
+  white-space: normal;
+}
 .today-plan-card li a {
   display: block;
   overflow: hidden;

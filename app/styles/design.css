@@ -225,8 +225,17 @@ textarea:focus {
 .deal-numbers .deal-saving {
   order: -2;
   flex: 0 0 auto;
-  font-size: 2rem;
+  font-size: 1.6rem;
   letter-spacing: -0.03em;
+}
+.deal-numbers .deal-price {
+  flex-basis: 100%;
+  order: -1;
+}
+.deal-numbers .deal-price b {
+  color: var(--text);
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
 }
 .deal-numbers .deal-expected {
   order: -1;
@@ -929,15 +938,25 @@ textarea:focus {
   background: transparent;
 }
 .deal-actions .deal-bought.deal-triage .deal-triage-button {
-  border: 0;
-  background: var(--hero-bg);
-  color: var(--hero-text);
-  box-shadow: var(--btn-glow);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 700;
 }
 .deal-actions .deal-bought.deal-triage .deal-triage-button:hover {
-  background: var(--hero-bg);
-  filter: brightness(1.08);
+  background: var(--surface-2);
+}
+.deal-actions .deal-open-listing {
+  order: -2;
+  min-height: 44px;
+  padding: 0 22px;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .deal-actions .deal-open-listing {
+    flex-basis: 100%;
+  }
 }
 @media (min-width: 901px) {
   /* Room under the content for the floating action button. */

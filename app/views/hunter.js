@@ -96,7 +96,7 @@ function resultMarkup(result, { escapeHtml, money }) {
   if (!result.found) {
     if (result.reason === 'invalid_isbn') return '<p class="hunter-message is-bad" role="alert">To nie wygląda na ISBN.</p>';
     if (result.market) return marketMarkup(result, helpers);
-    return '<p class="hunter-message is-warn" role="status">Tej książki nie ma w katalogu ani w zapisanych ofertach — nie da się jej wycenić.</p>';
+    return '<p class="hunter-message is-warn" role="status">Tej książki nie ma w katalogu ani w zapisanych ofertach — nie da się jej wycenić. Spróbuj wpisać tytuł lub autora w tym samym polu.</p>';
   }
   const { edition, value, liquidity, listed } = result;
   const authors = (edition.authors || []).join(', ');

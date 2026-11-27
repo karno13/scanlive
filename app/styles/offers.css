@@ -815,7 +815,7 @@ body.density-compact .work-row .cover-md {
 .deal-row:hover {
   background: var(--hover);
 }
-/* Actions under the deal: „Kupiłem” first and filled, the rest quiet, the rating at the far end. */
+/* Actions under the deal: „Otwórz ogłoszenie” first (design.css), then „Kupiłem”, the rest quiet, the rating at the far end. */
 .deal-actions {
   display: flex;
   flex-wrap: wrap;

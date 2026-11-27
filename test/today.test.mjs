@@ -462,3 +462,19 @@ test('reactionNote shows the median reaction time only when it is a number', () 
     /Mediana reakcji/,
   );
 });
+
+test('planHtml puts the sniper switch-on card after the cards of work to do', () => {
+  const html = planHtml(
+    {
+      cards: [
+        { id: 'sniper-off', title: 'Snajper jest wyłączony' },
+        { id: 'deals', title: 'Okazje do obejrzenia', count: 1, entries: [] },
+        { id: 'unlock', title: 'Decyzje', count: 1, entries: [] },
+      ],
+    },
+    (v) => String(v),
+    (v) => String(v),
+  );
+  const at = (id) => html.indexOf(`data-plan="${id}"`);
+  assert.ok(at('deals') > 0 && at('deals') < at('unlock') && at('unlock') < at('sniper-off'));
+});

@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (275) — Okazje: cena i przycisk „Otwórz ogłoszenie” od razu pod ręką
+
+- Przejście ścieżki kupującego (Dziś, Okazje, Oferty, Łowca, Rynek) na telefonie 390 px i na komputerze 1280 px dało trzy poprawki w wyglądzie, bez zmian w logice.
+- Karta okazji: cena, którą zapłacisz („za 19,20 zł”), jest teraz duża, w osobnej linii pod oszczędnością (oszczędność nieco mniejsza niż dotąd), a do ogłoszenia prowadzi duży przycisk „Otwórz ogłoszenie ↗” (44 px, pierwszy w rzędzie przycisków; wcześniej mały link w linii z datami). „Kupiłem” jest zwykłym przyciskiem obok, bo to zapis po fakcie, a nie pierwszy krok.
+- „Dziś”: karta „Włącz snajpera” z długim opisem jest teraz po kartach „Okazje do obejrzenia” i „Decyzje”, więc na telefonie okazje widać bez przewijania. Wiersze okazji w planie dnia zawijają się, więc cena nie jest już ucinana wielokropkiem.
+- „Okazje”: wiersz „Ocenione: 0. Oceń kilka okazji…” znika, dopóki niczego nie oceniłeś. „Łowca”: komunikat o ISBN spoza katalogu podpowiada, co zrobić dalej (wpisać tytuł lub autora w tym samym polu).
+
 ## 2026-11-27 (274) — Pomiar szerokiego rynku rozstrzygnięty: frazy, których wyniki usuwasz, są wyłączane
 
 - Profil „Pomiar: szeroki rynek” (dodany przez zespół, żeby sprawdzić, czy szeroki rynek się opłaca) ma odpowiedź w Twoich usunięciach. Na kopii bazy z 22.11 usunąłeś prawie wszystkie dzieła, które przyniosły frazy obejmujące całego autora: „Brandon Sanderson” 64 z 66, „Sarah J. Maas” 46 z 46, „Wiedźmin” 55 z 56, „Sapkowski” 49 z 50. Zostawiłeś za to konkretne bestsellery: „Fourth Wing” 8 z 10, „Harry Potter” 30 ze 102.

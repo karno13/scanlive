@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dealMarkup, dealsCountLabel, demandLabel, triageCountsLabel, triageMarkup, visibleDeals } from './deals.js';
+import { dealMarkup, dealsCountLabel, demandLabel, openListingMarkup, triageCountsLabel, triageMarkup, visibleDeals } from './deals.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const money = (grosze) => `${grosze / 100} zł`;
@@ -168,4 +168,13 @@ test('a low-confidence deal says „do sprawdzenia” with a range and a „Kupu
 test('a deal standing for several shop copies says how many', () => {
   assert.match(dealMarkup(deal({ copies: 3 }), { escapeHtml, money }), /3 egz\. w tej cenie/);
   assert.doesNotMatch(dealMarkup(deal({ copies: 1 }), { escapeHtml, money }), /egz\. w tej cenie/);
+});
+
+test('a deal opens its listing with one primary button, first among the actions; a hostile url is neutralised', () => {
+  const row = dealMarkup(deal(), { escapeHtml, money });
+  assert.match(row, /<div class="deal-actions"><a class="button primary deal-open-listing" href="https:\/\/example\.test\/o1" target="_blank" rel="noopener noreferrer"/);
+  assert.equal((row.match(/example\.test\/o1/g) || []).length, 1, 'the listing is linked once, no second small link');
+  const hostile = openListingMarkup(deal({ url: 'javascript:alert(1)', source: 'V<i>' }), escapeHtml);
+  assert.doesNotMatch(hostile, /javascript:/);
+  assert.doesNotMatch(hostile, /<i>/);
 });

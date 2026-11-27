@@ -226,3 +226,7 @@ test('session: picked rows not yet bought are offered for purchase; bought rows 
   assert.equal(sessionToBuy(markSessionBought(done, ['1'], false)).length, 2);
   assert.equal(sessionBuyMarkup([rows[1]]), '');
 });
+
+test('an unknown ISBN says what to try next', () => {
+  assert.match(render({ found: false }), /nie da się jej wycenić\. Spróbuj wpisać tytuł lub autora/);
+});
