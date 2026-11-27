@@ -86,6 +86,7 @@ import {
   setLabelVolume,
 } from './label-collections.mjs';
 import { labelMarket } from './label-market.mjs';
+import { marketDiscovery } from './market-discovery.mjs';
 import { assignToGroup, createGroup, deleteGroup, renameGroup } from './label-groups.mjs';
 import {
   addToSeries,
@@ -858,6 +859,7 @@ export const apiRoutes = createRouter()
     mergeCatalogWorks(repo, input?.sourceId, input?.targetId, input?.confirm === true),
   )
   .add('GET', '/api/data/overview', ({ repo }) => dataOverview(repo))
+  .add('GET', '/api/discovery', ({ repo }) => marketDiscovery(repo))
   .add('GET', '/api/deals/lifetime', ({ repo }) => dealLifetime(repo))
   .add('GET', '/api/valuation/backtest', ({ repo }) => valuationBacktest(repo))
   .add('POST', '/api/data/backup/verify', async ({ repo, input }) => {

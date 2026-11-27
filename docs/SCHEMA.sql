@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 151_push_subscriptions.sql applied to an empty database.
+-- All migrations up to 152_stream_listings.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -758,6 +758,18 @@ CREATE TABLE stock_items (
 , repriced_at TEXT, aging_snoozed_at TEXT, aging_snoozed_market INTEGER, source TEXT CHECK (source IS NULL OR length(source) <= 100), source_seller_id TEXT CHECK (source_seller_id IS NULL OR length(source_seller_id) <= 100), source_phrase TEXT CHECK (source_phrase IS NULL OR length(source_phrase) <= 300)) STRICT;
 CREATE INDEX idx_stock_items_offer ON stock_items(offer_id) WHERE offer_id IS NOT NULL;
 CREATE INDEX idx_stock_items_status ON stock_items(status);
+
+-- stream_listings
+CREATE TABLE stream_listings (
+  item_id INTEGER PRIMARY KEY,
+  cluster_key TEXT NOT NULL CHECK (length(cluster_key) <= 200),
+  phrase TEXT CHECK (phrase IS NULL OR length(phrase) <= 200),
+  title TEXT NOT NULL CHECK (length(title) <= 500),
+  price INTEGER CHECK (price IS NULL OR price > 0),
+  seen_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX idx_stream_listings_cluster ON stream_listings(cluster_key, seen_at);
+CREATE INDEX idx_stream_listings_seen ON stream_listings(seen_at);
 
 -- title_proposals
 CREATE TABLE title_proposals (

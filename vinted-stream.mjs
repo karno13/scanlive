@@ -3,8 +3,9 @@
 // the gate like any scan page. A phrase search sees one work per request; the stream sees every new
 // book listing at once, so the sniper learns which catalogue works got a listing since its last run
 // and asks exactly those phrases first (newest first, the normal scan: language check, ISBN from the
-// listing page, deals, alerts). Nothing from the stream is stored: it only picks phrases. A title
-// match is never ISBN evidence; it only chooses what to read.
+// listing page, deals, alerts). A title match is never ISBN evidence; it only chooses what to read.
+// Since 2026-11-26 the new listings that match no catalogue or removed work are also kept 21 days
+// (table stream_listings: id, cluster key, title, price, time read) for „Odkrywca rynku” (market-discovery.mjs); a failed write never stops the tick.
 // Measured on the catalogue copy (2026-11-23): 82% of the Vinted offers assigned by ISBN carry every
 // word of their work's phrase in the title, and 94% of the assigned offers the filter flags point at
 // the right work. Measured live the same evening: about 90 new book listings a minute (501 in 5.4
@@ -12,10 +13,11 @@
 // pages per 20-minute run, so the stream reads at most STREAM_MAX_PAGES (the last ~3 minutes before
 // each run): a sample of the freshest listings, not full coverage.
 import { readSourceHtml } from './marketplaces.mjs';
-import { learnedPhrases, sniperPhrase } from './market-index.mjs';
+import { catalogPhrases, clusterOf, coverIndex, removedPhrases } from './market-discovery.mjs';
 import { parseVinted } from './reference-parsers.mjs';
 import { fold } from './title-proposals.mjs';
 
+export { catalogPhrases };
 export const STREAM_URL = 'https://www.vinted.pl/catalog/2312-books?order=newest_first';
 /** Pages read per run at most (96 listings each; about 3 minutes of new listings). */
 export const STREAM_MAX_PAGES = 3;
@@ -43,12 +45,12 @@ export function itemId(url) {
  * Reads stream pages until one is mostly made of listings seen in the previous run (caught up), or
  * STREAM_MAX_PAGES. `readPage(page)` resolves the parsed listings of a page ({ url, title }).
  * Newest-first also brings bumped old listings, so ids are compared as a set, not by size.
- * @param {(page: number) => Promise<{ url: string, title: string }[]>} readPage
+ * @param {(page: number) => Promise<{ url: string, title: string, price?: number | null }[]>} readPage
  * @param {{ seen?: Iterable<number>, maxPages?: number }} [options]
  */
 export async function readStream(readPage, { seen = [], maxPages = STREAM_MAX_PAGES } = {}) {
   const known = new Set(seen);
-  /** @type {{ id: number, title: string }[]} */
+  /** @type {{ id: number, title: string, price: number | null }[]} */
   const listings = [];
   const ids = new Set();
   let pages = 0;
@@ -62,7 +64,12 @@ export async function readStream(readPage, { seen = [], maxPages = STREAM_MAX_PA
       if (id == null || ids.has(id)) continue;
       ids.add(id);
       if (known.has(id)) old += 1;
-      else listings.push({ id, title: String(row.title ?? '') });
+      else
+        listings.push({
+          id,
+          title: String(row.title ?? ''),
+          price: row.price ?? null,
+        });
     }
     // A first run (nothing remembered) reads one page: there is no "since" to catch up to.
     if (!rows.length || caughtUp || old * 2 >= rows.length) {
@@ -77,41 +84,6 @@ export async function readStream(readPage, { seen = [], maxPages = STREAM_MAX_PA
     // What the next run compares with: this run's ids first, then the older ones, capped.
     seen: [...ids, ...[...known].filter((id) => !ids.has(id))].slice(0, STREAM_SEEN_LIMIT),
   };
-}
-
-/**
- * Every catalogue work (not removed, with an edition) as its sniper phrase and the folded words a
- * title must contain, when there are at least two. One-letter words are ignored („I”, „W”).
- * @param {{ database: import('node:sqlite').DatabaseSync }} repository
- */
-export function catalogPhrases(repository) {
-  const rows = repository.database
-    .prepare(
-      `SELECT w.id, w.title, w.authors_json AS authors FROM works w
-       WHERE NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id=w.id)
-         AND EXISTS (SELECT 1 FROM editions e WHERE e.work_id=w.id AND e.is_unknown=0)
-       ORDER BY w.rowid`,
-    )
-    .all();
-  /** @type {Map<string, { phrase: string, words: string[] }>} */
-  const phrases = new Map();
-  const learned = learnedPhrases(repository);
-  for (const row of rows) {
-    let authors = [];
-    try {
-      authors = JSON.parse(String(row.authors || '[]'));
-    } catch {}
-    const phrase = learned.get(String(row.id)) ?? sniperPhrase(String(row.title ?? ''), authors);
-    const words = fold(phrase)
-      .split(' ')
-      .filter((word) => word.length > 1);
-    // A one-word phrase (a work titled „Fantasy”, „Pakiet”, „Codex” with no author) matches any
-    // listing that uses the word: live, 23.11, „Fantasy” fired on the first stream with a match.
-    // Those works stay in the sniper rotation; the stream needs two words.
-    if (words.length >= 2 && !phrases.has(fold(phrase)))
-      phrases.set(fold(phrase), { phrase, words });
-  }
-  return [...phrases.values()];
 }
 
 /**
@@ -160,10 +132,77 @@ export async function vintedStreamPage(
     html,
     { title: '', query: '', accept: () => true },
     new Date().toISOString(),
-  ).map((/** @type {any} */ row) => ({ url: String(row.url), title: String(row.title ?? '') }));
+  ).map((/** @type {any} */ row) => ({
+    url: String(row.url),
+    title: String(row.title ?? ''),
+    // Grosze; a price of 10 000 zł or more is unknown (project rule).
+    price: row.price > 0 && row.price < 10_000 ? Math.round(row.price * 100) : null,
+  }));
 }
 
 const SEEN_KEY = 'vinted_stream_seen_v1';
+/** Stream listings are kept this long. */
+export const STREAM_RETENTION_DAYS = 21;
+/** Hard cap on stored rows: past it the oldest go (a measured stream is ~90 listings a minute). */
+export const STREAM_MAX_ROWS = 250_000;
+
+/**
+ * Keeps the stream listings „Odkrywca rynku” can use (table stream_listings): those that match no
+ * known phrase (catalogue works and removed works: the scan already serves them), are no bundle or
+ * school material and have a cluster key (market-discovery.mjs clusterOf, worked out here once).
+ * Rows older than the retention and rows past STREAM_MAX_ROWS (oldest first) are removed. A failure
+ * (locked database, missing table) stores nothing and never throws: the tick goes on.
+ * The parser drops listings in foreign languages, so the stored rows are not the whole stream.
+ * Returns the number of rows actually added.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ * @param {{ id: number, title: string, price?: number | null }[]} listings
+ */
+export function saveStreamListings(
+  repository,
+  listings,
+  at = new Date(),
+  { phrases = /** @type {{ words: string[] }[]} */ ([]), maxRows = STREAM_MAX_ROWS } = {},
+) {
+  try {
+    const database = repository.database;
+    const covered = coverIndex(phrases);
+    const insert = database.prepare(
+      'INSERT OR IGNORE INTO stream_listings(item_id,cluster_key,phrase,title,price,seen_at) VALUES(?,?,?,?,?,?)',
+    );
+    const work = () => {
+      let added = 0;
+      for (const row of listings) {
+        const cluster = row.title.trim() ? clusterOf(row.title) : null;
+        if (!cluster || covered(row.title)) continue;
+        added += Number(
+          insert.run(
+            row.id,
+            cluster.key,
+            cluster.surface,
+            row.title.slice(0, 500),
+            row.price ?? null,
+            at.toISOString(),
+          ).changes,
+        );
+      }
+      database
+        .prepare('DELETE FROM stream_listings WHERE seen_at<?')
+        .run(new Date(at.getTime() - STREAM_RETENTION_DAYS * 86_400_000).toISOString());
+      const count = Number(database.prepare('SELECT count(*) AS n FROM stream_listings').get()?.n);
+      if (count > maxRows)
+        database
+          .prepare(
+            'DELETE FROM stream_listings WHERE item_id IN (SELECT item_id FROM stream_listings ORDER BY seen_at DESC, item_id DESC LIMIT -1 OFFSET ?)',
+          )
+          .run(maxRows);
+      return added;
+    };
+    const tx = /** @type {any} */ (repository).transaction;
+    return typeof tx === 'function' ? tx.call(repository, work) : work();
+  } catch {
+    return 0;
+  }
+}
 
 /** @param {{ database: import('node:sqlite').DatabaseSync }} repository @returns {number[]} */
 function loadSeen(repository) {
@@ -202,8 +241,12 @@ export async function sniperStream(
 ) {
   const read = await readStream(readPage, { seen: loadSeen(repository) });
   saveSeen(repository, read.seen, now());
+  const catalogue = catalogPhrases(repository);
+  saveStreamListings(repository, read.listings, now(), {
+    phrases: [...catalogue, ...removedPhrases(repository)],
+  });
   // The owner's universe phrases („Warhammer”) count too; a work's own phrase is longer, so it wins.
-  const candidates = [...catalogPhrases(repository)];
+  const candidates = [...catalogue];
   const known = new Set(candidates.map((candidate) => fold(candidate.phrase)));
   for (const phrase of extra) {
     const words = fold(phrase)

@@ -53,6 +53,21 @@ export function lifetimeMarkup(data) {
   return `<p class="inline-note">Okazję zauważasz mediana ${span(data.medianDelayMinutes)} po wystawieniu.${life} ${tail}</p>`;
 }
 
+/** „Na rynku, a nie w katalogu”: title clusters from the Vinted stream that match no catalogue work. Pure (tested). */
+export function discoveryMarkup(data, { escapeHtml }) {
+  if (!data || !Array.isArray(data.clusters)) return '<p class="inline-note">Nie udało się odczytać odkryć rynku.</p>';
+  if (!data.clusters.length)
+    return `<p class="inline-note">Jeszcze nic do pokazania: strumień zapisał ${data.listings ?? 0} ogłoszeń (potrzeba kilku powtórzeń tego samego tytułu). Działa przy włączonym snajperze.</p>`;
+  const cards = data.clusters
+    .map((cluster) => {
+      const links = cluster.links.map((url, index) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">ogłoszenie ${index + 1}</a>`).join(' · ');
+      const range = cluster.q1Price !== cluster.q3Price ? ` (${Math.round(cluster.q1Price / 100)}–${Math.round(cluster.q3Price / 100)} zł)` : '';
+      return `<article class="market-row discovery-row"><span class="market-copy"><b class="market-title">${escapeHtml(cluster.phrase)}</b><small>${cluster.count} ogłoszeń w ${data.days ?? 21} dni, ${cluster.count7} w 7 dni · mediana ${Math.round(cluster.medianPrice / 100)} zł${range}</small><small>${cluster.examples.map(escapeHtml).join(' | ')}</small><small>${links}</small></span></article>`;
+    })
+    .join('');
+  return `<p class="inline-note">Tytuły z ostatnich ogłoszeń Vinted, których nie ma w katalogu (${data.total} grup z ≥ 3 ogłoszeniami; ${data.listings} zapisanych tytułów spoza katalogu z ${data.days ?? 21} dni). Podpowiedź, co sprawdzić — nie dowód, że to ta książka.</p><div class="deals-list market-list">${cards}</div>`;
+}
+
 import { marketMapSvg } from './market-map.js';
 
 export function installMarket({ $, json, escapeHtml, openWork }) {
@@ -143,11 +158,23 @@ export function installMarket({ $, json, escapeHtml, openWork }) {
     }
     $('#lifetimeBody').innerHTML = lifetimeMarkup(data);
   });
+  let discoveryLoaded = false;
+  async function loadDiscovery() {
+    const body = $('#discoveryBody');
+    if (!body || discoveryLoaded) return;
+    discoveryLoaded = true;
+    try {
+      body.innerHTML = discoveryMarkup(await json('/api/discovery'), { escapeHtml });
+    } catch {
+      discoveryLoaded = false;
+      body.innerHTML = discoveryMarkup(null, { escapeHtml });
+    }
+  }
   $('#marketSort').addEventListener('change', () => void load());
   $('#marketReliable').addEventListener('change', () => void load());
   $('#marketSearch').addEventListener('input', () => {
     clearTimeout(timer);
     timer = setTimeout(() => void load(), 250);
   });
-  return { refresh: () => load() };
+  return { refresh: () => (void loadDiscovery(), load()) };
 }

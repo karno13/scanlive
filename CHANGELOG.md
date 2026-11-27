@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-27 (268) — „Odkrywca rynku”: tytuły z Vinted, których nie ma w katalogu
+
+- Strumień (co 5 min przy włączonym snajperze) zapisuje teraz nowo przeczytane ogłoszenia, które nie pasują do fraz dzieł katalogu ani usuniętych dzieł i nie są zestawami ani podręcznikami: numer, klucz klastra (liczony przy zapisie), tytuł, cenę i czas odczytu (nowa tabela, migracja 152). Zapis jest ograniczony: 21 dni i najwyżej 250 000 wierszy (ok. 55 MB w pomiarze). Parser odrzuca ogłoszenia w obcych językach, więc to nie jest cały strumień. Strona listy nie podaje czasu wystawienia ani autora, więc czasem jest chwila odczytu. Błąd zapisu nie przerywa strumienia. Żadnych nowych żądań do Vinted.
+- W „Rynku” nowa sekcja „Na rynku, a nie w katalogu”: tytuły ze strumienia grupowane w klastry (dwa pierwsze znaczące słowa, bez tomów), bez tych, które pasują do fraz dzieł katalogu lub usuniętych dzieł, bez zestawów i podręczników. Okno 21 dni. Odczyt grupuje w SQL (250 000 wierszy: 39 ms) i jeszcze raz odrzuca klastry, które katalog zdążył pokryć. Dla klastra: ogłoszenia z 7 i 21 dni, mediana i kwartyle ceny, przykłady, 3 linki, fraza. Ranking: częstość × mediana ceny. To podpowiedź, co sprawdzić, nie dowód ISBN.
+- Pomiar na kopii bazy (ofert Vinted bez dopasowania 4 572 z 6 668, 20 dni): 3 319 pominięto jako pasujące do katalogu, 32 klastry od 3 ogłoszeń, 18 od 5, 3 od 10. Najwyższe: komiksy Wiedźmin (24 ogł., mediana 48 zł), Brandon Sanderson (12, 40 zł), Błękitnokrwiści Maskarada (11, 10 zł), Dwór rozbitej harmonii (7, 45 zł). To oferty znalezione frazami katalogu, więc próba jest stronnicza i głównie dopełnia znane uniwersa; prawdziwy sygnał pokaże dopiero strumień.
+
 ## 2026-11-26 (267) — Snajper obraca wyszukiwanie po ISBN po wydaniach bez oferty
 
 - Do tej pory po ISBN szukało się tylko 24 najcenniejszych wydań (1 miejsce w partii). Teraz partia ma drugie miejsce ISBN: wydanie z ISBN-13 bez żadnej dostępnej oferty (polskie, nie z usuniętego dzieła, bez wyłączonych fraz), od najdawniej szukanego. Dzięki temu nowe ogłoszenie książki, której jeszcze nie mamy na sprzedaż, jest znajdowane po numerze, także gdy tytuł ma literówkę. Przypisanie nadal tylko po ISBN ze strony ogłoszenia.

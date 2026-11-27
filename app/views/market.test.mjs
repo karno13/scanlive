@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { backtestMarkup } from './market.js';
+import { backtestMarkup, discoveryMarkup } from './market.js';
 
 const escapeHtml = (text) => String(text).replace(/</g, '&lt;');
 const group = (samples, extra = {}) =>
@@ -32,4 +32,33 @@ test('the backtest shows the price and sales tables when the server sends them',
   const html = backtestMarkup(data, { escapeHtml: (value) => String(value) });
   assert.match(html, /Wartość wyceny/);
   assert.match(html, /bez potwierdzonej sprzedaży/);
+});
+
+test('discovery shows phrase, counts, median, examples and escaped links; an empty list says why', () => {
+  const html = discoveryMarkup(
+    {
+      listings: 120,
+      days: 21,
+      total: 1,
+      clusters: [
+        {
+          phrase: 'Dwór <cierni>',
+          count: 7,
+          count7: 3,
+          medianPrice: 3500,
+          q1Price: 2500,
+          q3Price: 4500,
+          examples: ['Dwór cierni <b>'],
+          links: ['https://www.vinted.pl/items/1', 'https://www.vinted.pl/items/2'],
+        },
+      ],
+    },
+    { escapeHtml },
+  );
+  assert.match(html, /Dwór &lt;cierni>/);
+  assert.ok(html.includes('7 ogłoszeń w 21 dni, 3 w 7 dni · mediana 35 zł (25–45 zł)'));
+  assert.ok(html.includes('href="https://www.vinted.pl/items/2"'));
+  assert.doesNotMatch(html, /<b>/);
+  assert.match(discoveryMarkup({ listings: 4, total: 0, clusters: [] }, { escapeHtml }), /4 ogłoszeń/);
+  assert.match(discoveryMarkup(null, { escapeHtml }), /Nie udało się/);
 });
