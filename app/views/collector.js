@@ -48,6 +48,27 @@ export function progressBar(percent, label = '') {
   return `<svg class="collector-progress" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="${label || `${done}%`}"><rect class="collector-progress-track" x="0" y="0" width="100" height="6" rx="3"></rect><rect class="collector-progress-value${done === 100 ? ' is-complete' : ''}" x="0" y="0" width="${done}" height="6" rx="3"></rect></svg>`;
 }
 
+/** The longer side of a copy photo after shrinking. */
+export const PHOTO_MAX_SIDE = 1600;
+
+/** The size a photo is shrunk to: the longer side at most max, never enlarged. Pure (tested). */
+export function photoSize(width, height, max = PHOTO_MAX_SIDE) {
+  const scale = Math.min(1, max / Math.max(width, height, 1));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** A picked photo as { dataUrl, width, height }: a JPEG at most PHOTO_MAX_SIDE px. Browser only. */
+async function shrinkPhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  const size = photoSize(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = size.width;
+  canvas.height = size.height;
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, size.width, size.height);
+  bitmap.close?.();
+  return { dataUrl: canvas.toDataURL('image/jpeg', 0.85), ...size };
+}
+
 /** A progress ring (SVG, no inline style): percent of the collection on the shelf or on its way. Pure. */
 export function ringMarkup(percent, { size = 64, label = '' } = {}) {
   const radius = 26;
@@ -441,7 +462,7 @@ export function drawerMarkup(volume, escapeHtml) {
     ? `<ul class="collector-copies">${volume.copies
         .map(
           (copy) =>
-            `<li><span><b>${copy.status === 'owned' ? 'Mam' : 'W drodze'}</b>${copy.condition ? ` · ${CONDITION_TEXT[copy.condition]}` : ''}${copy.pricePaid != null ? ` · ${escapeHtml(money(copy.pricePaid))}` : ''}${copy.acquiredOn ? ` · ${escapeHtml(copy.acquiredOn)}` : ''}${copy.source ? ` · ${escapeHtml(copy.source)}` : ''}${copy.note ? `<small> ${escapeHtml(copy.note)}</small>` : ''}</span><span class="collector-copy-actions">${copy.status === 'ordered' ? `<button type="button" class="link-button" data-copy-arrived="${escapeHtml(copy.id)}">Dotarła</button>` : ''}<button type="button" class="link-button" data-copy-delete="${escapeHtml(copy.id)}">Usuń</button></span></li>`,
+            `<li><span><b>${copy.status === 'owned' ? 'Mam' : 'W drodze'}</b>${copy.condition ? ` · ${CONDITION_TEXT[copy.condition]}` : ''}${copy.pricePaid != null ? ` · ${escapeHtml(money(copy.pricePaid))}` : ''}${copy.acquiredOn ? ` · ${escapeHtml(copy.acquiredOn)}` : ''}${copy.source ? ` · ${escapeHtml(copy.source)}` : ''}${copy.note ? `<small> ${escapeHtml(copy.note)}</small>` : ''}</span>${copy.photo ? `<a class="collector-copy-photo" href="${escapeHtml(copy.photo)}" target="_blank" rel="noopener"><img src="${escapeHtml(copy.photo)}" alt="Twoje zdjęcie egzemplarza" loading="lazy"></a>` : ''}<span class="collector-copy-actions"><label class="link-button collector-photo-pick">${copy.photo ? 'Inne zdjęcie' : 'Dodaj zdjęcie'}<input type="file" accept="image/*" data-copy-photo="${escapeHtml(copy.id)}" hidden></label>${copy.photo ? `<button type="button" class="link-button" data-copy-photo-delete="${escapeHtml(copy.id)}">Usuń zdjęcie</button>` : ''}${copy.status === 'ordered' ? `<button type="button" class="link-button" data-copy-arrived="${escapeHtml(copy.id)}">Dotarła</button>` : ''}<button type="button" class="link-button" data-copy-delete="${escapeHtml(copy.id)}">Usuń</button></span></li>`,
         )
         .join('')}</ul>`
     : '<p class="inline-note">Nie masz jeszcze egzemplarza.</p>';
@@ -906,6 +927,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { [key]: !volume[key] }));
     }
     if (target.dataset.copyArrived) return act(() => send(`/api/collector/copies/${encodeURIComponent(target.dataset.copyArrived)}`, 'PUT', { status: 'owned' }), 'Dotarła — na półce.');
+    if (target.dataset.copyPhotoDelete) return act(() => send(`/api/collector/copies/${encodeURIComponent(target.dataset.copyPhotoDelete)}/photo`, 'DELETE'), 'Usunięto zdjęcie.');
     if (target.dataset.copyDelete) return act(() => json(`/api/collector/copies/${encodeURIComponent(target.dataset.copyDelete)}`, { method: 'DELETE' }), 'Usunięto egzemplarz.');
     if (target.dataset.coverOffer) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { coverOfferId: target.dataset.coverOffer }), 'Ustawiono okładkę tomu.');
     if (target.dataset.coverReset !== undefined) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { coverOfferId: null }), 'Przywrócono automatyczną okładkę.');
@@ -913,6 +935,18 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     if (target.dataset.workLink) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}/link`, 'POST', { workId: target.dataset.workLink }), 'Przypięto do tomu.');
   });
 
+  // „Dodaj zdjęcie”: the photo is made smaller here (JPEG, at most 1600 px) and sent as a data URL.
+  drawer.addEventListener('change', async (event) => {
+    const input = event.target.closest?.('[data-copy-photo]');
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const photo = await shrinkPhoto(file);
+      await act(() => send(`/api/collector/copies/${encodeURIComponent(input.dataset.copyPhoto)}/photo`, 'PUT', photo), 'Zapisano zdjęcie egzemplarza.');
+    } catch (error) {
+      toast('Nie zapisano zdjęcia: ' + error.message);
+    }
+  });
   drawer.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.target;

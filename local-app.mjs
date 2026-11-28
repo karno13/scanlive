@@ -52,6 +52,7 @@ import { addCatalogRoutes } from './routes/catalog-routes.mjs';
 import { addOfferRoutes } from './routes/offer-routes.mjs';
 import { addSourceRoutes } from './routes/source-routes.mjs';
 import { addExportRoutes } from './routes/export-routes.mjs';
+import { addCollectorPhotoRoutes } from './routes/collector-photo-routes.mjs';
 
 const appDirectory = fileURLToPath(new URL('./app/', import.meta.url));
 const contentTypes = {
@@ -292,6 +293,7 @@ export function createLocalAppServer({
   addOfferRoutes(localRoutes);
   addSourceRoutes(localRoutes, routeContext);
   addExportRoutes(localRoutes);
+  addCollectorPhotoRoutes(localRoutes);
   const server = createServer(async (request, response) => {
     try {
       const rejected = validateBookflipRequest(request, tailscaleAccess);

@@ -15,6 +15,7 @@ import { PRESET_LIST } from './series-canon-presets.mjs';
 import { fold } from './title-proposals.mjs';
 import { sniperPhrase } from './market-index.mjs';
 import { readingHistory, readingOf, readingSummary, shelfReading } from './collector-reading.mjs';
+import { photosOfCopies } from './collector-photos.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
 
@@ -393,6 +394,12 @@ function copiesOf(/** @type {Repo} */ repository, /** @type {string[]} */ volume
     });
     byVolume.set(String(row.volume_id), list);
   }
+  const photos = photosOfCopies(
+    repository,
+    [...byVolume.values()].flat().map((copy) => copy.id),
+  );
+  for (const list of byVolume.values())
+    for (const copy of list) copy.photo = photos.get(copy.id) ?? null;
   return byVolume;
 }
 
@@ -490,8 +497,13 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
       note: volume.note,
       works,
       cover:
-        chosen.get(volume.id) ?? works.map((work) => covers.get(work.workId)).find(Boolean) ?? null,
+        // The owner's own photo of a copy on the shelf first, then the photo picked from an offer.
+        own.find((copy) => copy.status === 'owned' && copy.photo)?.photo ??
+        chosen.get(volume.id) ??
+        works.map((work) => covers.get(work.workId)).find(Boolean) ??
+        null,
       coverChosen: chosen.has(volume.id),
+      ownPhoto: own.some((copy) => copy.status === 'owned' && copy.photo),
       copies: own,
       reading: reading.get(volume.id) ?? null,
       cheapest: best ? { ...best.cheapest, workId: best.workId } : null,

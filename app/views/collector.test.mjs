@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   collectionMarkup,
   drawerMarkup,
+  photoSize,
   groupsOf,
   fairMarkup,
   fairText,
@@ -421,4 +422,15 @@ test('the history of reading: the numbers, 12 months, the stars, progress per co
   assert.equal(readingHistoryMarkup(undefined, escapeHtml), '');
   const full = historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: months.map((m) => ({ ...m, copies: 0, spent: 0 })), complete: [], recent: [], reading }, escapeHtml);
   assert.match(full, /collector-reading-history/);
+});
+
+test('a copy photo: shrunk to 1600 px at most; in the drawer a thumbnail and its buttons', () => {
+  assert.deepEqual(photoSize(4000, 3000), { width: 1600, height: 1200 });
+  assert.deepEqual(photoSize(800, 1200), { width: 800, height: 1200 });
+  assert.deepEqual(photoSize(1000, 5000, 1600), { width: 320, height: 1600 });
+  const copy = { id: 'c1', status: 'owned', condition: null, pricePaid: null, acquiredOn: null, source: null, note: null, photo: '/api/collector/copies/c1/photo?v=1' };
+  const html = drawerMarkup(volume({ state: 'owned', copies: [copy] }), escapeHtml);
+  assert.match(html, /<a class="collector-copy-photo" href="\/api\/collector\/copies\/c1\/photo\?v=1" target="_blank" rel="noopener"><img src="\/api\/collector\/copies\/c1\/photo\?v=1" alt="Twoje zdjęcie egzemplarza"/);
+  assert.match(html, /Inne zdjęcie<input type="file" accept="image\/\*" data-copy-photo="c1" hidden><\/label><button type="button" class="link-button" data-copy-photo-delete="c1">Usuń zdjęcie/);
+  assert.match(drawerMarkup(volume({ state: 'owned', copies: [{ ...copy, photo: null }] }), escapeHtml), /Dodaj zdjęcie<input type="file"/);
 });

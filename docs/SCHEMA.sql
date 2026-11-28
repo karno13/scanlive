@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 160_collector_reading.sql applied to an empty database.
+-- All migrations up to 161_collector_photos.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -87,6 +87,16 @@ CREATE TABLE collector_ignored (
   work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
   created_at TEXT NOT NULL,
   PRIMARY KEY (series_id, work_id)
+) STRICT;
+
+-- collector_photos
+CREATE TABLE collector_photos (
+  copy_id TEXT PRIMARY KEY REFERENCES collector_copies(id) ON DELETE CASCADE,
+  content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
+  body BLOB NOT NULL CHECK (length(body) BETWEEN 100 AND 2000000),
+  width INTEGER CHECK (width IS NULL OR width BETWEEN 1 AND 10000),
+  height INTEGER CHECK (height IS NULL OR height BETWEEN 1 AND 10000),
+  created_at TEXT NOT NULL
 ) STRICT;
 
 -- collector_reading

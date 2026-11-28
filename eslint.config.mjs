@@ -31,6 +31,7 @@ const webCommon = [
   'clearInterval',
   'clearTimeout',
   'console',
+  'createImageBitmap',
   'crypto',
   'fetch',
   'performance',

@@ -149,6 +149,22 @@
   }
 }
 
+/* Zdjęcie egzemplarza w szufladzie */
+.collector-copy-photo {
+  flex: none;
+}
+.collector-copy-photo img {
+  display: block;
+  width: 56px;
+  height: 76px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  box-shadow: var(--shadow-card);
+}
+.collector-photo-pick {
+  cursor: pointer;
+}
+
 /* Eksport CSV obok zakładek */
 .collector-tab-link {
   display: inline-flex;

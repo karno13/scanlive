@@ -82,6 +82,8 @@
     "collector.mjs",
     "collector-import.mjs",
     "collector-export.mjs",
+    "collector-photos.mjs",
+    "routes/collector-photo-routes.mjs",
     "collector-reading.mjs",
     "collector-reading-year.mjs",
     "series-canon.mjs",

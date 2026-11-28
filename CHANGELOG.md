@@ -2,6 +2,21 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (316) — Zdjęcia własnych egzemplarzy
+
+- W szufladzie tomu, przy każdym egzemplarzu, jest **Dodaj zdjęcie**. Na telefonie robisz zdjęcie swojej książki albo wybierasz je z galerii.
+- Przeglądarka zmniejsza zdjęcie (JPEG, najwyżej 1600 px) przed wysłaniem. Zdjęcie trafia do bazy, więc kopia zapasowa katalogu też je ma.
+- Zdjęcie egzemplarza, który masz, staje się **okładką tomu na ścianie** i na plakacie: widzisz swoją półkę, a nie zdjęcia z ogłoszeń.
+- Są też **Inne zdjęcie** i **Usuń zdjęcie**. Typ pliku jest sprawdzany po bajtach, więc przechodzi tylko JPEG, PNG i WebP. Migracja 161.
+- Sprawdzone na kopii bazy: zdjęcie 3000 × 4000 (316 KB) zapisało się jako 1200 × 1600 i 26 KB i od razu pokazało się na ścianie.
+
+## 2026-11-28 (315) — **Błąd:** usuwanie nie działało
+
+- **Błąd:** serwer przyjmuje zapisy tylko jako JSON, a część przycisków „Usuń” wysyłała żądanie bez tego nagłówka. Serwer odpowiadał „415” i nic się nie usuwało. Dotyczyło to:
+  - w Kolekcji: kolekcji, tomu i egzemplarza;
+  - reguł odrzucania, uniwersów i fraz startowych katalogu.
+- Teraz każde żądanie zapisu z aplikacji ma nagłówek JSON. Sprawdzone w przeglądarce: usunięcie egzemplarza i kolekcji kończy się kodem 200.
+
 ## 2026-11-28 (314) — Kolekcja: Rok w książkach
 
 - W „Historii” na górze nowa sekcja **Rok w książkach**: **cel czytelniczy** („X tomów w roku”, osobny dla każdego roku, ustawiany i zmieniany w tej samej sekcji), pasek postępu i prognoza: „Jesteś N tomów przed / za planem. W tym tempie: M tomów do końca roku”; po osiągnięciu celu komunikat „Cel osiągnięty”, a dla minionego roku, ile zabrakło.
