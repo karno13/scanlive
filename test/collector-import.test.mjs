@@ -2,10 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { collectionDetail, deleteCollection } from '../collector.mjs';
-import { collectionFromLabel, labelsForCollections, labelVolumes } from '../collector-import.mjs';
+import {
+  collectionFromLabel,
+  labelsForCollections,
+  labelVolumes,
+  mainTitle,
+} from '../collector-import.mjs';
 import { addToLabel, createLabel, labelBooks, setLabelVolume } from '../label-collections.mjs';
 import { assignToGroup, createGroup } from '../label-groups.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+
+test('a volume title drops the catalogue subtitle after „ : ” only', () => {
+  assert.equal(mainTitle('Galaktyka w ogniu : herezja odsłania oblicze'), 'Galaktyka w ogniu');
+  assert.equal(mainTitle('Mroczne Imperium: Boska Śnieć'), 'Mroczne Imperium: Boska Śnieć');
+  assert.equal(mainTitle(' : x'), ': x');
+});
 
 test('label volumes: one per title, the owner’s numbers first, the rest in the label’s order, sub-labels kept', () => {
   const work = (id, title, volume = null, groupId = null) => ({ id, title, volume, groupId });
@@ -16,7 +27,7 @@ test('label volumes: one per title, the owner’s numbers first, the rest in the
         work('a', 'Kolor magii'),
         work('b', 'Straż! Straż!', 8, 7),
         work('c', 'Muzyka duszy'),
-        work('d', 'Muzyka Duszy', 2),
+        work('d', 'Muzyka Duszy : opowieść', 2),
         work('e', 'Blask fantastyczny', 8),
       ],
     }),

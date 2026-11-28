@@ -14,6 +14,19 @@ import { fold } from './title-proposals.mjs';
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction: (work: () => any) => any }} Repo */
 
 /**
+ * The title of a volume without the catalogue's subtitle: „Galaktyka w ogniu : herezja odsłania
+ * oblicze” → „Galaktyka w ogniu” (the „ : ” of library records; „Mroczne Imperium: Boska Śnieć” is
+ * one title and stays). Pure (tested).
+ */
+export function mainTitle(title) {
+  return (
+    String(title ?? '')
+      .split(/\s+:\s+/)[0]
+      .trim() || String(title ?? '').trim()
+  );
+}
+
+/**
  * The volumes a label gives, in order. Pure (tested).
  * @param {{ works: { id: string, title: string, volume: number|null, groupId: number|null }[], groups: { id: number, name: string }[] }} books
  */
@@ -22,7 +35,8 @@ export function labelVolumes(books) {
   /** @type {Map<string, { title: string, works: string[], wanted: number|null, section: string|null, number?: number }>} */
   const byTitle = new Map();
   for (const work of books.works) {
-    const key = fold(work.title);
+    const title = mainTitle(work.title);
+    const key = fold(title);
     const known = byTitle.get(key);
     if (known) {
       known.works.push(work.id);
@@ -30,7 +44,7 @@ export function labelVolumes(books) {
       continue;
     }
     byTitle.set(key, {
-      title: work.title.slice(0, 300),
+      title: title.slice(0, 300),
       works: [work.id],
       wanted: work.volume,
       section: work.groupId == null ? null : (groupName.get(work.groupId) ?? null),

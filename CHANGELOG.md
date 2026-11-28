@@ -14,7 +14,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 ## 2026-11-28 (309) — Kolekcja z etykiety jednym kliknięciem
 
 - W „Nowa kolekcja” są teraz Twoje etykiety. Kliknięcie robi z etykiety kolekcję z jej książkami od razu przypiętymi do tomów:
-  - jeden tom na tytuł (dwa wydania tego samego tytułu trafiają do jednego tomu);
+  - jeden tom na tytuł, bez podtytułu z katalogu („Galaktyka w ogniu : herezja odsłania oblicze” daje tom „Galaktyka w ogniu”), a dwa wydania tego samego tytułu trafiają do jednego tomu;
   - numery tomów z etykiety, a pozostałe w kolejności etykiety;
   - podetykiety jako podserie.
 - Etykieta zostaje bez zmian. Kolejność i podserie poprawisz w „Układaj kolekcję”.
