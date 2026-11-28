@@ -173,6 +173,11 @@ test('HTTP: PUT /api/collection, and „Okazje” of my series leave the books I
     const after = await (await fetch(base + '/api/deals?scope=mine')).json();
     assert.ok(after.items.length > 0);
     assert.ok(after.items.every((item) => item.workId !== 'w1'));
+    // Each deal says in which of my series the book is missing.
+    assert.ok(after.items.every((item) => item.mySeries?.[0] === 'Świat Dysku'));
+    // The shared answer of „Okazje” is not changed by the scoped one.
+    const all = await (await fetch(base + '/api/deals')).json();
+    assert.ok(all.items.every((item) => item.mySeries === undefined));
     assert.equal((await put({ workIds: ['w1'], status: 'x' })).status, 400);
     assert.equal((await put({ workIds: ['nope'], status: 'owned' })).status, 404);
   } finally {

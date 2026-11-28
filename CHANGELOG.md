@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (290) — Okazje mówią, w której serii brakuje książki
+
+- W trybie „Mój” każda okazja ma zielone **„★ Brakuje w serii „…””**, więc od razu widać, do czego jest. Na kopii bazy, dla „Świat dysku” i „Herezja Horusa”: wszystkie 13 okazji na telefonie miało to oznaczenie.
+- Przyciski Mam / W drodze / Pomiń na telefonie mają 44 px wysokości (wcześniej 32), żeby łatwo trafić palcem.
+
 ## 2026-11-28 (289) — Notatki, eksport kolekcji i „Kupuję brakujące do”
 
 - **Notatka** przy książce, którą masz, masz w drodze albo pomijasz (np. „twarda okładka, stan dobry”), widoczna kursywą przy tytule i w eksporcie.

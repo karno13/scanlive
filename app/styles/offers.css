@@ -907,6 +907,10 @@ body.density-compact .work-row .cover-md {
 .deal-copy .deal-warning {
   color: var(--warn);
 }
+.deal-copy .deal-series {
+  color: var(--good);
+  font-weight: 600;
+}
 .deal-numbers {
   display: grid;
   gap: 2px;

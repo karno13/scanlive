@@ -129,3 +129,13 @@ test('a row shows the owner target while missing and a note button once it has a
   assert.match(bookRowMarkup({ workId: 'w1', title: 'Mort', status: 'ordered' }, escapeHtml), /data-collection-note="w1">Notatka/);
   assert.match(seriesMarkup({ label: 'S', books: [{ workId: 'w1', title: 'Mort' }], progress: { total: 1, owned: 0, ordered: 0, skipped: 0, missing: 1, percent: 0, finishCost: 0, missingWithOffer: 0, missingWithoutOffer: 1 } }, escapeHtml), /data-my-series-target="S"/);
 });
+
+import { mySeriesMarkup } from './deals.js';
+
+test('a deal of my series says where the book is missing; other deals say nothing', () => {
+  assert.equal(mySeriesMarkup({}, escapeHtml), '');
+  assert.equal(
+    mySeriesMarkup({ mySeries: ['Świat <Dysku>', 'Pratchett'] }, escapeHtml),
+    '<small class="deal-series">★ Brakuje w serii „Świat &#60;Dysku&#62;”, „Pratchett”</small>',
+  );
+});

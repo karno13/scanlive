@@ -10,6 +10,7 @@ import {
   getMySeries,
   mySeriesOverview,
   mySeriesWantedIds,
+  mySeriesWorks,
   setMissingTarget,
   markOrderedOnPurchase,
   saveMySeries,
@@ -624,7 +625,9 @@ export const apiRoutes = createRouter()
   // ?scope=mine: only the missing books of „my series” (tryb „Mój”, my-series.mjs, collection.mjs).
   .add('GET', '/api/deals', ({ repo, query }) => {
     const deals = listDealsCached(repo, { includeWatched: true, includeNear: true });
-    return query?.scope === 'mine' ? dealsForWorks(deals, mySeriesWantedIds(repo)) : deals;
+    return query?.scope === 'mine'
+      ? dealsForWorks(deals, mySeriesWantedIds(repo), mySeriesWorks(repo))
+      : deals;
   })
   .add('GET', '/api/my-series', ({ repo }) => getMySeries(repo))
   .add('PUT', '/api/collection', ({ repo, input }) => setCollectionStatus(repo, input ?? {}))

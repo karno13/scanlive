@@ -327,12 +327,18 @@ export function recentOffers(repository, { at = Date.now() } = {}) {
 /**
  * „Okazje” limited to a set of books: items and near misses of other books are left out and the
  * counts of the list are counted again. Pure; the shared cached answer is not changed.
+ * With `seriesOf` (mySeriesWorks), each item says in which of „my series” the book is missing.
  * @param {any} deals answer of listDeals
  * @param {Set<string>} workIds
+ * @param {Map<string, { series: string[] }>} [seriesOf]
  */
-export function dealsForWorks(deals, workIds) {
+export function dealsForWorks(deals, workIds, seriesOf = new Map()) {
   const mine = (/** @type {any} */ item) => workIds.has(String(item.workId));
-  const items = (deals.items ?? []).filter(mine);
+  const tag = (/** @type {any} */ item) => {
+    const series = seriesOf.get(String(item.workId))?.series;
+    return series ? { ...item, mySeries: series } : item;
+  };
+  const items = (deals.items ?? []).filter(mine).map(tag);
   const counts = { new: 0, snoozed: 0, seen: 0, dismissed: 0 };
   for (const item of items)
     if (!item.hidden) counts.new += 1;
@@ -341,7 +347,7 @@ export function dealsForWorks(deals, workIds) {
   return {
     ...deals,
     items,
-    near: (deals.near ?? []).filter(mine),
+    near: (deals.near ?? []).filter(mine).map(tag),
     triage: { ...(deals.triage ?? {}), counts },
     scope: 'mine',
   };
