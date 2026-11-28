@@ -98,7 +98,9 @@ test('the drawer: quick actions, the offer to buy, copies, catalogue books, the 
 });
 
 test('the new collection form and the missing list', () => {
-  const form = newCollectionMarkup([{ id: 'hh', name: 'Herezja Horusa (47 powieści)', volumes: 47 }], escapeHtml);
+  const form = newCollectionMarkup([{ id: 'hh', name: 'Herezja Horusa (47 powieści)', volumes: 47 }], escapeHtml, [{ label: 'Świat <Dysku>', works: 45 }]);
+  assert.match(form, /data-collector-from-label="Świat &#60;Dysku&#62;">Świat &#60;Dysku&#62; <small>45<\/small><\/button>/);
+  assert.doesNotMatch(newCollectionMarkup([], escapeHtml), /collector-from-label/);
   assert.match(form, /<option value="hh">Herezja Horusa \(47 powieści\) · 47 tomów<\/option>/);
   assert.match(form, /<textarea name="text"/);
   const detail = { name: 'WH', totals: totals(), volumes: [volume(), volume({ number: 4, title: 'X', originalTitle: null, cheapest: null }), volume({ number: 1, state: 'owned' })] };

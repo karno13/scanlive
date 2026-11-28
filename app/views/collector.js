@@ -198,8 +198,13 @@ export function huntMarkup(hunt, alertsOnlyMine, escapeHtml) {
 }
 
 /** The form of a new collection: a ready list or a pasted one. Pure (tested). */
-export function newCollectionMarkup(presets, escapeHtml) {
-  return `<form class="collector-new-form" data-collector-create><h3>Nowa kolekcja</h3><label class="field"><span>Gotowa lista</span><select name="presetId"><option value="">— wkleję własną listę —</option>${presets
+export function newCollectionMarkup(presets, escapeHtml, labels = []) {
+  const fromLabels = labels.length
+    ? `<div class="collector-from-label"><span>Z Twojej etykiety, jednym kliknięciem (książki etykiety od razu przypięte do tomów):</span><div class="collector-from-label-list">${labels
+        .map((item) => `<button type="button" class="button secondary compact" data-collector-from-label="${escapeHtml(item.label)}">${escapeHtml(item.label)} <small>${item.works}</small></button>`)
+        .join('')}</div></div>`
+    : '';
+  return `<form class="collector-new-form" data-collector-create><h3>Nowa kolekcja</h3>${fromLabels}<label class="field"><span>Gotowa lista</span><select name="presetId"><option value="">— wkleję własną listę —</option>${presets
     .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} · ${item.volumes} tomów</option>`)
     .join('')}</select></label><label class="field"><span>Nazwa (dla gotowej listy można zostawić pustą)</span><input name="name" maxlength="120"></label><label class="field"><span>Własna lista: jeden tom w wierszu, np. „01. Polski tytuł / inny przekład (Original title)”; nagłówki „### Podseria” grupują tomy. Możesz zostawić puste i ułożyć kolekcję w kreatorze.</span><textarea name="text" rows="8" spellcheck="false"></textarea></label><div class="collector-form-actions"><button type="submit" class="button primary">Utwórz kolekcję</button><button type="button" class="button ghost" data-collector-cancel>Anuluj</button></div></form>`;
 }
@@ -551,9 +556,23 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     if (target.dataset.collectorNew !== undefined) {
       const box = document.createElement('div');
       box.className = 'collector-new-box';
-      box.innerHTML = newCollectionMarkup(shelfCache?.presets ?? [], escapeHtml);
+      const labels = await json('/api/collector/labels').catch(() => ({ items: [] }));
+      box.innerHTML = newCollectionMarkup(shelfCache?.presets ?? [], escapeHtml, labels.items);
       target.replaceWith(box);
       box.querySelector('select')?.focus();
+      return;
+    }
+    if (target.dataset.collectorFromLabel) {
+      target.disabled = true;
+      try {
+        const made = await send('/api/collector/from-label', 'POST', { label: target.dataset.collectorFromLabel });
+        toast(`Utworzono „${made.name}”: ${made.volumes} tomów z ${made.books} książek etykiety. Kolejność i podserie ułożysz w „Układaj kolekcję”.`);
+        state = { view: 'series', id: made.id, edit: false };
+        await refresh();
+      } catch (error) {
+        target.disabled = false;
+        toast(error.message === 'COLLECTION_EXISTS' ? 'Kolekcja o tej nazwie już jest.' : 'Nie utworzono: ' + error.message);
+      }
       return;
     }
     if (target.dataset.collectorCancel !== undefined) return refresh();

@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (309) — Kolekcja z etykiety jednym kliknięciem
+
+- W „Nowa kolekcja” są teraz Twoje etykiety. Kliknięcie robi z etykiety kolekcję z jej książkami od razu przypiętymi do tomów:
+  - jeden tom na tytuł (dwa wydania tego samego tytułu trafiają do jednego tomu);
+  - numery tomów z etykiety, a pozostałe w kolejności etykiety;
+  - podetykiety jako podserie.
+- Etykieta zostaje bez zmian. Kolejność i podserie poprawisz w „Układaj kolekcję”.
+- Na kopii bazy etykieta „Świat dysku” (45 książek) dała 42 tomy, z czego 39 ma ofertę; dokończenie kolekcji kosztowałoby 989,08 zł. Do wyboru jest 9 etykiet, między innymi DragonLance, Forgotten Realms, Warcraft i Harry Potter.
+
 ## 2026-11-28 (308) — Plakat kolekcji
 
 - W kolekcji nowy przycisk **Plakat (PNG)**: obrazek ze ścianą okładek, z nazwą, postępem i datą. Masz w kolorze z numerem w zielonym kółku, w drodze z kółkiem złotym, braki szare z dużym numerem.

@@ -20,6 +20,7 @@ import {
   mySeriesPhrases,
 } from './my-series.mjs';
 import { setCollectionStatus } from './collection.mjs';
+import { collectionFromLabel, labelsForCollections } from './collector-import.mjs';
 import {
   addCopy,
   addVolume,
@@ -682,6 +683,10 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
   .add('GET', '/api/collector/history', ({ repo }) => collectorHistory(repo))
   .add('GET', '/api/collector/fair', ({ repo }) => collectorFairList(repo))
+  .add('GET', '/api/collector/labels', ({ repo }) => ({ items: labelsForCollections(repo) }))
+  .add('POST', '/api/collector/from-label', ({ repo, input }) =>
+    collectionFromLabel(repo, String(input?.label ?? '')),
+  )
   .add('POST', '/api/collector', ({ repo, input }) => createCollection(repo, input ?? {}))
   .add('GET', '/api/collector/works', ({ repo, query }) => ({
     items: searchWorks(repo, String(query?.q ?? '')),
