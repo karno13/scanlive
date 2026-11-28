@@ -19,7 +19,7 @@ export function posterColumns(count) {
 }
 
 /** Where everything goes, in pixels. Pure (tested). */
-export function posterLayout(detail, { width = 1600 } = {}) {
+export function posterLayout(detail, { width = 1600, subtitle = null } = {}) {
   const volumes = detail.volumes.filter((volume) => volume.state !== 'skipped');
   const columns = posterColumns(volumes.length);
   const tileWidth = Math.floor((width - 2 * MARGIN - (columns - 1) * GAP) / columns);
@@ -42,7 +42,9 @@ export function posterLayout(detail, { width = 1600 } = {}) {
     height: HEAD + rows * tileHeight + Math.max(0, rows - 1) * GAP + FOOT,
     tiles,
     title: detail.name,
-    subtitle: `${have + coming} z ${volumes.length} tomów · ${percent}%${coming ? ` · ${coming} w drodze` : ''}${percent === 100 ? ' · Komplet!' : ''}`,
+    subtitle:
+      subtitle ??
+      `${have + coming} z ${volumes.length} tomów · ${percent}%${coming ? ` · ${coming} w drodze` : ''}${percent === 100 ? ' · Komplet!' : ''}`,
     percent,
   };
 }
@@ -53,8 +55,8 @@ export function posterFileName(name, date = new Date()) {
 }
 
 /** The poster as a PNG blob. Browser only. */
-export async function drawPoster(detail, { document = globalThis.document } = {}) {
-  const layout = posterLayout(detail);
+export async function drawPoster(detail, { document = globalThis.document, subtitle = null } = {}) {
+  const layout = posterLayout(detail, { subtitle });
   const { color, font } = posterTheme(document);
   const canvas = document.createElement('canvas');
   canvas.width = layout.width;
@@ -113,7 +115,7 @@ export async function drawPoster(detail, { document = globalThis.document } = {}
 }
 
 /** Saves the poster: the share sheet on a phone that can share files, otherwise a download. */
-export async function savePoster(detail, { document = globalThis.document, navigator = globalThis.navigator } = {}) {
-  const blob = await drawPoster(detail, { document });
+export async function savePoster(detail, { document = globalThis.document, navigator = globalThis.navigator, subtitle = null } = {}) {
+  const blob = await drawPoster(detail, { document, subtitle });
   return savePng(blob, posterFileName(detail.name), detail.name, { document, navigator });
 }

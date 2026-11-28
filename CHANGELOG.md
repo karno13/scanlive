@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (318) — Kolekcja: „Czytaj dalej” jednym kliknięciem i „Przeczytane od A do Z”
+
+- Linia „Seria po kolei” ma przy następnym tomie przycisk. Tom, który masz na półce: **Zacznij czytać** (od razu status „czytam”). Tom, którego nie masz: **Szukaj oferty · od … zł** (link do najtańszej oferty, gdy jest), a bez oferty ten sam przycisk otwiera szufladę tomu. Tom w drodze ma tylko adnotację „(w drodze)”.
+- **Przeczytane od A do Z**: gdy cała kolekcja albo podseria (co najmniej 2 tomy; tomy „Nie zbieram” się nie liczą) jest przeczytana, pojawia się odznaka z zakresem dat (od najwcześniejszego początku lektury, a bez niego dnia skończenia, do najpóźniejszego skończenia). Jest w pasku „Czytanie” kolekcji i w „Historii” obok „Skompletowane”.
+- Przy odznace przycisk **Plakat serii (PNG)**: ściana okładek wszystkich tomów serii w kolorze, tytuł, liczba tomów i daty lektury; ten sam układ co plakat kolekcji.
+- Bez migracji.
+
 ## 2026-11-28 (317) — Kolekcja: Plakat roku i „Seria po kolei”
 
 - W sekcji „Rok w książkach” nowy przycisk **Plakat roku (PNG)**: obraz z mozaiką okładek przeczytanych w danym roku (z gwiazdkami), celem i postępem oraz pięcioma liczbami roku (przeczytane, średnia, najlepszy miesiąc, kolekcja roku, najwyżej oceniony). Rysowany w przeglądarce z okładek z proxy aplikacji, kolory z motywu; na telefonie otwiera się arkusz udostępniania, na komputerze plik się pobiera. Plakat kolekcji używa teraz tych samych wspólnych elementów i działa jak wcześniej.

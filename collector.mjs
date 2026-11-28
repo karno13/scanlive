@@ -1513,6 +1513,8 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
   /** @type {{ collection: string, section: string|null, volumes: number }[]} */
   const complete = [];
   let shelfValue = 0;
+  /** @type {{ collectionId: string, collection: string, section: string|null, volumes: number, firstOn: string|null, lastOn: string|null }[]} */
+  const readThroughList = [];
   /** @type {{ id: string, name: string, read: number, base: number, percent: number, streak: ReturnType<typeof readingSummary>['streak'] }[]} */
   const readingByCollection = [];
   for (const series of database
@@ -1528,6 +1530,16 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
       percent: detail.reading.percent,
       streak: detail.reading.streak,
     });
+    // „Przeczytane od A do Z”: the whole collection, then its sub-series, each read to the end.
+    if (detail.reading.through)
+      readThroughList.push({
+        collectionId: detail.id,
+        collection: detail.name,
+        section: null,
+        ...detail.reading.through,
+      });
+    for (const item of detail.reading.sectionsThrough)
+      readThroughList.push({ collectionId: detail.id, collection: detail.name, ...item });
     if (detail.totals.complete)
       complete.push({ collection: detail.name, section: null, volumes: detail.totals.volumes });
     for (const section of detail.sections ?? []) {
@@ -1548,6 +1560,7 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
       ...readingHistory(repository, { at }),
       collections: readingByCollection,
       streak: bestStreaks(readingByCollection),
+      through: readThroughList,
     },
     totals: {
       copies: rows.length,

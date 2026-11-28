@@ -173,8 +173,17 @@ export function readingStreak(ordered) {
       ? {
           ...point(after),
           owned: after.state === 'owned',
+          state: after.state,
           reading: after.reading?.status === 'reading',
           cover: after.cover ?? null,
+          // „Szukaj oferty” for a volume the owner does not have: the cheapest offer now.
+          offer: after.cheapest
+            ? {
+                price: Number(after.cheapest.price),
+                url: after.cheapest.url ?? null,
+                source: after.cheapest.source ?? null,
+              }
+            : null,
         }
       : null,
     finished: Boolean(current && !after),
@@ -205,6 +214,26 @@ export function bestStreaks(collections) {
       current = { ...now, ...mine, next: item.streak.next, finished: item.streak.finished };
   }
   return { longest, current };
+}
+
+/**
+ * „Przeczytane od A do Z”: every volume (all but the skipped) is read, with the first and the last
+ * day of reading (the earliest start day, else finish day; the latest finish day). Two volumes at
+ * least, a single book is no series. Null when not complete. Pure.
+ * @param {any[]} rows
+ */
+export function readThrough(rows) {
+  const counted = rows.filter((row) => row.state !== 'skipped');
+  if (counted.length < 2 || !counted.every((row) => row.reading?.status === 'read')) return null;
+  const starts = counted
+    .map((row) => row.reading.startedOn ?? row.reading.finishedOn)
+    .filter(Boolean)
+    .sort();
+  const ends = counted
+    .map((row) => row.reading.finishedOn)
+    .filter(Boolean)
+    .sort();
+  return { volumes: counted.length, firstOn: starts[0] ?? null, lastOn: ends.at(-1) ?? null };
 }
 
 /**
@@ -239,6 +268,11 @@ export function readingSummary(rows, sections = []) {
     reading: ordered.filter((row) => row.reading?.status === 'reading').map(brief),
     next: next ? brief(next) : null,
     streak: readingStreak(ordered),
+    through: readThrough(counted),
+    sectionsThrough: sections.flatMap((name) => {
+      const through = readThrough(counted.filter((row) => row.section === name));
+      return through ? [{ section: name, ...through }] : [];
+    }),
     unread: base.length - read.length,
     rated: rated.length,
     average: rated.length

@@ -1417,6 +1417,35 @@
 .collector-streaks h4 {
   margin: 0;
 }
+/* Przeczytane od A do Z: a collection or sub-series read to the last volume */
+.collector-through {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-through-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.collector-through-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 700;
+}
+.collector-through-text {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.collector-through-text small {
+  color: var(--muted);
+}
 .collector-streak-stats dd small {
   color: var(--muted);
   font-size: 13px;

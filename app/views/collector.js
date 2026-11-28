@@ -7,6 +7,7 @@ import { money, safeOfferHref, zlotyToGrosze } from '../core/formatters.js';
 import { plural } from '../core/valuation.js';
 import { confirmDialog } from '../core/dialogs.js';
 import { savePoster } from './collector-poster.js';
+import { readRangeText, saveReadPoster } from './collector-read-poster.js';
 import { MONTH_NAMES, saveYearPoster } from './collector-year-poster.js';
 
 const CONDITIONS = [
@@ -141,12 +142,47 @@ export function streakLineMarkup(item, escapeHtml) {
   const record = item.longest > item.length ? ` · rekord: ${item.longest}` : item.length >= 2 ? ' · to Twój rekord' : '';
   const where = item.collection ? `<small>${escapeHtml(item.collection)}</small> ` : '';
   const open = (volume) => `<button type="button" class="link-button collector-read-title" data-read-open="${escapeHtml(volume.volumeId)}"${item.collectionId ? ` data-collection="${escapeHtml(item.collectionId)}"` : ''}>t. ${volume.number} ${escapeHtml(volume.title)}</button>`;
+  // One click on: „Zacznij czytać” for a volume on the shelf; for one the owner does not have the
+  // cheapest offer („Szukaj oferty”) or, without an offer, the volume's drawer.
+  const action = (volume) => {
+    if (volume.reading) return '';
+    if (volume.owned) return ` <button type="button" class="button secondary compact" data-read-start="${escapeHtml(volume.volumeId)}">Zacznij czytać</button>`;
+    if (volume.state === 'ordered') return ' <small>(w drodze)</small>';
+    const price = volume.offer ? ` · od ${escapeHtml(money(volume.offer.price))}` : '';
+    return volume.offer?.url
+      ? ` <small>(jeszcze go nie masz)</small> <a class="button secondary compact" href="${escapeHtml(safeOfferHref(volume.offer.url))}" target="_blank" rel="noopener noreferrer">Szukaj oferty${price}</a>`
+      : ` <small>(jeszcze go nie masz)</small> <button type="button" class="button secondary compact" data-read-open="${escapeHtml(volume.volumeId)}"${item.collectionId ? ` data-collection="${escapeHtml(item.collectionId)}"` : ''}>Szukaj oferty</button>`;
+  };
   const next = item.finished
     ? '<span class="collector-streak-next">dotarłeś do ostatniego tomu</span>'
     : item.next
-      ? `<span class="collector-streak-next">${item.next.reading ? 'czytasz teraz' : 'czytaj dalej'}: ${open(item.next)}${item.next.owned ? '' : ' <small>(jeszcze go nie masz)</small>'}</span>`
+      ? `<span class="collector-streak-next">${item.next.reading ? 'czytasz teraz' : 'czytaj dalej'}: ${open(item.next)}${action(item.next)}</span>`
       : '';
   return `<p class="collector-streak">${where}<span class="collector-streak-badge" title="Tomy jednej kolekcji przeczytane po kolei, bez luki">Seria po kolei: <b>${item.length}</b> ${plural(item.length, 'tom', 'tomy', 'tomów')}</span> <small>${range}${record}</small> ${next}</p>`;
+}
+
+/**
+ * „Przeczytane od A do Z”: one badge per collection or sub-series read to the last volume, with the
+ * first and the last day of reading and the button of its poster. item: { collectionId?, collection?,
+ * section, volumes, firstOn, lastOn }. Pure (tested).
+ */
+export function readThroughItemMarkup(item, escapeHtml) {
+  const range = readRangeText(item.firstOn, item.lastOn);
+  const where = [item.collection, item.section].filter(Boolean).map((part) => escapeHtml(part)).join(' · ');
+  const data = `${item.collectionId ? ` data-collection="${escapeHtml(item.collectionId)}"` : ''}${item.section ? ` data-section="${escapeHtml(item.section)}"` : ''} data-first="${escapeHtml(item.firstOn ?? '')}" data-last="${escapeHtml(item.lastOn ?? '')}"`;
+  return `<li class="collector-through-item"><span class="collector-through-badge" title="Wszystkie tomy przeczytane">Przeczytane od A do Z</span><span class="collector-through-text">${where ? `<b>${where}</b>` : ''}<small>${item.volumes} ${plural(item.volumes, 'tom', 'tomy', 'tomów')}${range ? ` · ${escapeHtml(range)}` : ''}</small></span><button type="button" class="button secondary compact" data-read-poster${data}>Plakat serii (PNG)</button></li>`;
+}
+
+/** The badges of a collection's reading strip (the whole collection, then its sub-series). Pure. */
+export function readThroughStripMarkup(reading, escapeHtml) {
+  const items = [...(reading?.through ? [{ section: null, ...reading.through }] : []), ...(reading?.sectionsThrough ?? [])];
+  return items.length ? `<ul class="collector-through">${items.map((item) => readThroughItemMarkup(item, escapeHtml)).join('')}</ul>` : '';
+}
+
+/** „Przeczytane od A do Z” in the history, next to „Skompletowane”. Pure (tested). */
+export function readThroughHistoryMarkup(items, escapeHtml) {
+  if (!items?.length) return '';
+  return `<section class="collector-panel"><h3 class="collector-section">Przeczytane od A do Z</h3><ul class="collector-through">${items.map((item) => readThroughItemMarkup(item, escapeHtml)).join('')}</ul></section>`;
 }
 
 /** The streak line of one collection for its reading strip. Pure. */
@@ -172,7 +208,7 @@ export function readingStripMarkup(reading, escapeHtml) {
   if (!reading || (!reading.base && !reading.reading.length)) return '';
   const done = reading.allRead ? `<p class="collector-read-done" role="status">Wszystko przeczytane — ${reading.read} z ${reading.base}!</p>` : '';
   const items = [...reading.reading.map((item) => readItemMarkup(item, 'reading', escapeHtml)), ...(reading.next ? [readItemMarkup(reading.next, 'next', escapeHtml)] : [])];
-  return `<section class="collector-panel collector-reading-strip${reading.allRead ? ' is-complete' : ''}"><h3 class="collector-section">Czytanie <small>${reading.read} z ${reading.base} przeczytane${reading.average != null ? ` · średnia ocena ${decimal(reading.average)}` : ''}</small></h3>${progressBar(reading.percent, `${reading.percent}% przeczytane`)}${done}${stripStreakMarkup(reading.streak, escapeHtml)}${items.length ? `<ul class="collector-read-list">${items.join('')}</ul>` : ''}</section>`;
+  return `<section class="collector-panel collector-reading-strip${reading.allRead ? ' is-complete' : ''}"><h3 class="collector-section">Czytanie <small>${reading.read} z ${reading.base} przeczytane${reading.average != null ? ` · średnia ocena ${decimal(reading.average)}` : ''}</small></h3>${progressBar(reading.percent, `${reading.percent}% przeczytane`)}${done}${readThroughStripMarkup(reading, escapeHtml)}${stripStreakMarkup(reading.streak, escapeHtml)}${items.length ? `<ul class="collector-read-list">${items.join('')}</ul>` : ''}</section>`;
 }
 
 /** „Czytanie” in the history: the numbers, the 12 months, the stars and the latest reads. Pure (tested). */
@@ -368,7 +404,7 @@ export function historyMarkup(history, escapeHtml, year = null) {
         )
         .join('')}</ol></section>`
     : '<p class="collector-empty-state">Nie ma jeszcze egzemplarzy. Oznacz tom „Mam” albo „Kupiłem — w drodze”, a pojawi się tutaj.</p>';
-  return `${hero}${readingYearMarkup(year, escapeHtml)}${chart}${readingHistoryMarkup(history.reading, escapeHtml)}${complete}${recent}`;
+  return `${hero}${readingYearMarkup(year, escapeHtml)}${chart}${readingHistoryMarkup(history.reading, escapeHtml)}${complete}${readThroughHistoryMarkup(history.reading?.through, escapeHtml)}${recent}`;
 }
 
 /** „Polowanie”: the missing volumes with an offer now, best first. Pure (tested). */
@@ -844,6 +880,20 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     }
     if (target.dataset.ignoreWork && detail)
       return act(() => send(`/api/collector/series/${encodeURIComponent(detail.id)}/ignore`, 'POST', { workId: target.dataset.ignoreWork }), 'Oznaczono: nie należy do tej kolekcji.');
+    if (target.dataset.readPoster !== undefined) {
+      target.disabled = true;
+      try {
+        const id = target.dataset.collection || detail?.id;
+        const source = detail?.id === id ? detail : await json(`/api/collector/series/${encodeURIComponent(id)}`);
+        const how = await saveReadPoster(source, { section: target.dataset.section || null, firstOn: target.dataset.first || null, lastOn: target.dataset.last || null });
+        toast(how === 'shared' ? 'Plakat udostępniony.' : 'Plakat zapisany w pobranych.');
+      } catch (error) {
+        if (error?.name !== 'AbortError') toast('Nie udało się zrobić plakatu: ' + error.message);
+      } finally {
+        target.disabled = false;
+      }
+      return;
+    }
     if (target.dataset.collectorPoster !== undefined && detail) {
       target.disabled = true;
       try {
