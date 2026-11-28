@@ -33,6 +33,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 ## 2026-11-28 (313) — Łowca: inwentaryzacja własnej półki
 
 - Nowy przełącznik w Łowcy: **Inwentaryzacja: tomy z moich kolekcji zapisuj jako „mam”**. Skanujesz aparatem własną półkę, kod po kodzie albo w trybie „Seria”. Każda zeskanowana książka, która jest brakującym tomem Twojej kolekcji, od razu zapisuje się jako „mam” (to wydanie, źródło „półka”), z przyciskiem **Cofnij**.
+- Włączona inwentaryzacja jest wyróżniona na bursztynowo z plakietką „WŁĄCZONA”, bo zmienia kolekcję przy każdym skanie.
 - To najszybszy sposób, żeby wypełnić nową kolekcję tym, co już stoi na półce. Przełącznik jest zapamiętany na urządzeniu. Bez połączenia z komputerem nic się nie zapisuje.
 - Sprawdzone na kopii bazy na telefonie: ISBN „Nemezis” dał t. 13 „Herezji Horusa” jako „mam”, a „Cofnij” przywrócił brak.
 

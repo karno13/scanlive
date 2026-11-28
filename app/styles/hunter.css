@@ -224,6 +224,23 @@
   width: 22px;
   height: 22px;
 }
+/* Inwentaryzacja zapisuje „mam” przy każdym skanie: włączona ma być widać od razu. */
+.hunter-continuous:has(#hunterInventory:checked) {
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-weight: 700;
+}
+.hunter-continuous:has(#hunterInventory:checked)::after {
+  content: 'WŁĄCZONA';
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--surface);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
 .hunter-video-wrap {
   position: relative;
   overflow: hidden;
