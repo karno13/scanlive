@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (299) — Oferty tomu, własna okładka i książki z etykiety bez tomu
+
+- W szufladzie tomu nowa sekcja **„Oferty podpięte do tomu”**: każda oferta książek tego tomu ze zdjęciem, tytułem ogłoszenia (link), ceną, dostępnością, stanem, wydaniem i książką. Dostępne są na górze, najtańsze pierwsze, a sprzedane wyszarzone. Możesz je sprawdzić i przy dowolnej kliknąć **„Ustaw jako okładkę”**: to zdjęcie staje się okładką tomu na ścianie i na półce. „Przywróć automatyczną” cofa wybór (migracja 158).
+- Pod ścianą kolekcji nowa sekcja **„Z etykiety, bez tomu”**: książki z Twojej etykiety o nazwie kolekcji lub jej uniwersum, których nie przypięto do żadnego tomu (także odpięte przez „To nie ten tom”). Każda ma okładkę i cenę, wybór **„Przypisz do tomu…”** oraz **„Nie należy”**, który chowa ją na stałe z tej kolekcji.
+- Na kopii bazy, „Herezja Horusa”: tom 4 ma 12 ofert (11 do kupienia). W „Z etykiety, bez tomu” są 2 książki: „Herezja Horusa : Kłamliwi Bogowie” i „z cyklu Herezja Horusa”.
+
 ## 2026-11-28 (298) — „Kolekcja”: osobny moduł kolekcjonera
 
 - Tryb „Mój” otwiera się teraz na **Kolekcji**, osobnym module z własnymi danymi (migracja 157), niezależnym od etykiet. Etykiety i dotychczasowe „Moje serie” zostają w Piaskownicy bez zmian.

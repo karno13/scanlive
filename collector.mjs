@@ -7,6 +7,7 @@
 // the catalogue through the linked books (worksMarket, the same rules as „Okazje”).
 import { randomUUID } from 'node:crypto';
 import { editionCovers } from './catalog-api.mjs';
+import { proxiedImage } from './offer-images.mjs';
 import { isbnKeys } from './isbn-normalization.mjs';
 import { worksMarket } from './label-market.mjs';
 import { parseCanon, polishMatch, titleKey, titleRank } from './series-canon.mjs';
@@ -390,6 +391,16 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
     repository,
     allWorks.map((work) => work.workId),
   );
+  // The owner's cover of a volume: the photo of an offer they picked (the offer may be gone).
+  const chosen = new Map(
+    repository.database
+      .prepare(
+        `SELECT v.id, o.image_url FROM collector_volumes v JOIN offers o ON o.id = v.cover_offer_id
+          WHERE v.series_id = ? AND o.image_url IS NOT NULL`,
+      )
+      .all(series.id)
+      .map((/** @type {any} */ row) => [String(row.id), proxiedImage(row.image_url)]),
+  );
   const rows = volumes.map((volume) => {
     const works = links.get(volume.id) ?? [];
     const own = copies.get(volume.id) ?? [];
@@ -415,14 +426,133 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
       maxPrice: volume.max_price == null ? null : Number(volume.max_price),
       note: volume.note,
       works,
-      cover: works.map((work) => covers.get(work.workId)).find(Boolean) ?? null,
+      cover:
+        chosen.get(volume.id) ?? works.map((work) => covers.get(work.workId)).find(Boolean) ?? null,
+      coverChosen: chosen.has(volume.id),
       copies: own,
       cheapest: best ? { ...best.cheapest, workId: best.workId } : null,
       liveOffers: offers.reduce((sum, book) => sum + Number(book.liveOffers ?? 0), 0),
       worth,
     };
   });
-  return { ...seriesHead(series), volumes: rows, totals: totals(rows) };
+  return {
+    ...seriesHead(series),
+    volumes: rows,
+    totals: totals(rows),
+    unassigned: unassignedLabelBooks(repository, series),
+  };
+}
+
+/**
+ * „Z etykiety, bez tomu”: books of the owner's labels named like the collection or one of its
+ * universes that no volume has (a book unpinned from a volume counts too), apart from the ones the
+ * owner marked as not belonging. With a cover and the cheapest offer, so the owner can tell them
+ * apart. Read only.
+ * @param {Repo} repository @param {any} series
+ */
+export function unassignedLabelBooks(repository, series, { at = Date.now() } = {}) {
+  const keys = [series.name, ...JSON.parse(String(series.universes_json))].map((name) =>
+    fold(name),
+  );
+  const rows = repository.database
+    .prepare(
+      `SELECT DISTINCT w.id, w.title, wl.label FROM work_labels wl JOIN works w ON w.id = wl.work_id
+        WHERE wl.normalized_label IN (SELECT value FROM json_each(?1))
+          AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)
+          AND NOT EXISTS (SELECT 1 FROM collector_ignored i WHERE i.series_id = ?2 AND i.work_id = w.id)
+          AND NOT EXISTS (SELECT 1 FROM collector_volume_works l JOIN collector_volumes v ON v.id = l.volume_id
+                           WHERE v.series_id = ?2 AND l.work_id = w.id AND l.match_by <> 'excluded')
+        ORDER BY w.title`,
+    )
+    .all(JSON.stringify(keys), series.id)
+    .map((/** @type {any} */ row) => ({
+      workId: String(row.id),
+      title: String(row.title),
+      label: String(row.label),
+    }));
+  const unique = [...new Map(rows.map((row) => [row.workId, row])).values()];
+  const market = new Map(
+    worksMarket(
+      repository,
+      unique.map((row) => ({ id: row.workId, title: row.title })),
+      { at },
+    ).map((book) => [String(book.workId), book]),
+  );
+  const covers = workCovers(
+    repository,
+    unique.map((row) => row.workId),
+  );
+  return unique.map((row) => ({
+    ...row,
+    cover: covers.get(row.workId) ?? null,
+    cheapest: market.get(row.workId)?.cheapest ?? null,
+  }));
+}
+
+/** The owner: this label book does not belong to the collection (it leaves „Z etykiety, bez tomu”). */
+export function ignoreWork(
+  /** @type {Repo} */ repository,
+  /** @type {string} */ seriesId,
+  /** @type {{ workId?: unknown }} */ input = {},
+  { now = () => new Date() } = {},
+) {
+  const series = needSeries(repository, seriesId);
+  const workId = String(input.workId ?? '');
+  if (!repository.database.prepare('SELECT 1 FROM works WHERE id=?').get(workId))
+    fail('WORK_NOT_FOUND', 404);
+  repository.database
+    .prepare(
+      'INSERT OR IGNORE INTO collector_ignored(series_id, work_id, created_at) VALUES (?,?,?)',
+    )
+    .run(series.id, workId, nowIso(now));
+  return { seriesId: series.id, workId, ignored: true };
+}
+
+/**
+ * Every offer assigned to the catalogue books of a volume, for the owner to check them: the listing
+ * title, price, condition, availability, edition, photo, and whether it is the volume's cover.
+ * Buyable ones first, cheapest first. Read only.
+ * @param {Repo} repository @param {string} volumeId
+ */
+export function volumeOffers(repository, volumeId, { limit = 150 } = {}) {
+  const volume = /** @type {any} */ (
+    repository.database.prepare('SELECT * FROM collector_volumes WHERE id=?').get(String(volumeId))
+  );
+  if (!volume) fail('VOLUME_NOT_FOUND', 404);
+  const rows = repository.database
+    .prepare(
+      `SELECT o.id, o.source, o.original_title AS title, o.normalized_url AS url, o.current_price AS price,
+              o.availability, coalesce(o.condition_class, 'unknown') AS condition, o.image_url, o.first_seen_at AS firstSeenAt,
+              e.title AS editionTitle, e.publisher, w.title AS workTitle
+         FROM collector_volume_works l
+         JOIN editions e ON e.work_id = l.work_id AND e.is_unknown = 0
+         JOIN offer_matches m ON m.edition_id = e.id AND m.status = 'active'
+         JOIN offers o ON o.id = m.offer_id
+         JOIN works w ON w.id = l.work_id
+        WHERE l.volume_id = ? AND l.match_by <> 'excluded'
+        ORDER BY o.availability IN ('available','unconfirmed') DESC, o.current_price IS NULL, o.current_price
+        LIMIT ?`,
+    )
+    .all(volume.id, limit);
+  return {
+    volumeId: volume.id,
+    coverOfferId: volume.cover_offer_id == null ? null : String(volume.cover_offer_id),
+    items: rows.map((/** @type {any} */ row) => ({
+      offerId: String(row.id),
+      source: String(row.source),
+      title: String(row.title),
+      url: String(row.url),
+      price: row.price == null || Number(row.price) >= 1_000_000 ? null : Number(row.price),
+      availability: String(row.availability),
+      buyable: ['available', 'unconfirmed'].includes(String(row.availability)),
+      condition: String(row.condition),
+      image: row.image_url ? proxiedImage(row.image_url, 'thumb') : null,
+      firstSeenAt: row.firstSeenAt == null ? null : String(row.firstSeenAt),
+      edition: `${row.editionTitle}${row.publisher ? ` (${row.publisher})` : ''}`,
+      work: String(row.workTitle),
+      cover: volume.cover_offer_id === row.id,
+    })),
+  };
 }
 
 /** @param {any} series */
@@ -516,7 +646,7 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
 /**
  * The owner's settings of a volume: wanted most, not collected, the highest price, a note.
  * @param {Repo} repository @param {string} id
- * @param {{ priority?: unknown, skipped?: unknown, maxPrice?: unknown, note?: unknown }} input
+ * @param {{ priority?: unknown, skipped?: unknown, maxPrice?: unknown, note?: unknown, coverOfferId?: unknown }} input
  */
 export function updateVolume(repository, id, input = {}, { now = () => new Date() } = {}) {
   const row = repository.database
@@ -533,11 +663,31 @@ export function updateVolume(repository, id, input = {}, { now = () => new Date(
     next.max_price = value;
   }
   if (input.note !== undefined) next.note = clean(input.note).slice(0, 500) || null;
+  if (input.coverOfferId !== undefined) {
+    const offerId =
+      input.coverOfferId === null || input.coverOfferId === '' ? null : String(input.coverOfferId);
+    if (
+      offerId &&
+      !repository.database
+        .prepare('SELECT 1 FROM offers WHERE id=? AND image_url IS NOT NULL')
+        .get(offerId)
+    )
+      fail('OFFER_NOT_FOUND', 404);
+    next.cover_offer_id = offerId;
+  }
   repository.database
     .prepare(
-      'UPDATE collector_volumes SET priority=?, skipped=?, max_price=?, note=?, updated_at=? WHERE id=?',
+      'UPDATE collector_volumes SET priority=?, skipped=?, max_price=?, note=?, cover_offer_id=?, updated_at=? WHERE id=?',
     )
-    .run(next.priority, next.skipped, next.max_price, next.note, nowIso(now), next.id);
+    .run(
+      next.priority,
+      next.skipped,
+      next.max_price,
+      next.note,
+      next.cover_offer_id ?? null,
+      nowIso(now),
+      next.id,
+    );
   return {
     id: next.id,
     priority: Boolean(next.priority),

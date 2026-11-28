@@ -122,7 +122,7 @@ export function collectionMarkup(detail, filter, escapeHtml) {
     })
     .join('');
   const celebrate = t.complete ? `<p class="collector-complete" role="status">Seria skompletowana — ${t.volumes} z ${t.volumes}!</p>` : '';
-  return `${head}${celebrate}${tabs}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p></div>`;
+  return `${head}${celebrate}${tabs}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
 }
 
 /** The drawer of one volume. Pure (tested). */
@@ -149,9 +149,40 @@ export function drawerMarkup(volume, escapeHtml) {
   return `<div class="collector-drawer-head"><span class="collector-drawer-cover">${coverTile(volume.cover, volume.number, escapeHtml)}</span><div><p class="collector-kicker">Tom ${volume.number}${volume.section ? ` · ${escapeHtml(volume.section)}` : ''}</p><h3>${escapeHtml(volume.title)}</h3>${volume.originalTitle ? `<p class="collector-sub">${escapeHtml(volume.originalTitle)}</p>` : ''}${volume.aliases?.length ? `<p class="collector-sub">też: ${volume.aliases.map(escapeHtml).join(', ')}</p>` : ''}<p class="collector-state is-${volume.state}">${STATE_TEXT[volume.state]}</p></div><button type="button" class="button ghost compact collector-drawer-close" data-drawer-close aria-label="Zamknij">✕</button></div>
 <div class="collector-quick"><button type="button" class="button primary" data-quick="owned">Mam ten tom</button><button type="button" class="button secondary" data-quick="ordered">Kupiłem — w drodze</button><button type="button" class="button ghost" data-volume-toggle="priority" aria-pressed="${volume.priority}">★ Najbardziej chcę</button><button type="button" class="button ghost" data-volume-toggle="skipped" aria-pressed="${volume.skipped}">Nie zbieram</button></div>
 <section><h4>Na rynku</h4>${offer}<form class="collector-inline" data-volume-max><label class="field"><span>Kupuję do … zł</span><input name="max" type="number" min="0.01" step="0.01" inputmode="decimal" value="${volume.maxPrice != null ? (volume.maxPrice / 100).toFixed(2) : ''}"></label><button type="submit" class="button secondary compact">Zapisz</button></form></section>
+<section><h4>Oferty podpięte do tomu</h4><div data-volume-offers><p class="inline-note">Wczytywanie ofert…</p></div></section>
 <section><h4>Twoje egzemplarze</h4>${copies}<details class="collector-add-copy"><summary>Dodaj egzemplarz ze szczegółami</summary><form class="collector-copy-form" data-copy-add><label class="field"><span>Stan</span><select name="status"><option value="owned">Mam</option><option value="ordered">W drodze</option></select></label><label class="field"><span>Kondycja</span><select name="condition"><option value="">—</option>${conditions}</select></label><label class="field"><span>Cena zakupu, zł</span><input name="price" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field"><span>Data</span><input name="date" type="date"></label><label class="field"><span>Skąd</span><input name="source" maxlength="120" placeholder="Vinted, kiermasz…"></label><label class="field"><span>Notatka</span><input name="note" maxlength="500" placeholder="wydanie, okładka…"></label><button type="submit" class="button primary compact">Dodaj</button></form></details></section>
 <section><h4>W katalogu</h4>${works}<form class="collector-inline" data-work-search><label class="field"><span>Przypnij inną książkę z katalogu</span><input name="q" type="search" minlength="2" placeholder="tytuł"></label><button type="submit" class="button ghost compact">Szukaj</button></form><ul class="collector-works" data-work-results></ul></section>
 <section><h4>Notatka</h4><form class="collector-inline" data-volume-note><label class="field"><span class="sr-only">Notatka</span><input name="note" maxlength="500" value="${escapeHtml(volume.note ?? '')}"></label><button type="submit" class="button ghost compact">Zapisz</button></form></section>`;
+}
+
+const AVAILABILITY = { available: 'dostępna', unconfirmed: 'dostępna?', reserved: 'zarezerwowana', sold: 'sprzedana', hidden: 'ukryta', not_seen: 'zniknęła', unknown: 'nieznana' };
+
+/** Every offer of the volume's catalogue books, to check them and pick a cover. Pure (tested). */
+export function offersMarkup(answer, escapeHtml) {
+  const items = answer?.items ?? [];
+  if (!items.length) return '<p class="inline-note">Żadna oferta nie jest podpięta do książek tego tomu.</p>';
+  const buyable = items.filter((item) => item.buyable).length;
+  const chosen = answer.coverOfferId
+    ? '<p class="inline-note">Okładka tomu jest wybrana przez Ciebie. <button type="button" class="link-button" data-cover-reset>Przywróć automatyczną</button></p>'
+    : '';
+  return `<p class="inline-note">${items.length} ${plural(items.length, 'oferta', 'oferty', 'ofert')}, ${buyable} do kupienia. Sprawdź, czy to ten tom; zdjęcie możesz ustawić jako okładkę.</p>${chosen}<ul class="collector-offers">${items
+    .map(
+      (item) =>
+        `<li class="collector-offer-row${item.buyable ? '' : ' is-gone'}${item.cover ? ' is-cover' : ''}"><span class="collector-offer-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="collector-offer-text"><a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a><small>${escapeHtml(item.source)} · ${item.price != null ? `<b>${escapeHtml(money(item.price))}</b>` : 'bez ceny'} · ${escapeHtml(AVAILABILITY[item.availability] || item.availability)}${CONDITION_TEXT[item.condition] ? ` · ${CONDITION_TEXT[item.condition]}` : ''}</small><small>${escapeHtml(item.edition)}${item.work !== item.edition ? ` · książka: ${escapeHtml(item.work)}` : ''}</small></span><span class="collector-offer-actions">${item.cover ? '<span class="collector-cover-mark">okładka ✓</span>' : item.image ? `<button type="button" class="link-button" data-cover-offer="${escapeHtml(item.offerId)}">Ustaw jako okładkę</button>` : ''}</span></li>`,
+    )
+    .join('')}</ul>`;
+}
+
+/** „Z etykiety, bez tomu”: label books no volume has, to assign or mark as not belonging. Pure (tested). */
+export function unassignedMarkup(books, volumes, escapeHtml) {
+  if (!books?.length) return '';
+  const options = volumes.map((volume) => `<option value="${escapeHtml(volume.id)}">t. ${volume.number} ${escapeHtml(volume.title)}</option>`).join('');
+  return `<section class="collector-unassigned"><h3 class="collector-section">Z etykiety, bez tomu <small>${books.length} — przypisz do tomu albo oznacz, że nie należy</small></h3><ul class="collector-unassigned-list">${books
+    .map(
+      (book) =>
+        `<li class="collector-unassigned-row"><span class="collector-offer-thumb">${book.cover ? `<img src="${escapeHtml(book.cover)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="collector-offer-text"><b>${escapeHtml(book.title)}</b><small>etykieta „${escapeHtml(book.label)}”${book.cheapest ? ` · od ${escapeHtml(money(book.cheapest.price))}` : ''}</small></span><span class="collector-unassigned-actions"><label class="field"><span class="sr-only">Przypisz do tomu: ${escapeHtml(book.title)}</span><select data-assign-work="${escapeHtml(book.workId)}"><option value="">Przypisz do tomu…</option>${options}</select></label><button type="button" class="link-button" data-ignore-work="${escapeHtml(book.workId)}">Nie należy</button></span></li>`,
+    )
+    .join('')}</ul></section>`;
 }
 
 /** The missing volumes as text, to copy for a book fair. Pure (tested). */
@@ -214,6 +245,16 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     openVolume = volumeId;
     drawerBody.innerHTML = drawerMarkup(volume, escapeHtml);
     if (!drawer.open) drawer.showModal();
+    void loadOffers(volumeId);
+  }
+  async function loadOffers(volumeId) {
+    const box = drawerBody.querySelector('[data-volume-offers]');
+    try {
+      const answer = await json(`/api/collector/volumes/${encodeURIComponent(volumeId)}/offers`);
+      if (openVolume === volumeId && box.isConnected) box.innerHTML = offersMarkup(answer, escapeHtml);
+    } catch (error) {
+      if (box.isConnected) box.innerHTML = `<p class="inline-note">Nie udało się wczytać ofert: ${escapeHtml(error.message)}</p>`;
+    }
   }
   function closeDrawer() {
     openVolume = null;
@@ -268,6 +309,8 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       return;
     }
     if (target.dataset.volumeOpen) return renderDrawer(target.dataset.volumeOpen);
+    if (target.dataset.ignoreWork && detail)
+      return act(() => send(`/api/collector/series/${encodeURIComponent(detail.id)}/ignore`, 'POST', { workId: target.dataset.ignoreWork }), 'Oznaczono: nie należy do tej kolekcji.');
     if (target.dataset.collectorCopy !== undefined && detail) {
       const text = missingText(detail);
       try {
@@ -292,6 +335,13 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         state = { view: 'shelf', id: null };
       }, 'Usunięto kolekcję.');
     }
+  });
+
+  root.addEventListener('change', async (event) => {
+    const pick = event.target.closest?.('[data-assign-work]');
+    if (!pick || !pick.value) return;
+    const volume = detail?.volumes.find((item) => item.id === pick.value);
+    await act(() => send(`/api/collector/volumes/${encodeURIComponent(pick.value)}/link`, 'POST', { workId: pick.dataset.assignWork }), volume ? `Przypięto do t. ${volume.number}.` : 'Przypięto.');
   });
 
   root.addEventListener('submit', async (event) => {
@@ -326,6 +376,8 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     }
     if (target.dataset.copyArrived) return act(() => send(`/api/collector/copies/${encodeURIComponent(target.dataset.copyArrived)}`, 'PUT', { status: 'owned' }), 'Dotarła — na półce.');
     if (target.dataset.copyDelete) return act(() => json(`/api/collector/copies/${encodeURIComponent(target.dataset.copyDelete)}`, { method: 'DELETE' }), 'Usunięto egzemplarz.');
+    if (target.dataset.coverOffer) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { coverOfferId: target.dataset.coverOffer }), 'Ustawiono okładkę tomu.');
+    if (target.dataset.coverReset !== undefined) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { coverOfferId: null }), 'Przywrócono automatyczną okładkę.');
     if (target.dataset.workExclude) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}/link`, 'POST', { workId: target.dataset.workExclude, exclude: true }), 'Odpięto. Dopasowanie już jej tu nie przypnie.');
     if (target.dataset.workLink) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}/link`, 'POST', { workId: target.dataset.workLink }), 'Przypięto do tomu.');
   });

@@ -27,11 +27,13 @@ import {
   createCollection,
   deleteCollection,
   deleteCopy,
+  ignoreWork,
   linkWork,
   matchCollection,
   searchWorks,
   updateCopy,
   updateVolume,
+  volumeOffers,
 } from './collector.mjs';
 import {
   applyCanon,
@@ -678,6 +680,12 @@ export const apiRoutes = createRouter()
   )
   .add('POST', '/api/collector/volumes/:id/link', ({ repo, input, params }) =>
     linkWork(repo, params.id, input ?? {}),
+  )
+  .add('GET', '/api/collector/volumes/:id/offers', ({ repo, params }) =>
+    volumeOffers(repo, params.id),
+  )
+  .add('POST', '/api/collector/series/:id/ignore', ({ repo, input, params }) =>
+    ignoreWork(repo, params.id, input ?? {}),
   )
   .add('PUT', '/api/collector/copies/:id', ({ repo, input, params }) =>
     updateCopy(repo, params.id, input ?? {}),

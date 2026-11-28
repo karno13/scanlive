@@ -6,9 +6,11 @@ import {
   drawerMarkup,
   missingText,
   newCollectionMarkup,
+  offersMarkup,
   ringMarkup,
   shelfMarkup,
   tileMarkup,
+  unassignedMarkup,
 } from './collector.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -93,4 +95,33 @@ test('the new collection form and the missing list', () => {
   assert.match(form, /<textarea name="text"/);
   const detail = { name: 'WH', totals: totals(), volumes: [volume(), volume({ number: 4, title: 'X', originalTitle: null, cheapest: null }), volume({ number: 1, state: 'owned' })] };
   assert.equal(missingText(detail), 'WH — brakuje 2 z 4:\n- t. 3 Nekropolia (Necropolis) — od 25,00 zł (Vinted)\n- t. 4 X — brak ofert');
+});
+
+test('offers of a volume: photo, link, price, availability, edition; pick a cover or go back to the automatic one', () => {
+  const html = offersMarkup(
+    {
+      coverOfferId: 'b',
+      items: [
+        { offerId: 'a', source: 'Vinted', title: 'Nekropolia Abnett', url: 'https://www.vinted.pl/items/1', price: 2500, availability: 'available', buyable: true, condition: 'good', image: '/api/image?u=x&thumb=1', edition: 'Nekropolia (Copernicus)', work: 'Nekropolia', cover: false },
+        { offerId: 'b', source: 'Empik', title: 'Nekropolia', url: 'https://www.empik.com/x', price: null, availability: 'sold', buyable: false, condition: 'unknown', image: '/api/image?u=y&thumb=1', edition: 'Nekropolia', work: 'Nekropolia', cover: true },
+      ],
+    },
+    escapeHtml,
+  );
+  assert.match(html, /2 oferty, 1 do kupienia/);
+  assert.match(html, /data-cover-reset>Przywróć automatyczną/);
+  assert.match(html, /<a href="https:\/\/www\.vinted\.pl\/items\/1"[^>]*>Nekropolia Abnett<\/a><small>Vinted · <b>25,00\s?zł<\/b> · dostępna · dobry<\/small><small>Nekropolia \(Copernicus\) · książka: Nekropolia<\/small>/);
+  assert.match(html, /data-cover-offer="a">Ustaw jako okładkę/);
+  assert.match(html, /collector-offer-row is-gone is-cover/);
+  assert.match(html, /okładka ✓/);
+  assert.match(offersMarkup({ items: [] }, escapeHtml), /Żadna oferta nie jest podpięta/);
+});
+
+test('label books without a volume: a choice of volume and „Nie należy”', () => {
+  assert.equal(unassignedMarkup([], [], escapeHtml), '');
+  const html = unassignedMarkup([{ workId: 'k', title: 'Kłamliwi Bogowie', label: 'Herezja Horusa', cover: null, cheapest: { price: 2000 } }], [{ id: 'v2', number: 2, title: 'Fałszywi Bogowie' }], escapeHtml);
+  assert.match(html, /Z etykiety, bez tomu <small>1 — przypisz/);
+  assert.match(html, /<b>Kłamliwi Bogowie<\/b><small>etykieta „Herezja Horusa” · od 20,00\s?zł<\/small>/);
+  assert.match(html, /<select data-assign-work="k"><option value="">Przypisz do tomu…<\/option><option value="v2">t\. 2 Fałszywi Bogowie<\/option><\/select>/);
+  assert.match(html, /data-ignore-work="k">Nie należy/);
 });

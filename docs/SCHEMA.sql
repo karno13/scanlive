@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 157_collector.sql applied to an empty database.
+-- All migrations up to 158_collector_cover_ignored.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -81,6 +81,14 @@ CREATE TABLE collector_copies (
 ) STRICT;
 CREATE INDEX idx_collector_copies_volume ON collector_copies(volume_id);
 
+-- collector_ignored
+CREATE TABLE collector_ignored (
+  series_id TEXT NOT NULL REFERENCES collector_series(id) ON DELETE CASCADE,
+  work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (series_id, work_id)
+) STRICT;
+
 -- collector_series
 CREATE TABLE collector_series (
   id TEXT PRIMARY KEY,
@@ -121,7 +129,7 @@ CREATE TABLE collector_volumes (
   max_price INTEGER CHECK (max_price IS NULL OR max_price BETWEEN 1 AND 999999),
   note TEXT CHECK (note IS NULL OR length(note) <= 500),
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL, cover_offer_id TEXT REFERENCES offers(id) ON UPDATE CASCADE ON DELETE SET NULL,
   UNIQUE (series_id, number)
 ) STRICT;
 CREATE INDEX idx_collector_volumes_series ON collector_volumes(series_id);

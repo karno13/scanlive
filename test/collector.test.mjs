@@ -8,13 +8,16 @@ import {
   collectorShelf,
   createCollection,
   deleteCollection,
+  ignoreWork,
   linkWork,
   matchCollection,
   updateCopy,
   updateVolume,
+  volumeOffers,
   volumeState,
 } from '../collector.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
+import { addToLabel, createLabel } from '../label-collections.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 
 const AT = Date.parse('2026-11-28T12:00:00Z');
@@ -275,5 +278,75 @@ test('HTTP: shelf, create, detail, copy, volume, link, search and delete', async
   } finally {
     await new Promise((resolve) => server.close(resolve));
     catalog.close?.();
+  }
+});
+
+test('a volume lists every offer of its books; the owner picks one photo as the cover', () => {
+  const repository = world();
+  try {
+    repository.database
+      .prepare(
+        "UPDATE offers SET image_url='https://images.vinted.net/t/1.jpg' WHERE id='Vinted:1'",
+      )
+      .run();
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const gaunt = collectionDetail(repository, id, { at: AT }).volumes[1];
+    const offers = volumeOffers(repository, gaunt.id);
+    assert.deepEqual(
+      offers.items.map((item) => [item.offerId, item.price, item.buyable, item.work, item.cover]),
+      [['Vinted:1', 2500, true, 'Komisarz Gaunt', false]],
+    );
+    assert.match(offers.items[0].image, /^\/api\/image\?u=.*&thumb=1$/);
+    updateVolume(repository, gaunt.id, { coverOfferId: 'Vinted:1' });
+    const after = collectionDetail(repository, id, { at: AT }).volumes[1];
+    assert.equal(after.coverChosen, true);
+    assert.match(after.cover, /^\/api\/image\?u=/);
+    assert.equal(volumeOffers(repository, gaunt.id).items[0].cover, true);
+    assert.throws(
+      () => updateVolume(repository, gaunt.id, { coverOfferId: 'nie-ma' }),
+      /OFFER_NOT_FOUND/,
+    );
+    updateVolume(repository, gaunt.id, { coverOfferId: null });
+    assert.equal(collectionDetail(repository, id, { at: AT }).volumes[1].coverChosen, false);
+  } finally {
+    repository.close();
+  }
+});
+
+test('label books no volume has are listed; „nie należy” hides one, a link takes another away', () => {
+  const repository = world();
+  try {
+    createLabel(repository, { name: 'WH' });
+    addToLabel(repository, 'WH', { workIds: ['first', 'other', 'gaunt'] });
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    assert.deepEqual(
+      collectionDetail(repository, id, { at: AT }).unassigned.map((book) => [
+        book.workId,
+        book.label,
+      ]),
+      [['other', 'WH']],
+    );
+    // Unpinned from its volume: back among the label books without a volume.
+    const volumes = collectionDetail(repository, id, { at: AT }).volumes;
+    linkWork(repository, volumes[1].id, { workId: 'gaunt', exclude: true });
+    assert.deepEqual(
+      collectionDetail(repository, id, { at: AT })
+        .unassigned.map((book) => book.workId)
+        .sort(),
+      ['gaunt', 'other'],
+    );
+    ignoreWork(repository, id, { workId: 'other' });
+    linkWork(repository, volumes[2].id, { workId: 'gaunt' });
+    assert.deepEqual(collectionDetail(repository, id, { at: AT }).unassigned, []);
+  } finally {
+    repository.close();
   }
 });
