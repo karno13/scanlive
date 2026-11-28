@@ -5,6 +5,7 @@
 // migration); a label that no longer exists drops out of it. Organisation only, never ISBN evidence.
 import { clean, fail, labelKey, listLabels } from './catalog-labels.mjs';
 import { labelMarket } from './label-market.mjs';
+import { addToLabel } from './label-collections.mjs';
 import { learnedPhrases, sniperPhrase } from './market-index.mjs';
 import { setPriceTarget } from './price-targets.mjs';
 import { fold } from './title-proposals.mjs';
@@ -247,6 +248,63 @@ export function mySeriesWantedIds(repository) {
   return new Set([...mine].filter((id) => !collected.has(id)));
 }
 
+const CANDIDATE_LIMIT = 100;
+
+/**
+ * „Uzupełnij serię z katalogu”: catalogue books whose edition metadata names this series (the
+ * edition's universe, cycle or publisher line from BN / Open Library, edition_series) and that are
+ * not in the label yet, with the lowest volume number the metadata gives. A suggestion for the
+ * owner's organisation only: nothing is added by itself and it is never ISBN evidence.
+ * @param {Repo} repository @param {string} label
+ * @returns {{ workId: string, title: string, volume: number|null }[]}
+ */
+export function seriesCandidates(repository, label) {
+  const key = labelKey(label);
+  return repository.database
+    .prepare(
+      `SELECT w.id AS workId, w.title, min(es.volume) AS volume
+         FROM edition_series es
+         JOIN editions e ON e.id = es.edition_id AND e.is_unknown = 0
+         JOIN works w ON w.id = e.work_id
+        WHERE es.normalized_name = ?1
+          AND NOT EXISTS (SELECT 1 FROM work_labels wl WHERE wl.work_id = w.id AND wl.normalized_label = ?1)
+          AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)
+        GROUP BY w.id
+        ORDER BY volume IS NULL, volume, w.title
+        LIMIT ?2`,
+    )
+    .all(key, CANDIDATE_LIMIT)
+    .map((row) => ({
+      workId: String(row.workId),
+      title: String(row.title),
+      volume: row.volume == null ? null : Number(row.volume),
+    }));
+}
+
+/**
+ * Adds suggested books to a chosen series, each with the volume number its metadata gives (the
+ * owner can change it in the label). Only books the suggestion lists are accepted.
+ * @param {Repo} repository @param {{ label?: unknown, workIds?: unknown }} input
+ */
+export function addSeriesCandidates(repository, input = {}, { now = () => new Date() } = {}) {
+  const key = labelKey(clean(input.label));
+  const label = getMySeries(repository).chosen.find((name) => labelKey(name) === key);
+  if (!label) fail('LABEL_NOT_FOUND', 404);
+  const wanted = Array.isArray(input.workIds) ? new Set(input.workIds.map(String)) : new Set();
+  if (!wanted.size) fail('INVALID_WORK_IDS');
+  const picked = seriesCandidates(repository, label).filter((item) => wanted.has(item.workId));
+  if (picked.length !== wanted.size) fail('NOT_A_CANDIDATE');
+  let added = 0;
+  for (const item of picked)
+    added += addToLabel(
+      /** @type {any} */ (repository),
+      label,
+      { workIds: [item.workId], volume: item.volume },
+      { now },
+    ).added;
+  return { label, added };
+}
+
 /**
  * The market of every chosen label (label-market.mjs), in the owner's order, with a short summary.
  * @param {Repo} repository
@@ -266,7 +324,12 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
       const own = statuses.get(String(book.workId));
       return { ...book, status: own?.status ?? null, note: own?.note ?? null };
     });
-    return { ...market, books, progress: seriesProgress(books) };
+    return {
+      ...market,
+      books,
+      progress: seriesProgress(books),
+      candidates: seriesCandidates(repository, market.label),
+    };
   });
   const books = series.flatMap((item) => item.books);
   // A book in two chosen series counts once in the summary.

@@ -5,6 +5,8 @@ import { collectedWorkIds, seriesProgress, setCollectionStatus } from '../collec
 import { recordDealAlerts } from '../deal-alerts.mjs';
 import { addToLabel, createLabel } from '../label-collections.mjs';
 import {
+  addSeriesCandidates,
+  seriesCandidates,
   setMissingTarget,
   markOrderedOnPurchase,
   mySeriesOverview,
@@ -254,6 +256,56 @@ test('„Kupuję brakujące do”: a target for each missing book of the series,
       () => setMissingTarget(repository, { label: 'Świat Dysku', maxPrice: 1200 }),
       /NOTHING_MISSING/,
     );
+  } finally {
+    repository.close();
+  }
+});
+
+test('catalogue books of the series by edition metadata, not in the label, are suggested and added with their volume', () => {
+  const repository = world();
+  try {
+    const series = (editionId, name, volume) =>
+      repository.database
+        .prepare(
+          "INSERT INTO edition_series(edition_id, name, normalized_name, kind, volume, source) VALUES (?,?,?,'universe',?,'test')",
+        )
+        .run(editionId, name, name.toLowerCase().replace('ś', 's'), volume);
+    for (const [id, title, volume] of [
+      ['w4', 'Mort', 4],
+      ['w5', 'Eryk', null],
+      ['w6', 'Usunięta', 9],
+    ]) {
+      repository.createWork({ id, title, authors: ['Pratchett, Terry'] });
+      repository.createEdition({ id: `e_${id}`, workId: id, title, publisher: 'X' });
+      series(`e_${id}`, 'Świat Dysku', volume);
+    }
+    series('e_w1', 'Świat Dysku', 1); // already in the label: not suggested
+    repository.database
+      .prepare('INSERT INTO removed_works(work_id, title, removed_at) VALUES (?,?,?)')
+      .run('w6', 'Usunięta', new Date(AT).toISOString());
+    assert.deepEqual(seriesCandidates(repository, 'Świat Dysku'), [
+      { workId: 'w4', title: 'Mort', volume: 4 },
+      { workId: 'w5', title: 'Eryk', volume: null },
+    ]);
+    assert.equal(mySeriesOverview(repository, { at: AT }).series[0].candidates.length, 2);
+    assert.throws(
+      () => addSeriesCandidates(repository, { label: 'Świat Dysku', workIds: ['w1'] }),
+      /NOT_A_CANDIDATE/,
+    );
+    assert.deepEqual(
+      addSeriesCandidates(repository, { label: 'świat dysku', workIds: ['w4', 'w5'] }),
+      {
+        label: 'Świat Dysku',
+        added: 2,
+      },
+    );
+    const volume = repository.database
+      .prepare("SELECT volume FROM work_labels WHERE work_id='w4'")
+      .get().volume;
+    assert.equal(volume, 4);
+    assert.deepEqual(seriesCandidates(repository, 'Świat Dysku'), []);
+    // Added books are missing until marked.
+    assert.ok(mySeriesWantedIds(repository).has('w4'));
   } finally {
     repository.close();
   }

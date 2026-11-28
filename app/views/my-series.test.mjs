@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   agoText,
   bookRowMarkup,
+  candidatesMarkup,
   chooserMarkup,
   collectionCsv,
   filterMarkup,
@@ -138,4 +139,12 @@ test('a deal of my series says where the book is missing; other deals say nothin
     mySeriesMarkup({ mySeries: ['Świat <Dysku>', 'Pratchett'] }, escapeHtml),
     '<small class="deal-series">★ Brakuje w serii „Świat &#60;Dysku&#62;”, „Pratchett”</small>',
   );
+});
+
+test('suggestions from the catalogue: volume, title, one button each and all at once', () => {
+  assert.equal(candidatesMarkup({ label: 'S', candidates: [] }, escapeHtml), '');
+  const html = candidatesMarkup({ label: 'Świat Dysku', candidates: [{ workId: 'w4', title: 'Mort', volume: 4 }, { workId: 'w5', title: 'Eryk', volume: null }] }, escapeHtml);
+  assert.match(html, /W katalogu jest jeszcze 2 książki z tej serii/);
+  assert.match(html, /t\. 4<\/span> Mort<\/span><button type="button" class="link-button" data-candidate-add="w4" data-candidate-series="Świat Dysku">Dodaj do serii/);
+  assert.match(html, /data-candidate-all="Świat Dysku">Dodaj wszystkie \(2\)/);
 });

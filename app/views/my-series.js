@@ -144,6 +144,19 @@ export function progressMarkup(progress, label, escapeHtml) {
   return `<div class="my-series-progress"><progress max="100" value="${progress.percent}" aria-label="${escapeHtml(label)}: ${progress.percent}% w kolekcji"></progress><p><b>${have} z ${progress.total}</b> (${progress.percent}%)${progress.ordered ? `, w tym ${progress.ordered} w drodze` : ''}${progress.skipped ? `; ${progress.skipped} pomijasz` : ''}. ${finish}</p></div>`;
 }
 
+/** „W katalogu są jeszcze”: books of this series by their metadata, not in the label yet. Pure (tested). */
+export function candidatesMarkup(series, escapeHtml) {
+  const items = series.candidates || [];
+  if (!items.length) return '';
+  const label = escapeHtml(series.label);
+  return `<details class="my-series-candidates"><summary>W katalogu jest jeszcze ${items.length} ${plural(items.length, 'książka', 'książki', 'książek')} z tej serii, których nie ma w etykiecie</summary><p class="inline-note">Z opisu wydań (seria i numer tomu z BN lub Open Library). Dodanie jest tylko porządkowaniem; numer tomu zmienisz w etykiecie.</p><ul class="label-market-list">${items
+    .map(
+      (item) =>
+        `<li class="label-market-row"><span class="label-market-book">${item.volume != null ? `<span class="label-market-volume">t. ${item.volume}</span> ` : ''}${escapeHtml(item.title)}</span><button type="button" class="link-button" data-candidate-add="${escapeHtml(item.workId)}" data-candidate-series="${label}">Dodaj do serii</button></li>`,
+    )
+    .join('')}</ul>${items.length > 1 ? `<button type="button" class="button secondary compact" data-candidate-all="${label}">Dodaj wszystkie (${items.length})</button>` : ''}</details>`;
+}
+
 /** One series: progress, gaps in the numbering, actions and its books. Pure (tested). */
 export function seriesMarkup(series, escapeHtml) {
   const books = series.books || [];
@@ -155,7 +168,7 @@ export function seriesMarkup(series, escapeHtml) {
   const actions = books.length
     ? `<div class="my-series-actions"><button type="button" class="button secondary compact" data-my-series-copy="${label}"${missing ? '' : ' disabled'}>Kopiuj listę braków</button>${missing ? `<button type="button" class="button ghost compact" data-my-series-all-owned="${label}">Mam wszystkie brakujące (${missing})</button><form class="my-series-target" data-my-series-target="${label}"><label class="field"><span>Kupuję brakujące do … zł</span><input name="price" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><button type="submit" class="button secondary compact">Ustaw</button></form>` : ''}</div>`
     : '';
-  return `<article class="panel my-series-card" data-series="${label}"><header class="my-series-head"><h3>${label}</h3><small>${books.length} ${booksWord(books.length)}</small></header>${progressMarkup(series.progress, series.label, escapeHtml)}${gaps}${actions}${
+  return `<article class="panel my-series-card" data-series="${label}"><header class="my-series-head"><h3>${label}</h3><small>${books.length} ${booksWord(books.length)}</small></header>${progressMarkup(series.progress, series.label, escapeHtml)}${gaps}${candidatesMarkup(series, escapeHtml)}${actions}${
     books.length
       ? `<ul class="label-market-list">${books.map((book) => bookRowMarkup(book, escapeHtml)).join('')}</ul><p class="inline-note my-series-empty">Nic do pokazania w tym filtrze.</p>`
       : '<p class="inline-note">Ta etykieta nie ma jeszcze książek.</p>'
@@ -251,6 +264,23 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    }
+    if (target.dataset.candidateAdd || target.dataset.candidateAll) {
+      const name = target.dataset.candidateSeries ?? target.dataset.candidateAll;
+      const series = shown.find((item) => item.label === name);
+      const workIds = target.dataset.candidateAdd ? [target.dataset.candidateAdd] : (series?.candidates || []).map((item) => item.workId);
+      if (!workIds.length) return;
+      target.disabled = true;
+      try {
+        const result = await json('/api/my-series/candidates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: name, workIds }) });
+        toast(`Dodano do serii „${result.label}”: ${result.added}. Te książki są teraz brakujące, dopóki ich nie oznaczysz.`);
+        document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
+        await refresh();
+      } catch (error) {
+        target.disabled = false;
+        toast('Nie udało się dodać: ' + error.message);
+      }
       return;
     }
     if (target.dataset.collectionNote) {

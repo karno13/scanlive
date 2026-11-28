@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (291) — Uzupełnij serię z katalogu
+
+- Pod paskiem postępu serii nowa sekcja **„W katalogu jest jeszcze N książek z tej serii, których nie ma w etykiecie”**. To książki, których wydania mają w opisie (BN, Open Library) tę samą serię, z numerem tomu, jeśli opis go podaje. **Dodaj do serii** albo **Dodaj wszystkie**: książka trafia do etykiety z tym numerem tomu i jest brakująca, dopóki jej nie oznaczysz.
+- Na kopii bazy: „Świat dysku” ma 11 takich książek (m.in. t. 4 „Równoumagicznienie”, t. 13 „Eryk”, t. 21 „Łups!”), „Forgotten Realms” 10, „Warcraft” 1. Nic nie dodaje się samo; to porządkowanie, nie dowód ISBN.
+
 ## 2026-11-28 (290) — Okazje mówią, w której serii brakuje książki
 
 - W trybie „Mój” każda okazja ma zielone **„★ Brakuje w serii „…””**, więc od razu widać, do czego jest. Na kopii bazy, dla „Świat dysku” i „Herezja Horusa”: wszystkie 13 okazji na telefonie miało to oznaczenie.
