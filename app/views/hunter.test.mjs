@@ -247,7 +247,7 @@ test('my series in Łowca: missing offers Biorę and Już ją mam, owned says so
   assert.equal(collectionMarkup(found({ collection: null }), escapeHtml), '');
 });
 
-import { collectorLimit, collectorMarkup } from './hunter.js';
+import { collectorLimit, collectorMarkup, inventoryTargets } from './hunter.js';
 
 test('the collection in Łowca: missing with Biorę at the shelf price, owned says so, offline without buttons', () => {
   const missing = found({ price: 1500, edition: { id: 'e1', workId: 'w', title: 'Mort', authors: [] }, collector: [{ collection: 'Świat <Dysku>', number: 4, title: 'Mort', state: 'missing', volumeId: 'v4' }] });
@@ -273,4 +273,18 @@ test('the collection in Łowca: „płać do” from the owner’s price, else t
   assert.equal(collectorLimit({ ...link, maxPrice: null }, valued, escapeHtml, money), '<p class="hunter-collection-limit">płać do <b>35 zł</b> (wycena)</p>');
   assert.equal(collectorLimit({ ...link, maxPrice: null }, found({ price: 1000, value: null }), escapeHtml, money), '');
   assert.match(collectorMarkup(found({ price: 1500, edition: { id: 'e1' }, collector: [link] }), escapeHtml, money), /w kolekcji „ŚD”\.<\/p><p class="hunter-collection-limit is-in">/);
+});
+
+test('inventory: only missing volumes with an id, online; a saved one says so with „Cofnij”', () => {
+  const links = [
+    { collection: 'ŚD', number: 4, title: 'Mort', state: 'missing', volumeId: 'v4' },
+    { collection: 'ŚD', number: 5, title: 'Mort', state: 'owned', volumeId: 'v5' },
+    { collection: 'X', number: 1, title: 'Mort', state: 'missing', volumeId: null },
+  ];
+  assert.deepEqual(inventoryTargets(found({ collector: links })).map((link) => link.volumeId), ['v4']);
+  assert.deepEqual(inventoryTargets(found({ collector: links, offline: '2026-11-28T10:00:00Z' })), []);
+  assert.deepEqual(inventoryTargets({ found: false, collector: links }), []);
+  const saved = found({ collector: [{ ...links[0], state: 'owned', savedCopy: 'c<1>' }] });
+  assert.match(collectorMarkup(saved, escapeHtml, money), /<b>✓ Zapisano: masz<\/b> t\. 4 „Mort” w kolekcji „ŚD”\.<\/p><p class="hunter-collection-actions"><button type="button" class="button ghost compact" data-collector-undo="c&#60;1&#62;">Cofnij<\/button>/);
+  assert.match(scanStripMarkup(saved, { escapeHtml, money }), / · ✓ zapisano t\. 4 w ŚD<\/p>$/);
 });

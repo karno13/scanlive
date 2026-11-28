@@ -113,6 +113,9 @@ export function collectorMarkup(result, escapeHtml, money) {
     .map((link) => {
       const where = `t. ${link.number} „${escapeHtml(link.title)}” w kolekcji „${escapeHtml(link.collection)}”`;
       const limit = collectorLimit(link, result, escapeHtml, money);
+      // „Inwentaryzacja” saved it the moment it was scanned: say so, with an undo.
+      if (link.savedCopy)
+        return `<div class="hunter-message is-good hunter-collection hunter-inventory-saved" role="status"><p><b>✓ Zapisano: masz</b> ${where}.</p><p class="hunter-collection-actions"><button type="button" class="button ghost compact" data-collector-undo="${escapeHtml(link.savedCopy)}">Cofnij</button></p></div>`;
       if (link.state !== 'missing') {
         const text = { owned: 'Masz już', ordered: 'W drodze:', skipped: 'Nie zbierasz:' }[link.state] || '';
         return `<p class="hunter-message is-warn hunter-collection" role="status"><b>${text}</b> ${where}.</p>`;
@@ -141,6 +144,15 @@ export function collectorLimit(link, result, escapeHtml, money) {
   return result.price <= limit
     ? `<p class="hunter-collection-limit is-in">${head}: cena z półki mieści się w niej.</p>`
     : `<p class="hunter-collection-limit is-over">${head}: z półki drożej o ${escapeHtml(money(result.price - limit))}.</p>`;
+}
+
+/**
+ * „Inwentaryzacja”: the missing volumes of the owner's collections this scanned book is, which the
+ * owner can save as owned right away (online only: offline nothing is saved). Pure (tested).
+ */
+export function inventoryTargets(result) {
+  if (!result?.found || result.offline) return [];
+  return (result.collector ?? []).filter((link) => link.state === 'missing' && link.volumeId);
 }
 
 /** HTML of one lookup result; every outside string goes through escapeHtml. */
@@ -192,7 +204,9 @@ export function scanStripMarkup(result, { escapeHtml, money }) {
   // My collection first: at a fair a missing volume matters more than the resale verdict.
   const own = result.collector?.[0];
   const mine = own
-    ? own.state === 'missing'
+    ? own.savedCopy
+      ? ` · ✓ zapisano t. ${own.number} w ${own.collection}`
+      : own.state === 'missing'
       ? ` · ★ brakuje t. ${own.number} w ${own.collection}`
       : { owned: ' · masz już', ordered: ' · już w drodze', skipped: ' · nie zbierasz' }[own.state] || ''
     : result.collection?.series?.length
@@ -605,6 +619,34 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
    * Looks the typed ISBN up; the result, or null when the request failed. Every result goes to the
    * session; only the card shows the newest check (a slower answer does not overwrite it).
    */
+  // „Inwentaryzacja”: scanning the owner's own shelf; every missing collection volume a scanned
+  // book is becomes „mam” at once (a copy of this edition, source „półka”), with „Cofnij”.
+  const inventory = $('#hunterInventory');
+  try {
+    if (inventory) inventory.checked = localStorage.getItem('bookflip.hunterInventory') === '1';
+  } catch {
+    // No storage (private window): the switch starts off.
+  }
+  inventory?.addEventListener('change', () => {
+    try {
+      localStorage.setItem('bookflip.hunterInventory', inventory.checked ? '1' : '0');
+    } catch {
+      // Remembered for this page only.
+    }
+  });
+  async function saveInventory(result) {
+    for (const link of inventoryTargets(result))
+      try {
+        const copy = await json(`/api/collector/volumes/${encodeURIComponent(link.volumeId)}/copies`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'owned', editionId: result.edition?.id || null, source: 'półka' }),
+        });
+        Object.assign(link, { state: 'owned', savedCopy: copy.id });
+      } catch (error) {
+        toast('Nie zapisano t. ' + link.number + ': ' + error.message);
+      }
+  }
   async function check({ shelfText = null, timeoutMs = 0 } = {}) {
     const request = ++serial;
     const typed = isbn.value;
@@ -626,6 +668,7 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
         if (!pack || !isConnectionError(error)) throw error;
         result = packLookup(pack, typed, shelfGrosze(shelf));
       }
+      if (inventory?.checked) await saveInventory(result);
       const item = sessionItemFromResult(result, typed, shelf);
       if (item) setSession(upsertSessionItem(session, item));
       if (request === serial) out.innerHTML = hunterResultMarkup(result, { escapeHtml, money });
@@ -637,6 +680,20 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   }
   // „Biorę” / „Już ją mam” on a book of my series: saved at once (collection.mjs), the line says so.
   // „Biorę” / „Już mam” on a volume of a collection: a copy of this edition, the shelf price paid.
+  out.addEventListener('click', async (event) => {
+    const undo = event.target.closest?.('[data-collector-undo]');
+    if (!undo) return;
+    undo.disabled = true;
+    try {
+      await json(`/api/collector/copies/${encodeURIComponent(undo.dataset.collectorUndo)}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const box = undo.closest('.hunter-collection');
+      box.className = 'hunter-message is-warn hunter-collection';
+      box.innerHTML = '<p><b>Cofnięto:</b> tom znowu brakuje.</p>';
+    } catch (error) {
+      undo.disabled = false;
+      toast('Nie udało się cofnąć: ' + error.message);
+    }
+  });
   out.addEventListener('click', async (event) => {
     const take = event.target.closest?.('[data-collector-take]');
     if (!take) return;
