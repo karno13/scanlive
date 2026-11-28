@@ -6,7 +6,13 @@
 import { clean, fail, labelKey, listLabels } from './catalog-labels.mjs';
 import { labelMarket } from './label-market.mjs';
 import { addToLabel } from './label-collections.mjs';
-import { canonVolumes, getCanon, missingVolumePhrases, volumeStatuses } from './series-canon.mjs';
+import {
+  canonVolumes,
+  getCanon,
+  missingVolumePhrases,
+  volumeAssignment,
+  volumeStatuses,
+} from './series-canon.mjs';
 import { learnedPhrases, sniperPhrase } from './market-index.mjs';
 import { setPriceTarget } from './price-targets.mjs';
 import { fold } from './title-proposals.mjs';
@@ -363,7 +369,12 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
     // With a canon (series-canon.mjs) the series counts volumes, not books.
     const canon = getCanon(repository, market.label);
     const byCanon = canon.length
-      ? canonVolumes(canon, books, volumeStatuses(repository, market.label))
+      ? canonVolumes(
+          canon,
+          books,
+          volumeStatuses(repository, market.label),
+          volumeAssignment(repository, market.label),
+        )
       : null;
     return {
       ...market,
@@ -582,14 +593,7 @@ export function mySeriesPhrases(repository) {
   for (const label of getMySeries(repository).chosen) {
     const canon = getCanon(repository, label);
     if (!canon.length) continue;
-    const withBooks = new Set(
-      repository.database
-        .prepare(
-          'SELECT DISTINCT volume FROM work_labels WHERE normalized_label=? AND volume IS NOT NULL',
-        )
-        .all(labelKey(label))
-        .map((row) => Number(row.volume)),
-    );
+    const withBooks = new Set(volumeAssignment(repository, label).values());
     for (const phrase of missingVolumePhrases(
       label,
       canon,

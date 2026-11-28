@@ -188,7 +188,33 @@ export function polishMatch(/** @type {string} */ workKey, /** @type {string} */
   return canonKey.includes(' ') && ` ${workKey} `.includes(` ${canonKey} `);
 }
 
-const STRENGTH = { isbn: 3, original: 2, title: 1 };
+const STRENGTH = { manual: 4, isbn: 3, original: 2, title: 1 };
+const MANUAL_KEY = 'canon_manual';
+
+/**
+ * The owner's own assignments of label books to volumes: work id → volume number, 0 = „Inne” (not
+ * a volume of the list). They win over every automatic match and are never changed by one.
+ * One app_preferences row for all labels: { [labelKey]: { [workId]: volume } }.
+ * @param {Repo} repository @param {string} label
+ * @returns {Map<string, number>}
+ */
+export function manualAssignments(repository, label) {
+  const row = repository.database
+    .prepare('SELECT value_json FROM app_preferences WHERE key=?')
+    .get(MANUAL_KEY);
+  try {
+    const all = JSON.parse(String(row?.value_json ?? '{}'));
+    const own = all && typeof all === 'object' ? all[labelKey(label)] : null;
+    return new Map(
+      Object.entries(own && typeof own === 'object' ? own : {}).map(([id, volume]) => [
+        id,
+        Number(volume),
+      ]),
+    );
+  } catch {
+    return new Map();
+  }
+}
 
 /**
  * How well a book's Polish title matches one volume's titles; 0 = not at all. A segment of the
@@ -281,14 +307,17 @@ export function canonProposal(repository, name) {
       WHERE i.normalized_value IN (SELECT value FROM json_each(?)) AND e.is_unknown = 0
         AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)`,
   );
-  /** @type {Map<string, { volume: number, by: 'isbn'|'original'|'title', title: string }>} */
+  /** @type {Map<string, { volume: number, by: 'manual'|'isbn'|'original'|'title', title: string }>} */
   const best = new Map();
+  const manual = manualAssignments(repository, found.label);
   const offer = (
     /** @type {string} */ id,
     /** @type {string} */ title,
     /** @type {number} */ volume,
-    /** @type {'isbn'|'original'|'title'} */ by,
+    /** @type {'manual'|'isbn'|'original'|'title'} */ by,
   ) => {
+    // The owner's own assignment (or „Inne”) is never replaced by a match.
+    if (manual.has(id) && by !== 'manual') return;
     const current = best.get(id);
     if (
       !current ||
@@ -326,6 +355,9 @@ export function canonProposal(repository, name) {
   }
   const titleOf = new Map(pool.map((work) => [work.id, work.title]));
   for (const [id, match] of byTitle) offer(id, titleOf.get(id) ?? id, match.volume, 'title');
+  const numbers = new Set(canon.map((item) => item.volume));
+  for (const [id, volume] of manual)
+    if (inLabel.has(id) && numbers.has(volume)) offer(id, titleOf.get(id) ?? id, volume, 'manual');
   const volumes = canon.map((item) => ({
     ...item,
     works: [...best]
@@ -342,25 +374,29 @@ export function canonProposal(repository, name) {
   return {
     label: found.label,
     volumes,
-    // The label's books no volume matched: the owner decides (another title, not in the series).
+    // The label's books no volume matched („Inne”): the owner assigns them by hand.
     unmatched: [...inLabel.keys()]
       .filter((id) => !best.has(id))
       .map((workId) => ({
         workId,
         title: titles.get(workId) ?? workId,
         volume: inLabel.get(workId)?.volume ?? null,
+        manual: manual.has(workId),
       })),
-    changes: volumes
-      .flatMap((item) => item.works)
-      .filter((work) => !work.inLabel || work.currentVolume !== best.get(work.workId)?.volume)
-      .length,
+    changes:
+      volumes
+        .flatMap((item) => item.works)
+        .filter((work) => !work.inLabel || work.currentVolume !== best.get(work.workId)?.volume)
+        .length +
+      // A book in „Inne” that still carries an old number would show under a wrong volume.
+      [...inLabel].filter(([id, value]) => !best.has(id) && value.volume != null).length,
   };
 }
 
 /**
  * Applies the proposal: every matched book goes to the label (if it was not there) with its
- * volume number, apart from the ones the owner unticked (skip). Books no volume matches keep their
- * number. Returns what changed.
+ * volume number, apart from the ones the owner unticked (skip). Books no volume matches lose their
+ * old number and stay in „Inne”. Returns what changed.
  * @param {Repo} repository @param {string} name
  */
 export function applyCanon(
@@ -372,7 +408,16 @@ export function applyCanon(
   const skipped = new Set(skip.map(String));
   let added = 0;
   let renumbered = 0;
+  let cleared = 0;
   const run = () => {
+    // Books no volume matched go to „Inne”: an old number would put them under a wrong volume.
+    for (const work of proposal.unmatched)
+      if (work.volume != null && !skipped.has(work.workId)) {
+        setLabelVolume(/** @type {any} */ (repository), proposal.label, work.workId, {
+          volume: null,
+        });
+        cleared += 1;
+      }
     for (const item of proposal.volumes)
       for (const work of item.works) {
         if (skipped.has(work.workId)) continue;
@@ -422,7 +467,7 @@ export function applyCanon(
   };
   if (typeof repository.transaction === 'function') repository.transaction(all);
   else all();
-  return { label: proposal.label, added, renumbered };
+  return { label: proposal.label, added, renumbered, cleared };
 }
 
 /**
@@ -452,11 +497,15 @@ const STATUS_ORDER = ['owned', 'ordered', 'skipped'];
  * @param {Volume[]} canon
  * @param {any[]} books label-market books with status, note, priority
  * @param {Map<number, { status: string, note: string|null }>} own volume statuses
+ * @param {Map<string, number>} [assignment] work id → volume (volumeAssignment); without it the
+ *   book's number in the label decides
  */
-export function canonVolumes(canon, books, own = new Map()) {
+export function canonVolumes(canon, books, own = new Map(), assignment = undefined) {
   const numbers = new Set(canon.map((item) => item.volume));
+  const volumeOf = (/** @type {any} */ book) =>
+    assignment ? assignment.get(String(book.workId)) : book.volume;
   const volumes = canon.map((item) => {
-    const works = books.filter((book) => book.volume === item.volume);
+    const works = books.filter((book) => volumeOf(book) === item.volume);
     let status = null;
     let note = null;
     if (works.length) {
@@ -492,7 +541,7 @@ export function canonVolumes(canon, books, own = new Map()) {
   });
   return {
     volumes,
-    outside: books.filter((book) => !numbers.has(book.volume)),
+    outside: books.filter((book) => !numbers.has(/** @type {number} */ (volumeOf(book)))),
   };
 }
 
@@ -511,10 +560,9 @@ export function setVolumeStatus(repository, input = {}, { now = () => new Date()
   if (status !== null && !STATUS_ORDER.includes(/** @type {any} */ (status)))
     fail('INVALID_COLLECTION_STATUS');
   if (input.note !== undefined && typeof input.note !== 'string') fail('INVALID_COLLECTION');
-  const workIds = repository.database
-    .prepare('SELECT work_id AS id FROM work_labels WHERE normalized_label=? AND volume=?')
-    .all(found.key, volume)
-    .map((row) => String(row.id));
+  const workIds = [...volumeAssignment(repository, found.label)]
+    .filter(([, number]) => number === volume)
+    .map(([id]) => id);
   if (workIds.length) {
     setCollectionStatus(
       /** @type {any} */ (repository),
@@ -609,4 +657,49 @@ export function canonEditor(repository, name) {
     })),
     proposal: canon.length ? canonProposal(repository, found.label) : null,
   };
+}
+
+/**
+ * The owner assigns a label book to a volume of the list by hand, or to „Inne” (volume null): kept
+ * as a manual assignment that matching never changes, and written as the book's number in the label.
+ * @param {Repo} repository
+ * @param {{ label?: unknown, workId?: unknown, volume?: unknown }} input
+ */
+export function assignVolume(repository, input = {}, { now = () => new Date() } = {}) {
+  const found = need(repository.database, clean(input.label));
+  const workId = String(input.workId ?? '');
+  const volume = input.volume == null || input.volume === '' ? null : Number(input.volume);
+  if (volume !== null && !getCanon(repository, found.label).some((item) => item.volume === volume))
+    fail('VOLUME_NOT_FOUND', 404);
+  setLabelVolume(/** @type {any} */ (repository), found.label, workId, { volume });
+  const row = repository.database
+    .prepare('SELECT value_json FROM app_preferences WHERE key=?')
+    .get(MANUAL_KEY);
+  /** @type {Record<string, Record<string, number>>} */
+  let all = {};
+  try {
+    all = JSON.parse(String(row?.value_json ?? '{}')) || {};
+  } catch {}
+  all[found.key] = { ...(all[found.key] ?? {}), [workId]: volume ?? 0 };
+  repository.database
+    .prepare(
+      'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
+    )
+    .run(MANUAL_KEY, JSON.stringify(all), now().toISOString());
+  return { label: found.label, workId, volume };
+}
+
+/**
+ * Which volume each label book is shown under: the owner's assignment, else the match; books with
+ * neither are „Inne”. Read only.
+ * @param {Repo} repository @param {string} label
+ * @returns {Map<string, number>}
+ */
+export function volumeAssignment(repository, label) {
+  const proposal = canonProposal(repository, label);
+  return new Map(
+    proposal.volumes.flatMap((item) =>
+      item.works.filter((work) => work.inLabel).map((work) => [work.workId, item.volume]),
+    ),
+  );
 }

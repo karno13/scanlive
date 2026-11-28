@@ -20,7 +20,13 @@ import {
   mySeriesPhrases,
 } from './my-series.mjs';
 import { setCollectionStatus } from './collection.mjs';
-import { applyCanon, canonEditor, saveCanon, setVolumeStatus } from './series-canon.mjs';
+import {
+  applyCanon,
+  assignVolume,
+  canonEditor,
+  saveCanon,
+  setVolumeStatus,
+} from './series-canon.mjs';
 import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
@@ -654,6 +660,10 @@ export const apiRoutes = createRouter()
     return { ...result, editor: canonEditor(repo, result.label) };
   })
   .add('PUT', '/api/my-series/volume', ({ repo, input }) => setVolumeStatus(repo, input ?? {}))
+  .add('PUT', '/api/my-series/canon/assign', ({ repo, input }) => {
+    const result = assignVolume(repo, input ?? {});
+    return { ...result, editor: canonEditor(repo, result.label) };
+  })
   .add('POST', '/api/my-series/candidates', ({ repo, input }) =>
     addSeriesCandidates(repo, input ?? {}),
   )

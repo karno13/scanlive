@@ -8,6 +8,7 @@ import { createLocalAppServer } from '../local-app.mjs';
 import { mySeriesOverview, mySeriesPhrases, saveMySeries } from '../my-series.mjs';
 import {
   applyCanon,
+  assignVolume,
   canonEditor,
   canonProposal,
   canonText,
@@ -18,6 +19,7 @@ import {
   saveCanon,
   setVolumeStatus,
   titleKey,
+  volumeAssignment,
   volumeStatuses,
 } from '../series-canon.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
@@ -113,6 +115,7 @@ test('matching: ISBN anywhere, original or Polish title in the label; apply adds
       label: 'Herezja Horusa',
       added: 1,
       renumbered: 5,
+      cleared: 0,
     });
     const volumes = repository.database
       .prepare(
@@ -360,6 +363,7 @@ test('title matching: whole words inside for longer titles; a shared original ti
       label: 'Warhammer Fantasy',
       added: 0,
       renumbered: 1,
+      cleared: 0,
     });
   } finally {
     repository.close();
@@ -381,4 +385,69 @@ test('a series name before the book title: the later, exact segment decides; the
   );
   assert.equal(titleRank(work('legion niesmiertelnych', false), ['legion'], ''), 0);
   assert.equal(titleRank(work('legion niesmiertelnych', true), ['legion'], ''), 1);
+});
+
+test('„Inne”: a book with an old number no volume matches loses it; the owner’s assignment wins for good', () => {
+  const repository = world();
+  try {
+    // „Kłamliwi Bogowie” carries an old number 3 from the label: before matching it shows nowhere.
+    repository.database
+      .prepare(
+        "UPDATE work_labels SET volume=3 WHERE work_id='klam' AND normalized_label='herezja horusa'",
+      )
+      .run();
+    saveCanon(repository, 'Herezja Horusa', {
+      text: '01. Wywyższenie Horusa (Horus Rising)\n03. Galaktyka w płomieniach (Galaxy in Flames)',
+    });
+    assert.deepEqual([...volumeAssignment(repository, 'Herezja Horusa')].sort(), [
+      ['czas', 1],
+      ['gal', 3],
+      ['wyw', 1],
+    ]);
+    saveMySeries(repository, { labels: ['Herezja Horusa'] });
+    const series = mySeriesOverview(repository).series[0];
+    assert.deepEqual(
+      series.canon[1].works.map((work) => work.workId),
+      ['gal'],
+    );
+    assert.deepEqual(series.outside.map((book) => book.workId).sort(), ['corax', 'klam']);
+    const applied = applyCanon(repository, 'Herezja Horusa');
+    assert.equal(applied.cleared, 2); // klam (3) and corax (12) go to „Inne”
+    assert.equal(
+      repository.database.prepare("SELECT volume FROM work_labels WHERE work_id='klam'").get()
+        .volume,
+      null,
+    );
+    // The owner: „Kłamliwi Bogowie” is volume 3 after all, and „Wywyższenie” is not volume 1.
+    assignVolume(repository, { label: 'Herezja Horusa', workId: 'klam', volume: 3 });
+    assignVolume(repository, { label: 'Herezja Horusa', workId: 'wyw', volume: null });
+    assert.throws(
+      () => assignVolume(repository, { label: 'Herezja Horusa', workId: 'klam', volume: 9 }),
+      /VOLUME_NOT_FOUND/,
+    );
+    const proposal = canonProposal(repository, 'Herezja Horusa');
+    assert.deepEqual(
+      proposal.volumes.map((item) => [
+        item.volume,
+        item.works.map((work) => `${work.workId}:${work.by}`).sort(),
+      ]),
+      [
+        [1, ['czas:original']],
+        [3, ['gal:original', 'klam:manual']],
+      ],
+    );
+    assert.deepEqual(proposal.unmatched.map((work) => [work.workId, work.manual]).sort(), [
+      ['corax', false],
+      ['wyw', true],
+    ]);
+    // Matching again changes neither.
+    applyCanon(repository, 'Herezja Horusa');
+    assert.deepEqual([...volumeAssignment(repository, 'Herezja Horusa')].sort(), [
+      ['czas', 1],
+      ['gal', 3],
+      ['klam', 3],
+    ]);
+  } finally {
+    repository.close();
+  }
 });

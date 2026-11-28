@@ -2831,6 +2831,26 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .my-series-new {
   display: inline-flex;
 }
+.my-series-other {
+  margin-top: 14px;
+}
+.my-series-other h4 {
+  margin: 0 0 6px;
+}
+.my-series-other h4 small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.my-series-assign {
+  flex-basis: 100%;
+}
+.my-series-assign select {
+  max-width: 100%;
+}
+.my-series-unassign {
+  font-size: 12px;
+  padding: 0 2px;
+}
 .my-series-editions {
   display: block;
   color: var(--muted);

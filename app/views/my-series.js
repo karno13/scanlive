@@ -183,7 +183,7 @@ export function volumeRowMarkup(volume, label, escapeHtml) {
   const note = volume.note ? ` <small class="my-series-note">${escapeHtml(volume.note)}</small>` : '';
   const target = !volume.status && volume.target ? ` <small>cel ≤ ${escapeHtml(money(volume.target))}</small>` : '';
   const books = hasBooks
-    ? `<small class="my-series-editions">w katalogu: ${volume.works.map((work) => escapeHtml(work.title)).join(' · ')}</small>`
+    ? `<small class="my-series-editions">w katalogu: ${volume.works.map((work) => `${escapeHtml(work.title)} <button type="button" class="link-button my-series-unassign" data-canon-unassign="${escapeHtml(work.workId)}" data-volume-label="${escapeHtml(label)}" title="Przenieś tę książkę do „Inne”">nie ten tom</button>`).join(' · ')}</small>`
     : '<small class="my-series-editions">nie ma w katalogu — snajper szuka tego tytułu</small>';
   const right = volume.status
     ? `<span class="my-series-state" data-state="${status}">${STATUS_TEXT[volume.status] || ''}</span>`
@@ -197,6 +197,25 @@ export function volumeRowMarkup(volume, label, escapeHtml) {
     ).join('') +
     (volume.status ? `<button type="button" class="link-button" data-volume-note="${volume.volume}" data-volume-label="${escapeHtml(label)}">${volume.note ? 'Zmień notatkę' : 'Notatka'}</button>` : '');
   return `<li class="label-market-row my-series-book my-series-volume" data-status="${status}"${volume.priority && !volume.status ? ' data-priority-book' : ''}><span class="label-market-book">${star}<span class="label-market-volume">t. ${volume.volume}</span> ${escapeHtml(volume.title)}${original}${target}${note}${books}</span><span class="label-market-offer">${right}</span><span class="my-series-status" role="group" aria-label="Co masz: t. ${volume.volume} ${escapeHtml(volume.title)}">${buttons}</span></li>`;
+}
+
+/**
+ * „Inne”: label books no volume of the list matched (or the owner moved there), each with a choice
+ * of volume, so the owner assigns them by hand. Pure (tested).
+ */
+export function otherMarkup(books, canon, label, escapeHtml) {
+  const options = canon
+    .map((volume) => `<option value="${volume.volume}">t. ${volume.volume} ${escapeHtml(volume.title)}</option>`)
+    .join('');
+  const rows = books
+    .map((book) =>
+      bookRowMarkup(book, escapeHtml).replace(
+        /<\/li>$/,
+        `<label class="field my-series-assign"><span>Przypisz do tomu</span><select data-canon-assign="${escapeHtml(book.workId)}" data-volume-label="${escapeHtml(label)}"><option value="">— zostaw w „Inne” —</option>${options}</select></label></li>`,
+      ),
+    )
+    .join('');
+  return `<section class="my-series-other"><h4>Inne (${books.length}) <small>książki etykiety bez tomu na liście — przypisz je sam albo zostaw tutaj</small></h4><ul class="label-market-list">${rows}</ul></section>`;
 }
 
 /** The volumes of a canon with a heading row where a section starts („Gotrek i Felix”). Pure (tested). */
@@ -290,7 +309,7 @@ export function seriesMarkup(series, escapeHtml) {
   const list = canon
     ? `<ul class="label-market-list">${canonRowsMarkup(canon, series.label, escapeHtml)}</ul><p class="inline-note my-series-empty">Nic do pokazania w tym filtrze.</p>${
         series.outside?.length
-          ? `<details class="my-series-outside"><summary>Spoza listy tomów (${series.outside.length})</summary><ul class="label-market-list">${series.outside.map((book) => bookRowMarkup(book, escapeHtml)).join('')}</ul></details>`
+          ? otherMarkup(series.outside, canon, series.label, escapeHtml)
           : ''
       }`
     : books.length
@@ -353,6 +372,18 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       await refresh();
     } catch (error) {
       toast('Nie udało się zapisać: ' + error.message);
+    }
+  }
+
+  /** The owner's own assignment of a book to a volume, or to „Inne” (null): kept by later matching. */
+  async function assign(label, workId, volume) {
+    try {
+      await json('/api/my-series/canon/assign', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label, workId, volume }) });
+      toast(volume == null ? 'Przeniesiono do „Inne”. Dopasowanie już jej tam nie ruszy.' : `Przypisano do tomu ${volume}. Dopasowanie tego nie zmieni.`);
+      document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
+      await refresh();
+    } catch (error) {
+      toast('Nie udało się przypisać: ' + error.message);
     }
   }
 
@@ -468,6 +499,10 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       }
       return;
     }
+    if (target.dataset.canonUnassign) {
+      await assign(target.dataset.volumeLabel, target.dataset.canonUnassign, null);
+      return;
+    }
     if (target.dataset.canonPreset) {
       const box = target.closest('.my-series-canon-body');
       const editor = editors.get(target.dataset.canonPreset);
@@ -486,7 +521,7 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
         const box = target.closest('.my-series-proposal');
         const skip = [...(box?.querySelectorAll('[data-canon-take]') || [])].filter((input) => !input.checked).map((input) => input.dataset.canonTake);
         const result = await json('/api/my-series/canon/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: target.dataset.canonApply, skip }) });
-        toast(`Dopasowano: ${result.added} ${plural(result.added, 'książka dodana', 'książki dodane', 'książek dodanych')} do etykiety, ${result.renumbered} z nowym numerem tomu.`);
+        toast(`Dopasowano: ${result.added} ${plural(result.added, 'książka dodana', 'książki dodane', 'książek dodanych')} do etykiety, ${result.renumbered} z nowym numerem tomu${result.cleared ? `, ${result.cleared} do „Inne”` : ''}.`);
         document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
         await refresh();
       } catch (error) {
@@ -598,6 +633,11 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
   });
 
   body.addEventListener('change', async (event) => {
+    const pick = event.target.closest?.('[data-canon-assign]');
+    if (pick) {
+      await assign(pick.dataset.volumeLabel, pick.dataset.canonAssign, pick.value === '' ? null : Number(pick.value));
+      return;
+    }
     const box = event.target.closest?.('[data-my-series-alerts]');
     if (!box) return;
     try {

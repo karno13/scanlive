@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (297) — „Inne” i ręczne przypisanie do tomu
+
+- **Błąd:** książka z etykiety, której dopasowanie nie umiało przypisać do żadnego tomu, zachowywała swój stary numer z etykiety. Pokazywała się wtedy pod cudzym tomem (np. ręczny numer 5 pod „Fulgrimem”), stąd pomieszana lista. Teraz tom pokazuje tylko książki, które Ty do niego przypisałeś albo które dopasował automat, i to już przed „Zastosuj dopasowanie”. „Zastosuj” zdejmuje z pozostałych stary numer.
+- Takie książki są w grupie **„Inne”** na dole serii, każda z wyborem **„Przypisz do tomu”**. Przy książce przypiętej do tomu jest **„nie ten tom”** (przenosi do „Inne”). Twoje przypisania zostają na stałe: kolejne dopasowania ich nie zmieniają.
+- Lista „Herezji Horusa”, którą wkleiłeś ponownie, jest identyczna z gotową listą w aplikacji (47 tomów). Na kopii bazy w „Inne” lądują 2 książki: „Herezja Horusa : Kłamliwi Bogowie” i „z cyklu Herezja Horusa”.
+
 ## 2026-11-28 (296) — Warhammer 40,000: lista 46 polskich wydań
 
 - Twoja lista **Warhammer 40,000 – polskie wydania** (46 tytułów w 7 podseriach: Duchy Gaunta, Ognisty Brzask, Mroczne Imperium, Kosmiczny Wilk, Bitwy Kosmicznych Marines, Inkwizycja i Eisenhorn, pozostałe) jest gotową listą proponowaną Twojej etykiecie „Warhammer”.

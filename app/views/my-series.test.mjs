@@ -7,6 +7,7 @@ import {
   canonEditorMarkup,
   canonRowsMarkup,
   candidatesMarkup,
+  otherMarkup,
   chooserMarkup,
   collectionCsv,
   filterMarkup,
@@ -179,7 +180,7 @@ test('a canon volume: number, titles, its catalogue books or none, status button
   assert.match(missing, /data-volume-status="owned" data-volume="7" data-volume-label="Herezja Horusa" aria-pressed="false">Mam/);
   assert.doesNotMatch(missing, /data-volume-priority/);
   const two = volumeRowMarkup({ volume: 1, title: 'Wywyższenie Horusa', originalTitle: null, works: [{ workId: 'a', title: 'Czas Horusa' }, { workId: 'b', title: 'Wywyższenie Horusa' }], status: null, cheapest: { price: 2000, source: 'Vinted', url: 'https://www.vinted.pl/items/1', worth: null }, liveOffers: 3, priority: true }, 'H', escapeHtml);
-  assert.match(two, /w katalogu: Czas Horusa · Wywyższenie Horusa/);
+  assert.match(two, /w katalogu: Czas Horusa <button type="button" class="link-button my-series-unassign" data-canon-unassign="a" data-volume-label="H"[^>]*>nie ten tom<\/button> · Wywyższenie Horusa/);
   assert.match(two, /20,00\s?zł/);
   assert.match(two, /data-priority-book/);
   const owned = volumeRowMarkup({ volume: 1, title: 'W', works: [{ workId: 'a', title: 'W' }], status: 'owned', note: 'twarda' }, 'H', escapeHtml);
@@ -221,4 +222,10 @@ test('the matching proposal and the editor with a ready list', () => {
 test('progress of a series with a canon counts volumes', () => {
   const html = progressMarkup({ total: 47, owned: 2, ordered: 0, skipped: 0, missing: 45, percent: 4, finishCost: 156740, missingWithOffer: 37, missingWithoutOffer: 8 }, 'H', escapeHtml, { volumes: true });
   assert.match(html, /za 37 tomów z ofertą, 8 bez oferty/);
+});
+
+test('„Inne”: each book with a choice of volume, „Inne” by default', () => {
+  const html = otherMarkup([{ workId: 'klam', title: 'Kłamliwi Bogowie', cheapest: null }], [{ volume: 1, title: 'Wywyższenie' }, { volume: 2, title: 'Fałszywi <Bogowie>' }], 'H', escapeHtml);
+  assert.match(html, /<h4>Inne \(1\)/);
+  assert.match(html, /<select data-canon-assign="klam" data-volume-label="H"><option value="">— zostaw w „Inne” —<\/option><option value="1">t\. 1 Wywyższenie<\/option><option value="2">t\. 2 Fałszywi &#60;Bogowie&#62;<\/option><\/select><\/label><\/li>/);
 });
