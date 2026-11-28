@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  collectionMarkup,
+  drawerMarkup,
+  missingText,
+  newCollectionMarkup,
+  ringMarkup,
+  shelfMarkup,
+  tileMarkup,
+} from './collector.js';
+
+const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const totals = (extra = {}) => ({ volumes: 4, owned: 1, ordered: 1, missing: 2, skipped: 0, percent: 50, complete: false, finishCost: 4000, missingWithOffer: 1, missingNotInCatalogue: 1, shelfValue: 3000, spent: 2500, copies: 2, ...extra });
+const volume = (extra = {}) => ({ id: 'v1', number: 3, title: 'Nekropolia', originalTitle: 'Necropolis', aliases: [], section: 'Duchy Gaunta', state: 'missing', priority: false, skipped: false, maxPrice: null, note: null, works: [{ workId: 'w', title: 'Nekropolia', by: 'title' }], cover: null, copies: [], cheapest: { price: 2500, source: 'Vinted', url: 'https://www.vinted.pl/items/1', worth: 4000, saving: 1500 }, liveOffers: 3, worth: 4000, ...extra });
+
+test('the ring is SVG with the percent and no inline style', () => {
+  const html = ringMarkup(75);
+  assert.match(html, /<svg class="collector-ring"[^>]*role="img" aria-label="75% kolekcji">/);
+  assert.match(html, /stroke-dasharray="122\.5 163\.4"/);
+  assert.match(html, /<text[^>]*>75%<\/text>/);
+  assert.doesNotMatch(html, /style=/);
+  assert.match(ringMarkup(100), /is-complete/);
+});
+
+test('the shelf: totals, a card per collection with its next missing volume, and „Nowa kolekcja”', () => {
+  const html = shelfMarkup(
+    {
+      collections: [
+        { id: 'a', name: 'Duchy <Gaunta>', totals: totals(), covers: ['/api/image?u=1'], next: { number: 3, title: 'Nekropolia', price: 2500, saving: 1500 } },
+        { id: 'b', name: 'Komplet', totals: totals({ complete: true, percent: 100, owned: 4, ordered: 0, missing: 0 }), covers: [], next: null },
+      ],
+      presets: [],
+    },
+    escapeHtml,
+  );
+  assert.match(html, /<h2>5 tomów na półce<\/h2>/);
+  assert.match(html, /2 kolekcje · 8 tomów na listach · <b>1 skompletowana<\/b>/);
+  assert.match(html, /data-collector-open="a"><span class="collector-mosaic"><span class="collector-mosaic-cell"><img class="collector-cover-img" src="\/api\/image\?u=1"/);
+  assert.match(html, /Duchy &#60;Gaunta&#62;/);
+  assert.match(html, /Najbliższy brak: <b>t\. 3 Nekropolia<\/b> od 25,00\s?zł <span class="collector-saving">taniej o 15,00\s?zł/);
+  assert.match(html, /collector-card is-complete" data-collector-open="b"/);
+  assert.match(html, /data-collector-new/);
+});
+
+test('a tile: missing greyed with its price, owned with a tick, on its way, wanted most', () => {
+  const missing = tileMarkup(volume({ priority: true }), escapeHtml);
+  assert.match(missing, /class="collector-tile is-missing" data-state="missing" data-priority/);
+  assert.match(missing, /<span class="collector-cover-blank" aria-hidden="true">3<\/span>/);
+  assert.match(missing, /collector-tile-price is-deal">25,00\s?zł/);
+  assert.match(missing, /aria-label="t\. 3 Nekropolia, Brakuje, od 25,00\s?zł"/);
+  const owned = tileMarkup(volume({ state: 'owned', cover: '/api/image?u=2', copies: [{}, {}] }), escapeHtml);
+  assert.match(owned, /is-owned" aria-hidden="true">✓/);
+  assert.match(owned, /is-copies">×2/);
+  assert.doesNotMatch(owned, /collector-tile-price/);
+  assert.match(tileMarkup(volume({ state: 'ordered' }), escapeHtml), /is-ordered">w drodze/);
+  assert.match(tileMarkup(volume({ works: [], cheapest: null }), escapeHtml), /is-none">szukam/);
+});
+
+test('a collection: ring, numbers, filter, sections with their own count, the complete moment', () => {
+  const detail = { id: 's', name: 'Warhammer 40k', totals: totals(), volumes: [volume({ id: 'a', number: 1, state: 'owned' }), volume({ id: 'b', number: 2 }), volume({ id: 'c', number: 3, section: 'Mroczne Imperium' })] };
+  const html = collectionMarkup(detail, 'missing', escapeHtml);
+  assert.match(html, /<h2>Warhammer 40k<\/h2><p class="collector-sub">2 z 4 tomów/);
+  assert.match(html, /dokończenie <b>40,00\s?zł<\/b> \(1 z ofertą, 1 szukam\)/);
+  assert.match(html, /<h3 class="collector-section">Duchy Gaunta <small>1 z 2<\/small><\/h3>/);
+  assert.match(html, /<h3 class="collector-section">Mroczne Imperium <small>0 z 1<\/small><\/h3>/);
+  assert.match(html, /data-collector-filter="missing" aria-pressed="true"/);
+  assert.match(html, /class="collector-walls" data-filter="missing"/);
+  assert.doesNotMatch(html, /collector-complete/);
+  assert.match(collectionMarkup({ ...detail, totals: totals({ complete: true, volumes: 4 }) }, 'all', escapeHtml), /Seria skompletowana — 4 z 4!/);
+});
+
+test('the drawer: quick actions, the offer to buy, copies, catalogue books, the form of a copy', () => {
+  const html = drawerMarkup(
+    volume({ copies: [{ id: 'c1', status: 'ordered', condition: 'very_good', pricePaid: 2000, acquiredOn: '2026-11-20', source: 'Vinted', note: null }] }),
+    escapeHtml,
+  );
+  assert.match(html, /<p class="collector-kicker">Tom 3 · Duchy Gaunta<\/p><h3>Nekropolia<\/h3><p class="collector-sub">Necropolis<\/p>/);
+  assert.match(html, /data-quick="owned">Mam ten tom/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/1"[^>]*>Kup od 25,00\s?zł<\/a>/);
+  assert.match(html, /taniej o 15,00\s?zł/);
+  assert.match(html, /<b>W drodze<\/b> · bardzo dobry · 20,00\s?zł · 2026-11-20 · Vinted/);
+  assert.match(html, /data-copy-arrived="c1">Dotarła/);
+  assert.match(html, /Nekropolia <small>po tytule<\/small><\/span><button type="button" class="link-button" data-work-exclude="w">To nie ten tom/);
+  assert.match(html, /<select name="condition"><option value="">—<\/option><option value="new">nowa<\/option>/);
+  assert.match(drawerMarkup(volume({ works: [], cheapest: null }), escapeHtml), /Tego tomu nie ma jeszcze w katalogu/);
+});
+
+test('the new collection form and the missing list', () => {
+  const form = newCollectionMarkup([{ id: 'hh', name: 'Herezja Horusa (47 powieści)', volumes: 47 }], escapeHtml);
+  assert.match(form, /<option value="hh">Herezja Horusa \(47 powieści\) · 47 tomów<\/option>/);
+  assert.match(form, /<textarea name="text"/);
+  const detail = { name: 'WH', totals: totals(), volumes: [volume(), volume({ number: 4, title: 'X', originalTitle: null, cheapest: null }), volume({ number: 1, state: 'owned' })] };
+  assert.equal(missingText(detail), 'WH — brakuje 2 z 4:\n- t. 3 Nekropolia (Necropolis) — od 25,00 zł (Vinted)\n- t. 4 X — brak ofert');
+});

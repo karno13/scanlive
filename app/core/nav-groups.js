@@ -9,7 +9,7 @@
 // lists the views it owns.
 export const NAV_GROUPS = [
   // Tryb „Mój” only (core/app-mode.js): the owner's chosen series.
-  { id: 'mine', label: 'Moje serie', tabs: [{ id: 'mine', view: 'mine', label: 'Moje serie' }] },
+  { id: 'mine', label: 'Kolekcja', tabs: [{ id: 'mine', view: 'mine', label: 'Kolekcja' }] },
   { id: 'today', label: 'Dziś', tabs: [{ id: 'today', view: 'today', label: 'Dziś' }] },
   {
     id: 'deals',

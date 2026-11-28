@@ -44,8 +44,26 @@ export function volumeGaps(volumes) {
  * @param {{ at?: number }} [options]
  */
 export function labelMarket(repository, name, { at = Date.now() } = {}) {
-  const database = repository.database;
   const { label, works } = labelBooks(/** @type {any} */ (repository), name);
+  const books = worksMarket(repository, works, { at });
+  return {
+    label,
+    books,
+    ...volumeGaps(works.map((work) => work.volume)),
+    withoutOffers: books.filter((book) => !book.cheapest).length,
+  };
+}
+
+/**
+ * The cheapest buyable Polish offer of each given book with its worth and saving (as in „Okazje”),
+ * the count of live offers and the owner's „Kupuję do” of the work. Shared by the label market and
+ * the collector module (collector.mjs). Read only.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ * @param {{ id: string, title: string, volume?: number|null, position?: number }[]} works
+ * @param {{ at?: number }} [options]
+ */
+export function worksMarket(repository, works, { at = Date.now() } = {}) {
+  const database = repository.database;
   const ids = works.map((work) => work.id);
   const rows = ids.length
     ? database
@@ -127,10 +145,5 @@ export function labelMarket(repository, name, { at = Date.now() } = {}) {
       target: targets.get(work.id) ?? null,
     };
   });
-  return {
-    label,
-    books,
-    ...volumeGaps(works.map((work) => work.volume)),
-    withoutOffers: books.filter((book) => !book.cheapest).length,
-  };
+  return books;
 }

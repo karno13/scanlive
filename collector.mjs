@@ -1,0 +1,722 @@
+// @ts-check
+// „Kolekcja” (2026-11-28, asked for by the owner): the collector module, apart from the labels
+// (migration 157). A collection is a series with its volumes (from a ready or pasted list); each
+// volume is linked to the catalogue books that are that volume (ISBN, original title, Polish title
+// among the books of the collection's universes; the owner's own links win and a removed link never
+// comes back); the owner's copies say what is on the shelf. Covers, offers and valuations come from
+// the catalogue through the linked books (worksMarket, the same rules as „Okazje”).
+import { randomUUID } from 'node:crypto';
+import { editionCovers } from './catalog-api.mjs';
+import { isbnKeys } from './isbn-normalization.mjs';
+import { worksMarket } from './label-market.mjs';
+import { parseCanon, polishMatch, titleKey, titleRank } from './series-canon.mjs';
+import { PRESET_LIST } from './series-canon-presets.mjs';
+import { fold } from './title-proposals.mjs';
+
+/** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
+
+const MAX_VOLUMES = 500;
+const CONDITIONS = ['new', 'very_good', 'good', 'satisfactory', 'poor'];
+const COPY_STATUSES = ['owned', 'ordered'];
+const STRENGTH = { isbn: 3, original: 2, title: 1 };
+
+/** @param {string} code @param {number} [statusCode] */
+function fail(code, statusCode = 400) {
+  throw Object.assign(Error(code), { statusCode });
+}
+const clean = (/** @type {unknown} */ value) =>
+  String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+const nowIso = (/** @type {() => Date} */ now) => now().toISOString();
+
+/** @param {Repo} repository @param {() => any} work */
+function atomic(repository, work) {
+  return typeof repository.transaction === 'function' ? repository.transaction(work) : work();
+}
+
+/** Universe names a ready list searches the catalogue in, besides the collection's own name. */
+const PRESET_UNIVERSES = {
+  'herezja-horusa': [
+    'Herezja Horusa',
+    'Horus Heresy',
+    'Warhammer 40.000',
+    'Warhammer 40,000',
+    'Warhammer 40000',
+  ],
+  'warhammer-fantasy': ['Warhammer', 'Warhammer Fantasy', 'Warhammer Age of Sigmar'],
+  'age-of-sigmar': ['Warhammer', 'Warhammer Age of Sigmar'],
+  prymarchowie: ['Herezja Horusa', 'Warhammer 40.000', 'Warhammer 40,000', 'Primarchs'],
+  'warhammer-40k': ['Warhammer 40.000', 'Warhammer 40,000', 'Warhammer 40000', 'Warhammer'],
+  'warhammer-bibliografia': ['Warhammer', 'Warhammer 40.000', 'Herezja Horusa'],
+};
+
+/** The ready lists a collection can start from. */
+export function collectorPresets() {
+  return PRESET_LIST.map((item) => ({
+    id: item.id,
+    name: item.name,
+    source: item.source,
+    volumes: parseCanon(item.text).volumes.length,
+  }));
+}
+
+/**
+ * A new collection from a ready list (presetId) or a pasted list (text), then matched to the
+ * catalogue. The name must be new.
+ * @param {Repo} repository
+ * @param {{ name?: unknown, presetId?: unknown, text?: unknown, description?: unknown, universes?: unknown }} input
+ */
+export function createCollection(repository, input = {}, { now = () => new Date() } = {}) {
+  const preset = input.presetId
+    ? PRESET_LIST.find((item) => item.id === String(input.presetId))
+    : null;
+  if (input.presetId && !preset) fail('PRESET_NOT_FOUND', 404);
+  const name = clean(input.name) || preset?.name.replace(/\s*\(.*\)\s*$/, '') || '';
+  if (!name || name.length > 120) fail('INVALID_NAME');
+  const key = fold(name);
+  if (
+    repository.database.prepare('SELECT 1 FROM collector_series WHERE normalized_name=?').get(key)
+  )
+    fail('COLLECTION_EXISTS', 409);
+  const text = preset ? preset.text : typeof input.text === 'string' ? input.text : '';
+  const { volumes, skipped } = parseCanon(text);
+  if (!volumes.length) fail('NO_VOLUMES');
+  if (volumes.length > MAX_VOLUMES) fail('TOO_MANY_VOLUMES');
+  const universes = [
+    ...new Set(
+      [
+        name,
+        ...(Array.isArray(input.universes) ? input.universes.map(String) : []),
+        ...(preset ? (PRESET_UNIVERSES[preset.id] ?? []) : []),
+      ]
+        .map(clean)
+        .filter(Boolean),
+    ),
+  ];
+  const id = randomUUID();
+  const at = nowIso(now);
+  const database = repository.database;
+  atomic(repository, () => {
+    const position = Number(
+      database.prepare('SELECT coalesce(max(position), 0) + 1 AS n FROM collector_series').get()
+        ?.n ?? 1,
+    );
+    database
+      .prepare(
+        `INSERT INTO collector_series(id, name, normalized_name, description, universes_json, source, position, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+      )
+      .run(
+        id,
+        name,
+        key,
+        clean(input.description).slice(0, 300) || null,
+        JSON.stringify(universes),
+        preset ? `preset:${preset.id}` : 'paste',
+        position,
+        at,
+        at,
+      );
+    const insert = database.prepare(
+      `INSERT INTO collector_volumes(id, series_id, number, title, original_title, aliases_json, isbns_json, section, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    );
+    for (const item of volumes)
+      insert.run(
+        randomUUID(),
+        id,
+        item.volume,
+        item.title,
+        item.originalTitle,
+        JSON.stringify(item.aliases),
+        JSON.stringify(item.isbns),
+        item.section ?? null,
+        at,
+        at,
+      );
+  });
+  const matched = matchCollection(repository, id, { now });
+  return { id, name, volumes: volumes.length, skipped, matched };
+}
+
+/** @param {Repo} repository @param {string} id */
+function needSeries(repository, id) {
+  const row = repository.database
+    .prepare('SELECT * FROM collector_series WHERE id=?')
+    .get(String(id));
+  if (!row) fail('COLLECTION_NOT_FOUND', 404);
+  return /** @type {any} */ (row);
+}
+
+/** @param {Repo} repository @param {string} seriesId */
+function volumesOf(repository, seriesId) {
+  return repository.database
+    .prepare('SELECT * FROM collector_volumes WHERE series_id=? ORDER BY number')
+    .all(seriesId)
+    .map((/** @type {any} */ row) => ({
+      ...row,
+      aliases: JSON.parse(String(row.aliases_json)),
+      isbns: JSON.parse(String(row.isbns_json)),
+    }));
+}
+
+/**
+ * Links the volumes of a collection to catalogue books: by an ISBN of the volume (any book), the
+ * original title (unless two volumes share it) or a Polish title among the books of the
+ * collection's universes (edition metadata) and of a label of the same name. The owner's links
+ * ('manual') and removals ('excluded') are never changed; automatic links that no longer match go.
+ * Returns how many volumes have a book.
+ * @param {Repo} repository @param {string} seriesId
+ */
+export function matchCollection(repository, seriesId, { now = () => new Date() } = {}) {
+  const series = needSeries(repository, seriesId);
+  const database = repository.database;
+  const volumes = volumesOf(repository, series.id);
+  const universes = JSON.parse(String(series.universes_json)).map((name) => fold(name));
+  const own = fold(series.name);
+  const pool = database
+    .prepare(
+      `SELECT w.id, w.title,
+              (SELECT group_concat(DISTINCT e.original_title) FROM editions e
+                WHERE e.work_id = w.id AND e.original_title IS NOT NULL AND e.is_unknown = 0) AS originals
+         FROM works w
+        WHERE (w.id IN (SELECT e.work_id FROM edition_series es JOIN editions e ON e.id = es.edition_id
+                         WHERE es.normalized_name IN (SELECT value FROM json_each(?1)))
+               OR w.id IN (SELECT work_id FROM work_labels WHERE normalized_label IN (SELECT value FROM json_each(?1))))
+          AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)`,
+    )
+    .all(JSON.stringify(universes))
+    .map((/** @type {any} */ row) => ({
+      id: String(row.id),
+      title: String(row.title),
+      near: true,
+      full: fold(row.title),
+      key: titleKey(row.title, own),
+      segments: String(row.title)
+        .split(/\s*:\s+|\.\s|\s[-–—]\s/)
+        .map((part) =>
+          fold(part)
+            .replace(/^(the|a|an) /, '')
+            .trim(),
+        )
+        .filter(Boolean),
+      originals: String(row.originals ?? '')
+        .split(',')
+        .map((title) => titleKey(title))
+        .filter(Boolean),
+    }));
+  const byIsbn = database.prepare(
+    `SELECT DISTINCT e.work_id AS id FROM edition_identifiers i JOIN editions e ON e.id = i.edition_id
+      WHERE i.normalized_value IN (SELECT value FROM json_each(?)) AND e.is_unknown = 0
+        AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = e.work_id)`,
+  );
+  /** @type {Map<string, number>} */
+  const originalCount = new Map();
+  for (const volume of volumes) {
+    const key = volume.original_title ? titleKey(volume.original_title) : '';
+    if (key) originalCount.set(key, (originalCount.get(key) ?? 0) + 1);
+  }
+  /** @type {Map<string, { volumeId: string, number: number, by: 'isbn'|'original'|'title', rank: number }>} */
+  const best = new Map();
+  const offer = (
+    /** @type {string} */ workId,
+    /** @type {any} */ volume,
+    /** @type {'isbn'|'original'|'title'} */ by,
+    rank = 0,
+  ) => {
+    const current = best.get(workId);
+    if (
+      !current ||
+      STRENGTH[by] > STRENGTH[current.by] ||
+      (STRENGTH[by] === STRENGTH[current.by] &&
+        (rank > current.rank || (rank === current.rank && volume.number < current.number)))
+    )
+      best.set(workId, { volumeId: volume.id, number: volume.number, by, rank });
+  };
+  for (const volume of volumes) {
+    if (volume.isbns.length)
+      for (const row of byIsbn.all(JSON.stringify(volume.isbns.flatMap((isbn) => isbnKeys(isbn)))))
+        offer(String(row.id), volume, 'isbn');
+    const originalKey = volume.original_title ? titleKey(volume.original_title) : '';
+    const original = originalKey && originalCount.get(originalKey) === 1 ? originalKey : '';
+    const polish = [volume.title, ...volume.aliases].map((title) => titleKey(title, own));
+    for (const work of pool) {
+      if (original && work.originals.includes(original)) offer(work.id, volume, 'original');
+      else {
+        const rank = titleRank(work, polish, original);
+        if (rank > 0) offer(work.id, volume, 'title', rank);
+      }
+    }
+  }
+  const at = nowIso(now);
+  atomic(repository, () => {
+    const ids = JSON.stringify(volumes.map((volume) => volume.id));
+    // The owner's links and removals stay; every automatic link is worked out again.
+    database
+      .prepare(
+        `DELETE FROM collector_volume_works WHERE volume_id IN (SELECT value FROM json_each(?))
+           AND match_by IN ('isbn','original','title')`,
+      )
+      .run(ids);
+    const fixed = new Set(
+      database
+        .prepare(
+          'SELECT work_id FROM collector_volume_works WHERE volume_id IN (SELECT value FROM json_each(?))',
+        )
+        .all(ids)
+        .map((/** @type {any} */ row) => String(row.work_id)),
+    );
+    const insert = database.prepare(
+      'INSERT OR IGNORE INTO collector_volume_works(volume_id, work_id, match_by, created_at) VALUES (?,?,?,?)',
+    );
+    for (const [workId, match] of best)
+      if (!fixed.has(workId)) insert.run(match.volumeId, workId, match.by, at);
+  });
+  return Number(
+    database
+      .prepare(
+        `SELECT count(DISTINCT v.id) AS n FROM collector_volumes v JOIN collector_volume_works l ON l.volume_id = v.id
+          WHERE v.series_id = ? AND l.match_by <> 'excluded'`,
+      )
+      .get(series.id)?.n ?? 0,
+  );
+}
+
+/** Every collection's volumes with their linked books (not excluded), for the views. */
+function linkedWorks(/** @type {Repo} */ repository, /** @type {string[]} */ volumeIds) {
+  /** @type {Map<string, { workId: string, title: string, by: string }[]>} */
+  const byVolume = new Map();
+  if (!volumeIds.length) return byVolume;
+  for (const row of repository.database
+    .prepare(
+      `SELECT l.volume_id, l.work_id, l.match_by, w.title FROM collector_volume_works l JOIN works w ON w.id = l.work_id
+        WHERE l.volume_id IN (SELECT value FROM json_each(?)) AND l.match_by <> 'excluded'
+        ORDER BY l.match_by = 'manual' DESC, w.title`,
+    )
+    .all(JSON.stringify(volumeIds))) {
+    const list = byVolume.get(String(row.volume_id)) ?? [];
+    list.push({ workId: String(row.work_id), title: String(row.title), by: String(row.match_by) });
+    byVolume.set(String(row.volume_id), list);
+  }
+  return byVolume;
+}
+
+/** The owner's copies by volume. */
+function copiesOf(/** @type {Repo} */ repository, /** @type {string[]} */ volumeIds) {
+  /** @type {Map<string, any[]>} */
+  const byVolume = new Map();
+  if (!volumeIds.length) return byVolume;
+  for (const row of repository.database
+    .prepare(
+      `SELECT c.*, e.title AS edition_title, e.publisher FROM collector_copies c LEFT JOIN editions e ON e.id = c.edition_id
+        WHERE c.volume_id IN (SELECT value FROM json_each(?)) ORDER BY c.created_at`,
+    )
+    .all(JSON.stringify(volumeIds))) {
+    const list = byVolume.get(String(row.volume_id)) ?? [];
+    list.push({
+      id: String(row.id),
+      status: String(row.status),
+      editionId: row.edition_id == null ? null : String(row.edition_id),
+      edition:
+        row.edition_title == null
+          ? null
+          : `${row.edition_title}${row.publisher ? ` (${row.publisher})` : ''}`,
+      condition: row.condition == null ? null : String(row.condition),
+      pricePaid: row.price_paid == null ? null : Number(row.price_paid),
+      acquiredOn: row.acquired_on == null ? null : String(row.acquired_on),
+      source: row.source == null ? null : String(row.source),
+      note: row.note == null ? null : String(row.note),
+    });
+    byVolume.set(String(row.volume_id), list);
+  }
+  return byVolume;
+}
+
+/** A cover per work: the first edition of the work that has one. */
+function workCovers(/** @type {Repo} */ repository, /** @type {string[]} */ workIds) {
+  /** @type {Map<string, string>} */
+  const covers = new Map();
+  if (!workIds.length) return covers;
+  const editions = repository.database
+    .prepare(
+      'SELECT id, work_id FROM editions WHERE work_id IN (SELECT value FROM json_each(?)) AND is_unknown = 0',
+    )
+    .all(JSON.stringify(workIds))
+    .map((/** @type {any} */ row) => ({ id: String(row.id), workId: String(row.work_id) }));
+  const byEdition = editionCovers(
+    repository.database,
+    editions.map((edition) => edition.id),
+  );
+  for (const edition of editions) {
+    const cover = byEdition.get(edition.id);
+    if (cover && !covers.has(edition.workId)) covers.set(edition.workId, cover);
+  }
+  return covers;
+}
+
+/** What a volume is for the owner: owned, ordered, skipped or missing. Pure. */
+export function volumeState(
+  /** @type {{ skipped?: number|boolean }} */ volume,
+  /** @type {{ status: string }[]} */ copies,
+) {
+  if (copies.some((copy) => copy.status === 'owned')) return 'owned';
+  if (copies.some((copy) => copy.status === 'ordered')) return 'ordered';
+  return volume.skipped ? 'skipped' : 'missing';
+}
+
+/**
+ * A collection with every volume: its books, cover, copies, state and the cheapest offer of its
+ * books with worth and saving; and the totals (progress, cost to finish, value of the shelf).
+ * @param {Repo} repository @param {string} id
+ */
+export function collectionDetail(repository, id, { at = Date.now() } = {}) {
+  const series = needSeries(repository, id);
+  const volumes = volumesOf(repository, series.id);
+  const ids = volumes.map((volume) => volume.id);
+  const links = linkedWorks(repository, ids);
+  const copies = copiesOf(repository, ids);
+  const allWorks = [
+    ...new Map([...links.values()].flat().map((work) => [work.workId, work])).values(),
+  ];
+  const market = new Map(
+    worksMarket(
+      repository,
+      allWorks.map((work) => ({ id: work.workId, title: work.title })),
+      { at },
+    ).map((book) => [String(book.workId), book]),
+  );
+  const covers = workCovers(
+    repository,
+    allWorks.map((work) => work.workId),
+  );
+  const rows = volumes.map((volume) => {
+    const works = links.get(volume.id) ?? [];
+    const own = copies.get(volume.id) ?? [];
+    const offers = works.map((work) => market.get(work.workId)).filter((book) => book?.cheapest);
+    const best = offers.reduce(
+      (low, book) => (!low || book.cheapest.price < low.cheapest.price ? book : low),
+      null,
+    );
+    const worth =
+      works
+        .map((work) => market.get(work.workId)?.cheapest?.worth)
+        .find((value) => value != null) ?? null;
+    return {
+      id: volume.id,
+      number: volume.number,
+      title: volume.title,
+      originalTitle: volume.original_title,
+      aliases: volume.aliases,
+      section: volume.section,
+      state: volumeState(volume, own),
+      priority: Boolean(volume.priority),
+      skipped: Boolean(volume.skipped),
+      maxPrice: volume.max_price == null ? null : Number(volume.max_price),
+      note: volume.note,
+      works,
+      cover: works.map((work) => covers.get(work.workId)).find(Boolean) ?? null,
+      copies: own,
+      cheapest: best ? { ...best.cheapest, workId: best.workId } : null,
+      liveOffers: offers.reduce((sum, book) => sum + Number(book.liveOffers ?? 0), 0),
+      worth,
+    };
+  });
+  return { ...seriesHead(series), volumes: rows, totals: totals(rows) };
+}
+
+/** @param {any} series */
+function seriesHead(series) {
+  return {
+    id: String(series.id),
+    name: String(series.name),
+    description: series.description == null ? null : String(series.description),
+    universes: JSON.parse(String(series.universes_json)),
+    source: series.source == null ? null : String(series.source),
+  };
+}
+
+/** Progress and money of a collection's volumes. Pure. */
+export function totals(/** @type {any[]} */ rows) {
+  const counted = rows.filter((row) => row.state !== 'skipped');
+  const owned = counted.filter((row) => row.state === 'owned').length;
+  const ordered = counted.filter((row) => row.state === 'ordered').length;
+  const missing = counted.filter((row) => row.state === 'missing');
+  const priced = missing.filter((row) => row.cheapest);
+  const copies = rows.flatMap((row) => row.copies);
+  return {
+    volumes: counted.length,
+    owned,
+    ordered,
+    missing: missing.length,
+    skipped: rows.length - counted.length,
+    percent: counted.length ? Math.round(((owned + ordered) / counted.length) * 100) : 0,
+    complete: counted.length > 0 && owned === counted.length,
+    finishCost: priced.reduce((sum, row) => sum + Number(row.cheapest.price), 0),
+    missingWithOffer: priced.length,
+    missingNotInCatalogue: missing.filter((row) => !row.works.length).length,
+    // What the shelf is worth now (the market valuation of each owned volume) and what it cost.
+    shelfValue: counted
+      .filter((row) => row.state === 'owned' && row.worth != null)
+      .reduce((sum, row) => sum + Number(row.worth), 0),
+    spent: copies.reduce((sum, copy) => sum + Number(copy.pricePaid ?? 0), 0),
+    copies: copies.length,
+  };
+}
+
+/**
+ * The shelf: every collection with its totals, up to 4 covers (owned volumes first) and the best
+ * offer on a missing volume now.
+ * @param {Repo} repository
+ */
+export function collectorShelf(repository, { at = Date.now() } = {}) {
+  const series = repository.database
+    .prepare('SELECT * FROM collector_series ORDER BY position, name')
+    .all();
+  return {
+    collections: series.map((row) => {
+      const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
+      const covers = [
+        ...detail.volumes.filter((volume) => volume.state === 'owned' && volume.cover),
+        ...detail.volumes.filter((volume) => volume.state !== 'owned' && volume.cover),
+      ]
+        .slice(0, 4)
+        .map((volume) => volume.cover);
+      const deals = detail.volumes
+        .filter((volume) => volume.state === 'missing' && volume.cheapest)
+        .sort(
+          (a, b) =>
+            Number(b.priority) - Number(a.priority) ||
+            Number(b.cheapest.saving ?? -Infinity) - Number(a.cheapest.saving ?? -Infinity) ||
+            a.cheapest.price - b.cheapest.price,
+        );
+      const next = deals[0];
+      return {
+        id: detail.id,
+        name: detail.name,
+        description: detail.description,
+        totals: detail.totals,
+        covers,
+        next: next
+          ? {
+              number: next.number,
+              title: next.title,
+              price: next.cheapest.price,
+              saving: next.cheapest.saving ?? null,
+              url: next.cheapest.url,
+              source: next.cheapest.source,
+            }
+          : null,
+      };
+    }),
+    presets: collectorPresets(),
+  };
+}
+
+/**
+ * The owner's settings of a volume: wanted most, not collected, the highest price, a note.
+ * @param {Repo} repository @param {string} id
+ * @param {{ priority?: unknown, skipped?: unknown, maxPrice?: unknown, note?: unknown }} input
+ */
+export function updateVolume(repository, id, input = {}, { now = () => new Date() } = {}) {
+  const row = repository.database
+    .prepare('SELECT * FROM collector_volumes WHERE id=?')
+    .get(String(id));
+  if (!row) fail('VOLUME_NOT_FOUND', 404);
+  const next = /** @type {any} */ ({ ...row });
+  if (input.priority !== undefined) next.priority = input.priority === true ? 1 : 0;
+  if (input.skipped !== undefined) next.skipped = input.skipped === true ? 1 : 0;
+  if (input.maxPrice !== undefined) {
+    const value = input.maxPrice === null || input.maxPrice === '' ? null : Number(input.maxPrice);
+    if (value !== null && (!Number.isInteger(value) || value < 1 || value > 999999))
+      fail('INVALID_PRICE');
+    next.max_price = value;
+  }
+  if (input.note !== undefined) next.note = clean(input.note).slice(0, 500) || null;
+  repository.database
+    .prepare(
+      'UPDATE collector_volumes SET priority=?, skipped=?, max_price=?, note=?, updated_at=? WHERE id=?',
+    )
+    .run(next.priority, next.skipped, next.max_price, next.note, nowIso(now), next.id);
+  return {
+    id: next.id,
+    priority: Boolean(next.priority),
+    skipped: Boolean(next.skipped),
+    maxPrice: next.max_price,
+    note: next.note,
+  };
+}
+
+/**
+ * A copy on the owner's shelf (or on its way): condition, price paid in grosze, date, where from.
+ * @param {Repo} repository @param {string} volumeId
+ * @param {{ status?: unknown, editionId?: unknown, condition?: unknown, pricePaid?: unknown, acquiredOn?: unknown, source?: unknown, note?: unknown }} input
+ */
+export function addCopy(repository, volumeId, input = {}, { now = () => new Date() } = {}) {
+  if (
+    !repository.database.prepare('SELECT 1 FROM collector_volumes WHERE id=?').get(String(volumeId))
+  )
+    fail('VOLUME_NOT_FOUND', 404);
+  const copy = copyFields(repository, input);
+  const id = randomUUID();
+  const at = nowIso(now);
+  repository.database
+    .prepare(
+      `INSERT INTO collector_copies(id, volume_id, status, edition_id, condition, price_paid, acquired_on, source, note, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    )
+    .run(
+      id,
+      String(volumeId),
+      copy.status,
+      copy.editionId,
+      copy.condition,
+      copy.pricePaid,
+      copy.acquiredOn ?? at.slice(0, 10),
+      copy.source,
+      copy.note,
+      at,
+      at,
+    );
+  return {
+    id,
+    volumeId: String(volumeId),
+    ...copy,
+    acquiredOn: copy.acquiredOn ?? at.slice(0, 10),
+  };
+}
+
+/** @param {Repo} repository @param {any} input */
+function copyFields(repository, input) {
+  const status = input.status === undefined ? 'owned' : String(input.status);
+  if (!COPY_STATUSES.includes(status)) fail('INVALID_COPY_STATUS');
+  const condition =
+    input.condition == null || input.condition === '' ? null : String(input.condition);
+  if (condition && !CONDITIONS.includes(condition)) fail('INVALID_CONDITION');
+  const pricePaid =
+    input.pricePaid == null || input.pricePaid === '' ? null : Number(input.pricePaid);
+  if (pricePaid !== null && (!Number.isInteger(pricePaid) || pricePaid < 0 || pricePaid > 9999999))
+    fail('INVALID_PRICE');
+  const acquiredOn =
+    input.acquiredOn == null || input.acquiredOn === '' ? null : String(input.acquiredOn);
+  if (acquiredOn && !/^\d{4}-\d{2}-\d{2}$/.test(acquiredOn)) fail('INVALID_DATE');
+  const editionId = input.editionId ? String(input.editionId) : null;
+  if (editionId && !repository.database.prepare('SELECT 1 FROM editions WHERE id=?').get(editionId))
+    fail('EDITION_NOT_FOUND', 404);
+  return {
+    status,
+    editionId,
+    condition,
+    pricePaid,
+    acquiredOn,
+    source: clean(input.source).slice(0, 120) || null,
+    note: clean(input.note).slice(0, 500) || null,
+  };
+}
+
+/** Changes a copy (e.g. „w drodze” → „mam”). */
+export function updateCopy(
+  /** @type {Repo} */ repository,
+  /** @type {string} */ id,
+  /** @type {any} */ input = {},
+  { now = () => new Date() } = {},
+) {
+  const row = /** @type {any} */ (
+    repository.database.prepare('SELECT * FROM collector_copies WHERE id=?').get(String(id))
+  );
+  if (!row) fail('COPY_NOT_FOUND', 404);
+  const merged = copyFields(repository, {
+    status: input.status ?? row.status,
+    editionId: input.editionId === undefined ? row.edition_id : input.editionId,
+    condition: input.condition === undefined ? row.condition : input.condition,
+    pricePaid: input.pricePaid === undefined ? row.price_paid : input.pricePaid,
+    acquiredOn: input.acquiredOn === undefined ? row.acquired_on : input.acquiredOn,
+    source: input.source === undefined ? row.source : input.source,
+    note: input.note === undefined ? row.note : input.note,
+  });
+  repository.database
+    .prepare(
+      'UPDATE collector_copies SET status=?, edition_id=?, condition=?, price_paid=?, acquired_on=?, source=?, note=?, updated_at=? WHERE id=?',
+    )
+    .run(
+      merged.status,
+      merged.editionId,
+      merged.condition,
+      merged.pricePaid,
+      merged.acquiredOn,
+      merged.source,
+      merged.note,
+      nowIso(now),
+      row.id,
+    );
+  return { id: row.id, ...merged };
+}
+
+export function deleteCopy(/** @type {Repo} */ repository, /** @type {string} */ id) {
+  const result = repository.database
+    .prepare('DELETE FROM collector_copies WHERE id=?')
+    .run(String(id));
+  if (!result.changes) fail('COPY_NOT_FOUND', 404);
+  return { deleted: true };
+}
+
+/**
+ * The owner links a catalogue book to a volume by hand, or removes a link for good (exclude).
+ * @param {Repo} repository @param {string} volumeId @param {{ workId?: unknown, exclude?: unknown }} input
+ */
+export function linkWork(repository, volumeId, input = {}, { now = () => new Date() } = {}) {
+  const volume = /** @type {any} */ (
+    repository.database.prepare('SELECT * FROM collector_volumes WHERE id=?').get(String(volumeId))
+  );
+  if (!volume) fail('VOLUME_NOT_FOUND', 404);
+  const workId = String(input.workId ?? '');
+  if (!repository.database.prepare('SELECT 1 FROM works WHERE id=?').get(workId))
+    fail('WORK_NOT_FOUND', 404);
+  const at = nowIso(now);
+  atomic(repository, () => {
+    if (input.exclude !== true)
+      // A book is one volume of a collection: a manual link moves it away from any other volume.
+      repository.database
+        .prepare(
+          `DELETE FROM collector_volume_works WHERE work_id=? AND volume_id IN
+             (SELECT id FROM collector_volumes WHERE series_id=?)`,
+        )
+        .run(workId, volume.series_id);
+    repository.database
+      .prepare(
+        `INSERT INTO collector_volume_works(volume_id, work_id, match_by, created_at) VALUES (?,?,?,?)
+         ON CONFLICT(volume_id, work_id) DO UPDATE SET match_by=excluded.match_by, created_at=excluded.created_at`,
+      )
+      .run(volume.id, workId, input.exclude === true ? 'excluded' : 'manual', at);
+  });
+  return { volumeId: volume.id, workId, by: input.exclude === true ? 'excluded' : 'manual' };
+}
+
+export function deleteCollection(/** @type {Repo} */ repository, /** @type {string} */ id) {
+  const series = needSeries(repository, id);
+  repository.database.prepare('DELETE FROM collector_series WHERE id=?').run(series.id);
+  return { deleted: true };
+}
+
+/** Catalogue books that may be a volume: for the owner's own link (search by title). */
+export function searchWorks(
+  /** @type {Repo} */ repository,
+  /** @type {string} */ text,
+  { limit = 12 } = {},
+) {
+  const needle = fold(text);
+  if (needle.length < 2) return [];
+  return repository.database
+    .prepare(
+      `SELECT w.id, w.title, w.authors_json FROM works w
+        WHERE NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)
+        ORDER BY w.title`,
+    )
+    .all()
+    .filter(
+      (/** @type {any} */ row) =>
+        polishMatch(fold(row.title), needle) || fold(row.title).includes(needle),
+    )
+    .slice(0, limit)
+    .map((/** @type {any} */ row) => ({ workId: String(row.id), title: String(row.title) }));
+}

@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (298) — „Kolekcja”: osobny moduł kolekcjonera
+
+- Tryb „Mój” otwiera się teraz na **Kolekcji**, osobnym module z własnymi danymi (migracja 157), niezależnym od etykiet. Etykiety i dotychczasowe „Moje serie” zostają w Piaskownicy bez zmian.
+- **Półka:** na górze, ile tomów masz, wartość półki według wycen, ile wydałeś i ile kosztuje dokończenie wszystkich kolekcji. Pod spodem karty kolekcji z mozaiką okładek, pierścieniem postępu i najbliższym brakiem z ceną („t. 8 Bitwa o Otchłań od 43,99 zł, taniej o 106,01 zł”). „Nowa kolekcja” tworzy ją z gotowej listy (Herezja Horusa, bibliografie Warhammera, Warhammer 40k) albo z wklejonej.
+- **Kolekcja** to ściana okładek pogrupowana w podserie, każda z własnym licznikiem. Tom, który masz, jest w kolorze z ✓, tom w drodze ma pomarańczową ramkę, brakujący jest wyszarzony z numerem i najtańszą ceną (zielona, gdy jest poniżej wyceny), a ★ oznacza „najbardziej chcę”. Filtry: Wszystkie, Brakuje, ★, W drodze, Mam. Po skompletowaniu serii pojawia się „Seria skompletowana!”.
+- **Tom** (szuflada po kliknięciu): „Mam ten tom” i „Kupiłem — w drodze” jednym kliknięciem; egzemplarze ze stanem, ceną zakupu, datą i źródłem (kilka na tom, „Dotarła”); „Kup od …” z wyceną i oszczędnością; „Kupuję do … zł”; „Najbardziej chcę”; „Nie zbieram”; książki z katalogu przypięte do tomu („To nie ten tom” odpina na stałe, wyszukiwarka przypina inną); notatka.
+- Tomy łączą się z katalogiem tak jak dotąd (ISBN, tytuł oryginalny, polski tytuł wśród książek uniwersum), stąd okładki, oferty i wyceny. Twoje przypięcia i odpięcia wygrywają z automatem. Na kopii bazy: Herezja Horusa 39 z 47 tomów z książką w katalogu, Warhammer Fantasy i AoS 40 z 78, Warhammer 40k 33 z 46, Prymarchowie 8 z 14. Półka liczy się w ~0,2 s, kolekcja w ~0,05 s.
+- Jeszcze nie przeniesione do Kolekcji: Okazje trybu „Mój”, powiadomienia, snajper i Łowca nadal korzystają z „moich serii” z etykiet.
+
 ## 2026-11-28 (297) — „Inne” i ręczne przypisanie do tomu
 
 - **Błąd:** książka z etykiety, której dopasowanie nie umiało przypisać do żadnego tomu, zachowywała swój stary numer z etykiety. Pokazywała się wtedy pod cudzym tomem (np. ręczny numer 5 pod „Fulgrimem”), stąd pomieszana lista. Teraz tom pokazuje tylko książki, które Ty do niego przypisałeś albo które dopasował automat, i to już przed „Zastosuj dopasowanie”. „Zastosuj” zdejmuje z pozostałych stary numer.

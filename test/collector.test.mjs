@@ -1,0 +1,279 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { createProductionCatalog } from '../catalog-production.mjs';
+import {
+  addCopy,
+  collectionDetail,
+  collectorShelf,
+  createCollection,
+  deleteCollection,
+  linkWork,
+  matchCollection,
+  updateCopy,
+  updateVolume,
+  volumeState,
+} from '../collector.mjs';
+import { createLocalAppServer } from '../local-app.mjs';
+import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+
+const AT = Date.parse('2026-11-28T12:00:00Z');
+const LIST = `### Duchy Gaunta
+1. Pierwszy i jedyny z Tanith (First and Only)
+2. Komisarz Gaunt (Ghostmaker)
+3. Nekropolia (Necropolis)
+### Mroczne Imperium
+4. Mroczne Imperium (Dark Imperium)
+5. Boska Śnieć (Godblight)`;
+
+/** Warhammer 40k books in the catalogue (universe metadata), one with an offer. */
+function world(repository = new SqliteCatalogRepository(':memory:')) {
+  const book = (id, title, original = null) => {
+    repository.createWork({ id, title, authors: ['Abnett, Dan'] });
+    repository.createEdition({ id: `e_${id}`, workId: id, title });
+    if (original)
+      repository.database
+        .prepare('UPDATE editions SET original_title=? WHERE id=?')
+        .run(original, `e_${id}`);
+    repository.database
+      .prepare(
+        "INSERT INTO edition_series(edition_id, name, normalized_name, kind, source) VALUES (?, 'Warhammer 40.000', 'warhammer 40 000', 'universe', 'test')",
+      )
+      .run(`e_${id}`);
+  };
+  book('first', 'Pierwszy i jedyny z Tanith', 'First and only');
+  book('gaunt', 'Komisarz Gaunt');
+  book('dark', 'Mroczne imperium');
+  book('blight', 'Mroczne Imperium: Boska Śnieć');
+  book('other', 'Legion nieśmiertelnych');
+  repository.upsertOffer({
+    id: 'Vinted:1',
+    source: 'Vinted',
+    normalizedUrl: 'https://www.vinted.pl/items/1-gaunt',
+    originalTitle: 'Komisarz Gaunt',
+    currentPrice: 2500,
+    conditionClass: 'good',
+    availability: 'available',
+    firstSeenAt: new Date(AT - 3_600_000).toISOString(),
+  });
+  repository.assignOfferToEdition('Vinted:1', 'e_gaunt', {
+    id: 'm1',
+    method: 'manual',
+    status: 'active',
+  });
+  return repository;
+}
+
+test('a collection from a pasted list is matched to the catalogue of its universe; sections kept', () => {
+  const repository = world();
+  try {
+    const made = createCollection(
+      repository,
+      { name: 'Warhammer 40k', text: LIST, universes: ['Warhammer 40.000'] },
+      { now: () => new Date(AT) },
+    );
+    assert.deepEqual([made.volumes, made.matched], [5, 4]);
+    assert.throws(
+      () => createCollection(repository, { name: 'warhammer 40K', text: LIST }),
+      /COLLECTION_EXISTS/,
+    );
+    assert.throws(() => createCollection(repository, { name: 'Pusta', text: '???' }), /NO_VOLUMES/);
+    const detail = collectionDetail(repository, made.id, { at: AT });
+    assert.deepEqual(
+      detail.volumes.map((volume) => [
+        volume.number,
+        volume.section,
+        volume.works.map((work) => `${work.workId}:${work.by}`),
+      ]),
+      [
+        [1, 'Duchy Gaunta', ['first:original']],
+        [2, 'Duchy Gaunta', ['gaunt:title']],
+        [3, 'Duchy Gaunta', []],
+        [4, 'Mroczne Imperium', ['dark:title']],
+        [5, 'Mroczne Imperium', ['blight:title']],
+      ],
+    );
+    assert.equal(detail.volumes[1].cheapest.price, 2500);
+    assert.deepEqual(
+      [
+        detail.totals.volumes,
+        detail.totals.missing,
+        detail.totals.finishCost,
+        detail.totals.missingNotInCatalogue,
+      ],
+      [5, 5, 2500, 1],
+    );
+  } finally {
+    repository.close();
+  }
+});
+
+test('copies: owned and on its way, condition, price paid, date; totals and the shelf follow', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const volumes = collectionDetail(repository, id, { at: AT }).volumes;
+    addCopy(repository, volumes[0].id, {
+      condition: 'very_good',
+      pricePaid: 3000,
+      acquiredOn: '2026-11-20',
+      source: 'kiermasz',
+    });
+    const ordered = addCopy(repository, volumes[1].id, { status: 'ordered', pricePaid: 2500 });
+    addCopy(repository, volumes[2].id, {});
+    assert.throws(
+      () => addCopy(repository, volumes[2].id, { condition: 'mint' }),
+      /INVALID_CONDITION/,
+    );
+    assert.throws(
+      () => addCopy(repository, volumes[2].id, { acquiredOn: '20.11.2026' }),
+      /INVALID_DATE/,
+    );
+    updateVolume(repository, volumes[4].id, { skipped: true });
+    updateVolume(repository, volumes[3].id, { priority: true, maxPrice: 2000, note: 'twarda' });
+    assert.throws(
+      () => updateVolume(repository, volumes[3].id, { maxPrice: 1.5 }),
+      /INVALID_PRICE/,
+    );
+    let detail = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(
+      detail.volumes.map((volume) => volume.state),
+      ['owned', 'ordered', 'owned', 'missing', 'skipped'],
+    );
+    assert.deepEqual(
+      [detail.volumes[3].priority, detail.volumes[3].maxPrice, detail.volumes[3].note],
+      [true, 2000, 'twarda'],
+    );
+    assert.deepEqual(
+      [
+        detail.totals.volumes,
+        detail.totals.owned,
+        detail.totals.ordered,
+        detail.totals.percent,
+        detail.totals.spent,
+        detail.totals.complete,
+      ],
+      [4, 2, 1, 75, 5500, false],
+    );
+    updateCopy(repository, ordered.id, { status: 'owned' });
+    addCopy(repository, volumes[3].id, {});
+    detail = collectionDetail(repository, id, { at: AT });
+    assert.equal(detail.totals.complete, true);
+    const shelf = collectorShelf(repository, { at: AT });
+    assert.equal(shelf.collections[0].totals.complete, true);
+    assert.ok(shelf.presets.some((preset) => preset.id === 'herezja-horusa'));
+    assert.equal(volumeState({ skipped: 1 }, [{ status: 'owned' }]), 'owned');
+  } finally {
+    repository.close();
+  }
+});
+
+test('the owner’s link and removal win: matching again never brings a removed book back', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const volumes = collectionDetail(repository, id, { at: AT }).volumes;
+    // „Legion nieśmiertelnych” is volume 3 for the owner; „Mroczne imperium” is not volume 4.
+    linkWork(repository, volumes[2].id, { workId: 'other' });
+    linkWork(repository, volumes[3].id, { workId: 'dark', exclude: true });
+    matchCollection(repository, id);
+    const detail = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(
+      detail.volumes[2].works.map((work) => `${work.workId}:${work.by}`),
+      ['other:manual'],
+    );
+    assert.deepEqual(detail.volumes[3].works, []);
+    // A manual link moves the book from another volume of the collection.
+    linkWork(repository, volumes[0].id, { workId: 'gaunt' });
+    const moved = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(moved.volumes[1].works, []);
+    assert.deepEqual(moved.volumes[0].works.map((work) => work.workId).sort(), ['first', 'gaunt']);
+    deleteCollection(repository, id);
+    assert.equal(
+      repository.database.prepare('SELECT count(*) AS n FROM collector_volume_works').get().n,
+      0,
+    );
+  } finally {
+    repository.close();
+  }
+});
+
+test('a ready list makes a collection with its universes', () => {
+  const repository = world();
+  try {
+    const made = createCollection(repository, { presetId: 'warhammer-40k' });
+    assert.equal(made.name, 'Warhammer 40,000 – polskie wydania');
+    assert.equal(made.volumes, 46);
+    assert.ok(made.matched >= 4);
+    assert.throws(() => createCollection(repository, { presetId: 'nie-ma' }), /PRESET_NOT_FOUND/);
+  } finally {
+    repository.close();
+  }
+});
+
+test('HTTP: shelf, create, detail, copy, volume, link, search and delete', async () => {
+  const catalog = createProductionCatalog({ databasePath: ':memory:' });
+  world(catalog.repository);
+  const server = createLocalAppServer({ catalogProvider: () => catalog });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (path, method = 'GET', body) => {
+    const response = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', Origin: base },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  try {
+    assert.deepEqual((await call('/api/collector')).body.collections, []);
+    const made = await call('/api/collector', 'POST', {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    assert.equal(made.status, 200);
+    const detail = (await call(`/api/collector/series/${made.body.id}`)).body;
+    const volume = detail.volumes[1];
+    assert.equal(
+      (
+        await call(`/api/collector/volumes/${volume.id}/copies`, 'POST', {
+          status: 'owned',
+          pricePaid: 1999,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await call(`/api/collector/volumes/${volume.id}`, 'PUT', { priority: true })).body.priority,
+      true,
+    );
+    assert.equal(
+      (await call(`/api/collector/volumes/${volume.id}/link`, 'POST', { workId: 'nie-ma' })).status,
+      404,
+    );
+    assert.deepEqual(
+      (await call('/api/collector/works?q=legion')).body.items.map((item) => item.workId),
+      ['other'],
+    );
+    assert.equal(
+      (await call(`/api/collector/series/${made.body.id}/match`, 'POST')).body.matched,
+      4,
+    );
+    const shelf = (await call('/api/collector')).body.collections[0];
+    assert.deepEqual([shelf.totals.owned, shelf.totals.spent], [1, 1999]);
+    assert.equal((await call(`/api/collector/series/${made.body.id}`, 'DELETE')).status, 200);
+    assert.equal((await call(`/api/collector/series/${made.body.id}`)).status, 404);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    catalog.close?.();
+  }
+});

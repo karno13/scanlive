@@ -21,6 +21,19 @@ import {
 } from './my-series.mjs';
 import { setCollectionStatus } from './collection.mjs';
 import {
+  addCopy,
+  collectionDetail,
+  collectorShelf,
+  createCollection,
+  deleteCollection,
+  deleteCopy,
+  linkWork,
+  matchCollection,
+  searchWorks,
+  updateCopy,
+  updateVolume,
+} from './collector.mjs';
+import {
   applyCanon,
   assignVolume,
   canonEditor,
@@ -644,6 +657,32 @@ export const apiRoutes = createRouter()
         )
       : deals;
   })
+  // „Kolekcja” (collector.mjs): the collector module of the „Mój” mode.
+  .add('GET', '/api/collector', ({ repo }) => collectorShelf(repo))
+  .add('POST', '/api/collector', ({ repo, input }) => createCollection(repo, input ?? {}))
+  .add('GET', '/api/collector/works', ({ repo, query }) => ({
+    items: searchWorks(repo, String(query?.q ?? '')),
+  }))
+  .add('GET', '/api/collector/series/:id', ({ repo, params }) => collectionDetail(repo, params.id))
+  .add('DELETE', '/api/collector/series/:id', ({ repo, params }) =>
+    deleteCollection(repo, params.id),
+  )
+  .add('POST', '/api/collector/series/:id/match', ({ repo, params }) => ({
+    matched: matchCollection(repo, params.id),
+  }))
+  .add('PUT', '/api/collector/volumes/:id', ({ repo, input, params }) =>
+    updateVolume(repo, params.id, input ?? {}),
+  )
+  .add('POST', '/api/collector/volumes/:id/copies', ({ repo, input, params }) =>
+    addCopy(repo, params.id, input ?? {}),
+  )
+  .add('POST', '/api/collector/volumes/:id/link', ({ repo, input, params }) =>
+    linkWork(repo, params.id, input ?? {}),
+  )
+  .add('PUT', '/api/collector/copies/:id', ({ repo, input, params }) =>
+    updateCopy(repo, params.id, input ?? {}),
+  )
+  .add('DELETE', '/api/collector/copies/:id', ({ repo, params }) => deleteCopy(repo, params.id))
   .add('GET', '/api/my-series', ({ repo }) => getMySeries(repo))
   .add('PUT', '/api/collection', ({ repo, input }) => setCollectionStatus(repo, input ?? {}))
   .add('PUT', '/api/my-series/target', ({ repo, input }) => setMissingTarget(repo, input ?? {}))

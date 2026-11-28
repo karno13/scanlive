@@ -10,7 +10,7 @@ import { installQueue, QUEUE_TYPES, QUEUE_VIEWS } from './views/queue.js';
 import { mountRuleSettings } from './views/reject-rule.js';
 import { installSources } from './views/sources.js';
 import { installDeals } from './views/deals.js';
-import { installMySeries } from './views/my-series.js';
+import { installCollector } from './views/collector.js';
 import { MODES, modeOf, groupAllowed, viewAllowed, tabAllowed, readMode, writeMode, shouldAskMode, markModeAsked } from './core/app-mode.js';
 import { installHunter } from './views/hunter.js';
 import { installStock } from './views/stock.js';
@@ -318,7 +318,7 @@ function showView(name, options = {}) {
   if (name === 'catalog') renderCatalog();
   if (name === 'offers') renderOffers();
   if (name === 'deals') showDealsTab(tab);
-  if (name === 'mine') void mySeriesView?.refresh();
+  if (name === 'mine') void collectorView?.refresh();
   if (name === 'hunter') hunterView?.focus();
   else hunterView?.stop?.();
   if (name === 'stock') void stockView?.refresh();
@@ -1218,7 +1218,7 @@ if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWor
 const stockView = installStock({ $, json, escapeHtml, toast });
 const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, toast });
 const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast, scope: () => (appMode === 'mine' ? 'mine' : '') });
-const mySeriesView = installMySeries({ $, json, toast, escapeHtml });
+const collectorView = installCollector({ $, json, toast, escapeHtml });
 document.addEventListener('bookflip-my-series-changed', () => void dealsView.refresh());
 const targetsView = installTargetsList({ $, json, escapeHtml, money, toast, onChange: () => void dealsView.refresh() });
 const bundlesView = installBundles({ $, json, escapeHtml, money, toast });

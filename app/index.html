@@ -21,6 +21,7 @@
   <link rel=stylesheet href=/styles/phrases.css>
   <link rel=stylesheet href=/styles/trading.css>
   <link rel=stylesheet href=/styles/design.css>
+  <link rel=stylesheet href=/styles/collector.css>
 </head>
 <body>
   <svg class="icon-sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -43,7 +44,7 @@
       <div class=brand><span class="brand-mark" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-book"/></svg></span><span class="brand-word">BookFlip <small>3.2</small></span></div><p class="sidebar-caption">Skanowanie, katalog, weryfikacja</p><div class="sidebar-collection"><span class="sidebar-collection-icon" aria-hidden="true">✦</span><span><b>Katalog rynku książek</b><small>Stanowisko badawcze</small></span></div>
       <button class="mode-switch" type="button" id="modeSwitch" title="Wybierz tryb: Mój albo Piaskownica"><span>Tryb</span><b id="modeSwitchLabel">Piaskownica</b><small>zmień</small></button>
       <nav class="nav-list" aria-label="Główna nawigacja">
-        <button class="nav-item" type="button" data-view="mine" title="Moje serie" hidden><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-mine"/></svg></span><span class="nav-label">Moje serie</span><small>Twoje kolekcje i ich rynek</small></button>
+        <button class="nav-item" type="button" data-view="mine" title="Kolekcja" hidden><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-mine"/></svg></span><span class="nav-label">Kolekcja</span><small>Twoje serie, braki i półka</small></button>
         <button class="nav-item active" type="button" data-view="today" title="Dziś"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-today"/></svg></span><span class="nav-label">Dziś</span><small>Zmiany od ostatniej wizyty</small></button>
         <button class="nav-item" type="button" data-view="deals" title="Okazje"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-deals"/></svg></span><span class="nav-label">Okazje</span><small id="dealsNavCount">Poniżej wyceny</small></button>
         <button class="nav-item" type="button" data-view="hunter" title="Łowca"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-hunter"/></svg></span><span class="nav-label">Łowca</span><small>Sprawdź książkę po ISBN lub tytule</small></button>
@@ -62,10 +63,9 @@
         <div class="entity-search"><input id="entitySearch" type="search" autocomplete="off" placeholder="Szukaj autora, serii, sprzedawcy (/)" aria-label="Szukaj autora, serii lub sprzedawcy" aria-controls="entityResults"><div id="entityResults" class="entity-results" hidden aria-live="polite"></div></div>
       </header>
       <main class=workspace id="mainContent">
-        <section class="view" id="view-mine" data-title="Moje serie" hidden>
-          <div class="view-heading"><div><p class="section-eyebrow">Tryb „Mój”</p><h2>Moje serie</h2></div></div>
-          <details class="panel my-series-pick" id="mySeriesPick"><summary>Wybierz serie</summary><div id="mySeriesChooser"><p class="inline-note">Wczytywanie…</p></div></details>
-          <div id="mySeriesBody" class="my-series-body" aria-live="polite"><p class="inline-note">Wczytywanie…</p></div>
+        <section class="view" id="view-mine" data-title="Kolekcja" hidden>
+          <div id="collectorRoot" aria-live="polite"><p class="inline-note">Wczytywanie kolekcji…</p></div>
+          <dialog class="collector-drawer" id="collectorDrawer" aria-label="Tom kolekcji"><div id="collectorDrawerBody"></div></dialog>
         </section>
         <section class="view active" id="view-today" data-title="Dziś">
           <div class="view-heading today-heading"><div><p class="section-eyebrow">Co wymaga uwagi</p><h2>Dziś</h2></div><span class="state-badge neutral" id="todaySince" role="status">Wczytywanie…</span><button class="button primary" type="button" id="todayReview">Weryfikacja</button><button class="button secondary" type="button" id="todayScan">Nowy skan</button></div>
@@ -322,7 +322,7 @@
     </form>
   </dialog>
   <nav class="mobile-bottom-nav" aria-label="Nawigacja mobilna">
-    <button class="mobile-nav-item" data-view="mine" type="button" hidden><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-mine"/></svg></span><span>Moje serie</span></button>
+    <button class="mobile-nav-item" data-view="mine" type="button" hidden><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-mine"/></svg></span><span>Kolekcja</span></button>
     <button class="mobile-nav-item active" data-view="today" aria-current="page" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-today"/></svg></span><span>Dziś</span></button>
     <button class="mobile-nav-item" data-view="deals" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-deals"/></svg></span><span>Okazje</span></button>
     <button class="mobile-nav-item" data-view="hunter" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-hunter"/></svg></span><span>Łowca</span></button>

@@ -239,7 +239,7 @@ try {
     assert.equal(
       await fresh.locator('.sidebar [data-view="mine"]').isHidden(),
       true,
-      'sandbox hides Moje serie',
+      'sandbox hides Kolekcja',
     );
     assert.deepEqual(failures, [], 'Unexpected frontend exceptions on the start screen');
     await fresh.close();
