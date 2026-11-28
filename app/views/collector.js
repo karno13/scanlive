@@ -144,6 +144,44 @@ export function readingHistoryMarkup(reading, escapeHtml) {
   return `<section class="collector-panel collector-reading-history"><h3 class="collector-section">Czytanie${reading.reading ? ` <small>teraz czytasz: ${reading.reading}</small>` : ''}</h3>${stats}<div class="collector-reading-charts">${chart}${spread}</div>${bars ? `<ul class="collector-read-progress-list">${bars}</ul>` : ''}${recent}</section>`;
 }
 
+const MONTH_NAMES = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+
+/** The line under the goal: the pace and the forecast of the current year, the result of a past one. Pure (tested). */
+export function yearPaceText(data) {
+  const pace = data.pace;
+  if (!data.goal || !pace) return '';
+  const left = data.goal - data.read;
+  if (data.read >= data.goal) return `Cel osiągnięty${data.read > data.goal ? ` — ${data.read - data.goal} ${plural(data.read - data.goal, 'tom', 'tomy', 'tomów')} ponad plan` : ''}!`;
+  if (pace.finished) return `Zabrakło ${left} ${plural(left, 'tomu', 'tomów', 'tomów')} do celu.`;
+  const lead = pace.ahead === 0 ? 'Dokładnie w planie' : pace.ahead > 0 ? `Jesteś ${pace.ahead} ${plural(pace.ahead, 'tom', 'tomy', 'tomów')} przed planem` : `Jesteś ${-pace.ahead} ${plural(-pace.ahead, 'tom', 'tomy', 'tomów')} za planem`;
+  return `${lead}. W tym tempie: ${pace.forecast} ${plural(pace.forecast, 'tom', 'tomy', 'tomów')} do końca roku${pace.forecast >= data.goal ? ' — cel w zasięgu' : ''}.`;
+}
+
+/** „Rok w książkach”: the goal with its pace, and the year as a wall of read covers with the best of it. Pure (tested). */
+export function readingYearMarkup(data, escapeHtml) {
+  if (!data) return '';
+  const years = data.years.map((year) => `<button type="button" class="button secondary compact" data-year-pick="${year}" aria-pressed="${year === data.year}">${year}</button>`).join('');
+  const goalForm = `<form class="collector-goal-form" data-goal-form data-year="${data.year}"><label class="field"><span>${data.goal ? 'Cel na rok (tomów)' : `Ile tomów chcesz przeczytać w ${data.year}?`}</span><input name="target" type="number" inputmode="numeric" min="1" max="1000" step="1" value="${data.goal ?? ''}" placeholder="np. 24"></label><button type="submit" class="button secondary compact">${data.goal ? 'Zmień cel' : 'Ustaw cel'}</button></form>`;
+  const goal = data.goal
+    ? `<div class="collector-goal"><p class="collector-goal-count"><b>${data.read}</b> z ${data.goal} ${plural(data.goal, 'tomu', 'tomów', 'tomów')} <small>${data.percent}%</small></p>${progressBar(data.percent, `${data.percent}% rocznego celu`)}<p class="inline-note" role="status">${escapeHtml(yearPaceText(data))}</p></div>`
+    : '';
+  const facts = [
+    `<div><dt>Przeczytane w ${data.year}</dt><dd>${data.read}</dd></div>`,
+    `<div><dt>Średnia ocena</dt><dd>${data.average != null ? `${decimal(data.average)} ★` : '—'}</dd></div>`,
+    `<div><dt>Najlepszy miesiąc</dt><dd>${data.busiest ? `${MONTH_NAMES[Number(data.busiest.month.slice(5, 7)) - 1]} <small>${data.busiest.read}</small>` : '—'}</dd></div>`,
+    `<div><dt>Najwięcej z kolekcji</dt><dd>${data.topCollection ? `${escapeHtml(data.topCollection.name)} <small>${data.topCollection.read}</small>` : '—'}</dd></div>`,
+  ].join('');
+  const open = (book) => `data-read-open="${escapeHtml(book.volumeId)}" data-collection="${escapeHtml(book.collectionId)}"`;
+  const best = data.best
+    ? `<div class="collector-year-best"><span class="collector-read-cover">${coverTile(data.best.cover, data.best.number, escapeHtml)}</span><div><p class="collector-kicker">Najwyżej oceniony</p><button type="button" class="link-button collector-read-title" ${open(data.best)}>t. ${data.best.number} ${escapeHtml(data.best.title)}</button><small>${escapeHtml(data.best.collection)}</small>${starsMarkup(data.best.rating)}</div></div>`
+    : '';
+  const wall = data.books.length
+    ? `<ul class="collector-year-wall">${data.books.map((book) => `<li class="collector-year-book"><button type="button" class="collector-year-cover" ${open(book)} aria-label="${escapeHtml(`t. ${book.number} ${book.title}, przeczytano ${book.finishedOn}${book.rating ? `, ocena ${book.rating} z 5` : ''}`)}" title="${escapeHtml(`${book.title} · ${book.finishedOn}`)}"><span class="collector-cover">${coverTile(book.cover, book.number, escapeHtml)}</span>${book.rating ? `<span class="collector-year-rating">${book.rating} ★</span>` : ''}</button></li>`).join('')}</ul>`
+    : `<p class="inline-note">W ${data.year} nie ma jeszcze przeczytanych tomów z datą. Oznacz tom jako przeczytany w jego szufladzie, a pojawi się tu jego okładka.</p>`;
+  const months = data.read ? monthsChart(data.months, { key: 'read', noun: ['przeczytany tom', 'przeczytane tomy', 'przeczytanych tomów'], money: false, aria: `Przeczytane tomy w ${data.year} po miesiącach` }) : '';
+  return `<section class="collector-panel collector-year" data-year="${data.year}"><h3 class="collector-section">Rok w książkach</h3><div class="collector-year-picker" role="group" aria-label="Rok">${years}</div>${goal}${goalForm}${data.read ? `<dl class="collector-stats collector-year-stats">${facts}</dl>${best}` : ''}${wall}${months}</section>`;
+}
+
 /** The reading part of a volume's drawer: status, stars, the day and a note. Pure (tested). */
 export function readingSectionMarkup(volume, escapeHtml) {
   const reading = volume.reading;
@@ -255,7 +293,7 @@ export function monthsChart(months, { key = 'copies', noun = ['egzemplarz', 'egz
 }
 
 /** „Historia”: totals, the months, the complete sub-series and the latest copies. Pure (tested). */
-export function historyMarkup(history, escapeHtml) {
+export function historyMarkup(history, escapeHtml, year = null) {
   const t = history.totals;
   const hero = `<section class="collector-hero"><div><p class="collector-kicker">Historia</p><h2>${t.copies} ${plural(t.copies, 'egzemplarz', 'egzemplarze', 'egzemplarzy')} w kolekcjach</h2><p class="collector-sub">${t.owned} na półce${t.ordered ? ` · ${t.ordered} w drodze` : ''}</p></div><dl class="collector-stats"><div><dt>Wydane</dt><dd>${money(t.spent)}</dd></div><div><dt>Średnio za tom</dt><dd>${t.average != null ? money(t.average) : '—'}</dd></div><div><dt>Wartość półki</dt><dd>${money(t.shelfValue)}</dd></div></dl></section>`;
   const chart = `<section class="collector-panel"><h3 class="collector-section">Ostatnie 12 miesięcy</h3>${monthsChart(history.months)}</section>`;
@@ -272,7 +310,7 @@ export function historyMarkup(history, escapeHtml) {
         )
         .join('')}</ol></section>`
     : '<p class="collector-empty-state">Nie ma jeszcze egzemplarzy. Oznacz tom „Mam” albo „Kupiłem — w drodze”, a pojawi się tutaj.</p>';
-  return `${hero}${chart}${readingHistoryMarkup(history.reading, escapeHtml)}${complete}${recent}`;
+  return `${hero}${readingYearMarkup(year, escapeHtml)}${chart}${readingHistoryMarkup(history.reading, escapeHtml)}${complete}${recent}`;
 }
 
 /** „Polowanie”: the missing volumes with an offer now, best first. Pure (tested). */
@@ -493,6 +531,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   let serial = 0;
   let fairCache = null;
   let fairPriority = false;
+  let yearPicked = null;
 
   async function refresh() {
     const request = ++serial;
@@ -512,9 +551,9 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         fairCache = fair;
         root.innerHTML = tabsMarkup('fair', 0) + fairMarkup(fair, escapeHtml, { onlyPriority: fairPriority });
       } else if (state.view === 'history') {
-        const history = await json('/api/collector/history');
+        const [history, year] = await Promise.all([json('/api/collector/history'), json(`/api/collector/reading-year${yearPicked ? `?year=${yearPicked}` : ''}`)]);
         if (request !== serial) return;
-        root.innerHTML = tabsMarkup('history', 0) + historyMarkup(history, escapeHtml);
+        root.innerHTML = tabsMarkup('history', 0) + historyMarkup(history, escapeHtml, year);
       } else if (state.view === 'hunt') {
         const [hunt, mine] = await Promise.all([json('/api/collector/hunt'), json('/api/my-series')]);
         if (request !== serial) return;
@@ -634,6 +673,10 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         toast('Nie udało się skopiować: przeglądarka nie dała dostępu do schowka.');
       }
       return;
+    }
+    if (target.dataset.yearPick) {
+      yearPicked = target.dataset.yearPick;
+      return refresh();
     }
     if (target.dataset.readStart)
       return act(() => send(readingUrl(target.dataset.readStart), 'PUT', { status: 'reading' }), 'Zaczynasz czytać.');
@@ -796,6 +839,12 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       if (builder.matches('[data-section-add]'))
         return act(() => send(`${base}/sections`, 'POST', { action: 'add', name: data.get('name') }), `Dodano podserię „${data.get('name')}”.`);
       return act(() => send(`${base}/sections`, 'POST', { action: 'rename', name: builder.dataset.sectionRename, to: data.get('to') }), 'Zmieniono nazwę podserii.');
+    }
+    const goalForm = event.target.closest?.('[data-goal-form]');
+    if (goalForm) {
+      event.preventDefault();
+      const target = String(new FormData(goalForm).get('target') || '').trim();
+      return act(() => send('/api/collector/reading-goal', 'PUT', { year: goalForm.dataset.year, target: target === '' ? null : Number(target) }), target === '' ? 'Usunięto cel.' : `Cel na ${goalForm.dataset.year}: ${target} ${plural(Number(target), 'tom', 'tomy', 'tomów')}.`);
     }
     const form = event.target.closest?.('[data-collector-create]');
     if (!form) return;

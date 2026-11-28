@@ -1360,7 +1360,108 @@
 .collector-unassigned-actions select {
   max-width: 240px;
 }
+/* Rok w książkach */
+.collector-year {
+  display: grid;
+  gap: 14px;
+}
+.collector-year-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.collector-year-picker [aria-pressed='true'] {
+  border-color: var(--brand-fill);
+  background: var(--brand-soft);
+}
+.collector-goal {
+  display: grid;
+  gap: 6px;
+}
+.collector-goal-count {
+  margin: 0;
+  font-size: 22px;
+}
+.collector-goal-count small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.collector-goal-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.collector-goal-form input {
+  width: 120px;
+}
+.collector-year-stats dd small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.collector-year-best {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.collector-year-best > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.collector-year-best small {
+  color: var(--muted);
+}
+.collector-year-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 12px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-year-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.collector-year-cover:hover .collector-cover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lift);
+}
+.collector-year-cover:focus-visible {
+  outline: 2px solid var(--brand-fill);
+  outline-offset: 3px;
+  border-radius: var(--radius-xs);
+}
+.collector-year-rating {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-amber);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
 @media (max-width: 600px) {
+  /* Four tabs at 18px of padding were 386px wide and pushed the page 8px sideways on a phone. */
+  .collector-tabs {
+    justify-self: stretch;
+    gap: 2px;
+  }
+  .collector-tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 8px;
+  }
   .collector-offer-row,
   .collector-unassigned-row {
     grid-template-columns: 44px 1fr;

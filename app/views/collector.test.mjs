@@ -18,6 +18,8 @@ import {
   readingPanelMarkup,
   readingSectionMarkup,
   readingStripMarkup,
+  readingYearMarkup,
+  yearPaceText,
   ringMarkup,
   starsMarkup,
   shelfMarkup,
@@ -340,6 +342,52 @@ test('the shelf panel: what is being read and the next book of each collection, 
   const shelf = shelfMarkup({ collections: [{ id: 's', name: 'WH', description: null, totals: totals(), covers: [], next: null, hunt: 0, reading: summary({ read: 2 }) }], reading }, escapeHtml);
   assert.match(shelf, /collector-reading-panel/);
   assert.match(shelf, /2 z 4 · 1 w drodze · 2 przeczytane/);
+});
+
+test('rok w książkach: the goal bar with the pace, the wall of covers with stars, the best book, the year picker; no goal and no books explain themselves', () => {
+  const book = (extra = {}) => ({ volumeId: 'v1', number: 2, title: 'Komisarz <Gaunt>', collectionId: 's1', collection: 'Gaunt', finishedOn: '2026-03-20', rating: 5, note: null, cover: '/api/image?u=x', ...extra });
+  const data = {
+    year: 2026,
+    years: [2026, 2025],
+    goal: 24,
+    read: 12,
+    percent: 50,
+    pace: { finished: false, day: 332, days: 365, forecast: 13, expected: 22, ahead: -10, left: 12, daysLeft: 33 },
+    average: 4.5,
+    books: [book(), book({ volumeId: 'v2', number: 3, rating: null, cover: null })],
+    months: Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, read: index === 2 ? 2 : 0 })),
+    busiest: { month: '2026-03', read: 2 },
+    best: book(),
+    topCollection: { id: 's1', name: 'Gaunt <1>', read: 12 },
+  };
+  const html = readingYearMarkup(data, escapeHtml);
+  assert.match(html, /<b>12<\/b> z 24 tomów <small>50%<\/small>/);
+  assert.match(html, /aria-label="50% rocznego celu"/);
+  assert.match(html, /Jesteś 10 tomów za planem\. W tym tempie: 13 tomów do końca roku\./);
+  assert.match(html, /data-year-pick="2025" aria-pressed="false"/);
+  assert.match(html, /data-year-pick="2026" aria-pressed="true"/);
+  assert.match(html, /<dt>Najlepszy miesiąc<\/dt><dd>marzec <small>2<\/small>/);
+  assert.match(html, /Gaunt &#60;1&#62; <small>12<\/small>/);
+  assert.match(html, /Najwyżej oceniony/);
+  assert.match(html, /data-read-open="v1" data-collection="s1"/);
+  assert.match(html, /<span class="collector-year-rating">5 ★<\/span>/);
+  assert.equal((html.match(/class="collector-year-rating"/g) ?? []).length, 1, 'an unrated book has no badge');
+  assert.match(html, /aria-label="Przeczytane tomy w 2026 po miesiącach"/);
+  assert.doesNotMatch(html, /style=|<Gaunt>/);
+
+  assert.match(yearPaceText({ ...data, pace: { ...data.pace, ahead: 3 } }), /Jesteś 3 tomy przed planem/);
+  assert.match(yearPaceText({ ...data, pace: { ...data.pace, ahead: 0 } }), /Dokładnie w planie/);
+  assert.match(yearPaceText({ ...data, read: 26 }), /Cel osiągnięty — 2 tomy ponad plan!/);
+  assert.match(yearPaceText({ ...data, pace: { ...data.pace, finished: true } }), /Zabrakło 12 tomów do celu\./);
+  assert.equal(yearPaceText({ ...data, goal: null }), '');
+
+  const empty = readingYearMarkup({ ...data, goal: null, percent: null, pace: null, read: 0, average: null, books: [], busiest: null, best: null, topCollection: null }, escapeHtml);
+  assert.match(empty, /Ile tomów chcesz przeczytać w 2026\?/);
+  assert.match(empty, /Ustaw cel/);
+  assert.match(empty, /nie ma jeszcze przeczytanych tomów/);
+  assert.doesNotMatch(empty, /collector-year-wall|class="collector-goal"/);
+  assert.equal(readingYearMarkup(null, escapeHtml), '');
+  assert.match(historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: [], complete: [], recent: [], reading: null }, escapeHtml, data), /Rok w książkach/);
 });
 
 test('the history of reading: the numbers, 12 months, the stars, progress per collection, the latest reads; an empty one explains itself', () => {

@@ -49,6 +49,7 @@ import {
   workOffers,
 } from './collector.mjs';
 import { setReading } from './collector-reading.mjs';
+import { readingYear, setReadingGoal } from './collector-reading-year.mjs';
 import {
   applyCanon,
   assignVolume,
@@ -683,6 +684,10 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/collector', ({ repo }) => collectorShelf(repo))
   .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
   .add('GET', '/api/collector/history', ({ repo }) => collectorHistory(repo))
+  .add('GET', '/api/collector/reading-year', ({ repo, query }) => readingYear(repo, query?.year))
+  .add('PUT', '/api/collector/reading-goal', ({ repo, input }) =>
+    setReadingGoal(repo, input?.year, input?.target),
+  )
   .add('GET', '/api/collector/fair', ({ repo }) => collectorFairList(repo))
   .add('GET', '/api/collector/labels', ({ repo }) => ({ items: labelsForCollections(repo) }))
   .add('POST', '/api/collector/from-label', ({ repo, input }) =>

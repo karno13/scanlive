@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (314) — Kolekcja: Rok w książkach
+
+- W „Historii” na górze nowa sekcja **Rok w książkach**: **cel czytelniczy** („X tomów w roku”, osobny dla każdego roku, ustawiany i zmieniany w tej samej sekcji), pasek postępu i prognoza: „Jesteś N tomów przed / za planem. W tym tempie: M tomów do końca roku”; po osiągnięciu celu komunikat „Cel osiągnięty”, a dla minionego roku, ile zabrakło.
+- Podsumowanie roku w stylu Letterboxd / Wrapped: **ściana okładek** przeczytanych tomów w kolejności lektury, z oceną na okładce (kliknięcie otwiera tom), najwyżej oceniony tom, średnia ocena, najlepszy miesiąc, kolekcja z największą liczbą lektur i wykres miesięcy. Wybór roku przyciskami (lata z przeczytanymi tomami i bieżący).
+- **Błąd:** na telefonie (390 px) półka, kolekcja i Historia przesuwały się o 8 px w bok, bo cztery zakładki „Półka / Polowanie / Kiermasz / Historia” miały 386 px szerokości; na wąskim ekranie zakładki dzielą teraz szerokość (po poprawce przewijanie poziome 390 = 390 px na półce, w kolekcji i w Historii).
+- Cel zapisuje się w ustawieniach aplikacji (bez migracji), trasy `GET /api/collector/reading-year?year=` i `PUT /api/collector/reading-goal`. Czytanie nadal nie wpływa na Polowanie, Okazje ani snajpera.
+
 ## 2026-11-28 (313) — Łowca: inwentaryzacja własnej półki
 
 - Nowy przełącznik w Łowcy: **Inwentaryzacja: tomy z moich kolekcji zapisuj jako „mam”**. Skanujesz aparatem własną półkę, kod po kodzie albo w trybie „Seria”. Każda zeskanowana książka, która jest brakującym tomem Twojej kolekcji, od razu zapisuje się jako „mam” (to wydanie, źródło „półka”), z przyciskiem **Cofnij**.

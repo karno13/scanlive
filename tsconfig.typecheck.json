@@ -83,6 +83,7 @@
     "collector-import.mjs",
     "collector-export.mjs",
     "collector-reading.mjs",
+    "collector-reading-year.mjs",
     "series-canon.mjs",
     "series-canon-presets.mjs",
     "catalog-data-location.mjs",
