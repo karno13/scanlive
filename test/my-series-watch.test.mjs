@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { recordDealAlerts } from '../deal-alerts.mjs';
 import { addToLabel, createLabel } from '../label-collections.mjs';
-import { getMySeries, mySeriesPhrases, saveMySeries } from '../my-series.mjs';
+import { getMySeries, mySeriesPhrases, recentOffers, saveMySeries } from '../my-series.mjs';
 import { setPhraseDisabled } from '../phrase-stats.mjs';
 import { setPriceTarget } from '../price-targets.mjs';
 import {
@@ -14,6 +14,7 @@ import {
   SNIPER_MINE_SLOTS,
 } from '../scan-schedule.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { STREAM_SLOTS } from '../vinted-stream.mjs';
 
 const AT = Date.parse('2026-11-28T12:00:00Z');
 
@@ -135,5 +136,76 @@ test('my series take SNIPER_MINE_SLOTS of every batch in turn; a switched-off ph
     assert.equal(getScanSchedule(repo).sniper.mineCursor, 0);
   } finally {
     repo.close();
+  }
+});
+
+test('stream: a new listing of my series is scanned in this tick, ahead of the others', async () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  saveSniper(repo, { enabled: true, everyMinutes: 20 });
+  const calls = [];
+  const others = Array.from({ length: STREAM_SLOTS + 2 }, (_, i) => `Dzieło ${i}`);
+  const scheduler = createScanScheduler({
+    getRepository: () => repo,
+    runScan: async (input) => (calls.push(input), 200),
+    getTargets: () => Array.from({ length: 14 }, (_, i) => ({ phrase: `Tytuł ${i}` })),
+    getBoostTargets: () => [],
+    getPriorityPhrases: () => [],
+    getYieldTargets: () => [],
+    getIsbnTargets: () => [],
+    getMinePhrases: () => ['Kolor magii', 'Mort Pratchett'],
+    readStream: async () => ({ phrases: [...others, 'mort pratchett'], listings: 30, pages: 1 }),
+    now: () => AT,
+  });
+  try {
+    await scheduler.tick(); // the sniper batch
+    await scheduler.tick(); // the stream
+    assert.equal(calls[1].queries.length, STREAM_SLOTS);
+    assert.deepEqual(calls[1].queries.slice(0, 2), ['mort pratchett', 'Dzieło 0']);
+    assert.ok(
+      getScanSchedule(repo).sniper.lastStream.pending.includes(`Dzieło ${STREAM_SLOTS - 1}`),
+    );
+  } finally {
+    repo.close();
+  }
+});
+
+test('recent offers of my series: last 7 days, buyable, newest first, other books left out', () => {
+  const repository = world();
+  try {
+    assert.deepEqual(recentOffers(repository, { at: AT }), []);
+    saveMySeries(repository, { labels: ['Świat Dysku'] });
+    repository.database
+      .prepare("UPDATE offers SET first_seen_at=? WHERE id='Vinted:w1'")
+      .run(new Date(AT - 2 * 3_600_000).toISOString());
+    repository.upsertOffer({
+      id: 'Vinted:old',
+      source: 'Vinted',
+      normalizedUrl: 'https://www.vinted.pl/items/9-old',
+      originalTitle: 'Mort',
+      currentPrice: 900,
+      conditionClass: 'good',
+      availability: 'available',
+      firstSeenAt: new Date(AT - 8 * 86_400_000).toISOString(),
+    });
+    repository.assignOfferToEdition('Vinted:old', 'e_w1', {
+      id: 'm_old',
+      method: 'manual',
+      status: 'active',
+    });
+    const recent = recentOffers(repository, { at: AT });
+    assert.deepEqual(
+      recent.map((item) => [item.workId, item.price, item.label]),
+      [
+        ['w2', 1000, 'Świat Dysku'],
+        ['w1', 1000, 'Świat Dysku'],
+      ],
+    );
+    repository.database.prepare("UPDATE offers SET availability='sold' WHERE id='Vinted:w2'").run();
+    assert.deepEqual(
+      recentOffers(repository, { at: AT }).map((item) => item.workId),
+      ['w1'],
+    );
+  } finally {
+    repository.close();
   }
 });

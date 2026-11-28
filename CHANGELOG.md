@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (285) — Nowe w moich seriach; strumień najpierw sprawdza moje serie
+
+- W „Moich seriach” nowa sekcja **„Nowe w moich seriach”**: dostępne oferty książek z Twoich serii, które pojawiły się w ostatnich 7 dniach (najnowsze na górze, do 30 pozycji), z ceną, źródłem, nazwą serii i informacją „3 godz. temu”. Link prowadzi do ogłoszenia.
+- **Strumień snajpera** (co 5 minut czyta najnowsze ogłoszenia Vinted) sprawdza nowe ogłoszenie z Twoich serii w tej samej turze, przed innymi i przed czekającymi z poprzednich tur. Wcześniej przy ponad 6 trafieniach mogło czekać na następną turę.
+- Na kopii bazy (stan z 21.11), dla „Świat dysku” i „Herezja Horusa”: w 7 dniach przed ostatnią ofertą kopii sekcja wypełnia się do limitu 30 pozycji (zapytanie 27 ms).
+
 ## 2026-11-28 (284) — Snajper i powiadomienia pilnują moich serii
 
 - **Snajper** dostaje w każdym przebiegu 2 miejsca na książki z „moich serii” (na zmianę, kosztem zwykłej rotacji — liczba zapytań się nie zmienia; fraza wyłączona przez Ciebie zostaje wyłączona). Działa w obu trybach, gdy wybrałeś serie i snajper jest włączony.

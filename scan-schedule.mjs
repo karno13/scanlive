@@ -445,6 +445,21 @@ export function createScanScheduler({
     isbnCache = { at: now(), phrases };
     return phrases;
   }
+  // Tryb „Mój”: a new listing of a book in „my series” is checked in this stream tick, before the
+  // others and before the waiting ones (the order among them stays). A failure keeps the order.
+  function mineFirst(repository, phrases) {
+    let mine;
+    try {
+      mine = new Set(getMinePhrases(repository).map(fold));
+    } catch {
+      return phrases;
+    }
+    if (!mine.size) return phrases;
+    return [
+      ...phrases.filter((phrase) => mine.has(fold(phrase))),
+      ...phrases.filter((phrase) => !mine.has(fold(phrase))),
+    ];
+  }
   let running = false;
 
   async function tick() {
@@ -904,9 +919,10 @@ export function createScanScheduler({
         }
         if (!stream) result = 'off';
         else if (!stream.error) {
-          const picked = enabledPhrases(repository, [
-            ...new Set([...pending, ...(stream.phrases ?? [])]),
-          ]);
+          const picked = mineFirst(
+            repository,
+            enabledPhrases(repository, [...new Set([...pending, ...(stream.phrases ?? [])])]),
+          );
           phrases = picked.slice(0, STREAM_SLOTS);
           pending = picked.slice(STREAM_SLOTS, STREAM_SLOTS + STREAM_PENDING_LIMIT);
           if (phrases.length) {

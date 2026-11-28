@@ -2694,6 +2694,16 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .my-series-watch p {
   margin: 0;
 }
+.my-series-recent {
+  margin-bottom: 16px;
+}
+.my-series-recent h3 {
+  margin: 0 0 8px;
+}
+.my-series-recent h3 small {
+  color: var(--muted);
+  font-weight: 400;
+}
 .my-series-head {
   display: flex;
   flex-wrap: wrap;

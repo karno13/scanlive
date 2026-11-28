@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { chooserMarkup, seriesMarkup, summaryMarkup, watchMarkup } from './my-series.js';
+import { agoText, chooserMarkup, recentMarkup, seriesMarkup, summaryMarkup, watchMarkup } from './my-series.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -37,4 +37,17 @@ test('watch: what the sniper follows and the alert switch, nothing before a choi
   assert.match(on, /data-my-series-alerts checked/);
   assert.match(watchMarkup({ phrases: 1, slots: 2, sniper: false }, false, 1), /Po włączeniu snajpera .* 1 tytułu/);
   assert.match(watchMarkup({ phrases: 0, slots: 2, sniper: true }, false, 1), /nie ma jeszcze tytułów/);
+});
+
+test('recent: price, source and age of each new offer; a note when there is none', () => {
+  const now = Date.parse('2026-11-28T12:00:00Z');
+  assert.equal(agoText('2026-11-28T11:40:00Z', now), 'przed chwilą');
+  assert.equal(agoText('2026-11-28T09:00:00Z', now), '3 godz. temu');
+  assert.equal(agoText('2026-11-27T10:00:00Z', now), 'wczoraj');
+  assert.equal(agoText('2026-11-24T10:00:00Z', now), '4 dni temu');
+  const html = recentMarkup([{ title: 'Mort', label: 'Świat Dysku', url: 'https://www.vinted.pl/items/1', price: 1500, source: 'Vinted', firstSeenAt: '2026-11-28T09:00:00Z' }], escapeHtml, { now });
+  assert.match(html, /Nowe w moich seriach <small>1 z 7 dni/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/1"/);
+  assert.match(html, /15,00\s?zł<\/strong><\/a> <small>Vinted, 3 godz\. temu/);
+  assert.match(recentMarkup([], escapeHtml), /nie pojawiła się żadna oferta/);
 });

@@ -11,6 +11,9 @@ import { fold } from './title-proposals.mjs';
 const KEY = 'my_series';
 const ALERTS_KEY = 'my_series_alerts_only';
 const MAX_CHOSEN = 50;
+/** „Nowe w moich seriach”: offers first seen this many days back, at most RECENT_LIMIT. */
+export const RECENT_DAYS = 7;
+const RECENT_LIMIT = 30;
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync }} Repo */
 
@@ -134,6 +137,7 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
   const books = series.flatMap((item) => item.books);
   return {
     series,
+    recent: recentOffers(repository, { at }),
     summary: {
       series: series.length,
       books: books.length,
@@ -141,6 +145,39 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
       belowWorth: books.filter((book) => Number(book.cheapest?.saving) > 0).length,
     },
   };
+}
+
+/**
+ * „Nowe w moich seriach”: buyable offers (not sold, reserved or removed) of the books in „my series”,
+ * assigned to their edition (prices in grosze), first seen in the last RECENT_DAYS days, newest first.
+ * @param {Repo} repository
+ */
+export function recentOffers(repository, { at = Date.now() } = {}) {
+  const keys = storedKeys(repository);
+  if (!keys.length) return [];
+  const since = new Date(at - RECENT_DAYS * 86_400_000).toISOString();
+  return repository.database
+    .prepare(
+      `SELECT o.id AS offerId, o.source, o.normalized_url AS url, o.current_price AS price,
+              o.first_seen_at AS firstSeenAt, w.id AS workId, w.title,
+              (SELECT wl.label FROM work_labels wl WHERE wl.work_id = w.id
+                 AND wl.normalized_label IN (SELECT value FROM json_each(?1)) LIMIT 1) AS label
+         FROM offers o
+         JOIN offer_matches m ON m.offer_id = o.id AND m.status = 'active'
+         JOIN editions e ON e.id = m.edition_id
+         JOIN works w ON w.id = e.work_id
+        WHERE o.first_seen_at >= ?2
+          AND o.availability IN ('available', 'unconfirmed')
+          AND o.current_price > 0 AND o.current_price < 1000000
+          AND EXISTS (SELECT 1 FROM work_labels wl WHERE wl.work_id = w.id
+                        AND wl.normalized_label IN (SELECT value FROM json_each(?1)))
+          AND NOT EXISTS (SELECT 1 FROM removed_works rw WHERE rw.work_id = w.id)
+        GROUP BY o.id
+        ORDER BY o.first_seen_at DESC
+        LIMIT ?3`,
+    )
+    .all(JSON.stringify(keys), since, RECENT_LIMIT)
+    .map((row) => ({ ...row, price: Number(row.price) }));
 }
 
 /**

@@ -4,6 +4,27 @@
 // rows as „Rynek” of a label). Read only apart from the choice of labels.
 import { booksWord, marketRowMarkup } from './label-collections.js';
 import { plural } from '../core/valuation.js';
+import { money, safeOfferHref } from '../core/formatters.js';
+
+/** "3 godz. temu" / "2 dni temu" from an ISO time. Pure (tested). */
+export function agoText(iso, now = Date.now()) {
+  const hours = Math.max(0, Math.floor((now - Date.parse(iso)) / 3_600_000));
+  if (hours < 1) return 'przed chwilą';
+  if (hours < 24) return `${hours} godz. temu`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? 'wczoraj' : `${days} dni temu`;
+}
+
+/** „Nowe w moich seriach”: offers first seen in the last days, newest first. Pure (tested). */
+export function recentMarkup(recent, escapeHtml, { now = Date.now() } = {}) {
+  if (!recent?.length) return '<section class="panel my-series-recent"><h3>Nowe w moich seriach</h3><p class="inline-note">W ostatnich 7 dniach nie pojawiła się żadna oferta z Twoich serii.</p></section>';
+  return `<section class="panel my-series-recent"><h3>Nowe w moich seriach <small>${recent.length} z 7 dni</small></h3><ul class="label-market-list">${recent
+    .map(
+      (item) =>
+        `<li class="label-market-row"><span class="label-market-book">${escapeHtml(item.title)} <small>${escapeHtml(item.label || '')}</small></span><span class="label-market-offer"><a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer"><strong>${escapeHtml(money(item.price))}</strong></a> <small>${escapeHtml(item.source)}, ${escapeHtml(agoText(item.firstSeenAt, now))}</small></span></li>`,
+    )
+    .join('')}</ul></section>`;
+}
 
 /** The checkbox list that picks „my series”. Pure (tested). */
 export function chooserMarkup(labels, escapeHtml) {
@@ -68,7 +89,7 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
     // Nothing chosen yet: the choice is the first thing to do, so it stays open.
     $('#mySeriesPick').open = !choice.chosen.length;
     body.innerHTML = overview.series.length
-      ? summaryMarkup(overview.summary) + watchMarkup(overview.watch, choice.alertsOnlyMine, choice.chosen.length) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
+      ? summaryMarkup(overview.summary) + watchMarkup(overview.watch, choice.alertsOnlyMine, choice.chosen.length) + recentMarkup(overview.recent, escapeHtml) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
       : '<p class="inline-note">Wybierz powyżej etykiety, które są Twoimi seriami. Tryb „Mój” pokaże tylko ich książki i okazje.</p>';
   }
 
