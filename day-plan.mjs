@@ -2,7 +2,7 @@
 // "Plan dnia": what to do today, in the order of work, from models that already exist. Each card
 // says what it is, how much there is, the top few entries and where it opens. Cards with nothing to
 // do are left out, so an empty list means nothing is waiting. Read only (no costs, no profit).
-import { listDeals } from './deals.mjs';
+import { listDeals, listDealsCached } from './deals.mjs';
 import { marketIndex } from './market-index.mjs';
 import { reviewUnlockPlan } from './review-unlock.mjs';
 import { getScanSchedule } from './scan-schedule.mjs';
@@ -46,12 +46,15 @@ function unlockOffer(repository, key) {
  * @param {{ database: any }} repository
  * @param {{ at?: number, entries?: number }} [options]
  */
-export function dayPlan(repository, { at = Date.now(), entries = CARD_ENTRIES } = {}) {
+export function dayPlan(repository, { at, entries = CARD_ENTRIES } = {}) {
+  const now = at ?? Date.now();
   /** @type {any[]} */
   const cards = [];
 
   // 1. Deals worth a look now: clear saving, a valuation that can be trusted, not rated yet.
-  const deals = listDeals(repository, { at }).items.filter(
+  const deals = (
+    at === undefined ? listDealsCached(repository) : listDeals(repository, { at })
+  ).items.filter(
     (deal) => deal.confidence !== 'low' && !deal.suspicious && !deal.verdict && !deal.hidden,
   );
   if (deals.length)
@@ -91,7 +94,7 @@ export function dayPlan(repository, { at = Date.now(), entries = CARD_ENTRIES } 
 
   // 3. Fast editions nobody lists right now: a copy found for them would sell quickly.
   const market = marketIndex(repository, {
-    at,
+    at: now,
     limit: 200,
     sort: 'turnover',
     confidence: 'medium',
@@ -133,5 +136,5 @@ export function dayPlan(repository, { at = Date.now(), entries = CARD_ENTRIES } 
       go: { view: 'deals' },
     });
 
-  return { at: new Date(at).toISOString(), cards };
+  return { at: new Date(now).toISOString(), cards };
 }

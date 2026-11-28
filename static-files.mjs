@@ -10,12 +10,13 @@ const MIN_GZIP_BYTES = 1024;
 const cache = new Map();
 
 /** Body, gzipped body and ETag of a file; cached in memory until its size or mtime changes. */
-async function loadFile(path) {
+async function loadFile(path, transform, variant) {
   const info = await stat(path);
-  const stamp = info.size + ':' + info.mtimeMs;
+  const stamp = info.size + ':' + info.mtimeMs + ':' + variant;
   const known = cache.get(path);
   if (known?.stamp === stamp) return known;
-  const body = await readFile(path);
+  const raw = await readFile(path);
+  const body = transform ? transform(raw) : raw;
   const etag = '"' + createHash('sha1').update(body).digest('base64url').slice(0, 20) + '"';
   const gzip = body.length >= MIN_GZIP_BYTES ? gzipSync(body, { level: 9 }) : null;
   const entry = { stamp, body, gzip: gzip && gzip.length < body.length ? gzip : null, etag };
@@ -44,11 +45,18 @@ function etagMatches(request, etag) {
 }
 
 /**
- * Sends one static file. `headers` are the security headers every response carries.
+ * Sends one static file. `headers` are the security headers every response carries. `transform`
+ * rewrites the bytes (index.html gets its preload links); `variant` names what the result depends on
+ * besides the file itself, so a change of it makes a new ETag.
  * @returns {Promise<{ status: number, bytes: number }>}
  */
-export async function sendStaticFile(request, response, path, { type, headers = {} }) {
-  const file = await loadFile(path);
+export async function sendStaticFile(
+  request,
+  response,
+  path,
+  { type, headers = {}, transform = null, variant = '' },
+) {
+  const file = await loadFile(path, transform, variant);
   const base = {
     ...headers,
     'Content-Type': type,

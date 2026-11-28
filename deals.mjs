@@ -533,6 +533,44 @@ export function listDeals(
   };
 }
 
+const DEALS_MEMO_MS = 20_000;
+/** @type {WeakMap<object, Map<string, { stamp: string, at: number, value: any }>>} */
+const dealsMemo = new WeakMap();
+
+/**
+ * `listDeals` for the screens that ask for it again and again ("Dziś" plan, "Okazje"): the whole
+ * list is recomputed over every buyable offer (~0.25 s at 4 500 offers), so an answer is kept for
+ * 20 s and dropped at once when anything was written to the database (own connection:
+ * total_changes(), another one: data_version). The result is shared, so callers must not change it.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ * @param {{ includeWatched?: boolean, includeNear?: boolean }} [options]
+ */
+export function listDealsCached(repository, options = {}) {
+  const database = repository.database;
+  const stamp = JSON.stringify([
+    database.prepare('SELECT total_changes() AS n').get()?.n,
+    database.prepare('PRAGMA data_version').get()?.data_version,
+  ]);
+  const key = JSON.stringify([Boolean(options.includeWatched), Boolean(options.includeNear)]);
+  let memo = dealsMemo.get(repository);
+  if (!memo) dealsMemo.set(repository, (memo = new Map()));
+  const known = memo.get(key);
+  const now = Date.now();
+  if (known && known.stamp === stamp && now - known.at < DEALS_MEMO_MS) return known.value;
+  const value = listDeals(repository, { ...options, at: now });
+  // The stamp is read again: listDeals itself may write (a cache of price drops), which would
+  // otherwise make every stored answer look stale at once.
+  memo.set(key, {
+    stamp: JSON.stringify([
+      database.prepare('SELECT total_changes() AS n').get()?.n,
+      database.prepare('PRAGMA data_version').get()?.data_version,
+    ]),
+    at: now,
+    value,
+  });
+  return value;
+}
+
 /**
  * All verdicts so far, also on offers that are no longer deals: counts per verdict and, per
  * valuation confidence at the time of the verdict, how many were real deals.

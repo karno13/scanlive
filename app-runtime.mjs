@@ -3,6 +3,7 @@
 // response helpers.
 import { defaultCatalogPath } from './catalog-data-location.mjs';
 import { randomUUID } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { readFile, appendFile, writeFile, mkdir, rename, stat, rm } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { createProductionCatalog, productionCatalogEnabled } from './catalog-production.mjs';
@@ -49,12 +50,30 @@ export const securityHeaders = {
   'Content-Security-Policy':
     "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https://covers.openlibrary.org; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
+// Bodies below this size are not worth the time of compressing them.
+const MIN_COMPRESS_BYTES = 1024;
+/**
+ * Sends a whole answer. A text body of 1 KB or more is gzipped when the browser accepts it: the
+ * phone reaches the app over a mobile connection, where the 145 KB deals list or the 277 KB hunter
+ * pack would otherwise travel as they are. Level 4: the saving is nearly the same as at 9 and it
+ * costs a few milliseconds on the one thread of the server.
+ */
 export function send(response, status, body, type = 'application/json; charset=utf-8') {
-  response.writeHead(status, {
-    'Content-Type': type,
-    'Cache-Control': 'no-store',
-    ...securityHeaders,
-  });
+  const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', ...securityHeaders };
+  const accepted = String(response.req?.headers?.['accept-encoding'] ?? '');
+  if (typeof body === 'string' && body.length >= MIN_COMPRESS_BYTES) {
+    headers.Vary = 'Accept-Encoding';
+    if (/\bgzip\b/i.test(accepted)) {
+      const packed = gzipSync(body, { level: 4 });
+      response.writeHead(status, {
+        ...headers,
+        'Content-Encoding': 'gzip',
+        'Content-Length': packed.length,
+      });
+      return response.end(packed);
+    }
+  }
+  response.writeHead(status, headers);
   response.end(body);
 }
 /** Error text that is safe to send to the client: an UPPER_CASE code, else the fallback. */

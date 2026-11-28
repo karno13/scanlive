@@ -4,7 +4,7 @@ import { deleteUniverse, listUniverses, saveUniverse } from './universes.mjs';
 import { recentRelistDecisions, undoRelist } from './offer-status.mjs';
 import { listScanProfiles } from './scan-profiles-api.mjs';
 import { groupedPriceStats } from './price-stats.mjs';
-import { listDeals, removeDealVerdict, saveDealVerdict } from './deals.mjs';
+import { listDealsCached, removeDealVerdict, saveDealVerdict } from './deals.mjs';
 import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
@@ -610,7 +610,7 @@ export const apiRoutes = createRouter()
   .add('PUT', '/api/trading-defaults', ({ repo, input }) => saveTradingDefaults(repo, input))
   .add('GET', '/api/scan-runs', ({ repo }) => ({ items: listScanRuns(repo) }))
   .add('GET', '/api/deals', ({ repo }) =>
-    listDeals(repo, { includeWatched: true, includeNear: true }),
+    listDealsCached(repo, { includeWatched: true, includeNear: true }),
   )
   .add('PUT', '/api/deals/:offerId/verdict', ({ repo, input, params }) =>
     saveDealVerdict(repo, params.offerId, input?.verdict),

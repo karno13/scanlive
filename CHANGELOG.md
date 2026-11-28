@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (282) — Szybszy start na telefonie
+
+- Pomiar na emulowanym telefonie (Edge, 390 px, 1,6 Mb/s, 150 ms RTT, CPU 4×, seed 1500 dzieł / 10 500 ofert / 150 okazji): kolejne otwarcie „Dziś” trwało **4,4 s** (113 żądań, każde plik sprawdzany u komputera), teraz **1,45 s**; „Okazje” 4,4 s → 1,7 s, „Łowca” 4,1 s → 1,2 s, „Oferty” 4,4 s → 1,4 s. Pierwsze otwarcie (zimne): 5,3–5,9 s → 4,7–5,6 s (zależne od łącza, bez bundlera niewiele więcej).
+- Odpowiedzi JSON od 1 KB są kompresowane gzip (lista okazji 146 KB → 9 KB, paczka Łowcy 277 KB → 32 KB, historia 115 KB → 8 KB na danych testowych; na prawdziwych będzie mniej korzystnie).
+- Service worker trzyma pełną kopię plików jednej wersji i otwiera stronę od razu, także bez sieci; nową wersję pobiera w tle w całości (bez mieszania wersji). Strona dostaje linki `modulepreload` dla ~80 modułów.
+- Lista okazji jest pamiętana 20 s i unieważniana każdym zapisem (`/api/deals` drugi raz: 0,21 s → 0,003 s). `/api/today` nadal ~0,3 s, bo zapis migawek miar unieważnia pamięć — do poprawy.
+
 ## 2026-11-28 (281) — Okazje na telefonie: przesunięcie karty
 
 - Na telefonie kartę okazji można **przesunąć palcem**: w lewo = „Nie dla mnie”, w prawo = „Obejrzane” (te same akcje i ten sam komunikat z „Cofnij” co przyciski). Karta jedzie za palcem, pod spodem pojawia się kolorowe tło z nazwą akcji (czerwone / zielone), a obrys sygnalizuje, że puszczenie zatwierdzi. Zatwierdza przesunięcie o ponad 35% szerokości karty albo szybkie machnięcie; krótsze przesunięcie wraca na miejsce. Przy „Zmniejsz ruch” karta znika bez animacji.

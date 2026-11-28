@@ -127,6 +127,7 @@
     "sqlite-history-read.mjs",
     "starter-profiles.mjs",
     "startup-jobs.mjs",
+    "app-shell.mjs",
     "static-asset-path.mjs",
     "static-files.mjs",
     "tailscale-access.mjs",

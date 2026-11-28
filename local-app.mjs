@@ -3,6 +3,7 @@ import { apiRoutes } from './api-routes.mjs';
 import { createRouter } from './router.mjs';
 import { publicAssetPath } from './static-asset-path.mjs';
 import { sendStaticFile } from './static-files.mjs';
+import { appShell, withShellLinks } from './app-shell.mjs';
 import { createLiveEvents } from './live-events.mjs';
 import { unseenDealAlerts } from './deal-alerts.mjs';
 import { todaySummary } from './today.mjs';
@@ -343,9 +344,18 @@ export function createLocalAppServer({
       }
       if (!requested.startsWith(root + sep))
         return send(response, 404, 'Nie znaleziono', 'text/plain; charset=utf-8');
+      // The start page carries preload links for every module and the build id (app-shell.mjs).
+      const shell = file === 'index.html' ? await appShell(root) : null;
       await sendStaticFile(request, response, requested, {
         type: contentTypes[extname(file)] || 'application/octet-stream',
         headers: securityHeaders,
+        ...(shell
+          ? {
+              transform: (/** @type {Buffer} */ body) =>
+                Buffer.from(withShellLinks(body.toString('utf8'), shell)),
+              variant: shell.build,
+            }
+          : {}),
       });
       return;
     } catch (error) {
