@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 152_stream_listings.sql applied to an empty database.
+-- All migrations up to 153_collection_items.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -55,6 +55,14 @@ CREATE TABLE catalog_work_merges (
   target_id TEXT NOT NULL REFERENCES works(id),
   created_at TEXT NOT NULL,
   CHECK(source_id<>target_id)
+) STRICT;
+
+-- collection_items
+CREATE TABLE collection_items (
+  work_id TEXT PRIMARY KEY REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('owned', 'ordered', 'skipped')),
+  note TEXT CHECK (note IS NULL OR length(note) <= 200),
+  updated_at TEXT NOT NULL
 ) STRICT;
 
 -- deal_alerts

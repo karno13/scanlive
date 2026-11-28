@@ -9,10 +9,11 @@ import {
   dealsForWorks,
   getMySeries,
   mySeriesOverview,
-  mySeriesWorkIds,
+  mySeriesWantedIds,
   saveMySeries,
   mySeriesPhrases,
 } from './my-series.mjs';
+import { setCollectionStatus } from './collection.mjs';
 import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
@@ -618,12 +619,13 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/trading-defaults', ({ repo }) => getTradingDefaults(repo))
   .add('PUT', '/api/trading-defaults', ({ repo, input }) => saveTradingDefaults(repo, input))
   .add('GET', '/api/scan-runs', ({ repo }) => ({ items: listScanRuns(repo) }))
-  // ?scope=mine: only the books of „my series” (tryb „Mój”, my-series.mjs).
+  // ?scope=mine: only the missing books of „my series” (tryb „Mój”, my-series.mjs, collection.mjs).
   .add('GET', '/api/deals', ({ repo, query }) => {
     const deals = listDealsCached(repo, { includeWatched: true, includeNear: true });
-    return query?.scope === 'mine' ? dealsForWorks(deals, mySeriesWorkIds(repo)) : deals;
+    return query?.scope === 'mine' ? dealsForWorks(deals, mySeriesWantedIds(repo)) : deals;
   })
   .add('GET', '/api/my-series', ({ repo }) => getMySeries(repo))
+  .add('PUT', '/api/collection', ({ repo, input }) => setCollectionStatus(repo, input ?? {}))
   .add('PUT', '/api/my-series', ({ repo, input }) => saveMySeries(repo, input ?? {}))
   // watch: how the sniper and the alerts follow „my series” (scan-schedule.mjs SNIPER_MINE_SLOTS).
   .add('GET', '/api/my-series/overview', ({ repo }) => ({

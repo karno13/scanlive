@@ -67,7 +67,18 @@ test('overview: the market of each chosen label in the chosen order, with a summ
     overview.series.map((item) => item.label),
     ['Inne', 'Duchy Gaunta'],
   );
-  assert.deepEqual(overview.summary, { series: 2, books: 3, withOffer: 1, belowWorth: 0 });
+  assert.deepEqual(overview.summary, {
+    series: 2,
+    books: 3,
+    withOffer: 1,
+    belowWorth: 0,
+    owned: 0,
+    ordered: 0,
+    missing: 3,
+    percent: 0,
+    finishCost: 1500,
+    missingWithoutOffer: 2,
+  });
   assert.equal(overview.series[1].books[0].cheapest.price, 1500);
 });
 

@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { agoText, chooserMarkup, recentMarkup, seriesMarkup, summaryMarkup, watchMarkup } from './my-series.js';
+import {
+  agoText,
+  bookRowMarkup,
+  chooserMarkup,
+  filterMarkup,
+  missingListText,
+  progressMarkup,
+  recentMarkup,
+  seriesMarkup,
+  summaryMarkup,
+  watchMarkup,
+} from './my-series.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -14,7 +25,10 @@ test('the chooser lists every label with its books and marks the chosen ones', (
 });
 
 test('summary and one series: books, offers and the gaps in the volume numbers', () => {
-  assert.match(summaryMarkup({ series: 1, books: 5, withOffer: 2, belowWorth: 1 }), /<b>1<\/b> seria.*<b>5<\/b> książek.*<b>2<\/b> z ofertą.*<b>1<\/b> poniżej wyceny/);
+  assert.match(
+    summaryMarkup({ series: 1, books: 5, belowWorth: 1, owned: 2, ordered: 1, missing: 2, percent: 60, finishCost: 2500 }),
+    /<b>1<\/b> seria.*<b>3 z 5<\/b> w kolekcji \(60%\).*<b>1<\/b> w drodze.*<b>2<\/b> brakuje.*25,00\s?zł<\/b> dokończenie.*<b>1<\/b> brakujących poniżej wyceny/,
+  );
   const html = seriesMarkup({
     label: 'Seria',
     gaps: [3],
@@ -24,8 +38,8 @@ test('summary and one series: books, offers and the gaps in the volume numbers',
       { workId: 'w2', title: 'Tom 2', volume: 2, liveOffers: 0, cheapest: null },
     ],
   }, escapeHtml);
-  assert.match(html, /<h3>Seria<\/h3><small>2 książki, 1 z ofertą<\/small>/);
-  assert.match(html, /Brakuje tomów: 3\./);
+  assert.match(html, /<h3>Seria<\/h3><small>2 książki<\/small>/);
+  assert.match(html, /W numeracji brakuje tomów: 3 /);
   assert.match(html, /brak ofert/);
   assert.match(seriesMarkup({ label: 'Pusta', books: [] }, escapeHtml), /nie ma jeszcze książek/);
 });
@@ -33,10 +47,10 @@ test('summary and one series: books, offers and the gaps in the volume numbers',
 test('watch: what the sniper follows and the alert switch, nothing before a choice', () => {
   assert.equal(watchMarkup({ phrases: 5, slots: 2, sniper: true }, false, 0), '');
   const on = watchMarkup({ phrases: 22, slots: 2, sniper: true }, true, 2);
-  assert.match(on, /Snajper pilnuje 22 tytułów z Twoich serii, po 2 w każdym przebiegu/);
+  assert.match(on, /Snajper pilnuje 22 brakujących tytułów z Twoich serii, po 2 w każdym przebiegu/);
   assert.match(on, /data-my-series-alerts checked/);
-  assert.match(watchMarkup({ phrases: 1, slots: 2, sniper: false }, false, 1), /Po włączeniu snajpera .* 1 tytułu/);
-  assert.match(watchMarkup({ phrases: 0, slots: 2, sniper: true }, false, 1), /nie ma jeszcze tytułów/);
+  assert.match(watchMarkup({ phrases: 1, slots: 2, sniper: false }, false, 1), /Po włączeniu snajpera .* 1 brakującego tytułu/);
+  assert.match(watchMarkup({ phrases: 0, slots: 2, sniper: true }, false, 1), /nie ma brakujących tytułów/);
 });
 
 test('recent: price, source and age of each new offer; a note when there is none', () => {
@@ -50,4 +64,39 @@ test('recent: price, source and age of each new offer; a note when there is none
   assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/1"/);
   assert.match(html, /15,00\s?zł<\/strong><\/a> <small>Vinted, 3 godz\. temu/);
   assert.match(recentMarkup([], escapeHtml), /nie pojawiła się żadna oferta/);
+});
+
+test('a book row: status buttons, the offer only while missing, the note', () => {
+  const missing = bookRowMarkup({ workId: 'w1', title: 'Mort', volume: 4, liveOffers: 1, cheapest: { price: 1500, source: 'Vinted', url: 'https://www.vinted.pl/items/1', worth: null } }, escapeHtml);
+  assert.match(missing, /data-status="missing"/);
+  assert.match(missing, /t\. 4<\/span> Mort/);
+  assert.match(missing, /15,00\s?zł/);
+  assert.match(missing, /data-collection="owned" data-work-id="w1" aria-pressed="false">Mam/);
+  const owned = bookRowMarkup({ workId: 'w1', title: 'Mort', status: 'owned', note: 'twarda', cheapest: { price: 1500, source: 'Vinted', url: 'x' } }, escapeHtml);
+  assert.match(owned, /data-status="owned"/);
+  assert.match(owned, /Mort <small>twarda<\/small>/);
+  assert.match(owned, /data-state="owned">Masz/);
+  assert.doesNotMatch(owned, /15,00/);
+  assert.match(owned, /data-collection="owned" data-work-id="w1" aria-pressed="true"/);
+});
+
+test('progress, filter and the missing list', () => {
+  const progress = { total: 4, owned: 1, ordered: 1, skipped: 1, missing: 2, percent: 50, finishCost: 1500, missingWithOffer: 1, missingWithoutOffer: 1 };
+  const html = progressMarkup(progress, 'Seria', escapeHtml);
+  assert.match(html, /<progress max="100" value="50" aria-label="Seria: 50% w kolekcji">/);
+  assert.match(html, /<b>2 z 4<\/b> \(50%\), w tym 1 w drodze; 1 pomijasz\. Dokończenie: 15,00\s?zł za 1 książkę z ofertą, 1 bez oferty\./);
+  assert.match(progressMarkup({ ...progress, missing: 0 }, 'Seria', escapeHtml), /Komplet!/);
+  assert.equal(progressMarkup({ total: 0 }, 'Seria', escapeHtml), '');
+  assert.match(filterMarkup('missing'), /data-my-series-filter="missing" aria-pressed="true">Brakuje/);
+  const series = {
+    label: 'Świat Dysku',
+    progress,
+    books: [
+      { title: 'Kolor magii', volume: 1, status: 'owned' },
+      { title: 'Blask fantastyczny', volume: 2, cheapest: { price: 500, source: 'Vinted' } },
+      { title: 'Mort', volume: null, cheapest: null },
+    ],
+  };
+  assert.match(missingListText(series), /^Świat Dysku — brakuje 2 z 4:\n- t\. 2 Blask fantastyczny — od 5,00\s?zł \(Vinted\)\n- Mort — brak ofert$/);
+  assert.equal(missingListText({ label: 'X', books: [{ title: 'A', status: 'owned' }] }), 'X: komplet.');
 });

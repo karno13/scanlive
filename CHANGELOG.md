@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (286) — Tryb „Mój” jako kolekcja: co mam, czego brakuje
+
+- Przy każdej książce w „Moich seriach” zaznaczasz **Mam**, **W drodze** (kupione, czeka na przesyłkę) albo **Pomiń** (tej nie zbieram, nie liczy się jako brak). Bez zaznaczenia książka **brakuje**. Ponowne kliknięcie cofa wybór. Stan zapisuje się w bazie (migracja 153), więc telefon widzi to samo.
+- Każda seria ma **pasek postępu** („12 z 45, 27%”), liczbę książek w drodze i pominiętych oraz **koszt dokończenia** (suma najtańszych dostępnych polskich ofert brakujących książek, osobno ile brakujących nie ma żadnej oferty). Nad seriami jest podsumowanie całej kolekcji.
+- **Filtr**: Wszystkie / Brakuje / W drodze / Mam (przeglądarka go pamięta). Przy brakującej książce widać najtańszą ofertę, przy posiadanej tylko jej stan.
+- **Kopiuj listę braków**: lista brakujących książek serii z numerem tomu i najtańszą ceną, do wklejenia w notatkę albo do zabrania na kiermasz. **Mam wszystkie brakujące** oznacza całą serię za jednym razem (po potwierdzeniu; „W drodze” i „Pomiń” zostają).
+- Okazje trybu „Mój”, powiadomienia „tylko z moich serii”, snajper i „Nowe w moich seriach” dotyczą teraz tylko **brakujących** książek: tego, co już masz, masz w drodze albo pomijasz, aplikacja nie szuka.
+
 ## 2026-11-28 (285) — Nowe w moich seriach; strumień najpierw sprawdza moje serie
 
 - W „Moich seriach” nowa sekcja **„Nowe w moich seriach”**: dostępne oferty książek z Twoich serii, które pojawiły się w ostatnich 7 dniach (najnowsze na górze, do 30 pozycji), z ceną, źródłem, nazwą serii i informacją „3 godz. temu”. Link prowadzi do ogłoszenia.

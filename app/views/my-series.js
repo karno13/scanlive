@@ -1,8 +1,9 @@
-// „Moje serie”: the home of the „Mój” mode (core/app-mode.js). The owner picks labels as „my series”
-// (my-series.mjs, one app_preferences row); for each the books in the owner's order with the cheapest
-// buyable Polish offer, its worth and the gaps in the volume numbers (label-market.mjs, the same
-// rows as „Rynek” of a label). Read only apart from the choice of labels.
-import { booksWord, marketRowMarkup } from './label-collections.js';
+// „Moje serie”: the home of the „Mój” mode (core/app-mode.js), a collector's view. The owner picks
+// labels as „my series” (my-series.mjs) and marks what they have of each book (collection.mjs: mam,
+// w drodze, pomiń; nothing = brakuje). For each series: the progress, the cost of finishing it from
+// the cheapest offers, the gaps in the volume numbers, a missing list to copy, and the books in the
+// owner's order with the cheapest buyable Polish offer of the missing ones (label-market.mjs).
+import { booksWord, offerMarkup } from './label-collections.js';
 import { plural } from '../core/valuation.js';
 import { money, safeOfferHref } from '../core/formatters.js';
 
@@ -15,10 +16,10 @@ export function agoText(iso, now = Date.now()) {
   return days === 1 ? 'wczoraj' : `${days} dni temu`;
 }
 
-/** „Nowe w moich seriach”: offers first seen in the last days, newest first. Pure (tested). */
+/** „Nowe w moich seriach”: offers of missing books first seen in the last days, newest first. Pure (tested). */
 export function recentMarkup(recent, escapeHtml, { now = Date.now() } = {}) {
-  if (!recent?.length) return '<section class="panel my-series-recent"><h3>Nowe w moich seriach</h3><p class="inline-note">W ostatnich 7 dniach nie pojawiła się żadna oferta z Twoich serii.</p></section>';
-  return `<section class="panel my-series-recent"><h3>Nowe w moich seriach <small>${recent.length} z 7 dni</small></h3><ul class="label-market-list">${recent
+  if (!recent?.length) return '<section class="panel my-series-recent"><h3>Nowe w moich seriach</h3><p class="inline-note">W ostatnich 7 dniach nie pojawiła się żadna oferta brakującej książki z Twoich serii.</p></section>';
+  return `<section class="panel my-series-recent"><h3>Nowe w moich seriach <small>${recent.length} z 7 dni, tylko brakujące</small></h3><ul class="label-market-list">${recent
     .map(
       (item) =>
         `<li class="label-market-row"><span class="label-market-book">${escapeHtml(item.title)} <small>${escapeHtml(item.label || '')}</small></span><span class="label-market-offer"><a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer"><strong>${escapeHtml(money(item.price))}</strong></a> <small>${escapeHtml(item.source)}, ${escapeHtml(agoText(item.firstSeenAt, now))}</small></span></li>`,
@@ -38,41 +39,120 @@ export function chooserMarkup(labels, escapeHtml) {
     .join('')}</div></fieldset><button type="submit" class="button primary compact">Zapisz wybór</button></form>`;
 }
 
-/** The summary line above the series. Pure (tested). */
+/** The summary line above the series: the whole collection at a glance. Pure (tested). */
 export function summaryMarkup(summary) {
   const chip = (value, label) => `<span class="my-series-chip"><b>${value}</b> ${label}</span>`;
-  return `<div class="my-series-summary">${chip(summary.series, plural(summary.series, 'seria', 'serie', 'serii'))}${chip(summary.books, booksWord(summary.books))}${chip(summary.withOffer, 'z ofertą')}${chip(summary.belowWorth, 'poniżej wyceny')}</div>`;
+  const have = (summary.owned ?? 0) + (summary.ordered ?? 0);
+  const total = have + (summary.missing ?? 0);
+  return `<div class="my-series-summary">${chip(summary.series, plural(summary.series, 'seria', 'serie', 'serii'))}${chip(`${have} z ${total}`, `w kolekcji (${summary.percent ?? 0}%)`)}${summary.ordered ? chip(summary.ordered, 'w drodze') : ''}${chip(summary.missing ?? 0, 'brakuje')}${summary.finishCost ? chip(money(summary.finishCost), 'dokończenie (najtańsze oferty)') : ''}${chip(summary.belowWorth ?? 0, 'brakujących poniżej wyceny')}</div>`;
 }
 
 /** How the sniper and the alerts follow „my series”. Pure (tested). */
 export function watchMarkup(watch, alertsOnlyMine, chosen) {
   if (!chosen) return '';
   const sniper = !watch?.phrases
-    ? 'Snajper nie ma jeszcze tytułów z Twoich serii.'
+    ? 'Snajper nie ma brakujących tytułów z Twoich serii.'
     : watch.sniper
-      ? `Snajper pilnuje ${watch.phrases} ${plural(watch.phrases, 'tytułu', 'tytułów', 'tytułów')} z Twoich serii, po ${watch.slots} w każdym przebiegu, na zmianę.`
-      : `Po włączeniu snajpera (Piaskownica → Okazje → Snajper) będzie pilnował ${watch.phrases} ${plural(watch.phrases, 'tytułu', 'tytułów', 'tytułów')} z Twoich serii.`;
-  return `<div class="panel my-series-watch"><p class="inline-note" role="status">${sniper}</p><label class="check-row"><input type="checkbox" data-my-series-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach z moich serii</span></label></div>`;
+      ? `Snajper pilnuje ${watch.phrases} ${plural(watch.phrases, 'brakującego tytułu', 'brakujących tytułów', 'brakujących tytułów')} z Twoich serii, po ${watch.slots} w każdym przebiegu, na zmianę.`
+      : `Po włączeniu snajpera (Piaskownica → Okazje → Snajper) będzie pilnował ${watch.phrases} ${plural(watch.phrases, 'brakującego tytułu', 'brakujących tytułów', 'brakujących tytułów')} z Twoich serii.`;
+  return `<div class="panel my-series-watch"><p class="inline-note" role="status">${sniper}</p><label class="check-row"><input type="checkbox" data-my-series-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach na brakujące z moich serii</span></label></div>`;
 }
 
-/** One series: its books with the cheapest offer and the gaps. Pure (tested). */
+const FILTERS = [
+  ['all', 'Wszystkie'],
+  ['missing', 'Brakuje'],
+  ['ordered', 'W drodze'],
+  ['owned', 'Mam'],
+];
+
+/** Which books the series show: all, missing, on the way, on the shelf. Pure (tested). */
+export function filterMarkup(active) {
+  return `<div class="my-series-filter" role="group" aria-label="Pokaż książki">${FILTERS.map(
+    ([value, label]) => `<button type="button" class="button secondary compact" data-my-series-filter="${value}" aria-pressed="${value === active}">${label}</button>`,
+  ).join('')}</div>`;
+}
+
+const STATUS_TEXT = { owned: 'Masz', ordered: 'W drodze', skipped: 'Pomijasz' };
+const STATUS_BUTTONS = [
+  ['owned', 'Mam'],
+  ['ordered', 'W drodze'],
+  ['skipped', 'Pomiń'],
+];
+
+/** One book of a series: what the owner has of it and, while missing, its cheapest offer. Pure (tested). */
+export function bookRowMarkup(book, escapeHtml) {
+  const status = book.status || 'missing';
+  const volume = book.volume ? `<span class="label-market-volume">t. ${book.volume}</span> ` : '';
+  const note = book.note ? ` <small>${escapeHtml(book.note)}</small>` : '';
+  const right = book.status
+    ? `<span class="my-series-state" data-state="${status}">${STATUS_TEXT[book.status] || ''}</span>`
+    : offerMarkup(book, escapeHtml);
+  const buttons = STATUS_BUTTONS.map(
+    ([value, label]) =>
+      `<button type="button" class="link-button" data-collection="${value}" data-work-id="${escapeHtml(book.workId)}" aria-pressed="${book.status === value}">${label}</button>`,
+  ).join('');
+  return `<li class="label-market-row my-series-book" data-status="${status}"><span class="label-market-book">${volume}${escapeHtml(book.title)}${note}</span><span class="label-market-offer">${right}</span><span class="my-series-status" role="group" aria-label="Co masz: ${escapeHtml(book.title)}">${buttons}</span></li>`;
+}
+
+/** The missing books of a series as plain text (for a note or a book fair). Pure (tested). */
+export function missingListText(series) {
+  const missing = (series.books || []).filter((book) => !book.status);
+  if (!missing.length) return `${series.label}: komplet.`;
+  const lines = missing.map((book) => {
+    const volume = book.volume ? `t. ${book.volume} ` : '';
+    const offer = book.cheapest ? `od ${money(book.cheapest.price)} (${book.cheapest.source})` : 'brak ofert';
+    return `- ${volume}${book.title} — ${offer}`;
+  });
+  return `${series.label} — brakuje ${missing.length} z ${series.progress?.total ?? missing.length}:\n${lines.join('\n')}`;
+}
+
+/** Progress of one series: bar, counts and the cost of finishing it. Pure (tested). */
+export function progressMarkup(progress, label, escapeHtml) {
+  if (!progress?.total) return '';
+  const have = progress.owned + progress.ordered;
+  const finish = progress.missing
+    ? progress.missingWithOffer
+      ? `Dokończenie: ${money(progress.finishCost)} za ${progress.missingWithOffer} ${plural(progress.missingWithOffer, 'książkę', 'książki', 'książek')} z ofertą${progress.missingWithoutOffer ? `, ${progress.missingWithoutOffer} bez oferty` : ''}.`
+      : `Żadna z ${progress.missing} brakujących nie ma teraz oferty.`
+    : 'Komplet!';
+  return `<div class="my-series-progress"><progress max="100" value="${progress.percent}" aria-label="${escapeHtml(label)}: ${progress.percent}% w kolekcji"></progress><p><b>${have} z ${progress.total}</b> (${progress.percent}%)${progress.ordered ? `, w tym ${progress.ordered} w drodze` : ''}${progress.skipped ? `; ${progress.skipped} pomijasz` : ''}. ${finish}</p></div>`;
+}
+
+/** One series: progress, gaps in the numbering, actions and its books. Pure (tested). */
 export function seriesMarkup(series, escapeHtml) {
   const books = series.books || [];
-  const withOffer = books.filter((book) => book.cheapest).length;
   const gaps = series.gaps?.length
-    ? `<p class="inline-note">Brakuje tomów: ${series.gaps.join(', ')}${series.more ? ` i ${series.more} kolejnych` : ''}.</p>`
+    ? `<p class="inline-note">W numeracji brakuje tomów: ${series.gaps.join(', ')}${series.more ? ` i ${series.more} kolejnych` : ''} (nie ma ich w etykiecie).</p>`
     : '';
-  return `<article class="panel my-series-card"><header class="my-series-head"><h3>${escapeHtml(series.label)}</h3><small>${books.length} ${booksWord(books.length)}, ${withOffer} z ofertą</small></header>${gaps}${
+  const missing = books.filter((book) => !book.status).length;
+  const label = escapeHtml(series.label);
+  const actions = books.length
+    ? `<div class="my-series-actions"><button type="button" class="button secondary compact" data-my-series-copy="${label}"${missing ? '' : ' disabled'}>Kopiuj listę braków</button>${missing ? `<button type="button" class="button ghost compact" data-my-series-all-owned="${label}">Mam wszystkie brakujące (${missing})</button>` : ''}</div>`
+    : '';
+  return `<article class="panel my-series-card" data-series="${label}"><header class="my-series-head"><h3>${label}</h3><small>${books.length} ${booksWord(books.length)}</small></header>${progressMarkup(series.progress, series.label, escapeHtml)}${gaps}${actions}${
     books.length
-      ? `<ul class="label-market-list">${books.map((book) => marketRowMarkup(book, escapeHtml)).join('')}</ul>`
+      ? `<ul class="label-market-list">${books.map((book) => bookRowMarkup(book, escapeHtml)).join('')}</ul><p class="inline-note my-series-empty">Nic do pokazania w tym filtrze.</p>`
       : '<p class="inline-note">Ta etykieta nie ma jeszcze książek.</p>'
   }</article>`;
+}
+
+const FILTER_KEY = 'bookflip.mySeriesFilter';
+function readFilter() {
+  try {
+    const value = localStorage.getItem(FILTER_KEY);
+    return FILTERS.some(([key]) => key === value) ? value : 'all';
+  } catch {
+    return 'all';
+  }
 }
 
 export function installMySeries({ $, json, toast, escapeHtml }) {
   const body = $('#mySeriesBody');
   const chooser = $('#mySeriesChooser');
   let serial = 0;
+  let filter = readFilter();
+  let shown = [];
+  body.dataset.filter = filter;
 
   async function refresh() {
     const request = ++serial;
@@ -88,9 +168,26 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
     chooser.innerHTML = chooserMarkup(choice.labels, escapeHtml);
     // Nothing chosen yet: the choice is the first thing to do, so it stays open.
     $('#mySeriesPick').open = !choice.chosen.length;
+    shown = overview.series;
+    // The focused status button is found again after the list is drawn anew.
+    const focused = document.activeElement?.closest?.('[data-collection]');
+    const again = focused && body.contains(focused) ? [focused.dataset.workId, focused.dataset.collection] : null;
     body.innerHTML = overview.series.length
-      ? summaryMarkup(overview.summary) + watchMarkup(overview.watch, choice.alertsOnlyMine, choice.chosen.length) + recentMarkup(overview.recent, escapeHtml) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
-      : '<p class="inline-note">Wybierz powyżej etykiety, które są Twoimi seriami. Tryb „Mój” pokaże tylko ich książki i okazje.</p>';
+      ? summaryMarkup(overview.summary) + watchMarkup(overview.watch, choice.alertsOnlyMine, choice.chosen.length) + recentMarkup(overview.recent, escapeHtml) + filterMarkup(filter) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
+      : '<p class="inline-note">Wybierz powyżej etykiety, które są Twoimi seriami. Tryb „Mój” pokaże ich książki, to, czego Ci brakuje, i okazje na brakujące.</p>';
+    if (again)
+      [...body.querySelectorAll('[data-collection]')].find((button) => button.dataset.workId === again[0] && button.dataset.collection === again[1])?.focus();
+  }
+
+  async function setStatus(workIds, status, done) {
+    try {
+      await json('/api/collection', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workIds, status, onlyMissing: workIds.length > 1 }) });
+      toast(done);
+      document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
+      await refresh();
+    } catch (error) {
+      toast('Nie udało się zapisać: ' + error.message);
+    }
   }
 
   chooser.addEventListener('submit', async (event) => {
@@ -106,12 +203,49 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
     }
   });
 
+  body.addEventListener('click', async (event) => {
+    const target = event.target.closest?.('button');
+    if (!target || !body.contains(target)) return;
+    if (target.dataset.mySeriesFilter) {
+      filter = target.dataset.mySeriesFilter;
+      body.dataset.filter = filter;
+      for (const button of body.querySelectorAll('[data-my-series-filter]')) button.setAttribute('aria-pressed', String(button === target));
+      try {
+        localStorage.setItem(FILTER_KEY, filter);
+      } catch {}
+      return;
+    }
+    if (target.dataset.collection) {
+      // A pressed state pressed again makes the book missing again.
+      const pressed = target.getAttribute('aria-pressed') === 'true';
+      const status = pressed ? null : target.dataset.collection;
+      await setStatus([target.dataset.workId], status, pressed ? 'Oznaczono jako brakującą.' : `Zapisano: ${STATUS_TEXT[status].toLowerCase()}.`);
+      return;
+    }
+    const name = target.dataset.mySeriesCopy ?? target.dataset.mySeriesAllOwned;
+    const series = shown.find((item) => item.label === name);
+    if (!series) return;
+    if (target.dataset.mySeriesCopy !== undefined) {
+      const text = missingListText(series);
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Skopiowano listę braków.');
+      } catch {
+        window.prompt('Skopiuj listę braków:', text);
+      }
+      return;
+    }
+    const missing = series.books.filter((book) => !book.status).map((book) => book.workId);
+    if (!missing.length || !window.confirm(`Oznaczyć ${missing.length} ${plural(missing.length, 'brakującą książkę', 'brakujące książki', 'brakujących książek')} z serii „${series.label}” jako „Mam”? Każdą możesz potem zmienić.`)) return;
+    await setStatus(missing, 'owned', `Oznaczono ${missing.length} jako „Mam”.`);
+  });
+
   body.addEventListener('change', async (event) => {
     const box = event.target.closest?.('[data-my-series-alerts]');
     if (!box) return;
     try {
       await json('/api/my-series', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alertsOnlyMine: box.checked }) });
-      toast(box.checked ? 'Powiadomienia: tylko okazje z moich serii.' : 'Powiadomienia: wszystkie okazje.');
+      toast(box.checked ? 'Powiadomienia: tylko okazje na brakujące z moich serii.' : 'Powiadomienia: wszystkie okazje.');
     } catch (error) {
       box.checked = !box.checked;
       toast('Nie udało się zapisać: ' + error.message);

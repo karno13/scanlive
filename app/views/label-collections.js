@@ -79,11 +79,15 @@ export function missingBooks(works, books) {
 export function marketRowMarkup(book, escapeHtml) {
   const volume = book.volume ? `<span class="label-market-volume">t. ${book.volume}</span> ` : '';
   const target = book.target ? ` <small>cel ≤ ${escapeHtml(money(book.target))}</small>` : '';
+  return `<li class="label-market-row"><span class="label-market-book">${volume}${escapeHtml(book.title)}${target}</span><span class="label-market-offer">${offerMarkup(book, escapeHtml)}</span></li>`;
+}
+
+/** The cheapest offer of a book (link, source, worth, saving) or "brak ofert". Pure (tested). */
+export function offerMarkup(book, escapeHtml) {
   const offer = book.cheapest;
-  const body = offer
+  return offer
     ? `<a href="${escapeHtml(safeOfferHref(offer.url))}" target="_blank" rel="noopener noreferrer"><strong>${escapeHtml(money(offer.price))}</strong></a> <small>${escapeHtml(offer.source)}${book.liveOffers > 1 ? `, ${book.liveOffers} ofert` : ''}${offer.worth != null ? `; wycena ${escapeHtml(money(offer.worth))} (${escapeHtml(offer.confidenceLabel || '')})${offer.saving > 0 ? `, taniej o ${escapeHtml(money(offer.saving))}` : ''}` : '; bez wyceny'}</small>`
     : '<span class="label-market-none">brak ofert</span>';
-  return `<li class="label-market-row"><span class="label-market-book">${volume}${escapeHtml(book.title)}${target}</span><span class="label-market-offer">${body}</span></li>`;
 }
 
 /** The „Rynek” panel of one label. Pure (tested). */

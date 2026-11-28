@@ -78,6 +78,7 @@
     "label-groups.mjs",
     "label-market.mjs",
     "my-series.mjs",
+    "collection.mjs",
     "catalog-data-location.mjs",
     "catalog-insights.mjs",
     "catalog-migrations.mjs",

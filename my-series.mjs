@@ -7,6 +7,7 @@ import { clean, fail, labelKey, listLabels } from './catalog-labels.mjs';
 import { labelMarket } from './label-market.mjs';
 import { learnedPhrases, sniperPhrase } from './market-index.mjs';
 import { fold } from './title-proposals.mjs';
+import { collectedWorkIds, collectionStatuses, seriesProgress } from './collection.mjs';
 
 const KEY = 'my_series';
 const ALERTS_KEY = 'my_series_alerts_only';
@@ -128,27 +129,63 @@ export function mySeriesWorkIds(repository) {
 }
 
 /**
+ * Books of „my series” the owner still looks for: not owned, not on the way, not skipped
+ * (collection.mjs). „Okazje”, the alerts and the sniper of „my series” follow these.
+ * @param {Repo} repository
+ * @returns {Set<string>}
+ */
+export function mySeriesWantedIds(repository) {
+  const mine = mySeriesWorkIds(repository);
+  if (!mine.size) return mine;
+  const collected = collectedWorkIds(repository);
+  return new Set([...mine].filter((id) => !collected.has(id)));
+}
+
+/**
  * The market of every chosen label (label-market.mjs), in the owner's order, with a short summary.
  * @param {Repo} repository
  */
 export function mySeriesOverview(repository, { at = Date.now() } = {}) {
   const { chosen } = getMySeries(repository);
-  const series = chosen.map((label) => labelMarket(/** @type {any} */ (repository), label, { at }));
+  const markets = chosen.map((label) =>
+    labelMarket(/** @type {any} */ (repository), label, { at }),
+  );
+  const statuses = collectionStatuses(
+    repository,
+    markets.flatMap((item) => item.books.map((book) => String(book.workId))),
+  );
+  // Each book with what the owner has of it (collection.mjs), each series with its progress.
+  const series = markets.map((market) => {
+    const books = market.books.map((book) => {
+      const own = statuses.get(String(book.workId));
+      return { ...book, status: own?.status ?? null, note: own?.note ?? null };
+    });
+    return { ...market, books, progress: seriesProgress(books) };
+  });
   const books = series.flatMap((item) => item.books);
+  // A book in two chosen series counts once in the summary.
+  const unique = [...new Map(books.map((book) => [String(book.workId), book])).values()];
+  const progress = seriesProgress(unique);
   return {
     series,
     recent: recentOffers(repository, { at }),
     summary: {
       series: series.length,
-      books: books.length,
-      withOffer: books.filter((book) => book.cheapest).length,
-      belowWorth: books.filter((book) => Number(book.cheapest?.saving) > 0).length,
+      books: unique.length,
+      withOffer: unique.filter((book) => book.cheapest).length,
+      belowWorth: unique.filter((book) => !book.status && Number(book.cheapest?.saving) > 0).length,
+      owned: progress.owned,
+      ordered: progress.ordered,
+      missing: progress.missing,
+      percent: progress.percent,
+      finishCost: progress.finishCost,
+      missingWithoutOffer: progress.missingWithoutOffer,
     },
   };
 }
 
 /**
- * „Nowe w moich seriach”: buyable offers (not sold, reserved or removed) of the books in „my series”,
+ * „Nowe w moich seriach”: buyable offers (not sold, reserved or removed) of the missing books in „my series”,
  * assigned to their edition (prices in grosze), first seen in the last RECENT_DAYS days, newest first.
  * @param {Repo} repository
  */
@@ -172,6 +209,7 @@ export function recentOffers(repository, { at = Date.now() } = {}) {
           AND EXISTS (SELECT 1 FROM work_labels wl WHERE wl.work_id = w.id
                         AND wl.normalized_label IN (SELECT value FROM json_each(?1)))
           AND NOT EXISTS (SELECT 1 FROM removed_works rw WHERE rw.work_id = w.id)
+          AND NOT EXISTS (SELECT 1 FROM collection_items ci WHERE ci.work_id = w.id)
         GROUP BY o.id
         ORDER BY o.first_seen_at DESC
         LIMIT ?3`,
@@ -204,7 +242,7 @@ export function dealsForWorks(deals, workIds) {
 }
 
 /**
- * Sniper phrases of the books in „my series” (the same words as the sniper's own targets: a phrase
+ * Sniper phrases of the books in „my series” still missing (collection.mjs) (the same words as the sniper's own targets: a phrase
  * learned from the work's listings, else the main title), one per phrase, in the owner's order of
  * series and books. The sniper gives them SNIPER_MINE_SLOTS of every batch, in turn.
  * @param {Repo} repository
@@ -219,6 +257,7 @@ export function mySeriesPhrases(repository) {
          JOIN json_each(?) k ON k.value = wl.normalized_label
          JOIN works w ON w.id = wl.work_id
         WHERE NOT EXISTS (SELECT 1 FROM removed_works rw WHERE rw.work_id = w.id)
+          AND NOT EXISTS (SELECT 1 FROM collection_items ci WHERE ci.work_id = w.id)
         ORDER BY k.key, wl.position, w.title`,
     )
     .all(JSON.stringify(keys));

@@ -7,7 +7,7 @@
 import { listDeals } from './deals.mjs';
 import { checkOffersNow } from './offer-lifecycle.mjs';
 import { sharedMarketplaceGate } from './marketplace-gate.mjs';
-import { alertsOnlyMine, mySeriesWorkIds } from './my-series.mjs';
+import { alertsOnlyMine, mySeriesWantedIds, mySeriesWorkIds } from './my-series.mjs';
 
 const HOUR = 3_600_000;
 /** Only offers first seen this recently are news. */
@@ -32,12 +32,14 @@ function announceable(repository, at) {
       .all()
       .map((row) => String(row.offer_id)),
   );
-  // „Tylko moje serie” (tryb „Mój”): other books are not announced; no series chosen = everything.
-  const mine = alertsOnlyMine(repository) ? mySeriesWorkIds(repository) : new Set();
+  // „Tylko moje serie” (tryb „Mój”): only the missing books of my series are announced (a book the
+  // owner has, has on the way or skips is not); no series chosen = everything.
+  const limited = alertsOnlyMine(repository) && mySeriesWorkIds(repository).size > 0;
+  const wanted = limited ? mySeriesWantedIds(repository) : new Set();
   return listDeals(repository, { at }).items.filter(
     (item) =>
       !known.has(item.offerId) &&
-      (!mine.size || mine.has(String(item.workId))) &&
+      (!limited || wanted.has(String(item.workId))) &&
       item.confidence !== 'low' &&
       !item.verdict &&
       at - Date.parse(String(item.firstSeenAt || '')) <= ALERT_MAX_AGE_HOURS * HOUR,
