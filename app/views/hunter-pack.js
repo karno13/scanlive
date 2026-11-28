@@ -85,6 +85,9 @@ export function packLookup(pack, isbnText, price = null) {
     edition: { id: null, title, authors: authors ? [authors] : [], publisher: publisher ?? null, year: year ?? null },
     // „Moje serie” as the pack saw them (no buttons offline: nothing can be saved without the computer).
     collection: mine ? { series: String(mine[1]).split(' · '), status: mine[2] ?? null } : null,
+    collector: (pack.collector || [])
+      .filter((row) => row[0] === isbn)
+      .map(([, collection, number, title, state]) => ({ collection, number, title, state, volumeId: null })),
     value,
     // Only an edition with listings of its own carries a chance (as huntLiquidityLabel expects).
     liquidity: chance == null ? null : { chance, level, medianDays, sales: null, live: null, basis: 'pack' },

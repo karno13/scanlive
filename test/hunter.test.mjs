@@ -254,3 +254,27 @@ test('a book of my series says so in Łowca: missing, then owned; none outside m
     repository.close();
   }
 });
+
+test('Łowca knows the collection: the volume a scanned book is and what the owner has of it', async () => {
+  const { createCollection, addCopy, collectionDetail, linkWork } =
+    await import('../collector.mjs');
+  const repository = shop();
+  try {
+    assert.deepEqual(hunterLookup(repository, ISBN13, { at: AT }).collector, []);
+    const { id } = createCollection(repository, {
+      name: 'Świat Dysku',
+      text: '3. Równoumagicznienie\n4. Mort',
+    });
+    // A one-word title outside any universe is linked by hand.
+    linkWork(repository, collectionDetail(repository, id).volumes[1].id, { workId: 'w' });
+    const lookup = hunterLookup(repository, ISBN13, { at: AT });
+    assert.deepEqual(
+      lookup.collector.map((link) => [link.collection, link.number, link.title, link.state]),
+      [['Świat Dysku', 4, 'Mort', 'missing']],
+    );
+    addCopy(repository, collectionDetail(repository, id).volumes[1].id, { status: 'ordered' });
+    assert.equal(hunterLookup(repository, ISBN13, { at: AT }).collector[0].state, 'ordered');
+  } finally {
+    repository.close();
+  }
+});

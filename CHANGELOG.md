@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (304) — Łowca zna Twoje kolekcje
+
+- Po zeskanowaniu lub wpisaniu ISBN książki, która jest tomem Twojej kolekcji, Łowca mówi np. **„Brakuje Ci t. 13 „Nemezis” w kolekcji „Herezja Horusa””** i daje dwa przyciski: **„Biorę za 18,00 zł”** zapisuje w kolekcji egzemplarz „w drodze” tego wydania z ceną z półki jako ceną zakupu, a **„Już mam”** zapisuje go jako posiadany. Gdy tom już masz albo jest w drodze, Łowca to mówi. Pasek pod aparatem dopisuje „★ brakuje t. 13 w Herezja Horusa”.
+- Działa też bez zasięgu, z danych pobranych wcześniej, ale wtedy bez przycisków.
+- Sprawdzone na kopii bazy, na telefonie: ISBN „Nemezis” i cena 18 zł dały w kolekcji egzemplarz „w drodze” z ceną 18,00 zł, dzisiejszą datą i źródłem „Łowca”.
+
 ## 2026-11-28 (303) — Polowanie i Kolekcja zasila Okazje, snajpera i powiadomienia
 
 - **Polowanie** (zakładka obok Półki, z licznikiem): wszystkie brakujące tomy ze wszystkich kolekcji, które mają teraz ofertę. Najpierw „★ najbardziej chcesz”, potem oferty w Twojej cenie („Kupuję do”), potem największa oszczędność. Przy każdym braku: okładka, kolekcja i podseria, wycena, „taniej o …”, **„Kup od …”**, **„Kupiłem — w drodze”** i „Pokaż w kolekcji” (otwiera kolekcję od razu z szufladą tomu). Na górze suma najtańszych ofert i przełącznik **„Powiadamiaj tylko o okazjach na braki z moich kolekcji”**.

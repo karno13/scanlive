@@ -101,6 +101,31 @@ export function collectionMarkup(result, escapeHtml) {
   return `<p class="hunter-message is-warn hunter-collection" role="status"><b>${text}</b> (seria ${series}).</p>`;
 }
 
+/**
+ * „Kolekcja” at the fair: the volume of the owner's collection this book is. Missing: „Biorę” and
+ * „Już mam” add a copy of this edition with the shelf price as the price paid; otherwise what the
+ * owner has. Offline: no buttons. Pure (tested).
+ */
+export function collectorMarkup(result, escapeHtml, money) {
+  const links = result?.collector ?? [];
+  if (!links.length) return '';
+  return links
+    .map((link) => {
+      const where = `t. ${link.number} „${escapeHtml(link.title)}” w kolekcji „${escapeHtml(link.collection)}”`;
+      if (link.state !== 'missing') {
+        const text = { owned: 'Masz już', ordered: 'W drodze:', skipped: 'Nie zbierasz:' }[link.state] || '';
+        return `<p class="hunter-message is-warn hunter-collection" role="status"><b>${text}</b> ${where}.</p>`;
+      }
+      if (result.offline || !link.volumeId)
+        return `<p class="hunter-message is-good hunter-collection" role="status"><b>Brakuje Ci</b> ${where} (dane bez sieci; zapiszesz po powrocie zasięgu).</p>`;
+      const price = result.price != null ? ` data-price="${Number(result.price)}"` : '';
+      const edition = result.edition?.id ? ` data-edition="${escapeHtml(result.edition.id)}"` : '';
+      const paid = result.price != null ? ` za ${escapeHtml(money(result.price))}` : '';
+      return `<div class="hunter-message is-good hunter-collection" role="status"><p><b>Brakuje Ci</b> ${where}.</p><p class="hunter-collection-actions"><button type="button" class="button primary compact" data-collector-take="ordered" data-volume="${escapeHtml(link.volumeId)}"${edition}${price}>Biorę${paid}</button> <button type="button" class="button secondary compact" data-collector-take="owned" data-volume="${escapeHtml(link.volumeId)}"${edition}>Już mam</button></p></div>`;
+    })
+    .join('');
+}
+
 /** HTML of one lookup result; every outside string goes through escapeHtml. */
 export function hunterResultMarkup(result, helpers) {
   const html = resultMarkup(result, helpers);
@@ -124,7 +149,9 @@ function resultMarkup(result, { escapeHtml, money }) {
   const notes = [
     result.inStock > 0 ? `<p class="hunter-message is-warn">Masz już ${result.inStock} ${plural(result.inStock, 'sztukę', 'sztuki', 'sztuk')} w zapasie.</p>` : '',
     result.removed ? '<p class="hunter-message is-warn">Usunąłeś to dzieło z katalogu.</p>' : '',
-    collectionMarkup(result, escapeHtml),
+    collectorMarkup(result, escapeHtml, money),
+    // The labels of „my series” only when no collection knows the book.
+    result.collector?.length ? '' : collectionMarkup(result, escapeHtml),
   ].join('');
   const basis = result.valueBasis === 'isbn_offers' ? ' z ofert z tym ISBN' : '';
   return `<article class="hunter-card">${verdictMarkup(result, escapeHtml)}${caution}${notes}<h3>${escapeHtml(edition.title)}</h3><p class="hunter-meta">${meta}</p>${worthMarkup(value, escapeHtml, basis)}${limitsMarkup(result, helpers)}<p class="hunter-fact"><span>Sprzedaż</span>${escapeHtml(chance || 'brak danych')}</p><p class="hunter-fact"><span>Teraz w ofertach</span>${listedText(listed, helpers)}</p></article>`;
@@ -145,8 +172,13 @@ export function scanStripMarkup(result, { escapeHtml, money }) {
   const limit = result.worthUpTo != null ? `opłaca się do ${money(result.worthUpTo)}` : 'bez wyceny';
   // The shelf price stays for the next book (a box at one price): say which price was judged.
   const shelf = result.price != null ? ` · półka ${money(result.price)}` : '';
-  // My series first: at a fair a missing volume matters more than the resale verdict.
-  const mine = result.collection?.series?.length
+  // My collection first: at a fair a missing volume matters more than the resale verdict.
+  const own = result.collector?.[0];
+  const mine = own
+    ? own.state === 'missing'
+      ? ` · ★ brakuje t. ${own.number} w ${own.collection}`
+      : { owned: ' · masz już', ordered: ' · już w drodze', skipped: ' · nie zbierasz' }[own.state] || ''
+    : result.collection?.series?.length
     ? result.collection.status
       ? { owned: ' · masz już', ordered: ' · już w drodze', skipped: ' · nie zbierasz' }[result.collection.status] || ''
       : ` · ★ brakuje w serii ${result.collection.series[0]}`
@@ -587,6 +619,26 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     }
   }
   // „Biorę” / „Już ją mam” on a book of my series: saved at once (collection.mjs), the line says so.
+  // „Biorę” / „Już mam” on a volume of a collection: a copy of this edition, the shelf price paid.
+  out.addEventListener('click', async (event) => {
+    const take = event.target.closest?.('[data-collector-take]');
+    if (!take) return;
+    const box = take.closest('.hunter-collection');
+    for (const other of box.querySelectorAll('button')) other.disabled = true;
+    const status = take.dataset.collectorTake;
+    try {
+      await json(`/api/collector/volumes/${encodeURIComponent(take.dataset.volume)}/copies`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, editionId: take.dataset.edition || null, pricePaid: take.dataset.price ? Number(take.dataset.price) : null, source: 'Łowca' }),
+      });
+      box.className = 'hunter-message is-warn hunter-collection';
+      box.innerHTML = status === 'owned' ? '<p><b>Zapisano w kolekcji: masz.</b></p>' : '<p><b>Zapisano w kolekcji: w drodze.</b> „Dotarła” zaznaczysz w Kolekcji.</p>';
+    } catch (error) {
+      for (const other of box.querySelectorAll('button')) other.disabled = false;
+      toast('Nie udało się zapisać: ' + error.message);
+    }
+  });
   out.addEventListener('click', async (event) => {
     const button = event.target.closest?.('[data-hunter-collect]');
     if (!button) return;

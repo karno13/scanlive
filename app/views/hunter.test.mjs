@@ -246,3 +246,21 @@ test('my series in Łowca: missing offers Biorę and Już ją mam, owned says so
   assert.match(scanStripMarkup(owned, { escapeHtml, money }), / · masz już<\/p>$/);
   assert.equal(collectionMarkup(found({ collection: null }), escapeHtml), '');
 });
+
+import { collectorMarkup } from './hunter.js';
+
+test('the collection in Łowca: missing with Biorę at the shelf price, owned says so, offline without buttons', () => {
+  const missing = found({ price: 1500, edition: { id: 'e1', workId: 'w', title: 'Mort', authors: [] }, collector: [{ collection: 'Świat <Dysku>', number: 4, title: 'Mort', state: 'missing', volumeId: 'v4' }] });
+  const html = collectorMarkup(missing, escapeHtml, money);
+  assert.match(html, /<b>Brakuje Ci<\/b> t\. 4 „Mort” w kolekcji „Świat &#60;Dysku&#62;”/);
+  assert.match(html, /data-collector-take="ordered" data-volume="v4" data-edition="e1" data-price="1500">Biorę za 15 zł<\/button>/);
+  assert.match(html, /data-collector-take="owned" data-volume="v4" data-edition="e1">Już mam/);
+  assert.match(render(missing), /hunter-collection/);
+  assert.match(scanStripMarkup(missing, { escapeHtml, money }), /★ brakuje t\. 4 w Świat &#60;Dysku&#62;/);
+  const owned = found({ collector: [{ collection: 'ŚD', number: 4, title: 'Mort', state: 'owned', volumeId: 'v4' }] });
+  assert.match(collectorMarkup(owned, escapeHtml, money), /<b>Masz już<\/b> t\. 4 „Mort” w kolekcji „ŚD”/);
+  assert.match(scanStripMarkup(owned, { escapeHtml, money }), / · masz już<\/p>$/);
+  const offline = found({ offline: '2026-11-28T10:00:00Z', collector: [{ collection: 'ŚD', number: 4, title: 'Mort', state: 'missing', volumeId: null }] });
+  assert.doesNotMatch(collectorMarkup(offline, escapeHtml, money), /data-collector-take/);
+  assert.equal(collectorMarkup(found({ collector: [] }), escapeHtml, money), '');
+});

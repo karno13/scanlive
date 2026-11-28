@@ -1396,3 +1396,48 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
     },
   };
 }
+
+/**
+ * Łowca: the collection volumes a scanned book is (its links), with what the owner has of each.
+ * @param {Repo} repository @param {string} workId
+ */
+export function collectorVolumesOfWork(repository, workId) {
+  return repository.database
+    .prepare(
+      `SELECT v.id, v.number, v.title, v.skipped, s.id AS seriesId, s.name,
+              (SELECT group_concat(c.status) FROM collector_copies c WHERE c.volume_id = v.id) AS copies
+         FROM collector_volume_works l JOIN collector_volumes v ON v.id = l.volume_id
+         JOIN collector_series s ON s.id = v.series_id
+        WHERE l.work_id = ? AND l.match_by <> 'excluded'
+        ORDER BY s.position, v.number`,
+    )
+    .all(String(workId))
+    .map((/** @type {any} */ row) => ({
+      collectionId: String(row.seriesId),
+      collection: String(row.name),
+      volumeId: String(row.id),
+      number: Number(row.number),
+      title: String(row.title),
+      state: volumeState(
+        row,
+        String(row.copies ?? '')
+          .split(',')
+          .filter(Boolean)
+          .map((status) => ({ status })),
+      ),
+    }));
+}
+
+/** Łowca bez sieci: ISBN-13 work ids → their collection volumes, for the pack (hunter-pack.mjs). */
+export function collectorWorkVolumes(/** @type {Repo} */ repository) {
+  /** @type {Map<string, ReturnType<typeof collectorVolumesOfWork>>} */
+  const map = new Map();
+  const works = repository.database
+    .prepare(
+      "SELECT DISTINCT work_id AS id FROM collector_volume_works WHERE match_by <> 'excluded'",
+    )
+    .all()
+    .map((/** @type {any} */ row) => String(row.id));
+  for (const id of works) map.set(id, collectorVolumesOfWork(repository, id));
+  return map;
+}
