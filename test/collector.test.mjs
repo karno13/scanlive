@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createProductionCatalog } from '../catalog-production.mjs';
 import {
   addCopy,
+  collectorHistory,
   collectorHunt,
   collectorMarkOrdered,
   collectorPhrases,
@@ -630,5 +631,54 @@ test('HTTP: „Okazje” of the Mój mode carry the collection, „Kupiłem” m
   } finally {
     await new Promise((resolve) => server.close(resolve));
     catalog.close?.();
+  }
+});
+
+test('the history: latest copies, 12 months with money, complete sub-series and collections, totals', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const volumes = collectionDetail(repository, id, { at: AT }).volumes;
+    addCopy(repository, volumes[0].id, {
+      pricePaid: 2000,
+      acquiredOn: '2026-10-05',
+      source: 'Vinted',
+    });
+    addCopy(repository, volumes[1].id, { pricePaid: 3000, acquiredOn: '2026-11-20' });
+    addCopy(repository, volumes[2].id, { status: 'ordered', acquiredOn: '2026-11-27' });
+    addCopy(repository, volumes[0].id, { pricePaid: 1000, acquiredOn: '2024-01-01' }); // older than a year
+    const history = collectorHistory(repository, { at: AT });
+    assert.deepEqual(
+      history.recent.map((copy) => [copy.acquiredOn, copy.number, copy.status]),
+      [
+        ['2026-11-27', 3, 'ordered'],
+        ['2026-11-20', 2, 'owned'],
+        ['2026-10-05', 1, 'owned'],
+        ['2024-01-01', 1, 'owned'],
+      ],
+    );
+    assert.equal(history.months.length, 12);
+    assert.deepEqual(history.months.at(-1), { month: '2026-11', copies: 2, spent: 3000 });
+    assert.deepEqual(history.months.at(-2), { month: '2026-10', copies: 1, spent: 2000 });
+    assert.deepEqual(history.totals, {
+      copies: 4,
+      owned: 3,
+      ordered: 1,
+      spent: 6000,
+      average: 2000,
+      shelfValue: 0,
+    });
+    // „Duchy Gaunta” is not complete: volume 3 is only on its way.
+    assert.deepEqual(history.complete, []);
+    updateCopy(repository, history.recent[0].id, { status: 'owned' });
+    assert.deepEqual(collectorHistory(repository, { at: AT }).complete, [
+      { collection: 'WH', section: 'Duchy Gaunta', volumes: 3 },
+    ]);
+  } finally {
+    repository.close();
   }
 });

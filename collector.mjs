@@ -1441,3 +1441,82 @@ export function collectorWorkVolumes(/** @type {Repo} */ repository) {
   for (const id of works) map.set(id, collectorVolumesOfWork(repository, id));
   return map;
 }
+
+/**
+ * „Historia”: what the owner bought and when — the latest copies (newest first), copies and money
+ * per month over the last 12 months, the sub-series and collections that are complete, the totals.
+ * @param {Repo} repository
+ */
+export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {}) {
+  const database = repository.database;
+  const rows = database
+    .prepare(
+      `SELECT c.id, c.status, c.price_paid AS pricePaid, c.acquired_on AS acquiredOn, c.source, c.condition,
+              v.id AS volumeId, v.number, v.title, v.section, s.id AS collectionId, s.name AS collection
+         FROM collector_copies c JOIN collector_volumes v ON v.id = c.volume_id JOIN collector_series s ON s.id = v.series_id
+        ORDER BY coalesce(c.acquired_on, substr(c.created_at, 1, 10)) DESC, c.created_at DESC`,
+    )
+    .all()
+    .map((/** @type {any} */ row) => ({
+      id: String(row.id),
+      status: String(row.status),
+      pricePaid: row.pricePaid == null ? null : Number(row.pricePaid),
+      acquiredOn: row.acquiredOn == null ? null : String(row.acquiredOn),
+      source: row.source == null ? null : String(row.source),
+      condition: row.condition == null ? null : String(row.condition),
+      volumeId: String(row.volumeId),
+      number: Number(row.number),
+      title: String(row.title),
+      section: row.section == null ? null : String(row.section),
+      collectionId: String(row.collectionId),
+      collection: String(row.collection),
+    }));
+  // The last 12 months, oldest first, also the empty ones.
+  const now = new Date(at);
+  /** @type {{ month: string, copies: number, spent: number }[]} */
+  const months = [];
+  for (let back = 11; back >= 0; back -= 1) {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
+    months.push({ month: date.toISOString().slice(0, 7), copies: 0, spent: 0 });
+  }
+  for (const row of rows) {
+    const month = months.find((item) => item.month === String(row.acquiredOn ?? '').slice(0, 7));
+    if (!month) continue;
+    month.copies += 1;
+    month.spent += Number(row.pricePaid ?? 0);
+  }
+  // Complete sub-series and collections, from the details (state of every volume).
+  /** @type {{ collection: string, section: string|null, volumes: number }[]} */
+  const complete = [];
+  let shelfValue = 0;
+  for (const series of database
+    .prepare('SELECT id FROM collector_series ORDER BY position, name')
+    .all()) {
+    const detail = collectionDetail(repository, String(/** @type {any} */ (series).id), { at });
+    shelfValue += detail.totals.shelfValue;
+    if (detail.totals.complete)
+      complete.push({ collection: detail.name, section: null, volumes: detail.totals.volumes });
+    for (const section of detail.sections ?? []) {
+      const volumes = detail.volumes.filter(
+        (volume) => volume.section === section && volume.state !== 'skipped',
+      );
+      if (volumes.length && volumes.every((volume) => volume.state === 'owned'))
+        complete.push({ collection: detail.name, section, volumes: volumes.length });
+    }
+  }
+  const priced = rows.filter((row) => row.pricePaid != null);
+  const spent = priced.reduce((sum, row) => sum + Number(row.pricePaid), 0);
+  return {
+    recent: rows.slice(0, limit),
+    months,
+    complete,
+    totals: {
+      copies: rows.length,
+      owned: rows.filter((row) => row.status === 'owned').length,
+      ordered: rows.filter((row) => row.status === 'ordered').length,
+      spent,
+      average: priced.length ? Math.round(spent / priced.length) : null,
+      shelfValue,
+    },
+  };
+}

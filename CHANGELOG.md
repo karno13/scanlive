@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (305) — Historia kolekcji
+
+- Trzecia zakładka **Historia**:
+  - liczba egzemplarzy (na półce i w drodze), **wydane**, **średnio za tom** i **wartość półki** według wycen;
+  - **wykres 12 miesięcy**: słupek egzemplarzy na miesiąc, a po najechaniu też wydana kwota;
+  - **Skompletowane**: podserie i całe kolekcje, w których masz wszystkie tomy;
+  - **Ostatnie nabytki**: data, tom, kolekcja i podseria, cena i źródło, a przy zamówionych „w drodze”.
+- Sprawdzone na kopii bazy z 15 egzemplarzami „Duchów Gaunta” z różnych miesięcy: wykres od czerwca do listopada, „Duchy Gaunta” w Skompletowanych, wydane 540 zł, średnio 36 zł, wartość półki 662 zł.
+
 ## 2026-11-28 (304) — Łowca zna Twoje kolekcje
 
 - Po zeskanowaniu lub wpisaniu ISBN książki, która jest tomem Twojej kolekcji, Łowca mówi np. **„Brakuje Ci t. 13 „Nemezis” w kolekcji „Herezja Horusa””** i daje dwa przyciski: **„Biorę za 18,00 zł”** zapisuje w kolekcji egzemplarz „w drodze” tego wydania z ceną z półki jako ceną zakupu, a **„Już mam”** zapisuje go jako posiadany. Gdy tom już masz albo jest w drodze, Łowca to mówi. Pasek pod aparatem dopisuje „★ brakuje t. 13 w Herezja Horusa”.

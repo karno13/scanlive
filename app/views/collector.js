@@ -68,7 +68,49 @@ export function shelfMarkup(shelf, escapeHtml) {
 /** Półka | Polowanie. Pure (tested). */
 export function tabsMarkup(active, hunt) {
   const tab = (id, text) => `<button type="button" class="collector-tab" data-collector-tab="${id}" aria-pressed="${active === id}">${text}</button>`;
-  return `<nav class="collector-tabs" aria-label="Kolekcja">${tab('shelf', 'Półka')}${tab('hunt', `Polowanie${hunt ? ` <span class="collector-tab-count">${hunt}</span>` : ''}`)}</nav>`;
+  return `<nav class="collector-tabs" aria-label="Kolekcja">${tab('shelf', 'Półka')}${tab('hunt', `Polowanie${hunt ? ` <span class="collector-tab-count">${hunt}</span>` : ''}`)}${tab('history', 'Historia')}</nav>`;
+}
+
+const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+
+/** Copies per month as SVG bars (no inline style), with the money in the title of each bar. Pure (tested). */
+export function monthsChart(months) {
+  const top = Math.max(1, ...months.map((month) => month.copies));
+  const width = 24;
+  const gap = 10;
+  const height = 120;
+  const bars = months
+    .map((month, index) => {
+      // Room above the tallest bar for its number.
+      const h = Math.round((month.copies / top) * (height - 36));
+      const x = index * (width + gap);
+      const label = MONTHS[Number(month.month.slice(5, 7)) - 1] || '';
+      return `<g><title>${label} ${month.month.slice(0, 4)}: ${month.copies} ${plural(month.copies, 'egzemplarz', 'egzemplarze', 'egzemplarzy')}, ${money(month.spent)}</title><rect class="collector-bar${month.copies ? '' : ' is-empty'}" x="${x}" y="${height - 18 - Math.max(h, 2)}" width="${width}" height="${Math.max(h, 2)}" rx="4"></rect>${month.copies ? `<text class="collector-bar-value" x="${x + width / 2}" y="${height - 22 - h}" text-anchor="middle">${month.copies}</text>` : ''}<text class="collector-bar-label" x="${x + width / 2}" y="${height - 4}" text-anchor="middle">${label}</text></g>`;
+    })
+    .join('');
+  const total = months.length * (width + gap) - gap;
+  return `<svg class="collector-chart" viewBox="0 0 ${total} ${height}" role="img" aria-label="Egzemplarze w ostatnich 12 miesiącach">${bars}</svg>`;
+}
+
+/** „Historia”: totals, the months, the complete sub-series and the latest copies. Pure (tested). */
+export function historyMarkup(history, escapeHtml) {
+  const t = history.totals;
+  const hero = `<section class="collector-hero"><div><p class="collector-kicker">Historia</p><h2>${t.copies} ${plural(t.copies, 'egzemplarz', 'egzemplarze', 'egzemplarzy')} w kolekcjach</h2><p class="collector-sub">${t.owned} na półce${t.ordered ? ` · ${t.ordered} w drodze` : ''}</p></div><dl class="collector-stats"><div><dt>Wydane</dt><dd>${money(t.spent)}</dd></div><div><dt>Średnio za tom</dt><dd>${t.average != null ? money(t.average) : '—'}</dd></div><div><dt>Wartość półki</dt><dd>${money(t.shelfValue)}</dd></div></dl></section>`;
+  const chart = `<section class="collector-panel"><h3 class="collector-section">Ostatnie 12 miesięcy</h3>${monthsChart(history.months)}</section>`;
+  const complete = history.complete.length
+    ? `<section class="collector-panel"><h3 class="collector-section">Skompletowane</h3><ul class="collector-trophies">${history.complete
+        .map((item) => `<li class="collector-trophy"><span class="collector-trophy-mark" aria-hidden="true">✓</span><span><b>${escapeHtml(item.section ?? item.collection)}</b><small>${item.section ? `${escapeHtml(item.collection)} · ` : 'cała kolekcja · '}${item.volumes} ${plural(item.volumes, 'tom', 'tomy', 'tomów')}</small></span></li>`)
+        .join('')}</ul></section>`
+    : '';
+  const recent = history.recent.length
+    ? `<section class="collector-panel"><h3 class="collector-section">Ostatnie nabytki</h3><ol class="collector-timeline">${history.recent
+        .map(
+          (copy) =>
+            `<li class="collector-timeline-row is-${copy.status}"><span class="collector-timeline-date">${escapeHtml(copy.acquiredOn ?? '—')}</span><span class="collector-timeline-text"><b>t. ${copy.number} ${escapeHtml(copy.title)}</b><small>${escapeHtml(copy.collection)}${copy.section ? ` · ${escapeHtml(copy.section)}` : ''}</small></span><span class="collector-timeline-meta">${copy.status === 'ordered' ? '<span class="collector-badge-inline">w drodze</span>' : ''}${copy.pricePaid != null ? `<b>${escapeHtml(money(copy.pricePaid))}</b>` : ''}${copy.source ? `<small>${escapeHtml(copy.source)}</small>` : ''}</span></li>`,
+        )
+        .join('')}</ol></section>`
+    : '<p class="collector-empty-state">Nie ma jeszcze egzemplarzy. Oznacz tom „Mam” albo „Kupiłem — w drodze”, a pojawi się tutaj.</p>';
+  return `${hero}${chart}${complete}${recent}`;
 }
 
 /** „Polowanie”: the missing volumes with an offer now, best first. Pure (tested). */
@@ -291,6 +333,10 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         // The moment a collection becomes complete.
         if (before === false && detail.totals.complete) root.querySelector('.collector-complete')?.classList.add('is-new');
         if (openVolume) renderDrawer(openVolume);
+      } else if (state.view === 'history') {
+        const history = await json('/api/collector/history');
+        if (request !== serial) return;
+        root.innerHTML = tabsMarkup('history', 0) + historyMarkup(history, escapeHtml);
       } else if (state.view === 'hunt') {
         const [hunt, mine] = await Promise.all([json('/api/collector/hunt'), json('/api/my-series')]);
         if (request !== serial) return;

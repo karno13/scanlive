@@ -149,6 +149,122 @@
   }
 }
 
+/* Historia */
+.collector-panel {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.collector-panel .collector-section {
+  margin: 0;
+}
+.collector-chart {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+}
+.collector-bar {
+  fill: var(--brand-fill);
+}
+.collector-bar.is-empty {
+  fill: var(--track);
+}
+.collector-bar-value {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+}
+.collector-bar-label {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.collector-trophies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-trophy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--good);
+  border-radius: var(--radius-sm);
+  background: var(--good-soft);
+}
+.collector-trophy-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--good);
+  color: var(--surface);
+  font-weight: 800;
+}
+.collector-trophy span:last-child {
+  display: grid;
+}
+.collector-trophy small {
+  color: var(--muted);
+}
+.collector-timeline {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-timeline-row {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.collector-timeline-row:last-child {
+  border-bottom: 0;
+}
+.collector-timeline-date {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.collector-timeline-text,
+.collector-timeline-meta {
+  display: grid;
+  gap: 2px;
+}
+.collector-timeline-meta {
+  justify-items: end;
+}
+.collector-timeline-text small,
+.collector-timeline-meta small {
+  color: var(--muted);
+}
+.collector-badge-inline {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .collector-timeline-row {
+    grid-template-columns: 1fr auto;
+  }
+  .collector-timeline-date {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Hero of the shelf */
 .collector-hero {
   display: flex;

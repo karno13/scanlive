@@ -24,6 +24,7 @@ import {
   addCopy,
   addVolume,
   collectionDetail,
+  collectorHistory,
   collectorHunt,
   collectorMarkOrdered,
   collectorWantedWorkIds,
@@ -678,6 +679,7 @@ export const apiRoutes = createRouter()
   // „Kolekcja” (collector.mjs): the collector module of the „Mój” mode.
   .add('GET', '/api/collector', ({ repo }) => collectorShelf(repo))
   .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
+  .add('GET', '/api/collector/history', ({ repo }) => collectorHistory(repo))
   .add('POST', '/api/collector', ({ repo, input }) => createCollection(repo, input ?? {}))
   .add('GET', '/api/collector/works', ({ repo, query }) => ({
     items: searchWorks(repo, String(query?.q ?? '')),

@@ -5,6 +5,8 @@ import {
   collectionMarkup,
   drawerMarkup,
   groupsOf,
+  historyMarkup,
+  monthsChart,
   huntMarkup,
   missingText,
   newCollectionMarkup,
@@ -184,4 +186,28 @@ test('tabs and the hunt: badges, the offer to buy, „Kupiłem”, the alert swi
   assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><button type="button" class="button secondary compact" data-hunt-ordered="v8">Kupiłem — w drodze/);
   assert.match(html, /data-hunt-open="s" data-volume="v8">Pokaż w kolekcji/);
   assert.match(huntMarkup({ summary: { missing: 3, withOffer: 0, belowWorth: 0, inBudget: 0, cost: 0 }, items: [] }, false, escapeHtml), /Teraz żaden brakujący tom nie ma oferty/);
+});
+
+test('the history: chart of 12 months, trophies, a timeline, an empty history', () => {
+  const months = Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, copies: index === 10 ? 3 : 0, spent: index === 10 ? 4500 : 0 }));
+  const chart = monthsChart(months);
+  assert.match(chart, /<svg class="collector-chart" viewBox="0 0 398 120" role="img"/);
+  assert.match(chart, /<title>lis 2026: 3 egzemplarze, 45,00\s?zł<\/title><rect class="collector-bar" x="340" y="18" width="24" height="84"/);
+  assert.doesNotMatch(chart, /style=/);
+  const html = historyMarkup(
+    {
+      totals: { copies: 3, owned: 2, ordered: 1, spent: 4500, average: 1500, shelfValue: 9000 },
+      months,
+      complete: [{ collection: 'WH', section: 'Duchy Gaunta', volumes: 3 }],
+      recent: [{ id: 'c', status: 'ordered', pricePaid: 1800, acquiredOn: '2026-11-27', source: 'Łowca', number: 13, title: 'Nemezis', section: null, collection: 'Herezja Horusa' }],
+    },
+    escapeHtml,
+  );
+  assert.match(html, /<h2>3 egzemplarze w kolekcjach<\/h2><p class="collector-sub">2 na półce · 1 w drodze/);
+  assert.match(html, /Średnio za tom<\/dt><dd>15,00\s?zł/);
+  assert.match(html, /<b>Duchy Gaunta<\/b><small>WH · 3 tomy<\/small>/);
+  assert.match(html, /<span class="collector-timeline-date">2026-11-27<\/span><span class="collector-timeline-text"><b>t\. 13 Nemezis<\/b><small>Herezja Horusa<\/small>/);
+  assert.match(html, /w drodze<\/span><b>18,00\s?zł<\/b><small>Łowca<\/small>/);
+  assert.match(historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months, complete: [], recent: [] }, escapeHtml), /Nie ma jeszcze egzemplarzy/);
+  assert.match(tabsMarkup('history', 0), /data-collector-tab="history" aria-pressed="true">Historia/);
 });
