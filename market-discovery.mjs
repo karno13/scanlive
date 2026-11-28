@@ -3,8 +3,10 @@
 // catalogue work, grouped into clusters so the owner sees what the market trades that the catalogue
 // does not know. Titles only choose a phrase; nothing here is ISBN evidence or an assignment.
 //
-// Cluster = the first two significant words (any order) of the main title (before a dash, colon or
-// bracket), volume numbers, stop words and seller noise dropped: „Harry Potter i Kamień Filozoficzny”
+// Cluster = the first two significant words (any order, a crude stem: komiks = komiksy) of the main
+// title (before a dash, colon or bracket), volume numbers, stop words, seller noise and words like
+// „oficjalna” dropped; a leading author name (a pair of words of a catalogue author) is skipped, so
+// the cluster is the title after it, never the bare name: „Harry Potter i Kamień Filozoficzny”
 // and „Harry Potter tom 3” are one cluster, „Wiedźmin: Ostatnie życzenie” and „Wiedźmin Krew elfów”
 // too. The key is worked out once, when the stream saves a listing (vinted-stream.mjs
 // saveStreamListings), and only listings that match no catalogue phrase and no removed work's phrase
@@ -46,23 +48,103 @@ function mainSegment(title) {
   return title.split(/\s[-–—|]\s|:|\(|\[|,|\.\s/)[0] || title;
 }
 
+// Words that describe an edition, not the title („Oficjalna księga kucharska”, „Kompletna saga”).
+const DESCRIPTIVE = new Set([
+  'oficjalna',
+  'oficjalny',
+  'oficjalne',
+  'kompletna',
+  'kompletny',
+  'kompletne',
+  'edycja',
+  'kolekcjonerska',
+  'kolekcjonerskie',
+  'saga',
+  'seria',
+  'cykl',
+]);
+
 /**
- * The cluster of a title: { key, words (folded), surface } or null when it has fewer than two
- * significant words or reads as a bundle.
- * @param {string} title
+ * A crude Polish stem: the first six letters of a longer word, so „komiks” and „komiksy”, „Wiedźmin”
+ * and „Wiedźminie” meet. Keys and phrases are compared in this form.
+ * @param {string} word folded
  */
-export function clusterOf(title) {
+export const stem = (word) => (word.length > 6 ? word.slice(0, 6) : word);
+
+/** Significant words of a text, folded, no numbers and no descriptive words. @param {string} text */
+function significant(text) {
+  return titleTokens(text).filter((token) => !/^[0-9]+$/.test(token) && !DESCRIPTIVE.has(token));
+}
+
+/**
+ * Every pair of words of every author name in the catalogue (folded, order ignored): a cluster
+ * that is only a name („Andrzej Sapkowski”) is no title, the title words after it are.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ * @returns {Set<string>}
+ */
+export function authorPairs(repository) {
+  /** @type {Set<string>} */
+  const pairs = new Set();
+  for (const row of repository.database
+    .prepare('SELECT authors_json AS authors FROM works')
+    .all()) {
+    let names = [];
+    try {
+      names = JSON.parse(String(row.authors || '[]'));
+    } catch {}
+    for (const name of names) {
+      const words = [
+        ...new Set(
+          fold(String(name))
+            .split(' ')
+            .filter((word) => word.length > 1 && !/^[0-9]+$/.test(word)),
+        ),
+      ];
+      for (let i = 0; i < words.length; i++)
+        for (let j = i + 1; j < words.length; j++) pairs.add([words[i], words[j]].sort().join(' '));
+    }
+  }
+  return pairs;
+}
+
+/**
+ * The words of a title without a leading author name: the title words after the name; one word is
+ * joined with the surname („Rapsodia Sapkowski”), a bare name gives nothing.
+ * @param {string[]} tokens @param {Set<string>} authors
+ */
+function withoutAuthor(tokens, authors) {
+  for (let i = 0; i + 1 < tokens.length && i < 3; i++) {
+    if (!authors.has([tokens[i], tokens[i + 1]].sort().join(' '))) continue;
+    const rest = [...tokens.slice(0, i), ...tokens.slice(i + 2)];
+    return rest.length >= 2 ? rest : rest.length === 1 ? [rest[0], tokens[i + 1]] : [];
+  }
+  return tokens;
+}
+
+/**
+ * The cluster of a title: { key, words (stems), surface } or null when it has fewer than two
+ * significant words or reads as a bundle. With `authors` (authorPairs) a leading author name is
+ * skipped; when the main title is only a name, the part after the dash is used.
+ * @param {string} title
+ * @param {Set<string> | null} [authors]
+ */
+export function clusterOf(title, authors = null) {
   if (NOISE.test(fold(title))) return null;
-  const segment = mainSegment(title);
-  const tokens = titleTokens(segment).filter((token) => !/^\d+$/.test(token));
+  let tokens = significant(mainSegment(title));
+  if (authors) {
+    tokens = withoutAuthor(tokens, authors);
+    if (tokens.length < 2) tokens = withoutAuthor(significant(title), authors);
+  }
   if (tokens.length < 2) return null;
-  const words = tokens.slice(0, 2);
+  const words = tokens.slice(0, 2).map(stem);
+  if (words[0] === words[1]) return null;
   // The seller's own spelling of those words, in title order (diacritics, capitals).
   /** @type {string[]} */
   const surface = [];
-  for (const raw of segment.split(/\s+/)) {
+  for (const raw of title.split(/\s+/)) {
     const clean = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-    if (clean && words.includes(fold(clean)) && !surface.some((x) => fold(x) === fold(clean)))
+    const mine = stem(fold(clean));
+    if (clean && words.includes(mine) && !surface.some((x) => stem(fold(x)) === mine))
       surface.push(clean);
     if (surface.length === 2) break;
   }
@@ -245,7 +327,7 @@ export function removedBlocker(repository) {
     try {
       authors = JSON.parse(String(row.authors || '[]'));
     } catch {}
-    const set = new Set(titleTokens(`${row.title ?? ''} ${authors.join(' ')}`));
+    const set = new Set(titleTokens(`${row.title ?? ''} ${authors.join(' ')}`).map(stem));
     for (const word of set) {
       const list = byWord.get(word) ?? [];
       list.push(set);
@@ -299,4 +381,33 @@ export function marketDiscovery(repository, { now = Date.now(), limit = DISCOVER
     limit,
   });
   return { listings: total, days: DISCOVERY_DAYS, ...result };
+}
+
+/**
+ * Works the cluster key and phrase of every stored listing out again with the current rule (once,
+ * from startup-jobs.mjs, after the rule changed); a listing that no longer has a cluster is dropped.
+ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
+ */
+export function reclusterListings(repository) {
+  const database = repository.database;
+  const authors = authorPairs(repository);
+  const update = database.prepare(
+    'UPDATE stream_listings SET cluster_key=?, phrase=? WHERE item_id=?',
+  );
+  const drop = database.prepare('DELETE FROM stream_listings WHERE item_id=?');
+  let changed = 0;
+  let dropped = 0;
+  for (const row of database
+    .prepare('SELECT item_id AS id, title, cluster_key AS key, phrase FROM stream_listings')
+    .all()) {
+    const cluster = clusterOf(String(row.title), authors);
+    if (!cluster) {
+      drop.run(row.id);
+      dropped += 1;
+    } else if (cluster.key !== row.key || cluster.surface !== (row.phrase ?? null)) {
+      update.run(cluster.key, cluster.surface, row.id);
+      changed += 1;
+    }
+  }
+  return { changed, dropped };
 }

@@ -9,6 +9,8 @@ import {
   clusterOf,
   discoverClusters,
   marketDiscovery,
+  reclusterListings,
+  removedBlocker,
   removedPhrases,
 } from '../market-discovery.mjs';
 import {
@@ -98,7 +100,7 @@ test('only listings outside the catalogue and removed works, no bundles, with a 
     await sniperStream(repo, async () => page, { now: () => new Date(NOW) });
     assert.deepEqual(
       stored(repo).map((row) => [row.item_id, row.cluster_key]),
-      [[5, 'ostatnie zyczenie']],
+      [[5, 'ostatn zyczen']],
     );
   } finally {
     repo.close();
@@ -201,7 +203,7 @@ test('statistics, windows, ranking and links of a cluster', () => {
   assert.equal(court.links[0].endsWith('/items/10'), false, 'newest first: not the 15-day one');
   assert.deepEqual(
     clusters.map((cluster) => cluster.key),
-    ['albumy drogie', 'cierni dwor', 'seria tania'],
+    ['albumy drogie', 'cierni dwor', 'tania tytul'],
   );
   // Too few listings: nothing.
   assert.equal(discoverClusters(rows(['Dwór cierni i róż', 'Dwór cierni']), { now: NOW }).total, 0);
@@ -316,5 +318,50 @@ test('GET /api/discovery lists the clusters', async () => {
   } finally {
     await new Promise((resolve) => server.close(() => resolve(null)));
     repository.close();
+  }
+});
+
+test('a stem joins word forms, a leading author name is skipped, descriptive words are ignored', () => {
+  assert.equal(clusterOf('Komiks Wiedźmin')?.key, clusterOf('Wiedźmin komiksy')?.key);
+  const authors = new Set(['ben macintyre']);
+  assert.equal(clusterOf('Ben Macintyre Agent Zigzag', authors)?.key, 'agent zigzag');
+  assert.equal(clusterOf('Agent Zigzag Ben Macintyre', authors)?.key, 'agent zigzag');
+  // Without the author list the name is part of the key, as before.
+  assert.equal(clusterOf('Ben Macintyre Agent Zigzag')?.key, 'ben macint');
+  // A bare name is no title.
+  assert.equal(clusterOf('Ben Macintyre', authors), null);
+  // „Oficjalna” and „saga” describe the edition: the title words follow.
+  assert.equal(clusterOf('Oficjalna księga kucharska')?.key, 'ksiega kuchar');
+  assert.equal(clusterOf('Kompletna saga Wiedźmin'), null);
+});
+
+test('a removed work blocks clusters by stems, and stored keys are reworked once at start', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    repo.createWork({
+      id: 'w',
+      title: 'Wiedźmin Ostatnie życzenie',
+      authors: ['Andrzej Sapkowski'],
+    });
+    repo.database
+      .prepare('INSERT INTO removed_works(work_id, title, removed_at) VALUES (?,?,?)')
+      .run('w', 'Wiedźmin Ostatnie życzenie', at(0));
+    const blocked = removedBlocker(repo);
+    assert.equal(blocked(clusterOf('Wiedźminie komiksy')?.key.split(' ') ?? []), false);
+    assert.equal(blocked(clusterOf('Wiedźminie Sapkowski')?.key.split(' ') ?? []), true);
+    // Rows saved by the old rule (whole words) get the new key once.
+    const insert = repo.database.prepare(
+      'INSERT INTO stream_listings(item_id,cluster_key,phrase,title,price,seen_at) VALUES(?,?,?,?,?,?)',
+    );
+    insert.run(1, 'komiks wiedzmin', 'Komiks Wiedźmin', 'Komiks Wiedźmin', 3000, at(1));
+    insert.run(2, 'komiksy wiedzmin', 'Wiedźmin komiksy', 'Wiedźmin komiksy', 3000, at(1));
+    insert.run(3, 'zestaw x', null, 'Zestaw książek X', 3000, at(1));
+    assert.deepEqual(reclusterListings(repo), { changed: 2, dropped: 1 });
+    assert.deepEqual(
+      stored(repo).map((row) => row.cluster_key),
+      ['komiks wiedzm', 'komiks wiedzm'],
+    );
+  } finally {
+    repo.close();
   }
 });

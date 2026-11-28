@@ -16,7 +16,7 @@
 // identification a couple of hours to finish) drop the phrase for 30 days; one with an assignment
 // stays a candidate until its cluster leaves the discoverer (the catalogue now covers it).
 import { fold } from './title-proposals.mjs';
-import { marketDiscovery, removedBlocker } from './market-discovery.mjs';
+import { clusterOf, marketDiscovery, removedBlocker, stem } from './market-discovery.mjs';
 import { titleTokens } from './title-proposals.mjs';
 
 const DAY = 86_400_000;
@@ -164,7 +164,7 @@ export function trialQueue(repository, { at = Date.now(), allow, clusters } = {}
   const candidates = found.filter(
     (cluster) =>
       !blocked(String(cluster.key).split(' ')) &&
-      !blocked(titleTokens(cluster.phrase)) &&
+      !blocked(titleTokens(cluster.phrase).map(stem)) &&
       cluster.count >= TRIAL_MIN_COUNT &&
       cluster.medianPrice >= TRIAL_MIN_MEDIAN &&
       fold(cluster.phrase)
@@ -298,4 +298,36 @@ export function readTrialStatus(repository) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Moves the trial memory to the cluster keys of the current rule (market-discovery.mjs clusterOf, run
+ * once with reclusterListings): an entry gets the key of its phrase; two entries meeting in one key
+ * keep the later droppedUntil, the sum of tries and the earliest firstAt; one without a key is dropped.
+ * @param {{ database: any }} repository @param {Set<string> | null} authors
+ */
+export function rekeyTrialMemory(repository, authors) {
+  const memory = readTrialMemory(repository);
+  /** @type {Map<string, TrialMemory>} */
+  const next = new Map();
+  for (const entry of memory.values()) {
+    const key = clusterOf(entry.phrase, authors)?.key;
+    if (!key) continue;
+    const other = next.get(key);
+    if (!other) {
+      next.set(key, { ...entry });
+      continue;
+    }
+    other.tries += entry.tries;
+    if (entry.firstAt < other.firstAt) other.firstAt = entry.firstAt;
+    if (entry.lastAt > other.lastAt) {
+      other.lastAt = entry.lastAt;
+      other.phrase = entry.phrase;
+    }
+    if (entry.droppedUntil && entry.droppedUntil > (other.droppedUntil ?? ''))
+      other.droppedUntil = entry.droppedUntil;
+  }
+  const same = next.size === memory.size && [...next.keys()].every((key) => memory.has(key));
+  if (!same) writePreference(repository, KEY, Object.fromEntries(next), Date.now());
+  return { kept: next.size, dropped: memory.size - next.size };
 }

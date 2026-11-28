@@ -14,6 +14,7 @@
 // each run): a sample of the freshest listings, not full coverage.
 import { readSourceHtml } from './marketplaces.mjs';
 import {
+  authorPairs,
   catalogPhrases,
   clusterOf,
   coverIndex,
@@ -170,6 +171,7 @@ export function saveStreamListings(
   at = new Date(),
   {
     phrases = /** @type {{ words: string[] }[]} */ ([]),
+    authors = /** @type {Set<string> | null} */ (null),
     blocked = /** @type {((words: string[]) => boolean) | undefined} */ (undefined),
     maxRows = STREAM_MAX_ROWS,
   } = {},
@@ -183,7 +185,7 @@ export function saveStreamListings(
     const work = () => {
       let added = 0;
       for (const row of listings) {
-        const cluster = row.title.trim() ? clusterOf(row.title) : null;
+        const cluster = row.title.trim() ? clusterOf(row.title, authors) : null;
         if (!cluster || covered(row.title) || blocked?.(cluster.words)) continue;
         added += Number(
           insert.run(
@@ -256,6 +258,7 @@ export async function sniperStream(
   saveStreamListings(repository, read.listings, now(), {
     phrases: [...catalogue, ...removedPhrases(repository)],
     blocked: removedBlocker(repository),
+    authors: authorPairs(repository),
   });
   // The owner's universe phrases („Warhammer”) count too; a work's own phrase is longer, so it wins.
   const candidates = [...catalogue];

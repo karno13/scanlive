@@ -3,12 +3,18 @@ import test from 'node:test';
 
 import {
   readTrialMemory,
+  rekeyTrialMemory,
   readTrialStatus,
   recordTrialSearches,
   trialQueue,
   withTrials,
 } from '../sniper-trials.mjs';
-import { marketDiscovery } from '../market-discovery.mjs';
+import {
+  authorPairs,
+  clusterOf,
+  marketDiscovery,
+  reclusterListings,
+} from '../market-discovery.mjs';
 import { sniperStream } from '../vinted-stream.mjs';
 import { saveStreamListings } from '../vinted-stream.mjs';
 import { createScanScheduler, saveSniper, SNIPER_BATCH } from '../scan-schedule.mjs';
@@ -385,6 +391,66 @@ test('rotation and trial both take their slot: the batch stays at its size, eigh
     assert.ok(queries.includes('9788000000000') && queries.includes('9788373196032'));
     assert.ok(queries.includes('Dwór cierni'));
     assert.equal(queries.filter((phrase) => phrase.startsWith('Tytuł')).length, SNIPER_BATCH - 3);
+  } finally {
+    repo.close();
+  }
+});
+
+test('trial memory and stored clusters move to the stemmed keys once, and a second run changes nothing', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    repo.createWork({ id: 'a', title: 'Legion', authors: ['Andrzej Sapkowski'] });
+    const save = (value) =>
+      repo.database
+        .prepare(
+          `INSERT INTO app_preferences(key,value_json,updated_at) VALUES('sniper_trial_memory_v1',?,?)
+           ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json`,
+        )
+        .run(JSON.stringify(value), '2026-11-20T00:00:00Z');
+    save({
+      'ostatnie zyczenie': {
+        phrase: 'Ostatnie życzenie',
+        firstAt: '2026-11-10T00:00:00Z',
+        lastAt: '2026-11-12T00:00:00Z',
+        tries: 2,
+        droppedUntil: '2026-12-10T00:00:00Z',
+      },
+      'ostatnie zyczenia': {
+        phrase: 'Ostatnie życzenia',
+        firstAt: '2026-11-08T00:00:00Z',
+        lastAt: '2026-11-09T00:00:00Z',
+        tries: 1,
+      },
+      mort: { phrase: 'Mort', firstAt: '2026-11-08T00:00:00Z', tries: 1 },
+    });
+    const insert = repo.database.prepare(
+      'INSERT INTO stream_listings(item_id,cluster_key,phrase,title,price,seen_at) VALUES(?,?,?,?,?,?)',
+    );
+    insert.run(
+      1,
+      'legion sapkowski',
+      'Legion Sapkowski',
+      'Andrzej Sapkowski Legion',
+      3000,
+      '2026-11-20T00:00:00Z',
+    );
+    const authors = authorPairs(repo);
+    assert.deepEqual(rekeyTrialMemory(repo, authors), { kept: 1, dropped: 2 });
+    const memory = readTrialMemory(repo);
+    assert.deepEqual([...memory.keys()], ['ostatn zyczen']);
+    const merged = memory.get('ostatn zyczen');
+    assert.equal(merged.tries, 3);
+    assert.equal(merged.firstAt, '2026-11-08T00:00:00Z');
+    assert.equal(merged.droppedUntil, '2026-12-10T00:00:00Z');
+    // Only the title words are the phrase, never a word of the author's name.
+    assert.deepEqual(reclusterListings(repo), { changed: 1, dropped: 0 });
+    const row = repo.database
+      .prepare('SELECT cluster_key AS key, phrase FROM stream_listings')
+      .get();
+    assert.equal(row.key, clusterOf('Legion Sapkowski').key);
+    assert.deepEqual(rekeyTrialMemory(repo, authors), { kept: 1, dropped: 0 });
+    assert.deepEqual(reclusterListings(repo), { changed: 0, dropped: 0 });
+    assert.deepEqual([...readTrialMemory(repo).keys()], ['ostatn zyczen']);
   } finally {
     repo.close();
   }

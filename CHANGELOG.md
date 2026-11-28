@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (278) — „Na rynku, a nie w katalogu”: lepsze grupowanie tytułów
+
+- „Komiks Wiedźmin” i „Wiedźmin komiksy” to teraz jedna pozycja (końcówki słów są zrównywane po pierwszych sześciu literach), a nazwisko autora z początku tytułu („Ben Macintyre Agent Zigzag”) nie tworzy już pozycji „Ben Macintyre”, tylko „Agent Zigzag”. Słowa opisujące wydanie („oficjalna”, „kompletna”, „edycja”, „saga”, „seria”…) są pomijane przy wyborze dwóch słów tytułu.
+- Dzieło usunięte przez Ciebie blokuje pozycje także po odmianie słów („Wiedźminie”). Przy pierwszym starcie lista jest jednorazowo przeliczana: zapisane ogłoszenia dostają nowe klucze (ogłoszenia, które nie tworzą już pozycji, są usuwane z listy odkrywcy), a pamięć prób snajpera dostaje nowe klucze, więc odrzucone frazy nie wracają.
+
 ## 2026-11-27 (277) — Łowca: „Seria” — skanowanie całego pudła bez stukania
 
 - Nowy przycisk „Seria: całe pudło”: aparat zostaje włączony, a każda nowa książka od razu dostaje werdykt i wycenę (te same co przy pojedynczym skanie, także z danych bez sieci). Wynik dopisuje się na górę listy serii z dużym werdyktem („Warto brać”, „Drogo”…) i wyceną. Seria ma własne pole „Cena na półce w serii” dla całego pudła (np. „wszystko po 5 zł”); bez niego pozycje dostają wycenę bez werdyktu, a cena wpisana wcześniej przy pojedynczej książce nie jest brana.

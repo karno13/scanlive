@@ -18,6 +18,8 @@ import { normalizeStoredPublishers, PUBLISHER_RULES_VERSION } from './publisher-
 import { applyNameAliases, loadNameAliases } from './name-aliases.mjs';
 import { backfillConditionsFromEnrichment } from './offer-observations.mjs';
 import { copySeriesToLabels } from './label-collections.mjs';
+import { authorPairs, reclusterListings } from './market-discovery.mjs';
+import { rekeyTrialMemory } from './sniper-trials.mjs';
 import { loadUniverses } from './universes.mjs';
 import { clearImplausiblePrices } from './offer-ingest.mjs';
 import { repairPromotionalShippingCosts } from './shipping-backfill.mjs';
@@ -222,6 +224,12 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   report.measureSettled = runOnce(repository, 'broad_market_measure_settled_v1', () =>
     settleMeasurePhrases(repository, { now }),
   );
+  // Once: stored discovery cluster keys follow the stemmed rule (stream_listings is read by key, so
+  // recomputing once at start is cheaper than re-clustering 250 000 rows at every read).
+  report.discoveryClusters = runOnce(repository, 'discovery_clusters_v3', () => ({
+    ...reclusterListings(repository),
+    trials: rekeyTrialMemory(repository, authorPairs(repository)),
+  }));
   // Not here any more: cycle and volume from listing titles (edition-series.mjs) are recomputed
   // every ten minutes by the server, the first time right after start.
   return report;
