@@ -32,18 +32,16 @@ test('seria po kolei: the counter, the range and the record, „czytaj dalej” 
   assert.equal(readingPanelMarkup({ ...reading, streaks: [] }, escapeHtml), '');
 
   const streak = { longest: { length: 3, from: point(1), to: point(3) }, current: { length: 3, from: point(1), to: point(3), lastFinished: '2026-05-01' }, next: item.next, finished: false };
+  // The collection's strip keeps only the bar and the badges; the series in a row is in „Czytanie”.
   const strip = readingStripMarkup({ read: 3, base: 6, percent: 50, allRead: false, reading: [], next: null, average: null, streak }, escapeHtml);
-  assert.match(strip, /collector-streak-badge/);
-  assert.match(strip, /to Twój rekord/);
-  const single = { longest: { length: 1 }, current: { length: 1, from: point(1), to: point(1) }, next: null, finished: false };
-  assert.doesNotMatch(readingStripMarkup({ read: 1, base: 6, percent: 17, allRead: false, reading: [], next: null, average: null, streak: single }, escapeHtml), /collector-streak/);
+  assert.doesNotMatch(strip, /collector-streak/);
 
   const history = { read: 3, reading: 0, thisYear: 3, average: null, rated: 0, toRead: 1, months: [], ratings: [], recent: [], collections: [], streak: { longest: { ...streak.longest, collection: 'Gaunt <1>' }, current: { ...streak.current, collection: 'Gaunt <1>', next: item.next, finished: false } } };
   const months = Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, read: 0 }));
   const html = readingHistoryMarkup({ ...history, months }, escapeHtml);
   assert.match(html, /<dt>Najdłuższa seria po kolei<\/dt><dd>3 <small>tomy · Gaunt &#60;1&#62;<\/small>/);
   assert.match(html, /<dt>Bieżąca seria<\/dt><dd>3 /);
-  assert.match(html, /czytaj dalej/);
+  assert.doesNotMatch(html, /czytaj dalej/, 'the line with the next volume is in the panel only');
   assert.doesNotMatch(readingHistoryMarkup({ ...history, months, streak: { longest: null, current: null } }, escapeHtml), /collector-streak/);
 });
 

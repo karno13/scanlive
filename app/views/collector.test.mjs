@@ -6,6 +6,9 @@ import {
   drawerMarkup,
   photoSize,
   groupsOf,
+  gapsSwitchMarkup,
+  readingNowMarkup,
+  readingTabMarkup,
   fairMarkup,
   fairText,
   historyMarkup,
@@ -62,6 +65,12 @@ test('the shelf: totals, a card per collection with its next missing volume, and
   assert.match(html, /Najbliższy brak: <b>t\. 3 Nekropolia<\/b> od 25,00\s?zł <span class="collector-saving">taniej o 15,00\s?zł/);
   assert.match(html, /collector-card is-complete" data-collector-open="b"/);
   assert.match(html, /data-collector-new/);
+  // The „Wydane” tile is left out at 0, and the tiles stay balanced either way.
+  const stats = (markup) => markup.slice(markup.indexOf('<dl class="collector-stats">'), markup.indexOf('</dl>'));
+  assert.match(stats(html), /<dt>Wydane<\/dt>/);
+  const free = shelfMarkup({ collections: [{ id: 'a', name: 'A', totals: totals({ spent: 0 }), covers: [], next: null }], presets: [] }, escapeHtml);
+  assert.doesNotMatch(free, /<dt>Wydane<\/dt>/);
+  for (const markup of [stats(html), stats(free)]) assert.equal(markup.split('<div>').length, markup.split('</div>').length);
 });
 
 test('a tile: missing greyed with its price, owned with a tick, on its way, wanted most', () => {
@@ -89,6 +98,15 @@ test('a collection: ring, numbers, filter, sections with their own count, the co
   assert.match(html, /class="collector-walls" data-filter="missing"/);
   assert.doesNotMatch(html, /collector-complete/);
   assert.match(collectionMarkup({ ...detail, totals: totals({ complete: true, volumes: 4 }) }, 'all', escapeHtml), /Seria skompletowana — 4 z 4!/);
+  // The head has two actions; the rest is in „Więcej”; „Usuń kolekcję” is in the builder only.
+  const head = html.slice(html.indexOf('<div class="collector-head-actions">'), html.indexOf('</header>'));
+  assert.match(head, /data-collector-edit>Układaj kolekcję<\/button><button[^>]*data-collector-copy>Kopiuj listę braków<\/button><details class="collector-more"><summary>Więcej<\/summary>/);
+  assert.match(head, /<details.*data-collector-poster>Plakat \(PNG\).*Eksport CSV.*data-collector-match>Dopasuj do katalogu/);
+  assert.doesNotMatch(html, /data-collector-delete|Usuń kolekcję/);
+  const edit = collectionMarkup(detail, 'all', escapeHtml, { edit: true });
+  assert.match(edit, /data-collector-edit>Gotowe<\/button>/);
+  assert.doesNotMatch(edit.slice(0, edit.indexOf('</header>')), /Więcej|data-collector-copy/);
+  assert.match(edit, /<section class="collector-danger"><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję<\/button>/);
 });
 
 test('the drawer: quick actions, the offer to buy, copies, catalogue books, the form of a copy', () => {
@@ -97,7 +115,12 @@ test('the drawer: quick actions, the offer to buy, copies, catalogue books, the 
     escapeHtml,
   );
   assert.match(html, /<p class="collector-kicker">Tom 3 · Duchy Gaunta<\/p><h3>Nekropolia<\/h3><p class="collector-sub">Necropolis<\/p>/);
-  assert.match(html, /data-quick="owned">Mam ten tom/);
+  // The state is a segmented control; the minor choices are quiet links, details fold away.
+  assert.match(html, /<div class="collector-segment" role="group" aria-label="Stan tomu"><button type="button" class="collector-segment-button is-owned" data-quick="owned" aria-pressed="false">Mam<\/button>/);
+  assert.match(html, /data-quick="missing" aria-pressed="true">Brak/);
+  assert.match(html, /class="link-button" data-volume-toggle="priority" aria-pressed="false">★ Najbardziej chcę/);
+  assert.match(html, /<details class="collector-fold"><summary>Kupuję do … zł<\/summary><form class="collector-inline" data-volume-max>/);
+  assert.match(drawerMarkup(volume({ state: 'owned', maxPrice: 3000 }), escapeHtml), /data-quick="owned" aria-pressed="true">Mam.*<details class="collector-fold" open><summary>Kupuję do … zł <small>30,00\s?zł<\/small>/s);
   assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/1"[^>]*>Kup od 25,00\s?zł<\/a>/);
   assert.match(html, /taniej o 15,00\s?zł/);
   assert.match(html, /<b>W drodze<\/b> · bardzo dobry · 20,00\s?zł · 2026-11-20 · Vinted/);
@@ -185,9 +208,16 @@ test('the volume form: new with the next number and the sub-series, existing wit
   assert.match(old, /data-volume-delete>Usuń tom/);
 });
 
-test('tabs and the hunt: badges, the offer to buy, „Kupiłem”, the alert switch, an empty hunt', () => {
-  assert.match(tabsMarkup('hunt', 5), /data-collector-tab="hunt" aria-pressed="true">Polowanie <span class="collector-tab-count">5<\/span>/);
+test('tabs: Półka, Braki with the count in the line, Czytanie, Historia; no CSV link posing as a tab', () => {
+  const tabs = tabsMarkup('gaps', 5);
+  assert.match(tabs, /data-collector-tab="gaps" aria-pressed="true">Braki <span class="collector-tab-count">5<\/span>/);
+  assert.deepEqual([...tabs.matchAll(/data-collector-tab="(\w+)"/g)].map((match) => match[1]), ['shelf', 'gaps', 'reading', 'history']);
+  assert.doesNotMatch(tabs, /<a |Eksport|collector-tab-link/);
   assert.doesNotMatch(tabsMarkup('shelf', 0), /collector-tab-count/);
+  assert.match(gapsSwitchMarkup('fair'), /data-gaps-mode="now" aria-pressed="false">Oferty teraz<\/button>.*data-gaps-mode="fair" aria-pressed="true">Na kiermasz \(do druku\)/);
+});
+
+test('the hunt: sections by price, a limit with „Pokaż więcej”, badges, the offer to buy, quiet actions, the alert switch, an empty hunt', () => {
   const hunt = {
     summary: { missing: 10, withOffer: 1, belowWorth: 1, inBudget: 1, cost: 2500 },
     items: [{ collectionId: 's', collection: 'Herezja <Horusa>', volumeId: 'v8', number: 8, title: 'Bitwa o Otchłań', section: null, cover: null, priority: true, maxPrice: 3000, inBudget: true, cheapest: { price: 2500, saving: 1500, worth: 4000, source: 'Vinted', url: 'https://www.vinted.pl/items/8' }, liveOffers: 3 }],
@@ -197,8 +227,19 @@ test('tabs and the hunt: badges, the offer to buy, „Kupiłem”, the alert swi
   assert.match(html, /data-collector-alerts checked/);
   assert.match(html, /<small>Herezja &#60;Horusa&#62;<\/small><b>t\. 8 Bitwa o Otchłań<\/b>/);
   assert.match(html, /★ najbardziej chcesz.*w Twojej cenie \(do 30,00\s?zł\).*taniej o 15,00\s?zł/);
-  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><button type="button" class="button secondary compact" data-hunt-ordered="v8">Kupiłem — w drodze/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><span class="collector-hunt-quiet"><button type="button" class="link-button" data-hunt-ordered="v8">Kupiłem — w drodze/);
   assert.match(html, /data-hunt-open="s" data-volume="v8">Pokaż w kolekcji/);
+  assert.match(html, /<details class="collector-hunt-section" open><summary><h3 class="collector-section">W Twojej cenie \/ poniżej wyceny <small>1<\/small>/);
+  assert.doesNotMatch(html, /Pozostałe/);
+
+  const row = (n, extra = {}) => ({ collectionId: 's', collection: 'WH', volumeId: `v${n}`, number: n, title: `Tom ${n}`, section: null, cover: null, priority: false, maxPrice: null, inBudget: false, cheapest: { price: 2500, saving: 0, worth: null, source: 'Vinted', url: 'https://www.vinted.pl/items/1' }, liveOffers: 1, ...extra });
+  const many = { summary: hunt.summary, items: [hunt.items[0], ...Array.from({ length: 25 }, (_, index) => row(index + 20))] };
+  const paged = huntMarkup(many, false, escapeHtml);
+  assert.match(paged, /<details class="collector-hunt-section"><summary><h3 class="collector-section">Pozostałe <small>25<\/small>/, 'the rest is folded');
+  assert.equal((paged.match(/class="collector-hunt-row"/g) ?? []).length, 1 + 20, 'a section shows 20 rows at first');
+  assert.match(paged, /data-hunt-more>Pokaż więcej \(jeszcze 5\)/);
+  assert.equal((huntMarkup(many, false, escapeHtml, { limit: 40 }).match(/class="collector-hunt-row"/g) ?? []).length, 26);
+  assert.doesNotMatch(huntMarkup(many, false, escapeHtml, { limit: 40 }), /data-hunt-more/);
   assert.match(huntMarkup({ summary: { missing: 3, withOffer: 0, belowWorth: 0, inBudget: 0, cost: 0 }, items: [] }, false, escapeHtml), /Teraz żaden brakujący tom nie ma oferty/);
 });
 
@@ -224,6 +265,11 @@ test('the history: chart of 12 months, trophies, a timeline, an empty history', 
   assert.match(html, /w drodze<\/span><b>18,00\s?zł<\/b><small>Łowca<\/small>/);
   assert.match(historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months, complete: [], recent: [] }, escapeHtml), /Nie ma jeszcze egzemplarzy/);
   assert.match(tabsMarkup('history', 0), /data-collector-tab="history" aria-pressed="true">Historia/);
+  // A cover thumbnail per row; the price and the source only when there are some; no „Wydane” tile at 0.
+  assert.match(html, /<li class="collector-timeline-row has-thumb is-ordered"><span class="collector-timeline-thumb"><span class="collector-cover-blank" aria-hidden="true">13<\/span><\/span>/);
+  assert.match(historyMarkup({ totals: { copies: 1, owned: 1, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months, complete: [], recent: [{ id: 'c', status: 'owned', pricePaid: null, acquiredOn: null, source: null, number: 1, title: 'Jeden', section: null, collection: 'X', cover: '/api/image?u=9' }] }, escapeHtml), /collector-timeline-thumb"><img class="collector-cover-img" src="\/api\/image\?u=9".*<span class="collector-timeline-meta"><\/span>/);
+  assert.doesNotMatch(historyMarkup({ totals: { copies: 1, owned: 1, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months, complete: [], recent: [] }, escapeHtml), /<dt>Wydane<\/dt>/);
+  assert.match(html, /<dt>Wydane<\/dt>/);
 });
 
 test('the fair list: by collection and sub-series, a box to tick, the price to pay up to, only ★, as text', () => {
@@ -258,7 +304,10 @@ test('the fair list: by collection and sub-series, a box to tick, the price to p
     fairText(fair).replace(/ /g, ' '),
     ['Herezja <Horusa> (brakuje 3 z 47)', '  [ ] t. 2 ★ Fałszywi bogowie (False Gods) — płać do 30,00 zł', '  Saga', '  [ ] t. 13 Nemezis — płać do 22,00 zł (wycena)', '  [ ] t. 14 Pierwszy heretyk'].join('\n'),
   );
-  assert.match(tabsMarkup('fair', 0), /data-collector-tab="fair" aria-pressed="true">Kiermasz/);
+  // A pair with no price at all says so; the price column is the same width in every row.
+  assert.match(html, /Pierwszy heretyk<\/b><\/span><span class="collector-fair-price"><small class="collector-fair-none">brak ofert<\/small><\/span>/);
+  assert.equal((html.match(/collector-fair-none/g) ?? []).length, 1);
+  assert.doesNotMatch(fairText(fair), /brak ofert/);
 });
 
 const read = (extra = {}) => ({ status: 'read', startedOn: '2026-11-01', finishedOn: '2026-11-20', rating: 4, note: 'Dobra <b>rzecz</b>', ...extra });
@@ -319,7 +368,10 @@ test('the reading strip of a collection: progress, being read with „Skończył
   assert.doesNotMatch(html, /<2>/);
   assert.doesNotMatch(html, /style=/);
   const all = readingStripMarkup(summary({ read: 3, percent: 100, allRead: true }), escapeHtml);
-  assert.match(all, /Wszystko przeczytane — 3 z 3!/);
+  assert.match(all, /Wszystko przeczytane \(z tych, które masz\) — 3 z 3!/);
+  // What is being read and the next book are folded; the bar and the badges stay in sight.
+  assert.match(html, /<details class="collector-reading-fold"><summary>Czytam teraz i następny tom<\/summary>/);
+  assert.doesNotMatch(all, /collector-reading-fold/);
   assert.match(all, /collector-reading-strip is-complete/);
   assert.equal(readingStripMarkup(summary({ base: 0, read: 0 }), escapeHtml), '');
   assert.equal(readingStripMarkup(undefined, escapeHtml), '');
@@ -342,8 +394,16 @@ test('the shelf panel: what is being read and the next book of each collection, 
   assert.equal(readingPanelMarkup({ read: 0, base: 0, current: [], next: [] }, escapeHtml), '');
   assert.equal(readingPanelMarkup(undefined, escapeHtml), '');
   const shelf = shelfMarkup({ collections: [{ id: 's', name: 'WH', description: null, totals: totals(), covers: [], next: null, hunt: 0, reading: summary({ read: 2 }) }], reading }, escapeHtml);
-  assert.match(shelf, /collector-reading-panel/);
+  // The shelf has one line only: the book being read with „Skończyłem” and a way to the tab.
+  assert.doesNotMatch(shelf, /collector-reading-panel/);
+  assert.match(shelf, /<section class="collector-reading-now is-reading">.*Czytam teraz · Herezja &#60;Horusa&#62;<\/small>.*data-read-finish="a">Skończyłem<\/button><button type="button" class="link-button collector-read-all" data-collector-tab="reading">Czytanie →/);
+  assert.equal((shelf.match(/data-read-finish/g) ?? []).length, 1);
   assert.match(shelf, /2 z 4 · 1 w drodze · 2 przeczytane/);
+  const next = readingNowMarkup({ ...reading, current: [] }, escapeHtml);
+  assert.match(next, /is-next.*Czytaj dalej · Gaunt · Saga.*data-read-start="b">Zacznij czytać/);
+  assert.match(readingNowMarkup({ ...reading, current: [...reading.current, ...reading.current] }, escapeHtml), /\+1 inna · Czytanie →/);
+  assert.equal(readingNowMarkup({ read: 0, base: 0, current: [], next: [] }, escapeHtml), '');
+  assert.equal(readingNowMarkup(undefined, escapeHtml), '');
 });
 
 test('rok w książkach: the goal bar with the pace, the wall of covers with stars, the best book, the year picker; no goal and no books explain themselves', () => {
@@ -389,7 +449,12 @@ test('rok w książkach: the goal bar with the pace, the wall of covers with sta
   assert.match(empty, /nie ma jeszcze przeczytanych tomów/);
   assert.doesNotMatch(empty, /collector-year-wall|class="collector-goal"/);
   assert.equal(readingYearMarkup(null, escapeHtml), '');
-  assert.match(historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: [], complete: [], recent: [], reading: null }, escapeHtml, data), /Rok w książkach/);
+  // The year lives in the „Czytanie” tab, after what is being read; the history has no reading at all.
+  const tab = readingTabMarkup({ shelfReading: { read: 1, base: 3, current: [], next: [{ volumeId: 'b', number: 5, title: 'Pięć', section: null, cover: null, startedOn: null, collectionId: 's', collection: 'G' }] }, history: undefined, year: data }, escapeHtml);
+  assert.match(tab, /Czytam teraz|Następny do przeczytania/);
+  assert.match(tab, /Rok w książkach/);
+  assert.equal((tab.match(/aria-label="Przeczytane tomy w/g) ?? []).length, 1, 'one chart of the months');
+  assert.doesNotMatch(historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: [], complete: [], recent: [], reading: null }, escapeHtml), /Rok w książkach/);
 });
 
 test('the history of reading: the numbers, 12 months, the stars, progress per collection, the latest reads; an empty one explains itself', () => {
@@ -407,13 +472,12 @@ test('the history of reading: the numbers, 12 months, the stars, progress per co
     recent: [{ volumeId: 'v', number: 3, title: 'Nekropolia', collectionId: 's', collection: 'Gaunt', finishedOn: '2026-11-20', rating: 5, note: 'Mocne <i>zakończenie</i>' }],
   };
   const html = readingHistoryMarkup(reading, escapeHtml);
-  assert.match(html, /<dt>Przeczytane w tym roku<\/dt><dd>4<\/dd>/);
+  assert.match(html, /<dt>Przeczytane razem<\/dt><dd>5<\/dd>/);
+  assert.doesNotMatch(html, /Przeczytane w tym roku/, 'the year has its own section');
   assert.match(html, /<dt>Średnia ocena<\/dt><dd>4,2 ★<\/dd>/);
   assert.match(html, /<dt>Do przeczytania<\/dt><dd>7<\/dd>/);
   assert.match(html, /teraz czytasz: 1/);
-  assert.match(html, /aria-label="Przeczytane tomy w ostatnich 12 miesiącach"/);
-  assert.match(html, /lis 2026: 3 przeczytane tomy<\/title>/);
-  assert.doesNotMatch(html, /zł<\/title>/);
+  assert.doesNotMatch(html, /12 miesiącach|<title>/, 'the months are drawn once, in the year');
   assert.match(html, /aria-label="Rozkład ocen"/);
   assert.match(html, /Gaunt &#60;1&#62; <small>5 z 8<\/small>/);
   assert.doesNotMatch(html, /Pusta/);
@@ -422,7 +486,7 @@ test('the history of reading: the numbers, 12 months, the stars, progress per co
   assert.match(readingHistoryMarkup({ ...reading, read: 0, reading: 0 }, escapeHtml), /Nie oznaczyłeś jeszcze żadnego tomu/);
   assert.equal(readingHistoryMarkup(undefined, escapeHtml), '');
   const full = historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: months.map((m) => ({ ...m, copies: 0, spent: 0 })), complete: [], recent: [], reading }, escapeHtml);
-  assert.match(full, /collector-reading-history/);
+  assert.doesNotMatch(full, /collector-reading-history/);
 });
 
 test('a copy photo: shrunk to 1600 px at most; in the drawer a thumbnail and its buttons', () => {

@@ -1513,6 +1513,8 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
   /** @type {{ collection: string, section: string|null, volumes: number }[]} */
   const complete = [];
   let shelfValue = 0;
+  /** @type {Map<string, string|null>} */
+  const coverOf = new Map();
   /** @type {{ collectionId: string, collection: string, section: string|null, volumes: number, firstOn: string|null, lastOn: string|null }[]} */
   const readThroughList = [];
   /** @type {{ id: string, name: string, read: number, base: number, percent: number, streak: ReturnType<typeof readingSummary>['streak'] }[]} */
@@ -1522,6 +1524,7 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
     .all()) {
     const detail = collectionDetail(repository, String(/** @type {any} */ (series).id), { at });
     shelfValue += detail.totals.shelfValue;
+    for (const volume of detail.volumes) coverOf.set(volume.id, volume.cover ?? null);
     readingByCollection.push({
       id: detail.id,
       name: detail.name,
@@ -1553,7 +1556,9 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
   const priced = rows.filter((row) => row.pricePaid != null);
   const spent = priced.reduce((sum, row) => sum + Number(row.pricePaid), 0);
   return {
-    recent: rows.slice(0, limit),
+    recent: rows
+      .slice(0, limit)
+      .map((row) => ({ ...row, cover: coverOf.get(row.volumeId) ?? null })),
     months,
     complete,
     reading: {

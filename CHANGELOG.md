@@ -2,6 +2,19 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (319) — Kolekcja: porządek w interfejsie, cztery zakładki
+
+Przegląd UX: mniej powtórzeń, jedna główna akcja na ekran, okładki wyżej. Nic nie zniknęło, tylko się przeniosło, scaliło albo zwinęło. Pomiar na kopii bazy (2 kolekcje, 88 tomów, 51 braków z ofertą), Edge 1440 i 390 px, 0 błędów strony, 0 przewijania w bok.
+
+- **Zakładki: Półka · Braki · Czytanie · Historia.** „Polowanie” i „Kiermasz” to teraz jedna zakładka **Braki** z przełącznikiem „Oferty teraz” / „Na kiermasz (do druku)”; licznik na zakładce to braki z ofertą i stoi w jednej linii z napisem. „Eksport CSV” nie udaje już zakładki (jest w „Więcej”).
+- **Czytanie** to osobna zakładka: czytam teraz i następny, seria po kolei, rok w książkach z celem i plakatem, przeczytane od A do Z, lektury. Wykres miesięcy jest jeden (był 3×), karty statystyk się nie dublują. Historia zostaje przy nabytkach (z miniaturami okładek; cena i źródło tylko gdy są), wydatkach i skompletowanych.
+- **Półka:** jedna linia „Czytam teraz / Czytaj dalej” z przyciskiem (zamiast panelu ~250 px), mniejszy nagłówek, kafelek „Wydane” znika przy 0 zł, na telefonie trzy kafelki w jednym rzędzie; „Eksport CSV” w „Więcej”. Pierwsza okładka kolekcji: 898 → 468 px od góry strony (1440 px) i 1378 → 517 px (390 px).
+- **Karta kolekcji:** dwie akcje („Układaj kolekcję”, „Kopiuj listę braków”) i menu „Więcej” (plakat, CSV, dopasuj); „Usuń kolekcję” jest w kreatorze. Czytanie to pasek postępu i odznaki, reszta zwinięta; napis „Wszystko przeczytane (z tych, które masz)”. Na telefonie filtry i liczby w jednej przewijanej linii; pierwsza okładka tomu: 1080 → 556 px.
+- **Braki — oferty teraz:** sekcje „W Twojej cenie / poniżej wyceny” (otwarta, 17) i „Pozostałe” (zwinięta, 34), po 20 wierszy i „Pokaż więcej”; „Kupiłem — w drodze” i „Pokaż w kolekcji” jako ciche linki, „Powiadamiaj tylko…” cicho na końcu. Wysokość zakładki: 7134 → 2963 px (1440 px).
+- **Kiermasz:** kolumna ceny o stałej szerokości, „brak ofert” przy pozycji bez ceny, większe pola odhaczania na telefonie (druk bez zmian).
+- **Szuflada tomu:** stan jako przełącznik Mam / W drodze / Brak („Brak” pyta o usunięcie egzemplarzy; „Mam” przy tomie w drodze oznacza, że dotarł), „★ Najbardziej chcę” i „Nie zbieram” jako małe linki, data i notatka z lektury, „Kupuję do”, zdjęcie egzemplarza, katalog i notatka zwijane; oferty podpięte rozwinięte tylko dla tomu, którego nie masz. Wysokość: 1678 → 1259 px (tom na półce) i 1655 → 1489 px (brak), 1440 px. Zdjęcia egzemplarzy i oferty podpięte działają jak dotąd.
+- Bez migracji.
+
 ## 2026-11-28 (318) — Kolekcja: „Czytaj dalej” jednym kliknięciem i „Przeczytane od A do Z”
 
 - Linia „Seria po kolei” ma przy następnym tomie przycisk. Tom, który masz na półce: **Zacznij czytać** (od razu status „czytam”). Tom, którego nie masz: **Szukaj oferty · od … zł** (link do najtańszej oferty, gdy jest), a bez oferty ten sam przycisk otwiera szufladę tomu. Tom w drodze ma tylko adnotację „(w drodze)”.

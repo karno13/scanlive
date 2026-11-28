@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { historyMarkup, readThroughHistoryMarkup, readThroughItemMarkup, readThroughStripMarkup, readingStripMarkup, streakLineMarkup } from './collector.js';
+import { historyMarkup, readThroughHistoryMarkup, readThroughItemMarkup, readThroughStripMarkup, readingStripMarkup, readingTabMarkup, streakLineMarkup } from './collector.js';
 import { readPosterDetail, readPosterLayout, readPosterSubtitle, readRangeText } from './collector-read-poster.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -46,11 +46,11 @@ test('przeczytane od A do Z: the badge with the dates in the collection and in t
   assert.equal(readThroughHistoryMarkup([], escapeHtml), '');
   assert.equal(readThroughItemMarkup({ section: null, volumes: 1, firstOn: null, lastOn: null }, escapeHtml).includes(' · '), false);
 
-  const full = historyMarkup(
-    { totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: [], complete: [], recent: [], reading: { read: 0, reading: 0, through: [{ collectionId: 's1', collection: 'Gaunt', section: null, ...through }] } },
-    escapeHtml,
-  );
+  // „Przeczytane od A do Z” lives in the „Czytanie” tab now, not in the history.
+  const full = readingTabMarkup({ shelfReading: null, history: { read: 0, reading: 0, through: [{ collectionId: 's1', collection: 'Gaunt', section: null, ...through }] }, year: null }, escapeHtml);
   assert.match(full, /Przeczytane od A do Z/);
+  const gone = historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: [], complete: [], recent: [], reading: { through: [{ collectionId: 's1', collection: 'Gaunt', section: null, ...through }] } }, escapeHtml);
+  assert.doesNotMatch(gone, /Przeczytane od A do Z/);
 });
 
 test('plakat serii: the dates, the volumes of the scope all in colour', () => {

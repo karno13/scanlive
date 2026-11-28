@@ -654,6 +654,8 @@ test('the history: latest copies, 12 months with money, complete sub-series and 
     addCopy(repository, volumes[2].id, { status: 'ordered', acquiredOn: '2026-11-27' });
     addCopy(repository, volumes[0].id, { pricePaid: 1000, acquiredOn: '2024-01-01' }); // older than a year
     const history = collectorHistory(repository, { at: AT });
+    // Every row carries its volume's cover (null without one) for the thumbnails of the history.
+    assert.ok(history.recent.every((copy) => 'cover' in copy));
     assert.deepEqual(
       history.recent.map((copy) => [copy.acquiredOn, copy.number, copy.status]),
       [
