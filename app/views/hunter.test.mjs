@@ -230,3 +230,19 @@ test('session: picked rows not yet bought are offered for purchase; bought rows 
 test('an unknown ISBN says what to try next', () => {
   assert.match(render({ found: false }), /nie da się jej wycenić\. Spróbuj wpisać tytuł lub autora/);
 });
+
+import { collectionMarkup } from './hunter.js';
+
+test('my series in Łowca: missing offers Biorę and Już ją mam, owned says so, the strip too', () => {
+  const missing = found({ edition: { id: 'e', workId: 'w1', title: 'Mort', authors: [] }, collection: { series: ['Świat <Dysku>'], status: null } });
+  const html = collectionMarkup(missing, escapeHtml);
+  assert.match(html, /Brakuje Ci jej<\/b> w serii „Świat &#60;Dysku&#62;”/);
+  assert.match(html, /data-hunter-collect="ordered" data-work-id="w1">Biorę \(w drodze\)/);
+  assert.match(html, /data-hunter-collect="owned" data-work-id="w1">Już ją mam/);
+  assert.match(render(missing), /hunter-collection/);
+  assert.match(scanStripMarkup(missing, { escapeHtml, money }), /★ brakuje w serii Świat &#60;Dysku&#62;/);
+  const owned = found({ collection: { series: ['A', 'B'], status: 'owned' } });
+  assert.match(collectionMarkup(owned, escapeHtml), /Masz już tę książkę<\/b> \(seria „A”, „B”\)/);
+  assert.match(scanStripMarkup(owned, { escapeHtml, money }), / · masz już<\/p>$/);
+  assert.equal(collectionMarkup(found({ collection: null }), escapeHtml), '');
+});

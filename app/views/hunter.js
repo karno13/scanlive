@@ -84,6 +84,21 @@ function marketMarkup(result, helpers) {
   return `<article class="hunter-card is-outside">${verdictMarkup(result, escapeHtml)}${caution}<p class="hunter-message is-warn" role="status">Tej książki nie ma w katalogu. Wycena z ${escapeHtml(offers)} z tym samym ISBN (tytuł z ogłoszeń, nie z katalogu).</p><h3>${escapeHtml(market.title || result.isbn)}</h3><p class="hunter-meta">ISBN ${escapeHtml(result.isbn)}</p>${worthMarkup(market.value, escapeHtml, ' z ofert')}${limitsMarkup(result, helpers)}<p class="hunter-fact"><span>Teraz w ofertach</span>${listedText(market.listed, helpers)}</p></article>`;
 }
 
+/**
+ * Tryb „Mój” at the fair: the book is in the owner's series. Missing: say so and offer „Mam” and
+ * „Biorę” (on its way); otherwise what the owner has. Pure (tested).
+ */
+export function collectionMarkup(result, escapeHtml) {
+  const collection = result?.collection;
+  if (!collection?.series?.length) return '';
+  const series = collection.series.map((name) => `„${escapeHtml(name)}”`).join(', ');
+  const work = escapeHtml(result.edition?.workId || '');
+  if (!collection.status)
+    return `<div class="hunter-message is-good hunter-collection" role="status"><p><b>Brakuje Ci jej</b> w serii ${series}.</p><p class="hunter-collection-actions"><button type="button" class="button primary compact" data-hunter-collect="ordered" data-work-id="${work}">Biorę (w drodze)</button> <button type="button" class="button secondary compact" data-hunter-collect="owned" data-work-id="${work}">Już ją mam</button></p></div>`;
+  const text = { owned: 'Masz już tę książkę', ordered: 'Ta książka jest już w drodze', skipped: 'Tej książki nie zbierasz' }[collection.status] || '';
+  return `<p class="hunter-message is-warn hunter-collection" role="status"><b>${text}</b> (seria ${series}).</p>`;
+}
+
 /** HTML of one lookup result; every outside string goes through escapeHtml. */
 export function hunterResultMarkup(result, helpers) {
   const html = resultMarkup(result, helpers);
@@ -107,6 +122,7 @@ function resultMarkup(result, { escapeHtml, money }) {
   const notes = [
     result.inStock > 0 ? `<p class="hunter-message is-warn">Masz już ${result.inStock} ${plural(result.inStock, 'sztukę', 'sztuki', 'sztuk')} w zapasie.</p>` : '',
     result.removed ? '<p class="hunter-message is-warn">Usunąłeś to dzieło z katalogu.</p>' : '',
+    collectionMarkup(result, escapeHtml),
   ].join('');
   const basis = result.valueBasis === 'isbn_offers' ? ' z ofert z tym ISBN' : '';
   return `<article class="hunter-card">${verdictMarkup(result, escapeHtml)}${caution}${notes}<h3>${escapeHtml(edition.title)}</h3><p class="hunter-meta">${meta}</p>${worthMarkup(value, escapeHtml, basis)}${limitsMarkup(result, helpers)}<p class="hunter-fact"><span>Sprzedaż</span>${escapeHtml(chance || 'brak danych')}</p><p class="hunter-fact"><span>Teraz w ofertach</span>${listedText(listed, helpers)}</p></article>`;
@@ -127,7 +143,13 @@ export function scanStripMarkup(result, { escapeHtml, money }) {
   const limit = result.worthUpTo != null ? `opłaca się do ${money(result.worthUpTo)}` : 'bez wyceny';
   // The shelf price stays for the next book (a box at one price): say which price was judged.
   const shelf = result.price != null ? ` · półka ${money(result.price)}` : '';
-  return `<p class="hunter-strip is-${tone}"><b>${escapeHtml(head)}</b> · ${escapeHtml(title || result.isbn || '')} · ${escapeHtml(limit + shelf)}</p>`;
+  // My series first: at a fair a missing volume matters more than the resale verdict.
+  const mine = result.collection?.series?.length
+    ? result.collection.status
+      ? { owned: ' · masz już', ordered: ' · już w drodze', skipped: ' · nie zbierasz' }[result.collection.status] || ''
+      : ` · ★ brakuje w serii ${result.collection.series[0]}`
+    : '';
+  return `<p class="hunter-strip is-${tone}"><b>${escapeHtml(head)}</b> · ${escapeHtml(title || result.isbn || '')} · ${escapeHtml(limit + shelf + mine)}</p>`;
 }
 
 /** Phone feedback for a scanned book: 'good' (worth it or the owner's target), 'known', 'unknown'. */
@@ -562,6 +584,23 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
       return null;
     }
   }
+  // „Biorę” / „Już ją mam” on a book of my series: saved at once (collection.mjs), the line says so.
+  out.addEventListener('click', async (event) => {
+    const button = event.target.closest?.('[data-hunter-collect]');
+    if (!button) return;
+    const status = button.dataset.hunterCollect;
+    const box = button.closest('.hunter-collection');
+    for (const other of box.querySelectorAll('button')) other.disabled = true;
+    try {
+      await json('/api/collection', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workIds: [button.dataset.workId], status }) });
+      box.className = 'hunter-message is-warn hunter-collection';
+      box.innerHTML = status === 'owned' ? '<p><b>Zapisano: masz ją.</b></p>' : '<p><b>Zapisano: w drodze.</b> Zmienisz to w „Moich seriach”.</p>';
+      document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
+    } catch (error) {
+      for (const other of box.querySelectorAll('button')) other.disabled = false;
+      toast('Nie udało się zapisać: ' + error.message);
+    }
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!isbn.value.trim()) {

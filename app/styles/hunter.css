@@ -90,6 +90,19 @@
   background: var(--bad-soft);
   color: var(--bad);
 }
+.hunter-message.is-good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.hunter-collection p {
+  margin: 0;
+}
+.hunter-collection .hunter-collection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 .hunter-session {
   margin-top: 24px;
   max-width: 720px;

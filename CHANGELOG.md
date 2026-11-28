@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (287) — Łowca i „Kupiłem” znają Twoje serie
+
+- **Łowca na kiermaszu:** po zeskanowaniu lub wpisaniu ISBN książki z Twojej serii widać od razu **„Brakuje Ci jej w serii …”** z przyciskami **„Biorę (w drodze)”** i **„Już ją mam”**, albo „Masz już tę książkę” / „jest już w drodze” / „nie zbierasz”. Pasek pod aparatem dopisuje „★ brakuje w serii …” albo „masz już”, więc nie trzeba odrywać wzroku od półki. Działa przy połączeniu z komputerem; pakiet bez sieci jeszcze tego nie zawiera.
+- **„Kupiłem”** (w Okazjach i w sesji Łowcy) przy brakującej książce z Twojej serii od razu oznacza ją jako „w drodze”, a komunikat to mówi. „Cofnij” w komunikacie cofa zapas, ale nie stan w serii (zmienisz go w „Moich seriach”).
+
 ## 2026-11-28 (286) — Tryb „Mój” jako kolekcja: co mam, czego brakuje
 
 - Przy każdej książce w „Moich seriach” zaznaczasz **Mam**, **W drodze** (kupione, czeka na przesyłkę) albo **Pomiń** (tej nie zbieram, nie liczy się jako brak). Bez zaznaczenia książka **brakuje**. Ponowne kliknięcie cofa wybór. Stan zapisuje się w bazie (migracja 153), więc telefon widzi to samo.

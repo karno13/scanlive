@@ -10,6 +10,7 @@ import {
   getMySeries,
   mySeriesOverview,
   mySeriesWantedIds,
+  markOrderedOnPurchase,
   saveMySeries,
   mySeriesPhrases,
 } from './my-series.mjs';
@@ -681,10 +682,20 @@ export const apiRoutes = createRouter()
   )
   // „Zapas”: copies as states and dates only (stock.mjs); a disallowed move is a 400.
   .add('GET', '/api/stock', ({ repo }) => listStock(repo))
-  .add('POST', '/api/stock', ({ repo, input }) =>
-    addStock(repo, { offerId: input?.offerId, editionId: input?.editionId, note: input?.note }),
-  )
-  .add('POST', '/api/stock/batch', ({ repo, input }) => addStockByIsbn(repo, input?.items))
+  // A bought book of „my series” that was missing becomes „w drodze” (collection: books changed).
+  .add('POST', '/api/stock', ({ repo, input }) => {
+    const copy = addStock(repo, {
+      offerId: input?.offerId,
+      editionId: input?.editionId,
+      note: input?.note,
+    });
+    return { ...copy, collection: markOrderedOnPurchase(repo, [copy.editionId]) };
+  })
+  .add('POST', '/api/stock/batch', ({ repo, input }) => {
+    const result = addStockByIsbn(repo, input?.items);
+    const editions = result.created.map((item) => item.editionId);
+    return { ...result, collection: markOrderedOnPurchase(repo, editions) };
+  })
   .add('POST', '/api/stock/listed', ({ repo, input }) => listEdition(repo, input?.editionId))
   .add('POST', '/api/stock/:id/move', ({ repo, input, params }) =>
     moveStock(repo, params.id, String(input?.to ?? '')),

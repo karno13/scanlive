@@ -4,6 +4,9 @@ import test from 'node:test';
 import { hunterLookup, priceVerdict, worthUpTo } from '../hunter.mjs';
 import { setPriceTarget } from '../price-targets.mjs';
 import { addStock } from '../stock.mjs';
+import { setCollectionStatus } from '../collection.mjs';
+import { addToLabel, createLabel } from '../label-collections.mjs';
+import { saveMySeries } from '../my-series.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 
@@ -228,6 +231,26 @@ test('GET /api/hunter takes the shelf price in zł', async () => {
     assert.equal((await (await fetch(`${base}/api/hunter?isbn=x`)).json()).reason, 'invalid_isbn');
   } finally {
     await new Promise((resolve) => server.close(() => resolve(null)));
+    repository.close();
+  }
+});
+
+test('a book of my series says so in Łowca: missing, then owned; none outside my series', () => {
+  const repository = shop();
+  try {
+    assert.equal(hunterLookup(repository, ISBN13, { at: AT }).collection, null);
+    createLabel(repository, { name: 'Świat Dysku' });
+    addToLabel(repository, 'Świat Dysku', { workIds: ['w'] });
+    // A label that is not one of „my series” says nothing.
+    assert.equal(hunterLookup(repository, ISBN13, { at: AT }).collection, null);
+    saveMySeries(repository, { labels: ['Świat Dysku'] });
+    assert.deepEqual(hunterLookup(repository, ISBN13, { at: AT }).collection, {
+      series: ['Świat Dysku'],
+      status: null,
+    });
+    setCollectionStatus(repository, { workIds: ['w'], status: 'owned' });
+    assert.equal(hunterLookup(repository, ISBN13, { at: AT }).collection.status, 'owned');
+  } finally {
     repository.close();
   }
 });

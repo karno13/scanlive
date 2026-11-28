@@ -7,7 +7,12 @@ import { clean, fail, labelKey, listLabels } from './catalog-labels.mjs';
 import { labelMarket } from './label-market.mjs';
 import { learnedPhrases, sniperPhrase } from './market-index.mjs';
 import { fold } from './title-proposals.mjs';
-import { collectedWorkIds, collectionStatuses, seriesProgress } from './collection.mjs';
+import {
+  collectedWorkIds,
+  collectionStatuses,
+  seriesProgress,
+  setCollectionStatus,
+} from './collection.mjs';
 
 const KEY = 'my_series';
 const ALERTS_KEY = 'my_series_alerts_only';
@@ -126,6 +131,48 @@ export function mySeriesWorkIds(repository) {
       .all(JSON.stringify(keys))
       .map((row) => String(row.id)),
   );
+}
+
+/**
+ * Łowca (2026-11-28): is this book in „my series”, and what the owner has of it. null when it is in
+ * none of them. series = the chosen labels it is in, in the owner's order.
+ * @param {Repo} repository @param {string} workId
+ * @returns {{ series: string[], status: string|null } | null}
+ */
+export function workInMySeries(repository, workId) {
+  const keys = storedKeys(repository);
+  if (!keys.length) return null;
+  const rows = repository.database
+    .prepare(
+      `SELECT wl.label FROM work_labels wl JOIN json_each(?) k ON k.value = wl.normalized_label
+        WHERE wl.work_id = ? ORDER BY k.key`,
+    )
+    .all(JSON.stringify(keys), workId);
+  if (!rows.length) return null;
+  const own = collectionStatuses(repository, [workId]).get(workId);
+  return { series: rows.map((row) => String(row.label)), status: own?.status ?? null };
+}
+
+/**
+ * „Kupiłem” (a copy bought, stock.mjs): a missing book of „my series” becomes „w drodze”. A book
+ * the owner has, has on the way or skips keeps its status. Returns how many books changed.
+ * @param {Repo} repository @param {string[]} editionIds
+ */
+export function markOrderedOnPurchase(repository, editionIds, { now = () => new Date() } = {}) {
+  const mine = mySeriesWorkIds(repository);
+  if (!mine.size || !editionIds.length) return 0;
+  const workIds = [
+    ...new Set(
+      repository.database
+        .prepare('SELECT work_id AS id FROM editions WHERE id IN (SELECT value FROM json_each(?))')
+        .all(JSON.stringify(editionIds))
+        .map((row) => String(row.id))
+        .filter((id) => mine.has(id)),
+    ),
+  ];
+  if (!workIds.length) return 0;
+  return setCollectionStatus(repository, { workIds, status: 'ordered', onlyMissing: true }, { now })
+    .changed;
 }
 
 /**

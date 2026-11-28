@@ -152,6 +152,8 @@ export async function recordListing({ json, toast, editionId }) {
 export async function recordPurchase({ json, toast, body, label = 'Dodano do zapasu.' }) {
   try {
     const created = await addToStock(json, body);
+    // A missing book of „my series” is now „w drodze” there (my-series.mjs markOrderedOnPurchase).
+    if (created?.collection) label += ' W Twojej serii: „w drodze”.';
     toast(label, { label: 'Cofnij', onClick: () => undoStock(json, created.id, created.eventId), onError: (error) => toast(error?.message === 'STOCK_CHANGED' ? stockErrorMessage(error) : 'Nie udało się cofnąć.') });
     return created;
   } catch (error) {
@@ -173,6 +175,7 @@ export function purchaseSummary(result) {
   if (created.length) parts.push(`Dodano do zapasu: ${created.length} ${plural(created.length, 'książka', 'książki', 'książek')}.`);
   if (skipped.length)
     parts.push(`Pominięto ${skipped.length}: ${skipped.map((entry) => `${entry.isbn} (${SKIP_REASONS[entry.reason] || 'nie udało się'})`).join('; ')}.`);
+  if (result?.collection) parts.push(`W Twoich seriach „w drodze”: ${result.collection}.`);
   return parts.join(' ') || 'Nic nie dodano do zapasu.';
 }
 

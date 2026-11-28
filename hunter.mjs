@@ -6,6 +6,7 @@
 // A book whose ISBN has no edition in the catalogue is valued from the offers whose own listing
 // carries that ISBN (ISBN evidence, nothing is assigned): on saved data 97% of the unassigned Vinted
 // offers have one, mostly books outside the owner's collection.
+import { workInMySeries } from './my-series.mjs';
 import { editionCovers } from './catalog-api.mjs';
 import { isbnKeys, normalizeISBN } from './isbn-normalization.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
@@ -272,5 +273,7 @@ export function hunterLookup(repository, isbnInput, { price = null, at = Date.no
     removed: Boolean(removed),
     // An unsure valuation or few observations: say so next to the verdict.
     caution: cautionFor(valuation),
+    // Tryb „Mój”: the book is in the owner's series (missing, owned, on the way or skipped).
+    collection: workInMySeries(repository, String(row.workId)),
   };
 }

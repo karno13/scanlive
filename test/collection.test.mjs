@@ -5,6 +5,7 @@ import { collectedWorkIds, seriesProgress, setCollectionStatus } from '../collec
 import { recordDealAlerts } from '../deal-alerts.mjs';
 import { addToLabel, createLabel } from '../label-collections.mjs';
 import {
+  markOrderedOnPurchase,
   mySeriesOverview,
   mySeriesPhrases,
   mySeriesWantedIds,
@@ -173,6 +174,49 @@ test('HTTP: PUT /api/collection, and „Okazje” of my series leave the books I
     assert.ok(after.items.every((item) => item.workId !== 'w1'));
     assert.equal((await put({ workIds: ['w1'], status: 'x' })).status, 400);
     assert.equal((await put({ workIds: ['nope'], status: 'owned' })).status, 404);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    catalog.close?.();
+  }
+});
+
+test('„Kupiłem” on a missing book of my series makes it „w drodze”; other statuses and books stay', () => {
+  const repository = world();
+  try {
+    repository.createWork({ id: 'w9', title: 'Diuna', authors: ['Herbert, Frank'] });
+    repository.createEdition({ id: 'e_w9', workId: 'w9', title: 'Diuna', publisher: 'X' });
+    setCollectionStatus(repository, { workIds: ['w2'], status: 'skipped' });
+    assert.equal(markOrderedOnPurchase(repository, ['e_w1', 'e_w2', 'e_w9']), 1);
+    const statuses = mySeriesOverview(repository, { at: AT }).series[0].books.map((book) => [
+      book.workId,
+      book.status,
+    ]);
+    assert.deepEqual(statuses.sort(), [
+      ['w1', 'ordered'],
+      ['w2', 'skipped'],
+      ['w3', null],
+    ]);
+    assert.equal(collectedWorkIds(repository).has('w9'), false);
+  } finally {
+    repository.close();
+  }
+});
+
+test('HTTP: POST /api/stock of a missing book of my series says the collection changed', async () => {
+  const catalog = createProductionCatalog({ databasePath: ':memory:' });
+  world(catalog.repository);
+  const server = createLocalAppServer({ catalogProvider: () => catalog });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const response = await fetch(base + '/api/stock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: base },
+      body: JSON.stringify({ offerId: 'Vinted:w3' }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).collection, 1);
+    assert.ok(collectedWorkIds(catalog.repository).has('w3'));
   } finally {
     await new Promise((resolve) => server.close(resolve));
     catalog.close?.();
