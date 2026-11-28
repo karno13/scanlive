@@ -205,6 +205,69 @@ textarea:focus {
   outline: 3px solid var(--accent-blue);
   outline-offset: 3px;
 }
+/* Phone swipe triage (deals-swipe.js): the card follows the finger over a coloured strip with the action.
+   Only a finger on a touch screen swipes (a laptop with a touch screen has the buttons and the keys);
+   overflow-x: clip keeps a card sliding away from widening the page. */
+.deals-list {
+  position: relative;
+}
+.deal-row.is-swiping {
+  position: relative;
+  z-index: 1;
+  user-select: none;
+}
+.deal-swipe-under {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  border-radius: 22px;
+  font-weight: 800;
+  font-size: 1.05rem;
+  opacity: calc(0.5 + 0.5 * var(--swipe-progress, 0));
+  pointer-events: none;
+}
+.deal-swipe-under::before {
+  content: attr(data-label);
+}
+.deal-swipe-under[data-side='left'] {
+  justify-content: flex-end;
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.deal-swipe-under[data-side='right'] {
+  justify-content: flex-start;
+  background: var(--good-soft);
+  color: var(--good);
+}
+.deal-swipe-under[data-side='left']::before {
+  content: attr(data-label) ' ✕';
+}
+.deal-swipe-under[data-side='right']::before {
+  content: '✓ ' attr(data-label);
+}
+.deal-swipe-under.is-ready {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@media (hover: none) and (pointer: coarse) {
+  .deals-list {
+    overflow-x: clip;
+  }
+  .deal-row {
+    touch-action: pan-y;
+  }
+}
+.deals-swipe-hint {
+  display: none;
+  margin: 0 0 8px;
+  font-size: 12.5px;
+}
+@media (hover: none) and (pointer: coarse) {
+  .deals-swipe-hint {
+    display: block;
+  }
+}
 .deal-row > .cover {
   grid-column: 1;
   grid-row: 1 / span 2;

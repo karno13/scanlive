@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (281) — Okazje na telefonie: przesunięcie karty
+
+- Na telefonie kartę okazji można **przesunąć palcem**: w lewo = „Nie dla mnie”, w prawo = „Obejrzane” (te same akcje i ten sam komunikat z „Cofnij” co przyciski). Karta jedzie za palcem, pod spodem pojawia się kolorowe tło z nazwą akcji (czerwone / zielone), a obrys sygnalizuje, że puszczenie zatwierdzi. Zatwierdza przesunięcie o ponad 35% szerokości karty albo szybkie machnięcie; krótsze przesunięcie wraca na miejsce. Przy „Zmniejsz ruch” karta znika bez animacji.
+- Przewijanie listy działa jak dotąd: kierunek ruchu rozpoznawany jest na pierwszych ok. 10 px, ruch bardziej pionowy niż poziomy zawsze przewija. Gest nie startuje na przyciskach, linkach i polach, ani na myszy; karta już odłożona (z „Cofnij”) nie reaguje. „Kupiłem” nie ma gestu, żeby przypadkowe przesunięcie nie zapisało zakupu. Gest nie startuje też w pasie 24 px przy lewej i prawej krawędzi ekranu (gest systemowy „wstecz”), a dwa palce lub odświeżenie listy w trakcie przerywają go i karta wraca. Jedna okazja nie przyjmie drugiej decyzji, dopóki pierwsza się zapisuje (brak podwójnych komunikatów). Gest działa tylko na ekranie dotykowym telefonu; na laptopie z dotykiem zostają przyciski i klawisze. Nad listą na telefonie stoi krótka podpowiedź.
+- Zasada „nic nie jest zatwierdzane gestem” z kolejki weryfikacji zostaje: tam gest tylko przechodzi między ofertami. Tu odrzucenie i „Obejrzane” tylko chowają okazję i cofa je jedno dotknięcie.
+
 ## 2026-11-28 (280) — Okazje z klawiatury na komputerze
 
 - Lista „Okazje” da się przejrzeć bez myszy: **J/K** (albo ↓/↑) przechodzą do następnej i poprzedniej okazji (wyraźny niebieski obrys, lista przewija się sama), **O** lub **Enter** otwiera ogłoszenie w nowej karcie, **W** = „Obejrzane”, **L** = „Odłóż do jutra”, **N** = „Nie dla mnie”, **B** dwa razy w ciągu 3 s = „Kupiłem” (pierwsze B tylko pyta; książka już kupiona w tej sesji nie przyjmie kolejnego B), **D** = szczegóły oferty, **?** = ściąga (Esc ją zamyka). Skróty działają dopiero po wybraniu okazji klawiszem J/K; kliknięcie myszą w listę je wyłącza, więc przypadkowe klawisze po kliknięciu nic nie robią. Wybrana okazja zostaje wybrana po odświeżeniu listy i po „Cofnij”. Po schowaniu okazji fokus przechodzi na następną, a czytnik ekranu słyszy tylko jej tytuł i cenę.

@@ -7,6 +7,7 @@ import { dateMarkup, safeOfferHref } from '../core/formatters.js';
 import { plural, zl } from '../core/valuation.js';
 import { targetBadgeMarkup } from './price-targets.js';
 import { installDealReview } from './deal-review.js';
+import { swipeIgnored, swipeIntent, swipeOffset, swipeRelease, swipeSide } from './deals-swipe.js';
 import { DEAL_KEY_LABELS, confirmPurchase, dealKeyAction, dealKeysIgnored, enterOwnedByControl, indexAfterRemoval, nextKeyMode, stepIndex } from './deals-keys.js';
 import { recordPurchase } from './stock.js';
 
@@ -235,8 +236,11 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   let summary = null;
   let triage = null;
   const keep = new Set();
+  let abortSwipe = () => {}; // set by installSwipe: a render drops a gesture in progress
+  const pendingTriage = new Set(); // deals with a triage call in flight: gesture, keys and buttons skip them
   let restoreKeyFocus = () => {}; // set by installKeys: after every render the keyboard cursor comes back
   function render() {
+    abortSwipe();
     const nearOn = Boolean($('#dealsShowNear')?.checked);
     const shown = visibleDeals(nearOn ? nearItems : items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, onlyCheapest: $('#dealsOnlyCheapest')?.checked, sort: $('#dealsSort').value, keep });
     $('#dealsCount').textContent = nearOn ? `${shown.length} prawie okazji (podpowiedź z historii obniżek)` : dealsCountLabel(items, shown, { onlyCheapest: Boolean($('#dealsOnlyCheapest')?.checked) });
@@ -291,7 +295,16 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     render();
   }
   // Seen / snoozed / dismissed: the deal leaves the list and a toast offers the undo (DELETE).
-  async function setTriage(offerId, state) {
+  async function setTriage(offerId, state, { held = false } = {}) {
+    if (pendingTriage.has(offerId) && !held) return; // already in flight: no double write, no double toast
+    pendingTriage.add(offerId);
+    try {
+      await writeTriage(offerId, state);
+    } finally {
+      pendingTriage.delete(offerId);
+    }
+  }
+  async function writeTriage(offerId, state) {
     const url = `/api/deals/${encodeURIComponent(offerId)}/triage`;
     const headers = { 'content-type': 'application/json' };
     try {
@@ -374,7 +387,111 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     }
   }
   installKeys();
+  installSwipe();
   return { refresh };
+
+  // Phone: drag a card sideways — left „Nie dla mnie”, right „Obejrzane” (deals-swipe.js has the rules).
+  // Same triage call and „Cofnij” toast as the buttons; „Kupiłem” has no gesture. The list still
+  // scrolls: touch-action: pan-y in CSS, and a movement that is mostly vertical is never ours.
+  function installSwipe() {
+    const reduced = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    let drag = null; // { card, under, id, pointerId, x0, y0, t0, width, intent, dx }
+    const reset = (card) => {
+      card.style.translate = '';
+      card.style.transition = '';
+      card.classList.remove('is-swiping');
+    };
+    // The list rendered again, the pointer was lost or the finger left: nothing is left on the card.
+    const clear = () => {
+      if (!drag) return;
+      drag.under.remove();
+      reset(drag.card);
+      drag = null;
+    };
+    abortSwipe = clear;
+    const place = (card, dx, animate) => {
+      card.style.transition = animate && !reduced() ? 'translate 0.18s ease-out' : 'none';
+      card.style.translate = dx ? `${dx}px 0` : '';
+    };
+    list.addEventListener('pointerdown', (event) => {
+      const card = event.target.closest?.('.deal-row');
+      if (!card || !list.contains(card)) return;
+      if (drag) clear(); // a second finger or a lost release: start from nothing
+      const id = card.dataset.dealOffer;
+      const ignored = swipeIgnored({
+        pointerType: event.pointerType,
+        isPrimary: event.isPrimary,
+        onControl: Boolean(event.target.closest('button, a, summary, details, input, select, textarea')),
+        hasTriage: Boolean(card.querySelector('[data-deal-triage]')) && !pendingTriage.has(id),
+        clientX: event.clientX,
+        viewportWidth: document.documentElement.clientWidth,
+      });
+      if (ignored) return;
+      const under = document.createElement('div');
+      under.className = 'deal-swipe-under';
+      under.setAttribute('aria-hidden', 'true');
+      under.style.cssText = `left:${card.offsetLeft}px;top:${card.offsetTop}px;width:${card.offsetWidth}px;height:${card.offsetHeight}px`;
+      drag = { card, under, id, pointerId: event.pointerId, x0: event.clientX, y0: event.clientY, t0: Date.now(), width: card.offsetWidth, intent: 'pending', dx: 0 };
+    });
+    list.addEventListener('pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const dx = event.clientX - drag.x0;
+      if (drag.intent === 'pending') {
+        drag.intent = swipeIntent(dx, event.clientY - drag.y0);
+        if (drag.intent === 'vertical') return clear();
+        if (drag.intent === 'horizontal') {
+          list.append(drag.under);
+          drag.card.classList.add('is-swiping');
+          try {
+            drag.card.setPointerCapture(event.pointerId);
+          } catch {
+            // No capture: the events still reach the list while the finger is over it.
+          }
+        }
+      }
+      if (drag.intent !== 'horizontal') return;
+      drag.dx = swipeOffset(dx, drag.width);
+      const side = swipeSide(drag.dx);
+      const { progress } = swipeRelease({ dx: drag.dx, width: drag.width, elapsedMs: 1 });
+      drag.under.dataset.side = side === 'dismissed' ? 'left' : 'right';
+      drag.under.dataset.label = side === 'dismissed' ? 'Nie dla mnie' : 'Obejrzane';
+      drag.under.style.setProperty('--swipe-progress', progress.toFixed(2));
+      drag.under.classList.toggle('is-ready', progress >= 1);
+      place(drag.card, drag.dx, false);
+    });
+    const finish = (event) => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const { card, id, dx, width, t0, intent } = drag;
+      if (intent !== 'horizontal') return clear();
+      const { action } = event.type === 'pointerup' && !pendingTriage.has(id) ? swipeRelease({ dx, width, elapsedMs: Date.now() - t0 }) : { action: null };
+      const under = drag.under;
+      drag = null;
+      if (!action) {
+        // Short or cancelled: the card springs back.
+        place(card, 0, true);
+        setTimeout(() => {
+          under.remove();
+          reset(card);
+        }, reduced() ? 0 : 200);
+        return;
+      }
+      pendingTriage.add(id); // held until the answer: keys and buttons skip this deal meanwhile
+      place(card, dx < 0 ? -width : width, true);
+      // The list renders again after the call and the card disappears; the toast offers „Cofnij”.
+      setTimeout(async () => {
+        await setTriage(id, action, { held: true });
+        // A failed write leaves the card in the list: bring it back.
+        under.remove();
+        reset(card);
+      }, reduced() ? 0 : 180);
+    };
+    list.addEventListener('pointerup', finish);
+    list.addEventListener('pointercancel', finish);
+    // A touch has implicit capture on the element under the finger; handing it to the card fires a lost event on that element, not on the card.
+    list.addEventListener('lostpointercapture', (event) => {
+      if (drag && event.target === drag.card) finish(event);
+    });
+  }
 
   // Keyboard review on a computer (deals-keys.js): J/K move the focus over the cards, W/L/N/B/O/D act on
   // the focused one. The focus is announced once through the card's aria-label; results through the toast.
