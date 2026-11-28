@@ -9,6 +9,7 @@ import { ISBN_OFFER_SQL, VERDICTS, isbnMarketFromRows } from './hunter.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import { marketValuations, valuationOptions } from './market-valuation.mjs';
 import { activeTargets } from './price-targets.mjs';
+import { mySeriesWorks } from './my-series.mjs';
 
 /** Bumped when the entry layout changes: a phone with an older pack downloads a new one. */
 export const PACK_VERSION = 3;
@@ -128,10 +129,16 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
   const byIsbn = offersByIsbn(database, at);
   /** @type {Map<string, PackEntry>} */
   const entries = new Map();
+  // Tryb „Mój”: ISBN-13 → [series (one line), status or null] of the books of „my series”.
+  const myWorks = mySeriesWorks(repository);
+  /** @type {Map<string, [string, string|null]>} */
+  const mine = new Map();
   for (const row of editions) {
     const key = isbn13(String(row.isbn));
     // The first edition of an ISBN wins (manual identifiers first), as in editionRowByIsbn.
     if (!key || entries.has(key)) continue;
+    const myWork = myWorks.get(String(row.workId));
+    if (myWork) mine.set(key, [myWork.series.join(' · '), myWork.status]);
     const editionId = String(row.editionId);
     let valuation = valuations.get(editionId);
     let flags = row.removed ? FLAG.removed : 0;
@@ -217,5 +224,7 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
     ]),
     worthUpToShare: VERDICTS[1].max,
     entries: [...entries.values()],
+    // Added 2026-11-28 without a version bump: an older pack simply has no „mine”.
+    mine: [...mine].map(([isbn, [series, status]]) => [isbn, series, status]),
   };
 }

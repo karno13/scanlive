@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (288) — Twoje serie w Łowcy także bez zasięgu
+
+- Dane Łowcy do pracy bez sieci zawierają teraz Twoje serie i stan każdej książki. Na kiermaszu bez zasięgu skan książki z serii też mówi „Brakuje Ci jej w serii …” albo „Masz już”. Bez sieci nie da się nic zapisać, więc przycisków „Biorę” i „Już ją mam” wtedy nie ma; zaznaczysz po powrocie zasięgu.
+- Stan jest taki jak w chwili pobrania danych: po zmianach w „Moich seriach” odśwież dane bez sieci w Łowcy przed wyjściem. Starsze dane na telefonie działają dalej, tylko bez informacji o seriach.
+
 ## 2026-11-28 (287) — Łowca i „Kupiłem” znają Twoje serie
 
 - **Łowca na kiermaszu:** po zeskanowaniu lub wpisaniu ISBN książki z Twojej serii widać od razu **„Brakuje Ci jej w serii …”** z przyciskami **„Biorę (w drodze)”** i **„Już ją mam”**, albo „Masz już tę książkę” / „jest już w drodze” / „nie zbierasz”. Pasek pod aparatem dopisuje „★ brakuje w serii …” albo „masz już”, więc nie trzeba odrywać wzroku od półki. Działa przy połączeniu z komputerem; pakiet bez sieci jeszcze tego nie zawiera.

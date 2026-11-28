@@ -134,6 +134,36 @@ export function mySeriesWorkIds(repository) {
 }
 
 /**
+ * Every book of „my series”: work id → the chosen labels it is in (owner's order) and its status.
+ * For the offline pack of Łowca (hunter-pack.mjs).
+ * @param {Repo} repository
+ * @returns {Map<string, { series: string[], status: string|null }>}
+ */
+export function mySeriesWorks(repository) {
+  const keys = storedKeys(repository);
+  /** @type {Map<string, { series: string[], status: string|null }>} */
+  const works = new Map();
+  if (!keys.length) return works;
+  for (const row of repository.database
+    .prepare(
+      `SELECT wl.work_id AS workId, wl.label, ci.status FROM work_labels wl
+         JOIN json_each(?) k ON k.value = wl.normalized_label
+         LEFT JOIN collection_items ci ON ci.work_id = wl.work_id
+        ORDER BY k.key`,
+    )
+    .all(JSON.stringify(keys))) {
+    const id = String(row.workId);
+    const entry = works.get(id) ?? {
+      series: [],
+      status: row.status == null ? null : String(row.status),
+    };
+    entry.series.push(String(row.label));
+    works.set(id, entry);
+  }
+  return works;
+}
+
+/**
  * Łowca (2026-11-28): is this book in „my series”, and what the owner has of it. null when it is in
  * none of them. series = the chosen labels it is in, in the owner's order.
  * @param {Repo} repository @param {string} workId

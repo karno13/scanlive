@@ -131,3 +131,33 @@ test('ISBN-13 from any spelling, status line, staleness and storage', () => {
   assert.equal(isConnectionError(Object.assign(Error('t'), { name: 'TimeoutError' })), true);
   assert.match(packStatusText(pack, { unsaved: true }), /nie zapisano na tym urządzeniu/);
 });
+
+import { addToLabel, createLabel } from '../../label-collections.mjs';
+import { saveMySeries } from '../../my-series.mjs';
+import { setCollectionStatus } from '../../collection.mjs';
+import { collectionMarkup } from './hunter.js';
+
+test('offline: the pack knows my series; a missing book says so without buttons', () => {
+  const repository = catalogue();
+  try {
+    assert.equal(packLookup(hunterPack(repository, { at: AT }), '9788373196032').collection, null);
+    createLabel(repository, { name: 'Świat Dysku' });
+    addToLabel(repository, 'Świat Dysku', { workIds: ['w', 'd'] });
+    saveMySeries(repository, { labels: ['Świat Dysku'] });
+    setCollectionStatus(repository, { workIds: ['d'], status: 'owned' });
+    const pack = hunterPack(repository, { at: AT });
+    const mort = packLookup(pack, '9788373196032');
+    assert.deepEqual(mort.collection, { series: ['Świat Dysku'], status: null });
+    const html = collectionMarkup(mort, (value) => String(value));
+    assert.match(html, /Brakuje Ci jej<\/b> w serii „Świat Dysku” \(stan z danych bez sieci/);
+    assert.doesNotMatch(html, /data-hunter-collect/);
+    assert.equal(packLookup(pack, '0306406152').collection.status, 'owned');
+    assert.equal(packLookup(pack, '9791032305690').collection, null);
+    // An older pack without „mine” still answers.
+    const { mine, ...older } = pack;
+    assert.ok(mine.length >= 2);
+    assert.equal(packLookup(older, '9788373196032').collection, null);
+  } finally {
+    repository.close();
+  }
+});

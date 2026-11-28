@@ -93,6 +93,8 @@ export function collectionMarkup(result, escapeHtml) {
   if (!collection?.series?.length) return '';
   const series = collection.series.map((name) => `„${escapeHtml(name)}”`).join(', ');
   const work = escapeHtml(result.edition?.workId || '');
+  if (!collection.status && result.offline)
+    return `<p class="hunter-message is-good hunter-collection" role="status"><b>Brakuje Ci jej</b> w serii ${series} (stan z danych bez sieci; zaznaczysz po powrocie zasięgu).</p>`;
   if (!collection.status)
     return `<div class="hunter-message is-good hunter-collection" role="status"><p><b>Brakuje Ci jej</b> w serii ${series}.</p><p class="hunter-collection-actions"><button type="button" class="button primary compact" data-hunter-collect="ordered" data-work-id="${work}">Biorę (w drodze)</button> <button type="button" class="button secondary compact" data-hunter-collect="owned" data-work-id="${work}">Już ją mam</button></p></div>`;
   const text = { owned: 'Masz już tę książkę', ordered: 'Ta książka jest już w drodze', skipped: 'Tej książki nie zbierasz' }[collection.status] || '';

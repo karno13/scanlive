@@ -79,9 +79,12 @@ export function packLookup(pack, isbnText, price = null) {
   };
   const listed = { count: listedCount, cheapest };
   if (flags & FLAG.outside) return { found: false, reason: 'not_in_catalogue', market: { title, offers, value, listed }, ...common };
+  const mine = (pack.mine || []).find((row) => row[0] === isbn);
   return {
     found: true,
     edition: { id: null, title, authors: authors ? [authors] : [], publisher: publisher ?? null, year: year ?? null },
+    // „Moje serie” as the pack saw them (no buttons offline: nothing can be saved without the computer).
+    collection: mine ? { series: String(mine[1]).split(' · '), status: mine[2] ?? null } : null,
     value,
     // Only an edition with listings of its own carries a chance (as huntLiquidityLabel expects).
     liquidity: chance == null ? null : { chance, level, medianDays, sales: null, live: null, basis: 'pack' },
