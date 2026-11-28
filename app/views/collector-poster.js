@@ -4,6 +4,8 @@
 // so the canvas can be saved); colours from the theme tokens. Nothing leaves the computer unless the
 // owner shares the file.
 
+import { canvasBlob, drawBar, drawCover, loadImage, posterSlug, posterTheme, roundedClip, savePng } from './poster-canvas.js';
+
 const COVER_RATIO = 1.5;
 const GAP = 10;
 const MARGIN = 48;
@@ -47,57 +49,13 @@ export function posterLayout(detail, { width = 1600 } = {}) {
 
 /** A file name for the poster: letters, digits and dashes. Pure (tested). */
 export function posterFileName(name, date = new Date()) {
-  const base =
-    String(name ?? '')
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/ł/g, 'l')
-      .replace(/Ł/g, 'L')
-      .replace(/[^A-Za-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .toLowerCase() || 'kolekcja';
-  return `${base}-${date.toISOString().slice(0, 10)}.png`;
-}
-
-function loadImage(src) {
-  return new Promise((resolve) => {
-    if (!src) return resolve(null);
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = src;
-  });
-}
-
-/** Cover cropped to fill the tile (like object-fit: cover). */
-function drawCover(context, image, tile) {
-  const scale = Math.max(tile.w / image.naturalWidth, tile.h / image.naturalHeight);
-  const w = tile.w / scale;
-  const h = tile.h / scale;
-  context.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, tile.x, tile.y, tile.w, tile.h);
-}
-
-function roundedClip(context, tile, radius) {
-  context.beginPath();
-  context.roundRect(tile.x, tile.y, tile.w, tile.h, radius);
-  context.clip();
+  return posterSlug(name, 'kolekcja', date);
 }
 
 /** The poster as a PNG blob. Browser only. */
 export async function drawPoster(detail, { document = globalThis.document } = {}) {
   const layout = posterLayout(detail);
-  const css = getComputedStyle(document.documentElement);
-  const token = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-  const color = {
-    page: token('--surface', '#ffffff'),
-    text: token('--text', '#141c24'),
-    muted: token('--muted', '#566370'),
-    brand: token('--brand', '#0a7a55'),
-    track: token('--track', '#e4eaf0'),
-    empty: token('--surface-3', '#e3e8ee'),
-    warn: token('--warn-text', '#966c23'),
-  };
-  const font = token('--font-ui', 'system-ui, sans-serif');
+  const { color, font } = posterTheme(document);
   const canvas = document.createElement('canvas');
   canvas.width = layout.width;
   canvas.height = layout.height;
@@ -112,15 +70,7 @@ export async function drawPoster(detail, { document = globalThis.document } = {}
   context.fillStyle = color.muted;
   context.font = `500 26px ${font}`;
   context.fillText(layout.subtitle, MARGIN, 124, layout.width - 2 * MARGIN);
-  const barWidth = layout.width - 2 * MARGIN;
-  context.fillStyle = color.track;
-  context.beginPath();
-  context.roundRect(MARGIN, 134, barWidth, 6, 3);
-  context.fill();
-  context.fillStyle = color.brand;
-  context.beginPath();
-  context.roundRect(MARGIN, 134, Math.max(6, (barWidth * layout.percent) / 100), 6, 3);
-  context.fill();
+  drawBar(context, color, MARGIN, 134, layout.width - 2 * MARGIN, layout.percent);
   const images = await Promise.all(layout.tiles.map((tile) => loadImage(tile.cover)));
   layout.tiles.forEach((tile, index) => {
     const image = images[index];
@@ -159,25 +109,11 @@ export async function drawPoster(detail, { document = globalThis.document } = {}
   context.fillStyle = color.muted;
   context.font = `500 20px ${font}`;
   context.fillText(`BookFlip · Kolekcja · ${new Date().toLocaleDateString('pl-PL')}`, MARGIN, layout.height - 22);
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('canvas'))), 'image/png'));
+  return canvasBlob(canvas);
 }
 
 /** Saves the poster: the share sheet on a phone that can share files, otherwise a download. */
 export async function savePoster(detail, { document = globalThis.document, navigator = globalThis.navigator } = {}) {
   const blob = await drawPoster(detail, { document });
-  const name = posterFileName(detail.name);
-  const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
-  if (file && navigator?.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent || '')) {
-    await navigator.share({ files: [file], title: detail.name });
-    return 'shared';
-  }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return 'downloaded';
+  return savePng(blob, posterFileName(detail.name), detail.name, { document, navigator });
 }

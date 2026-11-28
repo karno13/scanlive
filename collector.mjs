@@ -14,7 +14,13 @@ import { parseCanon, polishMatch, titleKey, titleRank } from './series-canon.mjs
 import { PRESET_LIST } from './series-canon-presets.mjs';
 import { fold } from './title-proposals.mjs';
 import { sniperPhrase } from './market-index.mjs';
-import { readingHistory, readingOf, readingSummary, shelfReading } from './collector-reading.mjs';
+import {
+  bestStreaks,
+  readingHistory,
+  readingOf,
+  readingSummary,
+  shelfReading,
+} from './collector-reading.mjs';
 import { photosOfCopies } from './collector-photos.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
@@ -1507,7 +1513,7 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
   /** @type {{ collection: string, section: string|null, volumes: number }[]} */
   const complete = [];
   let shelfValue = 0;
-  /** @type {{ id: string, name: string, read: number, base: number, percent: number }[]} */
+  /** @type {{ id: string, name: string, read: number, base: number, percent: number, streak: ReturnType<typeof readingSummary>['streak'] }[]} */
   const readingByCollection = [];
   for (const series of database
     .prepare('SELECT id FROM collector_series ORDER BY position, name')
@@ -1520,6 +1526,7 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
       read: detail.reading.read,
       base: detail.reading.base,
       percent: detail.reading.percent,
+      streak: detail.reading.streak,
     });
     if (detail.totals.complete)
       complete.push({ collection: detail.name, section: null, volumes: detail.totals.volumes });
@@ -1537,7 +1544,11 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
     recent: rows.slice(0, limit),
     months,
     complete,
-    reading: { ...readingHistory(repository, { at }), collections: readingByCollection },
+    reading: {
+      ...readingHistory(repository, { at }),
+      collections: readingByCollection,
+      streak: bestStreaks(readingByCollection),
+    },
     totals: {
       copies: rows.length,
       owned: rows.filter((row) => row.status === 'owned').length,

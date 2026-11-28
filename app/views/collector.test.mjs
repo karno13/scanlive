@@ -23,6 +23,7 @@ import {
   yearPaceText,
   ringMarkup,
   starsMarkup,
+  streakLineMarkup,
   shelfMarkup,
   tabsMarkup,
   tileMarkup,

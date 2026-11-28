@@ -7,6 +7,7 @@ import { money, safeOfferHref, zlotyToGrosze } from '../core/formatters.js';
 import { plural } from '../core/valuation.js';
 import { confirmDialog } from '../core/dialogs.js';
 import { savePoster } from './collector-poster.js';
+import { MONTH_NAMES, saveYearPoster } from './collector-year-poster.js';
 
 const CONDITIONS = [
   ['new', 'nowa'],
@@ -122,14 +123,48 @@ function readItemMarkup(item, kind, escapeHtml) {
   return `<li class="collector-read-item is-${kind}"><span class="collector-read-cover">${coverTile(item.cover, item.number, escapeHtml)}</span><span class="collector-read-text">${where ? `<small>${where}</small>` : ''}<button type="button" class="link-button collector-read-title" data-read-open="${id}"${item.collectionId ? ` data-collection="${escapeHtml(item.collectionId)}"` : ''}>t. ${item.number} ${escapeHtml(item.title)}</button>${since}</span>${action}</li>`;
 }
 
+/**
+ * „Seria po kolei”: the run of consecutive volumes of one collection read without a gap (counter,
+ * range, the record) and „czytaj dalej” with the volume that comes next (opens it).
+ * item: { length, from, to, longest, next, finished, collection?, collectionId? }. Pure (tested).
+ */
+export function streakLineMarkup(item, escapeHtml) {
+  // The numbers can have gaps in a collection (volumes not on the list), so only a real range is „A–B”.
+  const range =
+    item.from.number === item.to.number
+      ? `t. ${item.from.number}`
+      : item.to.number - item.from.number + 1 === item.length
+        ? `t. ${item.from.number}–${item.to.number}`
+        : item.length === 2
+          ? `t. ${item.from.number} i ${item.to.number}`
+          : `t. ${item.from.number} … ${item.to.number}`;
+  const record = item.longest > item.length ? ` · rekord: ${item.longest}` : item.length >= 2 ? ' · to Twój rekord' : '';
+  const where = item.collection ? `<small>${escapeHtml(item.collection)}</small> ` : '';
+  const open = (volume) => `<button type="button" class="link-button collector-read-title" data-read-open="${escapeHtml(volume.volumeId)}"${item.collectionId ? ` data-collection="${escapeHtml(item.collectionId)}"` : ''}>t. ${volume.number} ${escapeHtml(volume.title)}</button>`;
+  const next = item.finished
+    ? '<span class="collector-streak-next">dotarłeś do ostatniego tomu</span>'
+    : item.next
+      ? `<span class="collector-streak-next">${item.next.reading ? 'czytasz teraz' : 'czytaj dalej'}: ${open(item.next)}${item.next.owned ? '' : ' <small>(jeszcze go nie masz)</small>'}</span>`
+      : '';
+  return `<p class="collector-streak">${where}<span class="collector-streak-badge" title="Tomy jednej kolekcji przeczytane po kolei, bez luki">Seria po kolei: <b>${item.length}</b> ${plural(item.length, 'tom', 'tomy', 'tomów')}</span> <small>${range}${record}</small> ${next}</p>`;
+}
+
+/** The streak line of one collection for its reading strip. Pure. */
+function stripStreakMarkup(streak, escapeHtml) {
+  if (!streak?.current) return '';
+  if (streak.longest.length < 2 && !streak.next) return '';
+  return streakLineMarkup({ ...streak.current, longest: streak.longest.length, next: streak.next, finished: streak.finished }, escapeHtml);
+}
+
 /** „Czytanie” on the shelf: what is being read, the next book of each collection, the progress. Pure (tested). */
 export function readingPanelMarkup(reading, escapeHtml) {
-  if (!reading || (!reading.current.length && !reading.next.length)) return '';
+  const streaks = reading?.streaks ?? [];
+  if (!reading || (!reading.current.length && !reading.next.length && !streaks.length)) return '';
   const part = (title, items, kind) =>
     items.length ? `<div class="collector-read-column"><h4>${title}</h4><ul class="collector-read-list">${items.map((item) => readItemMarkup(item, kind, escapeHtml)).join('')}</ul></div>` : '';
   const percent = reading.base ? Math.round((reading.read / reading.base) * 100) : 0;
   const head = reading.base ? `<p class="collector-sub">Przeczytane: <b>${reading.read} z ${reading.base}</b> ${plural(reading.base, 'tomu', 'tomów', 'tomów')} na półce${progressBar(percent, `${percent}% przeczytane`)}</p>` : '';
-  return `<section class="collector-panel collector-reading-panel"><h3 class="collector-section">Czytanie</h3>${head}<div class="collector-read-columns">${part('Czytam teraz', reading.current, 'reading')}${part('Następny do przeczytania', reading.next.slice(0, 6), 'next')}</div></section>`;
+  return `<section class="collector-panel collector-reading-panel"><h3 class="collector-section">Czytanie</h3>${head}<div class="collector-read-columns">${part('Czytam teraz', reading.current, 'reading')}${part('Następny do przeczytania', reading.next.slice(0, 6), 'next')}</div>${streaks.length ? `<div class="collector-streaks"><h4>Seria po kolei</h4>${streaks.map((item) => streakLineMarkup(item, escapeHtml)).join('')}</div>` : ''}</section>`;
 }
 
 /** The reading line of one collection: progress, what is being read and the next book. Pure (tested). */
@@ -137,7 +172,7 @@ export function readingStripMarkup(reading, escapeHtml) {
   if (!reading || (!reading.base && !reading.reading.length)) return '';
   const done = reading.allRead ? `<p class="collector-read-done" role="status">Wszystko przeczytane — ${reading.read} z ${reading.base}!</p>` : '';
   const items = [...reading.reading.map((item) => readItemMarkup(item, 'reading', escapeHtml)), ...(reading.next ? [readItemMarkup(reading.next, 'next', escapeHtml)] : [])];
-  return `<section class="collector-panel collector-reading-strip${reading.allRead ? ' is-complete' : ''}"><h3 class="collector-section">Czytanie <small>${reading.read} z ${reading.base} przeczytane${reading.average != null ? ` · średnia ocena ${decimal(reading.average)}` : ''}</small></h3>${progressBar(reading.percent, `${reading.percent}% przeczytane`)}${done}${items.length ? `<ul class="collector-read-list">${items.join('')}</ul>` : ''}</section>`;
+  return `<section class="collector-panel collector-reading-strip${reading.allRead ? ' is-complete' : ''}"><h3 class="collector-section">Czytanie <small>${reading.read} z ${reading.base} przeczytane${reading.average != null ? ` · średnia ocena ${decimal(reading.average)}` : ''}</small></h3>${progressBar(reading.percent, `${reading.percent}% przeczytane`)}${done}${stripStreakMarkup(reading.streak, escapeHtml)}${items.length ? `<ul class="collector-read-list">${items.join('')}</ul>` : ''}</section>`;
 }
 
 /** „Czytanie” in the history: the numbers, the 12 months, the stars and the latest reads. Pure (tested). */
@@ -146,6 +181,10 @@ export function readingHistoryMarkup(reading, escapeHtml) {
   if (!reading.read && !reading.reading)
     return '<section class="collector-panel"><h3 class="collector-section">Czytanie</h3><p class="inline-note">Nie oznaczyłeś jeszcze żadnego tomu jako przeczytanego. Zrobisz to w szufladzie tomu: „Przeczytany”, ocena gwiazdkami i notatka.</p></section>';
   const stats = `<dl class="collector-stats"><div><dt>Przeczytane w tym roku</dt><dd>${reading.thisYear}</dd></div><div><dt>Przeczytane razem</dt><dd>${reading.read}</dd></div><div><dt>Średnia ocena</dt><dd>${reading.average != null ? `${decimal(reading.average)} ★` : '—'}</dd></div><div><dt>Do przeczytania</dt><dd>${reading.toRead}</dd></div></dl>`;
+  const streak = reading.streak;
+  const streakTiles = streak?.longest
+    ? `<dl class="collector-stats collector-streak-stats"><div><dt>Najdłuższa seria po kolei</dt><dd>${streak.longest.length} <small>${plural(streak.longest.length, 'tom', 'tomy', 'tomów')} · ${escapeHtml(streak.longest.collection)}</small></dd></div><div><dt>Bieżąca seria</dt><dd>${streak.current ? streak.current.length : 0} <small>${streak.current ? escapeHtml(streak.current.collection) : ''}</small></dd></div></dl>${streak.current ? streakLineMarkup({ ...streak.current, longest: streak.longest.length }, escapeHtml) : ''}`
+    : '';
   const chart = monthsChart(reading.months, { key: 'read', noun: ['przeczytany tom', 'przeczytane tomy', 'przeczytanych tomów'], money: false, aria: 'Przeczytane tomy w ostatnich 12 miesiącach' });
   const top = Math.max(1, ...reading.ratings.map((item) => item.count));
   const spread = reading.rated
@@ -162,10 +201,8 @@ export function readingHistoryMarkup(reading, escapeHtml) {
         .map((item) => `<li class="collector-timeline-row"><span class="collector-timeline-date">${escapeHtml(item.finishedOn ?? '—')}</span><span class="collector-timeline-text"><b>t. ${item.number} ${escapeHtml(item.title)}</b><small>${escapeHtml(item.collection)}${item.note ? ` · ${escapeHtml(item.note)}` : ''}</small></span><span class="collector-timeline-meta">${starsMarkup(item.rating)}</span></li>`)
         .join('')}</ol>`
     : '';
-  return `<section class="collector-panel collector-reading-history"><h3 class="collector-section">Czytanie${reading.reading ? ` <small>teraz czytasz: ${reading.reading}</small>` : ''}</h3>${stats}<div class="collector-reading-charts">${chart}${spread}</div>${bars ? `<ul class="collector-read-progress-list">${bars}</ul>` : ''}${recent}</section>`;
+  return `<section class="collector-panel collector-reading-history"><h3 class="collector-section">Czytanie${reading.reading ? ` <small>teraz czytasz: ${reading.reading}</small>` : ''}</h3>${stats}${streakTiles}<div class="collector-reading-charts">${chart}${spread}</div>${bars ? `<ul class="collector-read-progress-list">${bars}</ul>` : ''}${recent}</section>`;
 }
-
-const MONTH_NAMES = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
 
 /** The line under the goal: the pace and the forecast of the current year, the result of a past one. Pure (tested). */
 export function yearPaceText(data) {
@@ -200,7 +237,7 @@ export function readingYearMarkup(data, escapeHtml) {
     ? `<ul class="collector-year-wall">${data.books.map((book) => `<li class="collector-year-book"><button type="button" class="collector-year-cover" ${open(book)} aria-label="${escapeHtml(`t. ${book.number} ${book.title}, przeczytano ${book.finishedOn}${book.rating ? `, ocena ${book.rating} z 5` : ''}`)}" title="${escapeHtml(`${book.title} · ${book.finishedOn}`)}"><span class="collector-cover">${coverTile(book.cover, book.number, escapeHtml)}</span>${book.rating ? `<span class="collector-year-rating">${book.rating} ★</span>` : ''}</button></li>`).join('')}</ul>`
     : `<p class="inline-note">W ${data.year} nie ma jeszcze przeczytanych tomów z datą. Oznacz tom jako przeczytany w jego szufladzie, a pojawi się tu jego okładka.</p>`;
   const months = data.read ? monthsChart(data.months, { key: 'read', noun: ['przeczytany tom', 'przeczytane tomy', 'przeczytanych tomów'], money: false, aria: `Przeczytane tomy w ${data.year} po miesiącach` }) : '';
-  return `<section class="collector-panel collector-year" data-year="${data.year}"><h3 class="collector-section">Rok w książkach</h3><div class="collector-year-picker" role="group" aria-label="Rok">${years}</div>${goal}${goalForm}${data.read ? `<dl class="collector-stats collector-year-stats">${facts}</dl>${best}` : ''}${wall}${months}</section>`;
+  return `<section class="collector-panel collector-year" data-year="${data.year}"><h3 class="collector-section">Rok w książkach</h3><div class="collector-year-bar"><div class="collector-year-picker" role="group" aria-label="Rok">${years}</div>${data.read ? `<button type="button" class="button secondary compact" data-year-poster>Plakat roku (PNG)</button>` : ''}</div>${goal}${goalForm}${data.read ? `<dl class="collector-stats collector-year-stats">${facts}</dl>${best}` : ''}${wall}${months}</section>`;
 }
 
 /** The reading part of a volume's drawer: status, stars, the day and a note. Pure (tested). */
@@ -553,6 +590,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   let fairCache = null;
   let fairPriority = false;
   let yearPicked = null;
+  let yearCache = null;
 
   async function refresh() {
     const request = ++serial;
@@ -574,6 +612,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       } else if (state.view === 'history') {
         const [history, year] = await Promise.all([json('/api/collector/history'), json(`/api/collector/reading-year${yearPicked ? `?year=${yearPicked}` : ''}`)]);
         if (request !== serial) return;
+        yearCache = year;
         root.innerHTML = tabsMarkup('history', 0) + historyMarkup(history, escapeHtml, year);
       } else if (state.view === 'hunt') {
         const [hunt, mine] = await Promise.all([json('/api/collector/hunt'), json('/api/my-series')]);
@@ -692,6 +731,18 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         toast('Skopiowano listę braków.');
       } catch {
         toast('Nie udało się skopiować: przeglądarka nie dała dostępu do schowka.');
+      }
+      return;
+    }
+    if (target.dataset.yearPoster !== undefined && yearCache) {
+      target.disabled = true;
+      try {
+        const how = await saveYearPoster(yearCache);
+        toast(how === 'shared' ? 'Plakat roku udostępniony.' : 'Plakat roku zapisany w pobranych.');
+      } catch (error) {
+        if (error?.name !== 'AbortError') toast('Nie udało się zrobić plakatu: ' + error.message);
+      } finally {
+        target.disabled = false;
       }
       return;
     }

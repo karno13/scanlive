@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (317) — Kolekcja: Plakat roku i „Seria po kolei”
+
+- W sekcji „Rok w książkach” nowy przycisk **Plakat roku (PNG)**: obraz z mozaiką okładek przeczytanych w danym roku (z gwiazdkami), celem i postępem oraz pięcioma liczbami roku (przeczytane, średnia, najlepszy miesiąc, kolekcja roku, najwyżej oceniony). Rysowany w przeglądarce z okładek z proxy aplikacji, kolory z motywu; na telefonie otwiera się arkusz udostępniania, na komputerze plik się pobiera. Plakat kolekcji używa teraz tych samych wspólnych elementów i działa jak wcześniej.
+- **Seria po kolei**: uczciwa wersja „najdłuższej serii”. Liczą się kolejne tomy jednej kolekcji (w jej kolejności: tomy bez podserii, potem podserie po kolei, po numerze) przeczytane bez luki; tomy oznaczone „Nie zbieram” nie przerywają ciągu. W „Historii” (sekcja „Czytanie”) są kafelki „Najdłuższa seria po kolei” i „Bieżąca seria” oraz linia „czytaj dalej: t. N …” (z dopiskiem, gdy tomu jeszcze nie masz), na półce w panelu „Czytanie” bieżące serie od 2 tomów, a w kolekcji odznaka przy pasku czytania. Bieżąca seria to ta, w której skończyłeś tom ostatnio. Bez migracji, dane już były.
+- Sprawdzone w Edge na kopii bazy (kolekcja „Herezja Horusa”, 42 tomy, 6 przeczytanych z luką): najdłuższa seria 4 tomy, bieżąca 2, „czytaj dalej: t. 13 Nemezis”; plakat 2,5 MB; telefon 390 px bez przesunięcia w bok.
+
 ## 2026-11-28 (316) — Zdjęcia własnych egzemplarzy
 
 - W szufladzie tomu, przy każdym egzemplarzu, jest **Dodaj zdjęcie**. Na telefonie robisz zdjęcie swojej książki albo wybierasz je z galerii.

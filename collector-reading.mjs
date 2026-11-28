@@ -121,6 +121,93 @@ export function setReading(repository, volumeId, input = {}, { now = () => new D
 }
 
 /**
+ * „Seria po kolei”: runs of consecutive volumes read without a gap, in the order of the collection
+ * (volumes without a sub-series, then the sub-series in the owner's order, each by number; skipped
+ * volumes are not in it). The longest run, the current run (the one holding the volume finished
+ * last) and the volume to read next after the current run („czytaj dalej”). Pure.
+ * @param {any[]} ordered the volumes of the collection in its order (rows of collectionDetail)
+ */
+export function readingStreak(ordered) {
+  const point = (/** @type {any} */ row) => ({
+    volumeId: String(row.id),
+    number: Number(row.number),
+    title: String(row.title),
+    section: row.section ?? null,
+  });
+  /** @type {{ start: number, end: number, last: string }[]} */
+  const runs = [];
+  ordered.forEach((row, index) => {
+    if (row.reading?.status !== 'read') return;
+    const day = String(row.reading.finishedOn ?? '');
+    const run = runs.at(-1);
+    if (run && run.end === index - 1) {
+      run.end = index;
+      if (day > run.last) run.last = day;
+    } else runs.push({ start: index, end: index, last: day });
+  });
+  const shape = (/** @type {{ start: number, end: number, last: string }} */ run) => ({
+    length: run.end - run.start + 1,
+    from: point(ordered[run.start]),
+    to: point(ordered[run.end]),
+    lastFinished: run.last || null,
+  });
+  /** @type {{ start: number, end: number, last: string }|null} */
+  let longest = null;
+  /** @type {{ start: number, end: number, last: string }|null} */
+  let current = null;
+  for (const run of runs) {
+    const size = run.end - run.start;
+    if (
+      !longest ||
+      size > longest.end - longest.start ||
+      (size === longest.end - longest.start && run.last >= longest.last)
+    )
+      longest = run;
+    if (!current || run.last >= current.last) current = run;
+  }
+  const after = current ? ordered[current.end + 1] : null;
+  return {
+    longest: longest ? shape(longest) : null,
+    current: current ? shape(current) : null,
+    next: after
+      ? {
+          ...point(after),
+          owned: after.state === 'owned',
+          reading: after.reading?.status === 'reading',
+          cover: after.cover ?? null,
+        }
+      : null,
+    finished: Boolean(current && !after),
+  };
+}
+
+/**
+ * The best streaks across collections for the history: the longest run ever and the current run
+ * that is longest (ties: the one finished last), each with its collection. Pure.
+ * @param {{ id: string, name: string, streak: ReturnType<typeof readingStreak> }[]} collections
+ */
+export function bestStreaks(collections) {
+  /** @type {any} */
+  let longest = null;
+  /** @type {any} */
+  let current = null;
+  for (const item of collections) {
+    const mine = { collectionId: item.id, collection: item.name };
+    const top = item.streak.longest;
+    if (top && (!longest || top.length > longest.length)) longest = { ...top, ...mine };
+    const now = item.streak.current;
+    if (
+      now &&
+      (!current ||
+        now.length > current.length ||
+        (now.length === current.length && (now.lastFinished ?? '') > (current.lastFinished ?? '')))
+    )
+      current = { ...now, ...mine, next: item.streak.next, finished: item.streak.finished };
+  }
+  return { longest, current };
+}
+
+/**
  * The reading of one collection's volumes (the rows of collectionDetail: state, skipped, section,
  * number, title, cover, reading) in the order of the collection. Pure.
  * @param {any[]} rows @param {string[]} [sections]
@@ -151,6 +238,7 @@ export function readingSummary(rows, sections = []) {
     allRead: base.length > 0 && read.length === base.length,
     reading: ordered.filter((row) => row.reading?.status === 'reading').map(brief),
     next: next ? brief(next) : null,
+    streak: readingStreak(ordered),
     unread: base.length - read.length,
     rated: rated.length,
     average: rated.length
@@ -176,6 +264,24 @@ export function shelfReading(collections) {
     base: collections.reduce((sum, item) => sum + item.reading.base, 0),
     current: collections.flatMap((item) => item.reading.reading.map((one) => tag(one, item))),
     next: collections.flatMap((item) => (item.reading.next ? [tag(item.reading.next, item)] : [])),
+    // „Seria po kolei”: the current run of every collection that has one of 2+ volumes, longest first.
+    streaks: collections
+      .flatMap((item) =>
+        item.reading.streak.current && item.reading.streak.current.length >= 2
+          ? [
+              {
+                ...item.reading.streak.current,
+                collectionId: item.id,
+                collection: item.name,
+                longest: item.reading.streak.longest?.length ?? 0,
+                next: item.reading.streak.next,
+                finished: item.reading.streak.finished,
+              },
+            ]
+          : [],
+      )
+      .sort((a, b) => b.length - a.length)
+      .slice(0, 4),
   };
 }
 
