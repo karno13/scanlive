@@ -30,6 +30,7 @@ import {
   workOffers,
   volumeState,
 } from '../collector.mjs';
+import { setReading } from '../collector-reading.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
 import { addToLabel, createLabel } from '../label-collections.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
@@ -720,5 +721,217 @@ test('the fair list: every missing volume by collection, the owner’s price bef
     assert.deepEqual(collectorFairList(repository, { at: AT }).collections, []);
   } finally {
     repository.close();
+  }
+});
+
+test('reading: a status, the day, stars and a note per volume; the next book to read is the first owned unread one in the collection’s order', () => {
+  const repository = world();
+  const now = () => new Date(AT);
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    let detail = collectionDetail(repository, id, { at: AT });
+    assert.equal(detail.volumes[0].reading, null);
+    assert.deepEqual(
+      [detail.reading.read, detail.reading.base, detail.reading.next, detail.reading.reading],
+      [0, 0, null, []],
+    );
+    const [v1, v2, v3, v4, v5] = detail.volumes.map((volume) => volume.id);
+    // Volumes 1, 2, 4 and 5 are on the shelf; 3 is not.
+    for (const volumeId of [v1, v2, v4, v5]) addCopy(repository, volumeId, {});
+    // Nothing read yet: the next one is volume 1.
+    detail = collectionDetail(repository, id, { at: AT });
+    assert.equal(detail.reading.next.number, 1);
+    assert.equal(detail.reading.base, 4);
+
+    // Starting a book: the day is today, no finish day, no rating.
+    assert.deepEqual(setReading(repository, v1, { status: 'reading' }, { now }), {
+      status: 'reading',
+      startedOn: '2026-11-28',
+      finishedOn: null,
+      rating: null,
+      note: null,
+    });
+    detail = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(
+      detail.reading.reading.map((item) => item.number),
+      [1],
+    );
+    assert.equal(detail.reading.next.number, 2, 'a book being read is not „next”');
+    assert.throws(() => setReading(repository, v1, { rating: 5 }, { now }), /RATING_NEEDS_READ/);
+
+    // Finishing: the finish day defaults to today, the start day stays; stars and a note.
+    setReading(
+      repository,
+      v1,
+      { status: 'read', rating: 4, note: '  Świetny   początek  ' },
+      { now },
+    );
+    setReading(repository, v2, { status: 'read', finishedOn: '2026-10-05', rating: 5 }, { now });
+    assert.deepEqual(collectionDetail(repository, id, { at: AT }).volumes[0].reading, {
+      status: 'read',
+      startedOn: '2026-11-28',
+      finishedOn: '2026-11-28',
+      rating: 4,
+      note: 'Świetny początek',
+    });
+    detail = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(
+      [detail.reading.read, detail.reading.base, detail.reading.percent, detail.reading.average],
+      [2, 4, 50, 4.5],
+    );
+    // Volume 3 is not owned, so the next owned unread volume in the collection's order is 4.
+    assert.equal(detail.reading.next.number, 4);
+    assert.equal(detail.reading.unread, 2);
+
+    // A later field edit keeps the rest; a rating can be cleared.
+    setReading(repository, v1, { note: 'Do powtórki' }, { now });
+    setReading(repository, v1, { rating: null }, { now });
+    const first = collectionDetail(repository, id, { at: AT }).volumes[0].reading;
+    assert.deepEqual([first.note, first.rating, first.status], ['Do powtórki', null, 'read']);
+    // Going back to „czytam” drops the finish day and the stars, keeps the note.
+    setReading(repository, v2, { status: 'reading' }, { now });
+    assert.deepEqual(collectionDetail(repository, id, { at: AT }).volumes[1].reading, {
+      status: 'reading',
+      startedOn: '2026-11-28',
+      finishedOn: null,
+      rating: null,
+      note: null,
+    });
+    setReading(repository, v2, { status: 'read', finishedOn: '2026-10-05', rating: 5 }, { now });
+
+    // Wrong input.
+    assert.throws(() => setReading(repository, v3, { note: 'x' }, { now }), /STATUS_REQUIRED/);
+    assert.throws(
+      () => setReading(repository, v3, { status: 'kiedyś' }, { now }),
+      /INVALID_STATUS/,
+    );
+    assert.throws(
+      () => setReading(repository, v3, { status: 'read', rating: 6 }, { now }),
+      /INVALID_RATING/,
+    );
+    assert.throws(
+      () => setReading(repository, v3, { status: 'read', finishedOn: '2026-02-31' }, { now }),
+      /INVALID_DATE/,
+    );
+    assert.throws(
+      () => setReading(repository, v3, { status: 'read', finishedOn: '2027-01-01' }, { now }),
+      /INVALID_DATE/,
+    );
+    assert.throws(
+      () => setReading(repository, 'nie-ma', { status: 'read' }, { now }),
+      /VOLUME_NOT_FOUND/,
+    );
+
+    // The history: this year, the average, the months, the spread of stars, the latest.
+    setReading(repository, v3, { status: 'read', finishedOn: null, rating: 3 }, { now });
+    const history = collectorHistory(repository, { at: AT }).reading;
+    assert.deepEqual(
+      [
+        history.read,
+        history.thisYear,
+        history.reading,
+        history.rated,
+        history.average,
+        history.toRead,
+      ],
+      [3, 2, 0, 2, 4, 2],
+    );
+    assert.deepEqual(history.months.at(-1), { month: '2026-11', read: 1 });
+    assert.deepEqual(history.months.at(-2), { month: '2026-10', read: 1 });
+    assert.deepEqual(
+      history.collections.map((item) => [item.name, item.read, item.base, item.percent]),
+      [['WH', 3, 5, 60]],
+    );
+    assert.deepEqual(
+      history.ratings.map((item) => item.count),
+      [0, 0, 1, 0, 1],
+    );
+    assert.deepEqual(
+      history.recent.map((item) => item.number),
+      [1, 2, 3],
+    );
+
+    // The shelf: what is being read, the next of each collection, the total progress.
+    setReading(repository, v4, { status: 'reading' }, { now });
+    const shelf = collectorShelf(repository, { at: AT });
+    assert.deepEqual(
+      shelf.reading.current.map((item) => [item.collection, item.number]),
+      [['WH', 4]],
+    );
+    assert.deepEqual(
+      shelf.reading.next.map((item) => [item.collection, item.number]),
+      [['WH', 5]],
+    );
+    assert.deepEqual([shelf.reading.read, shelf.reading.base], [3, 5]);
+    assert.equal(shelf.collections[0].reading.read, 3);
+
+    // Unread removes the row; deleting a volume removes its reading with it.
+    assert.equal(setReading(repository, v1, { status: 'unread' }, { now }), null);
+    assert.equal(collectionDetail(repository, id, { at: AT }).volumes[0].reading, null);
+    deleteVolume(repository, v2);
+    assert.equal(
+      repository.database
+        .prepare('SELECT count(*) AS n FROM collector_reading WHERE volume_id=?')
+        .get(v2).n,
+      0,
+    );
+  } finally {
+    repository.close();
+  }
+});
+
+test('HTTP: PUT /api/collector/volumes/:id/reading sets, reads back in the detail and rejects wrong input', async () => {
+  const catalog = createProductionCatalog({ databasePath: ':memory:' });
+  world(catalog.repository);
+  const server = createLocalAppServer({ catalogProvider: () => catalog });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (path, method = 'GET', body) => {
+    const response = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', Origin: base },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  try {
+    const made = await call('/api/collector', 'POST', {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const detail = (await call(`/api/collector/series/${made.body.id}`)).body;
+    const volume = detail.volumes[0];
+    const set = await call(`/api/collector/volumes/${volume.id}/reading`, 'PUT', {
+      status: 'read',
+      finishedOn: '2026-09-01',
+      rating: 5,
+      note: 'Klasyka',
+    });
+    assert.equal(set.status, 200);
+    assert.equal(set.body.reading.rating, 5);
+    const after = (await call(`/api/collector/series/${made.body.id}`)).body;
+    assert.deepEqual([after.volumes[0].reading.finishedOn, after.reading.read], ['2026-09-01', 1]);
+    const bad = await call(`/api/collector/volumes/${volume.id}/reading`, 'PUT', {
+      status: 'read',
+      rating: 9,
+    });
+    assert.equal(bad.status, 400);
+    assert.equal(
+      (await call('/api/collector/volumes/nie-ma/reading', 'PUT', { status: 'read' })).status,
+      404,
+    );
+    assert.equal((await call('/api/collector/history')).body.reading.read, 1);
+    const unread = await call(`/api/collector/volumes/${volume.id}/reading`, 'PUT', {
+      status: 'unread',
+    });
+    assert.deepEqual(unread.body, { reading: null });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    catalog.close?.();
   }
 });

@@ -81,6 +81,7 @@
     "collection.mjs",
     "collector.mjs",
     "collector-import.mjs",
+    "collector-reading.mjs",
     "series-canon.mjs",
     "series-canon-presets.mjs",
     "catalog-data-location.mjs",

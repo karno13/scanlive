@@ -14,6 +14,7 @@ import { parseCanon, polishMatch, titleKey, titleRank } from './series-canon.mjs
 import { PRESET_LIST } from './series-canon-presets.mjs';
 import { fold } from './title-proposals.mjs';
 import { sniperPhrase } from './market-index.mjs';
+import { readingHistory, readingOf, readingSummary, shelfReading } from './collector-reading.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
 
@@ -438,6 +439,7 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
   const ids = volumes.map((volume) => volume.id);
   const links = linkedWorks(repository, ids);
   const copies = copiesOf(repository, ids);
+  const reading = readingOf(repository, ids);
   const allWorks = [
     ...new Map([...links.values()].flat().map((work) => [work.workId, work])).values(),
   ];
@@ -491,17 +493,20 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
         chosen.get(volume.id) ?? works.map((work) => covers.get(work.workId)).find(Boolean) ?? null,
       coverChosen: chosen.has(volume.id),
       copies: own,
+      reading: reading.get(volume.id) ?? null,
       cheapest: best ? { ...best.cheapest, workId: best.workId } : null,
       liveOffers: offers.reduce((sum, book) => sum + Number(book.liveOffers ?? 0), 0),
       worth,
     };
   });
+  const sections = sectionsOf(repository, series.id, rows);
   return {
     ...seriesHead(series),
     volumes: rows,
     totals: totals(rows),
+    reading: readingSummary(rows, sections),
     unassigned: unassignedLabelBooks(repository, series),
-    sections: sectionsOf(repository, series.id, rows),
+    sections,
   };
 }
 
@@ -698,45 +703,44 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
   const series = repository.database
     .prepare('SELECT * FROM collector_series ORDER BY position, name')
     .all();
-  return {
-    collections: series.map((row) => {
-      const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
-      const covers = [
-        ...detail.volumes.filter((volume) => volume.state === 'owned' && volume.cover),
-        ...detail.volumes.filter((volume) => volume.state !== 'owned' && volume.cover),
-      ]
-        .slice(0, 4)
-        .map((volume) => volume.cover);
-      const deals = detail.volumes
-        .filter((volume) => volume.state === 'missing' && volume.cheapest)
-        .sort(
-          (a, b) =>
-            Number(b.priority) - Number(a.priority) ||
-            Number(b.cheapest.saving ?? -Infinity) - Number(a.cheapest.saving ?? -Infinity) ||
-            a.cheapest.price - b.cheapest.price,
-        );
-      const next = deals[0];
-      return {
-        hunt: deals.length,
-        id: detail.id,
-        name: detail.name,
-        description: detail.description,
-        totals: detail.totals,
-        covers,
-        next: next
-          ? {
-              number: next.number,
-              title: next.title,
-              price: next.cheapest.price,
-              saving: next.cheapest.saving ?? null,
-              url: next.cheapest.url,
-              source: next.cheapest.source,
-            }
-          : null,
-      };
-    }),
-    presets: collectorPresets(),
-  };
+  const collections = series.map((row) => {
+    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
+    const covers = [
+      ...detail.volumes.filter((volume) => volume.state === 'owned' && volume.cover),
+      ...detail.volumes.filter((volume) => volume.state !== 'owned' && volume.cover),
+    ]
+      .slice(0, 4)
+      .map((volume) => volume.cover);
+    const deals = detail.volumes
+      .filter((volume) => volume.state === 'missing' && volume.cheapest)
+      .sort(
+        (a, b) =>
+          Number(b.priority) - Number(a.priority) ||
+          Number(b.cheapest.saving ?? -Infinity) - Number(a.cheapest.saving ?? -Infinity) ||
+          a.cheapest.price - b.cheapest.price,
+      );
+    const next = deals[0];
+    return {
+      hunt: deals.length,
+      id: detail.id,
+      name: detail.name,
+      description: detail.description,
+      totals: detail.totals,
+      reading: detail.reading,
+      covers,
+      next: next
+        ? {
+            number: next.number,
+            title: next.title,
+            price: next.cheapest.price,
+            saving: next.cheapest.saving ?? null,
+            url: next.cheapest.url,
+            source: next.cheapest.source,
+          }
+        : null,
+    };
+  });
+  return { collections, reading: shelfReading(collections), presets: collectorPresets() };
 }
 
 /**
@@ -1491,11 +1495,20 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
   /** @type {{ collection: string, section: string|null, volumes: number }[]} */
   const complete = [];
   let shelfValue = 0;
+  /** @type {{ id: string, name: string, read: number, base: number, percent: number }[]} */
+  const readingByCollection = [];
   for (const series of database
     .prepare('SELECT id FROM collector_series ORDER BY position, name')
     .all()) {
     const detail = collectionDetail(repository, String(/** @type {any} */ (series).id), { at });
     shelfValue += detail.totals.shelfValue;
+    readingByCollection.push({
+      id: detail.id,
+      name: detail.name,
+      read: detail.reading.read,
+      base: detail.reading.base,
+      percent: detail.reading.percent,
+    });
     if (detail.totals.complete)
       complete.push({ collection: detail.name, section: null, volumes: detail.totals.volumes });
     for (const section of detail.sections ?? []) {
@@ -1512,6 +1525,7 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
     recent: rows.slice(0, limit),
     months,
     complete,
+    reading: { ...readingHistory(repository, { at }), collections: readingByCollection },
     totals: {
       copies: rows.length,
       owned: rows.filter((row) => row.status === 'owned').length,

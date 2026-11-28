@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (310) — Kolekcja: Czytanie
+
+- W szufladzie tomu nowa sekcja **Czytanie**: „Nieprzeczytany / Czytam teraz / Przeczytany”, ocena **1–5 gwiazdek** (kliknięcie tej samej gwiazdki czyści ocenę), data przeczytania (domyślnie dziś) i krótka notatka z lektury. Czytanie należy do tomu, nie do egzemplarza.
+- Na ścianie okładek dyskretny znacznik książki pod ptaszkiem „masz” (zielony przeczytany, bursztynowy czytam) oraz filtry **Do przeczytania** i **Przeczytane**.
+- **Czytam teraz** i **Następny do przeczytania** (pierwszy posiadany, nieprzeczytany tom w kolejności kolekcji) na półce i w kolekcji, z przyciskami „Zacznij czytać” i „Skończyłem”; pasek postępu czytania, a po przeczytaniu całej kolekcji osobny komunikat.
+- W Historii nowa sekcja: przeczytane w tym roku i razem, średnia ocena, wykres 12 miesięcy, rozkład ocen, postęp czytania każdej kolekcji i ostatnie lektury z notatkami.
+- Nowa migracja 160 (`collector_reading`), trasa `PUT /api/collector/volumes/:id/reading`. Czytanie nie wpływa na Polowanie, Okazje ani snajpera.
+- Sprawdzone na kopii bazy (kolekcja „Herezja Horusa”, 47 tomów, 14 na półce): półka odpowiada w 0,09 s, bez błędów strony i konsoli.
+
 ## 2026-11-28 (309) — Kolekcja z etykiety jednym kliknięciem
 
 - W „Nowa kolekcja” są teraz Twoje etykiety. Kliknięcie robi z etykiety kolekcję z jej książkami od razu przypiętymi do tomów:

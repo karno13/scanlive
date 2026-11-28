@@ -23,7 +23,30 @@ const FILTERS = [
   ['priority', '★ Najbardziej chcę'],
   ['ordered', 'W drodze'],
   ['owned', 'Mam'],
+  ['unread', 'Do przeczytania'],
+  ['read', 'Przeczytane'],
 ];
+const READ_TEXT = { read: 'Przeczytany', reading: 'Czytam teraz', unread: 'Nieprzeczytany' };
+
+/** Five stars for a rating (accessible text instead of the glyphs). Pure (tested). */
+export function starsMarkup(rating) {
+  const stars = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+  if (!stars) return '';
+  return `<span class="collector-stars" role="img" aria-label="ocena ${stars} z 5">${'★'.repeat(stars)}<span class="collector-stars-off">${'★'.repeat(5 - stars)}</span></span>`;
+}
+
+/** A small open-book icon (SVG, colour from the badge). */
+const BOOK_ICON =
+  '<svg class="collector-book-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M1.5 3h4.7c.7 0 1.3.3 1.8.8.5-.5 1.1-.8 1.8-.8h4.7v9.5H9.8c-.7 0-1.3.3-1.8.8-.5-.5-1.1-.8-1.8-.8H1.5z"></path></svg>';
+
+/** The decimal comma of a rating average: „4,5”. */
+const decimal = (value) => String(value).replace('.', ',');
+
+/** A thin progress bar (SVG, widths as attributes). Pure. */
+export function progressBar(percent, label = '') {
+  const done = Math.max(0, Math.min(100, Number(percent) || 0));
+  return `<svg class="collector-progress" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="${label || `${done}%`}"><rect class="collector-progress-track" x="0" y="0" width="100" height="6" rx="3"></rect><rect class="collector-progress-value${done === 100 ? ' is-complete' : ''}" x="0" y="0" width="${done}" height="6" rx="3"></rect></svg>`;
+}
 
 /** A progress ring (SVG, no inline style): percent of the collection on the shelf or on its way. Pure. */
 export function ringMarkup(percent, { size = 64, label = '' } = {}) {
@@ -58,12 +81,84 @@ export function shelfMarkup(shelf, escapeHtml) {
         : item.totals.complete
           ? '<p class="collector-next is-complete">Komplet!</p>'
           : '<p class="collector-next">Brak ofert na brakujące tomy.</p>';
-      return `<button type="button" class="collector-card${item.totals.complete ? ' is-complete' : ''}" data-collector-open="${escapeHtml(item.id)}"><span class="collector-mosaic">${covers}</span><span class="collector-card-body"><span class="collector-card-head"><span class="collector-card-name">${escapeHtml(item.name)}</span>${ringMarkup(item.totals.percent, { size: 52 })}</span><span class="collector-card-count">${item.totals.owned + item.totals.ordered} z ${item.totals.volumes}${item.totals.ordered ? ` · ${item.totals.ordered} w drodze` : ''}</span>${next}</span></button>`;
+      return `<button type="button" class="collector-card${item.totals.complete ? ' is-complete' : ''}" data-collector-open="${escapeHtml(item.id)}"><span class="collector-mosaic">${covers}</span><span class="collector-card-body"><span class="collector-card-head"><span class="collector-card-name">${escapeHtml(item.name)}</span>${ringMarkup(item.totals.percent, { size: 52 })}</span><span class="collector-card-count">${item.totals.owned + item.totals.ordered} z ${item.totals.volumes}${item.totals.ordered ? ` · ${item.totals.ordered} w drodze` : ''}${item.reading?.read ? ` · ${item.reading.read} przeczytane` : ''}</span>${next}</span></button>`;
     })
     .join('');
   const add = `<button type="button" class="collector-card collector-card-new" data-collector-new><span class="collector-new-plus" aria-hidden="true">+</span><span>Nowa kolekcja</span><small>z gotowej listy albo wklejonej</small></button>`;
   const hunt = all.reduce((sum, item) => sum + Number(item.hunt ?? 0), 0);
-  return `${tabsMarkup('shelf', hunt)}${hero}<div class="collector-shelf">${cards}${add}</div>`;
+  return `${tabsMarkup('shelf', hunt)}${hero}${readingPanelMarkup(shelf.reading, escapeHtml)}<div class="collector-shelf">${cards}${add}</div>`;
+}
+
+/** One book being read or next to read: cover, title (opens the volume) and the action. Pure. */
+function readItemMarkup(item, kind, escapeHtml) {
+  const id = escapeHtml(item.volumeId);
+  const where = [item.collection, item.section].filter(Boolean).map(escapeHtml).join(' · ');
+  const since = kind === 'reading' && item.startedOn ? `<small>od ${escapeHtml(item.startedOn)}</small>` : '';
+  const action =
+    kind === 'reading'
+      ? `<button type="button" class="button primary compact" data-read-finish="${id}">Skończyłem</button>`
+      : `<button type="button" class="button secondary compact" data-read-start="${id}">Zacznij czytać</button>`;
+  return `<li class="collector-read-item is-${kind}"><span class="collector-read-cover">${coverTile(item.cover, item.number, escapeHtml)}</span><span class="collector-read-text">${where ? `<small>${where}</small>` : ''}<button type="button" class="link-button collector-read-title" data-read-open="${id}"${item.collectionId ? ` data-collection="${escapeHtml(item.collectionId)}"` : ''}>t. ${item.number} ${escapeHtml(item.title)}</button>${since}</span>${action}</li>`;
+}
+
+/** „Czytanie” on the shelf: what is being read, the next book of each collection, the progress. Pure (tested). */
+export function readingPanelMarkup(reading, escapeHtml) {
+  if (!reading || (!reading.current.length && !reading.next.length)) return '';
+  const part = (title, items, kind) =>
+    items.length ? `<div class="collector-read-column"><h4>${title}</h4><ul class="collector-read-list">${items.map((item) => readItemMarkup(item, kind, escapeHtml)).join('')}</ul></div>` : '';
+  const percent = reading.base ? Math.round((reading.read / reading.base) * 100) : 0;
+  const head = reading.base ? `<p class="collector-sub">Przeczytane: <b>${reading.read} z ${reading.base}</b> ${plural(reading.base, 'tomu', 'tomów', 'tomów')} na półce${progressBar(percent, `${percent}% przeczytane`)}</p>` : '';
+  return `<section class="collector-panel collector-reading-panel"><h3 class="collector-section">Czytanie</h3>${head}<div class="collector-read-columns">${part('Czytam teraz', reading.current, 'reading')}${part('Następny do przeczytania', reading.next.slice(0, 6), 'next')}</div></section>`;
+}
+
+/** The reading line of one collection: progress, what is being read and the next book. Pure (tested). */
+export function readingStripMarkup(reading, escapeHtml) {
+  if (!reading || (!reading.base && !reading.reading.length)) return '';
+  const done = reading.allRead ? `<p class="collector-read-done" role="status">Wszystko przeczytane — ${reading.read} z ${reading.base}!</p>` : '';
+  const items = [...reading.reading.map((item) => readItemMarkup(item, 'reading', escapeHtml)), ...(reading.next ? [readItemMarkup(reading.next, 'next', escapeHtml)] : [])];
+  return `<section class="collector-panel collector-reading-strip${reading.allRead ? ' is-complete' : ''}"><h3 class="collector-section">Czytanie <small>${reading.read} z ${reading.base} przeczytane${reading.average != null ? ` · średnia ocena ${decimal(reading.average)}` : ''}</small></h3>${progressBar(reading.percent, `${reading.percent}% przeczytane`)}${done}${items.length ? `<ul class="collector-read-list">${items.join('')}</ul>` : ''}</section>`;
+}
+
+/** „Czytanie” in the history: the numbers, the 12 months, the stars and the latest reads. Pure (tested). */
+export function readingHistoryMarkup(reading, escapeHtml) {
+  if (!reading) return '';
+  if (!reading.read && !reading.reading)
+    return '<section class="collector-panel"><h3 class="collector-section">Czytanie</h3><p class="inline-note">Nie oznaczyłeś jeszcze żadnego tomu jako przeczytanego. Zrobisz to w szufladzie tomu: „Przeczytany”, ocena gwiazdkami i notatka.</p></section>';
+  const stats = `<dl class="collector-stats"><div><dt>Przeczytane w tym roku</dt><dd>${reading.thisYear}</dd></div><div><dt>Przeczytane razem</dt><dd>${reading.read}</dd></div><div><dt>Średnia ocena</dt><dd>${reading.average != null ? `${decimal(reading.average)} ★` : '—'}</dd></div><div><dt>Do przeczytania</dt><dd>${reading.toRead}</dd></div></dl>`;
+  const chart = monthsChart(reading.months, { key: 'read', noun: ['przeczytany tom', 'przeczytane tomy', 'przeczytanych tomów'], money: false, aria: 'Przeczytane tomy w ostatnich 12 miesiącach' });
+  const top = Math.max(1, ...reading.ratings.map((item) => item.count));
+  const spread = reading.rated
+    ? `<svg class="collector-chart collector-rating-chart" viewBox="0 0 220 ${reading.ratings.length * 20}" role="img" aria-label="Rozkład ocen">${[...reading.ratings]
+        .reverse()
+        .map((item, index) => `<g><text class="collector-bar-label" x="0" y="${index * 20 + 13}">${item.stars} ★</text><rect class="collector-bar${item.count ? '' : ' is-empty'}" x="30" y="${index * 20 + 3}" width="${Math.max(2, Math.round((item.count / top) * 150))}" height="12" rx="3"></rect><text class="collector-bar-value" x="${30 + Math.max(2, Math.round((item.count / top) * 150)) + 6}" y="${index * 20 + 13}">${item.count}</text></g>`)
+        .join('')}</svg>`
+    : '';
+  const bars = (reading.collections ?? []).filter((item) => item.base)
+    .map((item) => `<li class="collector-read-progress"><span>${escapeHtml(item.name)} <small>${item.read} z ${item.base}</small></span>${progressBar(item.percent, escapeHtml(`${item.name}: ${item.percent}% przeczytane`))}</li>`)
+    .join('');
+  const recent = reading.recent.length
+    ? `<ol class="collector-timeline">${reading.recent
+        .map((item) => `<li class="collector-timeline-row"><span class="collector-timeline-date">${escapeHtml(item.finishedOn ?? '—')}</span><span class="collector-timeline-text"><b>t. ${item.number} ${escapeHtml(item.title)}</b><small>${escapeHtml(item.collection)}${item.note ? ` · ${escapeHtml(item.note)}` : ''}</small></span><span class="collector-timeline-meta">${starsMarkup(item.rating)}</span></li>`)
+        .join('')}</ol>`
+    : '';
+  return `<section class="collector-panel collector-reading-history"><h3 class="collector-section">Czytanie${reading.reading ? ` <small>teraz czytasz: ${reading.reading}</small>` : ''}</h3>${stats}<div class="collector-reading-charts">${chart}${spread}</div>${bars ? `<ul class="collector-read-progress-list">${bars}</ul>` : ''}${recent}</section>`;
+}
+
+/** The reading part of a volume's drawer: status, stars, the day and a note. Pure (tested). */
+export function readingSectionMarkup(volume, escapeHtml) {
+  const reading = volume.reading;
+  const status = reading?.status ?? 'unread';
+  const buttons = ['unread', 'reading', 'read']
+    .map((value) => `<button type="button" class="button ghost compact collector-read-button" data-read-status="${value}" aria-pressed="${value === status}">${READ_TEXT[value]}</button>`)
+    .join('');
+  if (!reading)
+    return `<section class="collector-reading"><h4>Czytanie</h4><div class="collector-read-status" role="group" aria-label="Czytanie">${buttons}</div><p class="inline-note">Oznacz tom jako czytany albo przeczytany, a dodasz ocenę i notatkę z lektury.</p></section>`;
+  const stars =
+    status === 'read'
+      ? `<div class="collector-rating" role="group" aria-label="Ocena">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="collector-star" data-rating="${n}" aria-pressed="${(reading.rating ?? 0) >= n}" aria-label="Ocena ${n} z 5">★</button>`).join('')}${reading.rating ? '<button type="button" class="link-button" data-rating="0">Wyczyść ocenę</button>' : ''}</div>`
+      : '';
+  const day = status === 'read' ? ['Przeczytano', reading.finishedOn] : ['Zacząłem czytać', reading.startedOn];
+  return `<section class="collector-reading"><h4>Czytanie</h4><div class="collector-read-status" role="group" aria-label="Czytanie">${buttons}</div>${stars}<form class="collector-reading-form" data-reading-form><label class="field"><span>${day[0]}</span><input name="date" type="date" value="${escapeHtml(day[1] ?? '')}"></label><label class="field collector-wide"><span>Notatka z lektury</span><textarea name="note" rows="3" maxlength="1000" placeholder="co zostało w głowie po tym tomie">${escapeHtml(reading.note ?? '')}</textarea></label><button type="submit" class="button secondary compact">Zapisz</button></form></section>`;
 }
 
 /** Półka | Polowanie. Pure (tested). */
@@ -140,22 +235,23 @@ export function fairText(fair, { onlyPriority = false } = {}) {
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 
 /** Copies per month as SVG bars (no inline style), with the money in the title of each bar. Pure (tested). */
-export function monthsChart(months) {
-  const top = Math.max(1, ...months.map((month) => month.copies));
+export function monthsChart(months, { key = 'copies', noun = ['egzemplarz', 'egzemplarze', 'egzemplarzy'], money: withMoney = true, aria = 'Egzemplarze w ostatnich 12 miesiącach' } = {}) {
+  const top = Math.max(1, ...months.map((month) => month[key]));
   const width = 24;
   const gap = 10;
   const height = 120;
   const bars = months
     .map((month, index) => {
       // Room above the tallest bar for its number.
-      const h = Math.round((month.copies / top) * (height - 36));
+      const count = month[key];
+      const h = Math.round((count / top) * (height - 36));
       const x = index * (width + gap);
       const label = MONTHS[Number(month.month.slice(5, 7)) - 1] || '';
-      return `<g><title>${label} ${month.month.slice(0, 4)}: ${month.copies} ${plural(month.copies, 'egzemplarz', 'egzemplarze', 'egzemplarzy')}, ${money(month.spent)}</title><rect class="collector-bar${month.copies ? '' : ' is-empty'}" x="${x}" y="${height - 18 - Math.max(h, 2)}" width="${width}" height="${Math.max(h, 2)}" rx="4"></rect>${month.copies ? `<text class="collector-bar-value" x="${x + width / 2}" y="${height - 22 - h}" text-anchor="middle">${month.copies}</text>` : ''}<text class="collector-bar-label" x="${x + width / 2}" y="${height - 4}" text-anchor="middle">${label}</text></g>`;
+      return `<g><title>${label} ${month.month.slice(0, 4)}: ${count} ${plural(count, ...noun)}${withMoney ? `, ${money(month.spent)}` : ''}</title><rect class="collector-bar${count ? '' : ' is-empty'}" x="${x}" y="${height - 18 - Math.max(h, 2)}" width="${width}" height="${Math.max(h, 2)}" rx="4"></rect>${count ? `<text class="collector-bar-value" x="${x + width / 2}" y="${height - 22 - h}" text-anchor="middle">${count}</text>` : ''}<text class="collector-bar-label" x="${x + width / 2}" y="${height - 4}" text-anchor="middle">${label}</text></g>`;
     })
     .join('');
   const total = months.length * (width + gap) - gap;
-  return `<svg class="collector-chart" viewBox="0 0 ${total} ${height}" role="img" aria-label="Egzemplarze w ostatnich 12 miesiącach">${bars}</svg>`;
+  return `<svg class="collector-chart" viewBox="0 0 ${total} ${height}" role="img" aria-label="${aria}">${bars}</svg>`;
 }
 
 /** „Historia”: totals, the months, the complete sub-series and the latest copies. Pure (tested). */
@@ -176,7 +272,7 @@ export function historyMarkup(history, escapeHtml) {
         )
         .join('')}</ol></section>`
     : '<p class="collector-empty-state">Nie ma jeszcze egzemplarzy. Oznacz tom „Mam” albo „Kupiłem — w drodze”, a pojawi się tutaj.</p>';
-  return `${hero}${chart}${complete}${recent}`;
+  return `${hero}${chart}${readingHistoryMarkup(history.reading, escapeHtml)}${complete}${recent}`;
 }
 
 /** „Polowanie”: the missing volumes with an offer now, best first. Pure (tested). */
@@ -216,7 +312,9 @@ export function tileMarkup(volume, escapeHtml, { edit = false } = {}) {
     volume.state === 'ordered' ? '<span class="collector-badge is-ordered">w drodze</span>' : '',
     volume.priority && volume.state === 'missing' ? '<span class="collector-badge is-priority" aria-hidden="true">★</span>' : '',
     volume.copies.length > 1 ? `<span class="collector-badge is-copies">×${volume.copies.length}</span>` : '',
+    volume.reading ? `<span class="collector-badge is-read-${volume.reading.status}" title="${READ_TEXT[volume.reading.status]}">${BOOK_ICON}</span>` : '',
   ].join('');
+  const readState = volume.reading?.status ?? 'none';
   const price =
     volume.state === 'missing'
       ? volume.cheapest
@@ -225,8 +323,8 @@ export function tileMarkup(volume, escapeHtml, { edit = false } = {}) {
           ? '<span class="collector-tile-price is-none">brak ofert</span>'
           : '<span class="collector-tile-price is-none">szukam</span>'
       : '';
-  const label = `t. ${volume.number} ${volume.title}, ${STATE_TEXT[volume.state]}${volume.state === 'missing' && volume.cheapest ? `, od ${money(volume.cheapest.price)}` : ''}`;
-  return `<li class="collector-tile is-${volume.state}" data-state="${volume.state}"${volume.priority && volume.state === 'missing' ? ' data-priority' : ''}><button type="button" class="collector-tile-button" ${edit ? 'data-volume-edit' : 'data-volume-open'}="${escapeHtml(volume.id)}" aria-label="${escapeHtml(edit ? `Edytuj: t. ${volume.number} ${volume.title}` : label)}"><span class="collector-cover">${coverTile(volume.cover, volume.number, escapeHtml)}${badges}<span class="collector-number">${volume.number}</span></span><span class="collector-tile-title">${escapeHtml(volume.title)}</span>${price}</button></li>`;
+  const label = `t. ${volume.number} ${volume.title}, ${STATE_TEXT[volume.state]}${volume.state === 'missing' && volume.cheapest ? `, od ${money(volume.cheapest.price)}` : ''}${volume.reading ? `, ${READ_TEXT[volume.reading.status].toLowerCase()}` : ''}`;
+  return `<li class="collector-tile is-${volume.state}" data-state="${volume.state}"${volume.priority && volume.state === 'missing' ? ' data-priority' : ''} data-reading="${readState}"><button type="button" class="collector-tile-button" ${edit ? 'data-volume-edit' : 'data-volume-open'}="${escapeHtml(volume.id)}" aria-label="${escapeHtml(edit ? `Edytuj: t. ${volume.number} ${volume.title}` : label)}"><span class="collector-cover">${coverTile(volume.cover, volume.number, escapeHtml)}${badges}<span class="collector-number">${volume.number}</span></span><span class="collector-tile-title">${escapeHtml(volume.title)}</span>${price}</button></li>`;
 }
 
 /** A collection: head with ring and numbers, filter, the wall grouped by sections. Pure (tested). */
@@ -239,6 +337,7 @@ export function collectionMarkup(detail, filter, escapeHtml, { edit = false } = 
     t.finishCost ? `<span>dokończenie <b>${money(t.finishCost)}</b> (${t.missingWithOffer} z ofertą${t.missingNotInCatalogue ? `, ${t.missingNotInCatalogue} szukam` : ''})</span>` : '',
     t.shelfValue ? `<span>wartość półki <b>${money(t.shelfValue)}</b></span>` : '',
     t.spent ? `<span>wydane <b>${money(t.spent)}</b></span>` : '',
+    detail.reading?.base ? `<span><b>${detail.reading.read}</b> z ${detail.reading.base} przeczytane</span>` : '',
   ].join('');
   const head = `<header class="collector-head"><button type="button" class="button ghost compact" data-collector-back>← Półka</button><div class="collector-head-main">${ringMarkup(t.percent, { size: 84 })}<div><h2>${escapeHtml(detail.name)}</h2><p class="collector-sub">${t.owned + t.ordered} z ${t.volumes} ${plural(t.volumes, 'tomu', 'tomów', 'tomów')}${t.complete ? ' · <b>Komplet!</b>' : ''}</p><p class="collector-chips">${chips}</p></div></div><div class="collector-head-actions"><button type="button" class="button primary compact" data-collector-edit>${edit ? 'Gotowe' : 'Układaj kolekcję'}</button><button type="button" class="button secondary compact" data-collector-copy>Kopiuj listę braków</button><button type="button" class="button secondary compact" data-collector-poster>Plakat (PNG)</button><button type="button" class="button ghost compact" data-collector-match>Dopasuj do katalogu</button><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję</button></div></header>`;
   const tabs = `<div class="collector-filter" role="group" aria-label="Pokaż tomy">${FILTERS.map(
@@ -272,7 +371,7 @@ export function collectionMarkup(detail, filter, escapeHtml, { edit = false } = 
     return `${head}<section class="collector-builder"><p class="collector-kicker">Układasz kolekcję</p><p class="collector-sub">Dodawaj podserie i tomy, zmieniaj ich kolejność i nazwy. Kliknij tom, żeby zmienić jego dane. Po każdej zmianie tomy łączą się z katalogiem.</p>${rename}</section><div class="collector-walls is-edit">${wall}</div>${addSection}`;
   }
   const empty = detail.volumes.length ? '' : '<p class="collector-empty-state">Ta kolekcja jest jeszcze pusta. Kliknij <b>Układaj kolekcję</b>, żeby dodać podserie i tomy.</p>';
-  return `${head}${celebrate}${detail.volumes.length ? tabs : ''}${empty}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
+  return `${head}${celebrate}${readingStripMarkup(detail.reading, escapeHtml)}${detail.volumes.length ? tabs : ''}${empty}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
 }
 
 /** The sub-series of a collection: saved order, else the order the volumes name them. Pure. */
@@ -321,6 +420,7 @@ export function drawerMarkup(volume, escapeHtml) {
   const conditions = CONDITIONS.map(([value, text]) => `<option value="${value}"${value === 'good' ? ' selected' : ''}>${text}</option>`).join('');
   return `<div class="collector-drawer-head"><span class="collector-drawer-cover">${coverTile(volume.cover, volume.number, escapeHtml)}</span><div><p class="collector-kicker">Tom ${volume.number}${volume.section ? ` · ${escapeHtml(volume.section)}` : ''}</p><h3>${escapeHtml(volume.title)}</h3>${volume.originalTitle ? `<p class="collector-sub">${escapeHtml(volume.originalTitle)}</p>` : ''}${volume.aliases?.length ? `<p class="collector-sub">też: ${volume.aliases.map(escapeHtml).join(', ')}</p>` : ''}<p class="collector-state is-${volume.state}">${STATE_TEXT[volume.state]}</p></div><button type="button" class="button ghost compact collector-drawer-close" data-drawer-close aria-label="Zamknij">✕</button></div>
 <div class="collector-quick"><button type="button" class="button primary" data-quick="owned">Mam ten tom</button><button type="button" class="button secondary" data-quick="ordered">Kupiłem — w drodze</button><button type="button" class="button ghost" data-volume-toggle="priority" aria-pressed="${volume.priority}">★ Najbardziej chcę</button><button type="button" class="button ghost" data-volume-toggle="skipped" aria-pressed="${volume.skipped}">Nie zbieram</button></div>
+${readingSectionMarkup(volume, escapeHtml)}
 <section><h4>Na rynku</h4>${offer}<form class="collector-inline" data-volume-max><label class="field"><span>Kupuję do … zł</span><input name="max" type="number" min="0.01" step="0.01" inputmode="decimal" value="${volume.maxPrice != null ? (volume.maxPrice / 100).toFixed(2) : ''}"></label><button type="submit" class="button secondary compact">Zapisz</button></form></section>
 <section><h4>Oferty podpięte do tomu</h4><div data-volume-offers><p class="inline-note">Wczytywanie ofert…</p></div></section>
 <section><h4>Twoje egzemplarze</h4>${copies}<details class="collector-add-copy"><summary>Dodaj egzemplarz ze szczegółami</summary><form class="collector-copy-form" data-copy-add><label class="field"><span>Stan</span><select name="status"><option value="owned">Mam</option><option value="ordered">W drodze</option></select></label><label class="field"><span>Kondycja</span><select name="condition"><option value="">—</option>${conditions}</select></label><label class="field"><span>Cena zakupu, zł</span><input name="price" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field"><span>Data</span><input name="date" type="date"></label><label class="field"><span>Skąd</span><input name="source" maxlength="120" placeholder="Vinted, kiermasz…"></label><label class="field"><span>Notatka</span><input name="note" maxlength="500" placeholder="wydanie, okładka…"></label><button type="submit" class="button primary compact">Dodaj</button></form></details></section>
@@ -489,6 +589,16 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     editing = null;
   });
 
+  const readingUrl = (volumeId) => `/api/collector/volumes/${encodeURIComponent(volumeId)}/reading`;
+  /** What to say when a volume is marked read: the moment the whole collection is read is celebrated. */
+  function finishToast(volumeId) {
+    const volume = detail?.volumes.find((item) => item.id === volumeId);
+    if (!volume || !detail.reading || volume.skipped || volume.reading?.status === 'read') return volume ? `Przeczytane: t. ${volume.number}.` : 'Zapisano: przeczytane.';
+    const base = detail.reading.base + (volume.state === 'owned' ? 0 : 1);
+    if (base >= 2 && detail.reading.read + 1 >= base) return `Przeczytana cała kolekcja „${detail.name}” — ${base} z ${base}!`;
+    return `Przeczytane: t. ${volume.number}.`;
+  }
+
   async function act(work, done) {
     try {
       await work();
@@ -523,6 +633,19 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       } catch {
         toast('Nie udało się skopiować: przeglądarka nie dała dostępu do schowka.');
       }
+      return;
+    }
+    if (target.dataset.readStart)
+      return act(() => send(readingUrl(target.dataset.readStart), 'PUT', { status: 'reading' }), 'Zaczynasz czytać.');
+    if (target.dataset.readFinish)
+      return act(() => send(readingUrl(target.dataset.readFinish), 'PUT', { status: 'read' }), finishToast(target.dataset.readFinish));
+    if (target.dataset.readOpen) {
+      const collection = target.dataset.collection;
+      if (!collection || (state.view === 'series' && state.id === collection)) return renderDrawer(target.dataset.readOpen);
+      state = { view: 'series', id: collection, edit: false };
+      detail = null;
+      openVolume = target.dataset.readOpen;
+      await refresh();
       return;
     }
     if (target.dataset.huntOrdered)
@@ -713,6 +836,22 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       const status = target.dataset.quick;
       return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}/copies`, 'POST', { status }), status === 'owned' ? `t. ${volume.number} na półce.` : `t. ${volume.number}: w drodze.`);
     }
+    if (target.dataset.readStatus) {
+      const next = target.dataset.readStatus;
+      const now = volume.reading?.status ?? 'unread';
+      if (next === now) return;
+      if (next === 'unread' && (volume.reading?.note || volume.reading?.rating)) {
+        const ok = await confirmDialog('Ocena i notatka z lektury tego tomu zostaną usunięte.', { title: 'Oznaczyć jako nieprzeczytany?', confirmLabel: 'Oznacz', danger: true });
+        if (!ok) return;
+      }
+      const done = next === 'read' ? finishToast(volume.id) : next === 'reading' ? `Czytasz: t. ${volume.number}.` : `t. ${volume.number}: nieprzeczytany.`;
+      return act(() => send(readingUrl(volume.id), 'PUT', { status: next }), done);
+    }
+    if (target.dataset.rating !== undefined) {
+      const stars = Number(target.dataset.rating);
+      const next = stars && stars !== volume.reading?.rating ? stars : null;
+      return act(() => send(readingUrl(volume.id), 'PUT', { rating: next }), next ? `Ocena: ${next} z 5.` : 'Usunięto ocenę.');
+    }
     if (target.dataset.volumeToggle) {
       const key = target.dataset.volumeToggle;
       return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { [key]: !volume[key] }));
@@ -760,6 +899,12 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       const grosze = raw === '' ? null : zlotyToGrosze(raw);
       if (raw !== '' && !grosze) return toast('Podaj cenę w złotych.');
       return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { maxPrice: grosze }), grosze ? `Kupujesz do ${money(grosze)}.` : 'Usunięto cenę.');
+    }
+    if (form.matches('[data-reading-form]')) {
+      const data = new FormData(form);
+      const day = String(data.get('date') || '') || null;
+      const body = { [volume.reading?.status === 'read' ? 'finishedOn' : 'startedOn']: day, note: String(data.get('note') || '') };
+      return act(() => send(readingUrl(volume.id), 'PUT', body), 'Zapisano notatkę z lektury.');
     }
     if (form.matches('[data-volume-note]')) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { note: form.querySelector('input').value }), 'Zapisano notatkę.');
     if (form.matches('[data-copy-add]')) {

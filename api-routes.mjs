@@ -48,6 +48,7 @@ import {
   volumeOffers,
   workOffers,
 } from './collector.mjs';
+import { setReading } from './collector-reading.mjs';
 import {
   applyCanon,
   assignVolume,
@@ -701,6 +702,9 @@ export const apiRoutes = createRouter()
   .add('PUT', '/api/collector/volumes/:id', ({ repo, input, params }) =>
     updateVolume(repo, params.id, input ?? {}),
   )
+  .add('PUT', '/api/collector/volumes/:id/reading', ({ repo, input, params }) => ({
+    reading: setReading(repo, params.id, input ?? {}),
+  }))
   .add('POST', '/api/collector/volumes/:id/copies', ({ repo, input, params }) =>
     addCopy(repo, params.id, input ?? {}),
   )

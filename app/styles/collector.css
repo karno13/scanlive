@@ -852,20 +852,216 @@
 .collector-walls[data-filter='missing'] .collector-tile:not([data-state='missing']),
 .collector-walls[data-filter='owned'] .collector-tile:not([data-state='owned']),
 .collector-walls[data-filter='ordered'] .collector-tile:not([data-state='ordered']),
-.collector-walls[data-filter='priority'] .collector-tile:not([data-priority]) {
+.collector-walls[data-filter='priority'] .collector-tile:not([data-priority]),
+.collector-walls[data-filter='read'] .collector-tile:not([data-reading='read']),
+.collector-walls[data-filter='unread'] .collector-tile:not([data-state='owned']),
+.collector-walls[data-filter='unread'] .collector-tile[data-reading='read'] {
   display: none;
 }
 .collector-walls[data-filter='missing'] .collector-group:not(:has([data-state='missing'])),
 .collector-walls[data-filter='owned'] .collector-group:not(:has([data-state='owned'])),
 .collector-walls[data-filter='ordered'] .collector-group:not(:has([data-state='ordered'])),
-.collector-walls[data-filter='priority'] .collector-group:not(:has([data-priority])) {
+.collector-walls[data-filter='priority'] .collector-group:not(:has([data-priority])),
+.collector-walls[data-filter='read'] .collector-group:not(:has([data-reading='read'])),
+.collector-walls[data-filter='unread']
+  .collector-group:not(:has([data-state='owned']:not([data-reading='read']))) {
   display: none;
 }
 .collector-walls[data-filter='missing']:not(:has([data-state='missing'])) .collector-empty,
 .collector-walls[data-filter='owned']:not(:has([data-state='owned'])) .collector-empty,
 .collector-walls[data-filter='ordered']:not(:has([data-state='ordered'])) .collector-empty,
-.collector-walls[data-filter='priority']:not(:has([data-priority])) .collector-empty {
+.collector-walls[data-filter='priority']:not(:has([data-priority])) .collector-empty,
+.collector-walls[data-filter='read']:not(:has([data-reading='read'])) .collector-empty,
+.collector-walls[data-filter='unread']:not(:has([data-state='owned']:not([data-reading='read'])))
+  .collector-empty {
   display: block;
+}
+
+/* Czytanie: the mark on a cover (under the „owned” tick), the strip, the shelf panel */
+.collector-badge.is-read-read,
+.collector-badge.is-read-reading {
+  top: 36px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0;
+}
+.collector-badge.is-read-read {
+  background: var(--brand-fill);
+  color: var(--surface);
+}
+.collector-badge.is-read-reading {
+  background: var(--accent-amber);
+  color: var(--surface);
+}
+.collector-book-icon {
+  display: block;
+  fill: currentColor;
+}
+.collector-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+}
+.collector-progress-track {
+  fill: var(--track);
+}
+.collector-progress-value {
+  fill: var(--brand-fill);
+}
+.collector-progress-value.is-complete {
+  fill: var(--good);
+}
+.collector-reading-strip.is-complete {
+  border: 1px solid var(--good);
+  background: var(--good-soft);
+}
+.collector-read-done {
+  margin: 0;
+  color: var(--good);
+  font-size: 18px;
+  font-weight: 700;
+}
+.collector-read-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+.collector-read-column {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.collector-read-column h4 {
+  margin: 0;
+}
+.collector-read-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-read-item {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.collector-read-item.is-reading {
+  border-color: var(--accent-amber);
+}
+.collector-read-cover {
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--surface-3);
+}
+.collector-read-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.collector-read-cover .collector-cover-blank {
+  font-size: 16px;
+}
+.collector-read-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.collector-read-text small {
+  color: var(--muted);
+}
+.collector-read-title {
+  justify-self: start;
+  color: var(--text);
+  font-weight: 700;
+  text-align: left;
+}
+.collector-stars {
+  color: var(--accent-amber);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.collector-stars-off {
+  color: var(--surface-3);
+}
+.collector-reading-charts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 24px;
+}
+.collector-rating-chart {
+  max-width: 260px;
+}
+.collector-read-progress-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-read-progress {
+  display: grid;
+  gap: 4px;
+}
+.collector-read-progress small {
+  color: var(--muted);
+}
+
+/* Czytanie in the drawer of a volume */
+.collector-reading {
+  display: grid;
+  gap: 10px;
+}
+.collector-read-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.collector-read-status [aria-pressed='true'] {
+  border-color: var(--brand-fill);
+  background: var(--brand-soft);
+  color: var(--brand-fill);
+}
+.collector-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.collector-star {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--surface-3);
+  font-size: 28px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.collector-star[aria-pressed='true'] {
+  color: var(--accent-amber);
+}
+.collector-star:hover,
+.collector-star:focus-visible {
+  color: var(--accent-amber);
+}
+.collector-reading-form {
+  display: grid;
+  gap: 8px;
+}
+.collector-reading-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+.collector-reading-form .button {
+  justify-self: start;
 }
 
 /* The drawer of a volume */

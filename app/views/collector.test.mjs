@@ -13,7 +13,13 @@ import {
   missingText,
   newCollectionMarkup,
   offersMarkup,
+  progressBar,
+  readingHistoryMarkup,
+  readingPanelMarkup,
+  readingSectionMarkup,
+  readingStripMarkup,
   ringMarkup,
+  starsMarkup,
   shelfMarkup,
   tabsMarkup,
   tileMarkup,
@@ -249,4 +255,122 @@ test('the fair list: by collection and sub-series, a box to tick, the price to p
     ['Herezja <Horusa> (brakuje 3 z 47)', '  [ ] t. 2 ★ Fałszywi bogowie (False Gods) — płać do 30,00 zł', '  Saga', '  [ ] t. 13 Nemezis — płać do 22,00 zł (wycena)', '  [ ] t. 14 Pierwszy heretyk'].join('\n'),
   );
   assert.match(tabsMarkup('fair', 0), /data-collector-tab="fair" aria-pressed="true">Kiermasz/);
+});
+
+const read = (extra = {}) => ({ status: 'read', startedOn: '2026-11-01', finishedOn: '2026-11-20', rating: 4, note: 'Dobra <b>rzecz</b>', ...extra });
+const summary = (extra = {}) => ({ read: 1, base: 3, percent: 33, allRead: false, reading: [], next: null, unread: 2, rated: 1, average: 4, ...extra });
+
+test('stars and the progress bar are text and SVG attributes, no inline style', () => {
+  assert.equal(starsMarkup(0), '');
+  const html = starsMarkup(4);
+  assert.match(html, /aria-label="ocena 4 z 5">★★★★<span class="collector-stars-off">★<\/span>/);
+  const bar = progressBar(40, 'x');
+  assert.match(bar, /<rect class="collector-progress-value" x="0" y="0" width="40" height="6"/);
+  assert.match(progressBar(100), /is-complete/);
+  assert.doesNotMatch(bar + html, /style=/);
+});
+
+test('the drawer: reading status, stars, the day and a note; an unread volume only offers the status', () => {
+  const none = readingSectionMarkup(volume(), escapeHtml);
+  assert.match(none, /data-read-status="unread" aria-pressed="true">Nieprzeczytany/);
+  assert.match(none, /data-read-status="read" aria-pressed="false">Przeczytany/);
+  assert.doesNotMatch(none, /data-rating|data-reading-form/);
+  const done = readingSectionMarkup(volume({ reading: read() }), escapeHtml);
+  assert.match(done, /data-read-status="read" aria-pressed="true"/);
+  assert.match(done, /data-rating="4" aria-pressed="true"/);
+  assert.match(done, /data-rating="5" aria-pressed="false"/);
+  assert.match(done, /data-rating="0">Wyczyść ocenę/);
+  assert.match(done, /<span>Przeczytano<\/span><input name="date" type="date" value="2026-11-20">/);
+  assert.match(done, /Dobra &#60;b&#62;rzecz&#60;\/b&#62;<\/textarea>/);
+  assert.doesNotMatch(done, /<b>rzecz/);
+  const now = readingSectionMarkup(volume({ reading: { status: 'reading', startedOn: '2026-11-27', finishedOn: null, rating: null, note: null } }), escapeHtml);
+  assert.match(now, /<span>Zacząłem czytać<\/span><input name="date" type="date" value="2026-11-27">/);
+  assert.doesNotMatch(now, /data-rating/);
+  assert.match(drawerMarkup(volume({ reading: read() }), escapeHtml), /data-reading-form/);
+});
+
+test('the wall: a discreet mark on read and being-read tiles, the reading state on the tile, the new filters', () => {
+  const tile = tileMarkup(volume({ state: 'owned', reading: read() }), escapeHtml);
+  assert.match(tile, /data-reading="read"/);
+  assert.match(tile, /class="collector-badge is-read-read" title="Przeczytany"><svg class="collector-book-icon"/);
+  assert.match(tile, /aria-label="t\. 3 Nekropolia, Masz, przeczytany"/);
+  assert.match(tileMarkup(volume({ state: 'owned', reading: { status: 'reading' } }), escapeHtml), /is-read-reading" title="Czytam teraz"/);
+  const plain = tileMarkup(volume({ state: 'owned' }), escapeHtml);
+  assert.match(plain, /data-reading="none"/);
+  assert.doesNotMatch(plain, /is-read-/);
+  const html = collectionMarkup({ id: 's', name: 'WH', description: null, universes: [], sections: [], totals: totals(), reading: summary(), volumes: [volume({ state: 'owned' })], unassigned: [] }, 'all', escapeHtml);
+  assert.match(html, /data-collector-filter="unread" aria-pressed="false">Do przeczytania/);
+  assert.match(html, /data-collector-filter="read" aria-pressed="false">Przeczytane/);
+  assert.match(html, /<span><b>1<\/b> z 3 przeczytane<\/span>/);
+});
+
+test('the reading strip of a collection: progress, being read with „Skończyłem”, the next with „Zacznij czytać”, the finished moment', () => {
+  const item = (id, number, extra = {}) => ({ volumeId: id, number, title: `Tom <${number}>`, section: 'Saga', cover: null, startedOn: null, ...extra });
+  const html = readingStripMarkup(summary({ reading: [item('a', 2, { startedOn: '2026-11-27' })], next: item('b', 3), average: 4.5 }), escapeHtml);
+  assert.match(html, /1 z 3 przeczytane · średnia ocena 4,5/);
+  assert.match(html, /<rect class="collector-progress-value" x="0" y="0" width="33"/);
+  assert.match(html, /class="link-button collector-read-title" data-read-open="a">t\. 2 Tom &#60;2&#62;<\/button><small>od 2026-11-27<\/small>/);
+  assert.match(html, /data-read-finish="a">Skończyłem/);
+  assert.match(html, /data-read-start="b">Zacznij czytać/);
+  assert.doesNotMatch(html, /<2>/);
+  assert.doesNotMatch(html, /style=/);
+  const all = readingStripMarkup(summary({ read: 3, percent: 100, allRead: true }), escapeHtml);
+  assert.match(all, /Wszystko przeczytane — 3 z 3!/);
+  assert.match(all, /collector-reading-strip is-complete/);
+  assert.equal(readingStripMarkup(summary({ base: 0, read: 0 }), escapeHtml), '');
+  assert.equal(readingStripMarkup(undefined, escapeHtml), '');
+});
+
+test('the shelf panel: what is being read and the next book of each collection, with the collection', () => {
+  const reading = {
+    read: 4,
+    base: 10,
+    current: [{ volumeId: 'a', number: 2, title: 'Dwa', section: null, cover: null, startedOn: '2026-11-27', collectionId: 's1', collection: 'Herezja <Horusa>' }],
+    next: [{ volumeId: 'b', number: 5, title: 'Pięć', section: 'Saga', cover: 'https://x/c.jpg', startedOn: null, collectionId: 's2', collection: 'Gaunt' }],
+  };
+  const html = readingPanelMarkup(reading, escapeHtml);
+  assert.match(html, /Przeczytane: <b>4 z 10<\/b> tomów na półce/);
+  assert.match(html, /<h4>Czytam teraz<\/h4>/);
+  assert.match(html, /<h4>Następny do przeczytania<\/h4>/);
+  assert.match(html, /<small>Herezja &#60;Horusa&#62;<\/small>/);
+  assert.match(html, /data-read-open="b" data-collection="s2">t\. 5 Pięć/);
+  assert.match(html, /<small>Gaunt · Saga<\/small>/);
+  assert.equal(readingPanelMarkup({ read: 0, base: 0, current: [], next: [] }, escapeHtml), '');
+  assert.equal(readingPanelMarkup(undefined, escapeHtml), '');
+  const shelf = shelfMarkup({ collections: [{ id: 's', name: 'WH', description: null, totals: totals(), covers: [], next: null, hunt: 0, reading: summary({ read: 2 }) }], reading }, escapeHtml);
+  assert.match(shelf, /collector-reading-panel/);
+  assert.match(shelf, /2 z 4 · 1 w drodze · 2 przeczytane/);
+});
+
+test('the history of reading: the numbers, 12 months, the stars, progress per collection, the latest reads; an empty one explains itself', () => {
+  const months = Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}`, read: index === 10 ? 3 : 0 }));
+  const reading = {
+    read: 5,
+    reading: 1,
+    thisYear: 4,
+    average: 4.2,
+    rated: 5,
+    toRead: 7,
+    months,
+    ratings: [{ stars: 1, count: 0 }, { stars: 2, count: 0 }, { stars: 3, count: 1 }, { stars: 4, count: 2 }, { stars: 5, count: 2 }],
+    collections: [{ id: 's', name: 'Gaunt <1>', read: 5, base: 8, percent: 63 }, { id: 'e', name: 'Pusta', read: 0, base: 0, percent: 0 }],
+    recent: [{ volumeId: 'v', number: 3, title: 'Nekropolia', collectionId: 's', collection: 'Gaunt', finishedOn: '2026-11-20', rating: 5, note: 'Mocne <i>zakończenie</i>' }],
+  };
+  const html = readingHistoryMarkup(reading, escapeHtml);
+  assert.match(html, /<dt>Przeczytane w tym roku<\/dt><dd>4<\/dd>/);
+  assert.match(html, /<dt>Średnia ocena<\/dt><dd>4,2 ★<\/dd>/);
+  assert.match(html, /<dt>Do przeczytania<\/dt><dd>7<\/dd>/);
+  assert.match(html, /teraz czytasz: 1/);
+  assert.match(html, /aria-label="Przeczytane tomy w ostatnich 12 miesiącach"/);
+  assert.match(html, /lis 2026: 3 przeczytane tomy<\/title>/);
+  assert.doesNotMatch(html, /zł<\/title>/);
+  assert.match(html, /aria-label="Rozkład ocen"/);
+  assert.match(html, /Gaunt &#60;1&#62; <small>5 z 8<\/small>/);
+  assert.doesNotMatch(html, /Pusta/);
+  assert.match(html, /<span class="collector-timeline-date">2026-11-20<\/span>.*Mocne &#60;i&#62;zakończenie&#60;\/i&#62;.*aria-label="ocena 5 z 5"/);
+  assert.doesNotMatch(html, /style=|<i>/);
+  assert.match(readingHistoryMarkup({ ...reading, read: 0, reading: 0 }, escapeHtml), /Nie oznaczyłeś jeszcze żadnego tomu/);
+  assert.equal(readingHistoryMarkup(undefined, escapeHtml), '');
+  const full = historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: months.map((m) => ({ ...m, copies: 0, spent: 0 })), complete: [], recent: [], reading }, escapeHtml);
+  assert.match(full, /collector-reading-history/);
 });
