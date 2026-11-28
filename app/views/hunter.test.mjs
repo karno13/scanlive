@@ -247,7 +247,7 @@ test('my series in Łowca: missing offers Biorę and Już ją mam, owned says so
   assert.equal(collectionMarkup(found({ collection: null }), escapeHtml), '');
 });
 
-import { collectorMarkup } from './hunter.js';
+import { collectorLimit, collectorMarkup } from './hunter.js';
 
 test('the collection in Łowca: missing with Biorę at the shelf price, owned says so, offline without buttons', () => {
   const missing = found({ price: 1500, edition: { id: 'e1', workId: 'w', title: 'Mort', authors: [] }, collector: [{ collection: 'Świat <Dysku>', number: 4, title: 'Mort', state: 'missing', volumeId: 'v4' }] });
@@ -263,4 +263,14 @@ test('the collection in Łowca: missing with Biorę at the shelf price, owned sa
   const offline = found({ offline: '2026-11-28T10:00:00Z', collector: [{ collection: 'ŚD', number: 4, title: 'Mort', state: 'missing', volumeId: null }] });
   assert.doesNotMatch(collectorMarkup(offline, escapeHtml, money), /data-collector-take/);
   assert.equal(collectorMarkup(found({ collector: [] }), escapeHtml, money), '');
+});
+
+test('the collection in Łowca: „płać do” from the owner’s price, else the valuation, against the shelf price', () => {
+  const link = { collection: 'ŚD', number: 4, title: 'Mort', state: 'missing', volumeId: 'v4', maxPrice: 2000 };
+  assert.match(collectorLimit(link, found({ price: 1500 }), escapeHtml, money), /class="hunter-collection-limit is-in">płać do <b>20 zł<\/b> \(Twoja cena\): cena z półki mieści się/);
+  assert.match(collectorLimit(link, found({ price: 2600 }), escapeHtml, money), /is-over">płać do <b>20 zł<\/b> \(Twoja cena\): z półki drożej o 6 zł/);
+  const valued = found({ price: null, value: { estimate: 3500 } });
+  assert.equal(collectorLimit({ ...link, maxPrice: null }, valued, escapeHtml, money), '<p class="hunter-collection-limit">płać do <b>35 zł</b> (wycena)</p>');
+  assert.equal(collectorLimit({ ...link, maxPrice: null }, found({ price: 1000, value: null }), escapeHtml, money), '');
+  assert.match(collectorMarkup(found({ price: 1500, edition: { id: 'e1' }, collector: [link] }), escapeHtml, money), /w kolekcji „ŚD”\.<\/p><p class="hunter-collection-limit is-in">/);
 });

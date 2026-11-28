@@ -7,7 +7,7 @@ import { recordSessionPurchase } from './stock.js';
 import { cameraAvailable, startBarcodeScanner } from '../core/barcode.js';
 import { LOOKUP_TIMEOUT_MS, isConnectionError, loadPack, packDate, packIsStale, packLookup, packStatusText, savePack, validPack } from './hunter-pack.js';
 import { SERIES_REPEAT_MS, emptySeries, endSeries, seriesListMarkup, seriesResolved, seriesScan, seriesSummaryMarkup } from './hunter-series.js';
-import { cheatSheet, cheatSheetMarkup, looksLikeIsbn, packSearch, searchMarkup } from './hunter-search.js';
+import { cheatSheet, cheatSheetMarkup, fairSheet, fairSheetMarkup, looksLikeIsbn, packSearch, searchMarkup } from './hunter-search.js';
 
 const VERDICT_STYLE = {
   warto: { tone: 'good', icon: '✔', text: 'Warto brać' },
@@ -112,18 +112,35 @@ export function collectorMarkup(result, escapeHtml, money) {
   return links
     .map((link) => {
       const where = `t. ${link.number} „${escapeHtml(link.title)}” w kolekcji „${escapeHtml(link.collection)}”`;
+      const limit = collectorLimit(link, result, escapeHtml, money);
       if (link.state !== 'missing') {
         const text = { owned: 'Masz już', ordered: 'W drodze:', skipped: 'Nie zbierasz:' }[link.state] || '';
         return `<p class="hunter-message is-warn hunter-collection" role="status"><b>${text}</b> ${where}.</p>`;
       }
       if (result.offline || !link.volumeId)
-        return `<p class="hunter-message is-good hunter-collection" role="status"><b>Brakuje Ci</b> ${where} (dane bez sieci; zapiszesz po powrocie zasięgu).</p>`;
+        return `<div class="hunter-message is-good hunter-collection" role="status"><p><b>Brakuje Ci</b> ${where} (dane bez sieci; zapiszesz po powrocie zasięgu).</p>${limit}</div>`;
       const price = result.price != null ? ` data-price="${Number(result.price)}"` : '';
       const edition = result.edition?.id ? ` data-edition="${escapeHtml(result.edition.id)}"` : '';
       const paid = result.price != null ? ` za ${escapeHtml(money(result.price))}` : '';
-      return `<div class="hunter-message is-good hunter-collection" role="status"><p><b>Brakuje Ci</b> ${where}.</p><p class="hunter-collection-actions"><button type="button" class="button primary compact" data-collector-take="ordered" data-volume="${escapeHtml(link.volumeId)}"${edition}${price}>Biorę${paid}</button> <button type="button" class="button secondary compact" data-collector-take="owned" data-volume="${escapeHtml(link.volumeId)}"${edition}>Już mam</button></p></div>`;
+      return `<div class="hunter-message is-good hunter-collection" role="status"><p><b>Brakuje Ci</b> ${where}.</p>${limit}<p class="hunter-collection-actions"><button type="button" class="button primary compact" data-collector-take="ordered" data-volume="${escapeHtml(link.volumeId)}"${edition}${price}>Biorę${paid}</button> <button type="button" class="button secondary compact" data-collector-take="owned" data-volume="${escapeHtml(link.volumeId)}"${edition}>Już mam</button></p></div>`;
     })
     .join('');
+}
+
+/**
+ * „Płać do” of a missing volume: the owner's „Kupuję do”, else the valuation of the scanned edition,
+ * and whether the shelf price is within it. Pure (tested).
+ */
+export function collectorLimit(link, result, escapeHtml, money) {
+  const own = link.maxPrice ?? null;
+  const limit = own ?? result.value?.estimate ?? null;
+  if (limit == null) return '';
+  const from = own != null ? 'Twoja cena' : 'wycena';
+  const head = `płać do <b>${escapeHtml(money(limit))}</b> (${from})`;
+  if (result.price == null) return `<p class="hunter-collection-limit">${head}</p>`;
+  return result.price <= limit
+    ? `<p class="hunter-collection-limit is-in">${head}: cena z półki mieści się w niej.</p>`
+    : `<p class="hunter-collection-limit is-over">${head}: z półki drożej o ${escapeHtml(money(result.price - limit))}.</p>`;
 }
 
 /** HTML of one lookup result; every outside string goes through escapeHtml. */
@@ -461,7 +478,7 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     const shareNote = $('#hunterCheatShare');
     if (shareNote) shareNote.textContent = String(Math.round((pack.worthUpToShare ?? 0.75) * 100));
     const options = { sort: $('#hunterCheatSort')?.value === 'author' ? 'author' : 'value', query: $('#hunterCheatQuery')?.value || '' };
-    cheatList.innerHTML = `<p class="hunter-hint">Dane z ${escapeHtml(packDate(pack.generatedAt))}.</p>${cheatSheetMarkup(cheatSheet(pack, options), { escapeHtml, money })}`;
+    cheatList.innerHTML = `<p class="hunter-hint">Dane z ${escapeHtml(packDate(pack.generatedAt))}.</p>${fairSheetMarkup(fairSheet(pack, options.query), { escapeHtml, money })}${cheatSheetMarkup(cheatSheet(pack, options), { escapeHtml, money })}`;
   }
   cheat?.addEventListener('toggle', renderCheat);
   $('#hunterCheatSort')?.addEventListener('change', renderCheat);

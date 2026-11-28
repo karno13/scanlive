@@ -601,6 +601,55 @@
   white-space: nowrap;
   font-weight: 700;
 }
+.hunter-collection-limit.is-in {
+  color: var(--good);
+}
+.hunter-collection-limit.is-over {
+  color: var(--warn-text);
+}
+.hunter-fair {
+  margin: 0 0 14px;
+}
+.hunter-fair h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.hunter-fair h4 {
+  margin: 8px 0 2px;
+  font-size: 13px;
+}
+.hunter-fair h4 small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.hunter-fair-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hunter-fair-list li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+  break-inside: avoid;
+}
+.hunter-fair-list li span:nth-child(2) {
+  display: grid;
+}
+.hunter-fair-list small,
+.hunter-fair-number {
+  color: var(--muted);
+}
+.hunter-fair-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hunter-fair-list li.is-priority strong {
+  color: var(--warn-text);
+}
 @media print {
   /* „Drukuj” kopiuje ściągę do #hunterPrintSheet na początku <body>; reszta strony nie zajmuje miejsca. */
   body.printing-hunter-cheat {

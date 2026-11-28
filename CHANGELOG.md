@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (307) — Łowca: „płać do” przy brakującym tomie i braki kolekcji w ściądze
+
+- Gdy zeskanowana książka jest brakującym tomem Twojej kolekcji, Łowca podaje **„płać do”**: Twoją cenę z „Kupuję do” tomu albo wycenę tego wydania. Mówi też, czy cena z półki się w niej mieści, albo o ile jest drożej.
+- **Ściąga na kiermasz** w Łowcy zaczyna się od **Braków w Twoich kolekcjach**: każdy brakujący tom z ceną „płać do”, ★ najpierw, zawężanie tymi samymi słowami co ściąga („gaunta”, „nemezis”). Lista jest w paczce na telefon, więc działa bez sieci i drukuje się razem ze ściągą.
+- Na kopii bazy z „Herezją Horusa”: 47 braków w paczce. „Nemezis” za 18 zł przy „Kupuję do” 15 zł daje „z półki drożej o 3,00 zł”.
+
 ## 2026-11-28 (306) — Kolekcja: lista na kiermasz
 
 - Nowa zakładka **Kiermasz** w Kolekcji: wszystkie brakujące tomy ze wszystkich kolekcji, po kolekcjach i podseriach, z kratką do odhaczania, tytułem oryginalnym, ceną **„płać do”** (Twoja z „Kupuję do” albo wycena) i najtańszą ofertą teraz.

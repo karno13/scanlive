@@ -1404,7 +1404,7 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
 export function collectorVolumesOfWork(repository, workId) {
   return repository.database
     .prepare(
-      `SELECT v.id, v.number, v.title, v.skipped, s.id AS seriesId, s.name,
+      `SELECT v.id, v.number, v.title, v.skipped, v.max_price, s.id AS seriesId, s.name,
               (SELECT group_concat(c.status) FROM collector_copies c WHERE c.volume_id = v.id) AS copies
          FROM collector_volume_works l JOIN collector_volumes v ON v.id = l.volume_id
          JOIN collector_series s ON s.id = v.series_id
@@ -1418,6 +1418,8 @@ export function collectorVolumesOfWork(repository, workId) {
       volumeId: String(row.id),
       number: Number(row.number),
       title: String(row.title),
+      // „Kupuję do” of the volume; Łowca falls back to the valuation of the scanned edition.
+      maxPrice: row.max_price == null ? null : Number(row.max_price),
       state: volumeState(
         row,
         String(row.copies ?? '')

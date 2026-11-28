@@ -5,7 +5,7 @@ import { hunterPack } from '../../hunter-pack.mjs';
 import { setPriceTarget } from '../../price-targets.mjs';
 import { SqliteCatalogRepository } from '../../sqlite-catalog-repository.mjs';
 import { packLookup } from './hunter-pack.js';
-import { cheatSheet, cheatSheetMarkup, foldText, looksLikeIsbn, packSearch, searchMarkup, sortName } from './hunter-search.js';
+import { cheatSheet, cheatSheetMarkup, fairSheet, fairSheetMarkup, foldText, looksLikeIsbn, packSearch, searchMarkup, sortName } from './hunter-search.js';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');
@@ -126,4 +126,27 @@ test('the cheat sheet keeps sure valuations and targets, never removed or outsid
   assert.match(html, /cel 25 zł/);
   assert.match(html, /brak w ofertach/);
   assert.match(cheatSheetMarkup({ rows: [], more: 0 }, helpers), /Brak książek do ściągi/);
+});
+
+test('the cheat sheet starts with the missing volumes of the collections: wanted most first, narrowed by words', () => {
+  const fair = {
+    fair: [
+      ['Herezja Horusa', null, 13, 'Nemezis', 'Nemesis', 2200, 0],
+      ['Herezja Horusa', null, 2, 'Fałszywi bogowie', 'False Gods', 3000, 0],
+      ['Herezja Horusa', null, 9, 'Mechanicum', null, null, 1],
+      ['Warhammer 40k', 'Duchy Gaunta', 3, 'Nekropolia', 'Necropolis', null, 0],
+    ],
+  };
+  const groups = fairSheet(fair);
+  assert.deepEqual(groups.map((group) => [group.collection, group.rows.map((row) => row.number)]), [
+    ['Herezja Horusa', [9, 2, 13]],
+    ['Warhammer 40k', [3]],
+  ]);
+  assert.deepEqual(fairSheet(fair, 'gaunta').map((group) => group.rows.map((row) => row.title)), [['Nekropolia']]);
+  assert.deepEqual(fairSheet(fair, 'falszywi').map((group) => group.rows.map((row) => row.title)), [['Fałszywi bogowie']]);
+  const html = fairSheetMarkup(groups, helpers);
+  assert.match(html, /<h4>Herezja Horusa <small>3<\/small><\/h4>/);
+  assert.match(html, /<li class="is-priority"><span class="hunter-fair-number">9<\/span><span><strong>★ Mechanicum<\/strong><\/span><span class="hunter-cheat-limit"><\/span>/);
+  assert.match(html, /<strong>Fałszywi bogowie<\/strong><small>False Gods<\/small><\/span><span class="hunter-cheat-limit">30 zł/);
+  assert.equal(fairSheetMarkup(fairSheet({}), helpers), '');
 });

@@ -172,6 +172,45 @@ export function searchMarkup(result, query, { escapeHtml, money }) {
   return `<p class="hunter-hint">Wybierz wydanie, które masz w ręku (wydawca, rok):</p><ul class="hunter-picks">${items}</ul>${more}`;
 }
 
+/**
+ * „Braki w Twoich kolekcjach” at the top of the cheat sheet: the pack's missing volumes (field
+ * `fair`), wanted most first in each collection, narrowed by the same words. Pure (tested).
+ */
+export function fairSheet(pack, query = '') {
+  const tokens = foldText(query).split(' ').filter(Boolean);
+  const rows = (pack?.fair || [])
+    .map(([collection, section, number, title, originalTitle, payUpTo, priority]) => ({ collection, section, number, title, originalTitle, payUpTo, priority: Boolean(priority) }))
+    .filter((row) => {
+      if (!tokens.length) return true;
+      const text = foldText([row.collection, row.section, row.title, row.originalTitle].filter(Boolean).join(' '));
+      return tokens.every((token) => text.includes(token));
+    });
+  const groups = [];
+  for (const row of rows) {
+    let group = groups.find((item) => item.collection === row.collection);
+    if (!group) groups.push((group = { collection: row.collection, rows: [] }));
+    group.rows.push(row);
+  }
+  for (const group of groups) group.rows.sort((a, b) => Number(b.priority) - Number(a.priority) || a.number - b.number);
+  return groups;
+}
+
+/** The missing volumes as a short list per collection; nothing when the pack has none. */
+export function fairSheetMarkup(groups, { escapeHtml, money }) {
+  if (!groups.length) return '';
+  return `<section class="hunter-fair"><h3>Braki w Twoich kolekcjach</h3>${groups
+    .map(
+      (group) =>
+        `<h4>${escapeHtml(group.collection)} <small>${group.rows.length}</small></h4><ul class="hunter-fair-list">${group.rows
+          .map(
+            (row) =>
+              `<li${row.priority ? ' class="is-priority"' : ''}><span class="hunter-fair-number">${row.number}</span><span><strong>${row.priority ? '★ ' : ''}${escapeHtml(row.title)}</strong>${row.originalTitle ? `<small>${escapeHtml(row.originalTitle)}</small>` : ''}</span><span class="hunter-cheat-limit">${row.payUpTo != null ? escapeHtml(money(row.payUpTo)) : ''}</span></li>`,
+          )
+          .join('')}</ul>`,
+    )
+    .join('')}</section>`;
+}
+
 /** The cheat sheet as a table that also prints well. */
 export function cheatSheetMarkup(result, { escapeHtml, money }) {
   if (!result.rows.length) return '<p class="hunter-hint">Brak książek do ściągi przy tych ustawieniach (potrzebna pewna wycena albo Twój cel „Kupuję do”).</p>';

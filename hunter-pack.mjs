@@ -10,7 +10,7 @@ import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import { marketValuations, valuationOptions } from './market-valuation.mjs';
 import { activeTargets } from './price-targets.mjs';
 import { mySeriesWorks } from './my-series.mjs';
-import { collectorWorkVolumes } from './collector.mjs';
+import { collectorFairList, collectorWorkVolumes } from './collector.mjs';
 
 /** Bumped when the entry layout changes: a phone with an older pack downloads a new one. */
 export const PACK_VERSION = 3;
@@ -132,9 +132,9 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
   const entries = new Map();
   // Tryb „Mój”: ISBN-13 → [series (one line), status or null] of the books of „my series”.
   const myWorks = mySeriesWorks(repository);
-  // „Kolekcja”: ISBN-13 → [collection, number, title, state] of each volume the book is.
+  // „Kolekcja”: ISBN-13 → [collection, number, title, state, maxPrice] of each volume the book is.
   const collectorWorks = collectorWorkVolumes(repository);
-  /** @type {[string, string, number, string, string][]} */
+  /** @type {[string, string, number, string, string, number|null][]} */
   const collector = [];
   /** @type {Map<string, [string, string|null]>} */
   const mine = new Map();
@@ -145,7 +145,14 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
     const myWork = myWorks.get(String(row.workId));
     if (myWork) mine.set(key, [myWork.series.join(' · '), myWork.status]);
     for (const volume of collectorWorks.get(String(row.workId)) ?? [])
-      collector.push([key, volume.collection, volume.number, volume.title, volume.state]);
+      collector.push([
+        key,
+        volume.collection,
+        volume.number,
+        volume.title,
+        volume.state,
+        volume.maxPrice,
+      ]);
     const editionId = String(row.editionId);
     let valuation = valuations.get(editionId);
     let flags = row.removed ? FLAG.removed : 0;
@@ -235,5 +242,18 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
     mine: [...mine].map(([isbn, [series, status]]) => [isbn, series, status]),
     // Added 2026-11-28 without a version bump as well: an older pack has no „collector”.
     collector,
+    // „Kiermasz” offline: every missing volume as [collection, section, number, title, original
+    // title, pay up to, wanted most 0/1]. Added 2026-11-28, no version bump: older packs lack it.
+    fair: collectorFairList(repository, { at }).collections.flatMap((collection) =>
+      collection.volumes.map((volume) => [
+        collection.name,
+        volume.section,
+        volume.number,
+        volume.title,
+        volume.originalTitle,
+        volume.payUpTo,
+        volume.priority ? 1 : 0,
+      ]),
+    ),
   };
 }

@@ -163,13 +163,21 @@ test('offline: the pack knows my series; a missing book says so without buttons'
 });
 
 test('offline: the pack knows the collection volumes of a book', async () => {
-  const { createCollection, collectionDetail, linkWork } = await import('../../collector.mjs');
+  const { createCollection, collectionDetail, linkWork, updateVolume } = await import('../../collector.mjs');
   const repository = catalogue();
   try {
-    const { id } = createCollection(repository, { name: 'Świat Dysku', text: '4. Mort' });
-    linkWork(repository, collectionDetail(repository, id).volumes[0].id, { workId: 'w' });
+    const { id } = createCollection(repository, { name: 'Świat Dysku', text: '4. Mort\n5. Czarodzicielstwo (Sourcery)' });
+    const [mort, sourcery] = collectionDetail(repository, id).volumes;
+    linkWork(repository, mort.id, { workId: 'w' });
+    updateVolume(repository, mort.id, { maxPrice: 2000 });
+    updateVolume(repository, sourcery.id, { priority: true });
     const pack = hunterPack(repository, { at: AT });
-    assert.deepEqual(packLookup(pack, '9788373196032').collector, [{ collection: 'Świat Dysku', number: 4, title: 'Mort', state: 'missing', volumeId: null }]);
+    assert.deepEqual(packLookup(pack, '9788373196032').collector, [{ collection: 'Świat Dysku', number: 4, title: 'Mort', state: 'missing', maxPrice: 2000, volumeId: null }]);
+    // „Kiermasz” offline: every missing volume, also one without a book in the catalogue.
+    assert.deepEqual(pack.fair, [
+      ['Świat Dysku', null, 4, 'Mort', null, 2000, 0],
+      ['Świat Dysku', null, 5, 'Czarodzicielstwo', 'Sourcery', null, 1],
+    ]);
     const { collector, ...older } = pack;
     assert.equal(collector.length, 1);
     assert.deepEqual(packLookup(older, '9788373196032').collector, []);
