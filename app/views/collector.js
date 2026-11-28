@@ -326,7 +326,34 @@ export function tabsMarkup(active, gaps) {
 /** „Oferty teraz” | „Na kiermasz (do druku)”: the two ways to look at the missing volumes. Pure (tested). */
 export function gapsSwitchMarkup(mode) {
   const button = (id, text) => `<button type="button" class="collector-filter-button" data-gaps-mode="${id}" aria-pressed="${mode === id}">${text}</button>`;
-  return `<div class="collector-filter collector-gaps-switch" role="group" aria-label="Braki">${button('now', 'Oferty teraz')}${button('fair', 'Na kiermasz (do druku)')}</div>`;
+  return `<div class="collector-filter collector-gaps-switch" role="group" aria-label="Braki">${button('now', 'Oferty teraz')}${button('fair', 'Na kiermasz (do druku)')}${button('upgrade', 'Lepszy egzemplarz')}</div>`;
+}
+
+const UPGRADE_TEXT = { good: 'co najmniej dobry', very_good: 'co najmniej bardzo dobry', new: 'tylko nowy' };
+
+/** „Szukam lepszego” in the drawer of a volume the owner has. Pure (tested). */
+export function upgradeWishMarkup(volume, wish, escapeHtml) {
+  if (volume.state !== 'owned') return '';
+  const options = [['', 'nie szukam'], ...Object.entries(UPGRADE_TEXT)]
+    .map(([value, text]) => `<option value="${value}"${(wish ?? '') === value ? ' selected' : ''}>${text}</option>`)
+    .join('');
+  return `<label class="field collector-upgrade-wish"><span>Szukam lepszego egzemplarza</span><select data-upgrade-wish="${escapeHtml(volume.id)}">${options}</select></label>`;
+}
+
+/** „Braki — lepszy egzemplarz”: volumes the owner wants in a better condition, with the best offer. Pure (tested). */
+export function upgradesMarkup(upgrades, escapeHtml) {
+  const s = upgrades.summary;
+  if (!s.wanted) return '<p class="collector-empty-state">Nie szukasz lepszego egzemplarza żadnego tomu. W szufladzie tomu, który masz, wybierz „Szukam lepszego egzemplarza”, a jego oferty w lepszym stanie pojawią się tutaj.</p>';
+  const rows = upgrades.items
+    .map((item) => {
+      const own = item.own ? `masz: ${CONDITION_TEXT[item.own] ?? item.own}` : 'stan Twojego egzemplarza nieznany';
+      const action = item.best
+        ? `<a class="button primary compact" href="${escapeHtml(safeOfferHref(item.best.url))}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.best.price))}</a><small>${escapeHtml(CONDITION_TEXT[item.best.condition] ?? item.best.condition)} · ${escapeHtml(item.best.source)}${item.offers > 1 ? ` · ${item.offers} ${plural(item.offers, 'oferta', 'oferty', 'ofert')}` : ''}</small>`
+        : '<small>teraz brak ofert w tym stanie</small>';
+      return `<li class="collector-hunt-row"><span class="collector-hunt-cover">${coverTile(item.cover, item.number, escapeHtml)}</span><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b><small>${escapeHtml(own)} · szukasz: ${escapeHtml(UPGRADE_TEXT[item.wanted] ?? item.wanted)}</small></span><span class="collector-hunt-actions">${action}<button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">Pokaż w kolekcji</button></span></li>`;
+    })
+    .join('');
+  return `<p class="collector-sub collector-upgrade-sum">${s.wanted} ${plural(s.wanted, 'tom', 'tomy', 'tomów')} do wymiany · ${s.withOffer} z ofertą w lepszym stanie</p><ul class="collector-hunt">${rows}</ul>`;
 }
 
 /** „płać do 25,00 zł” with where the number comes from. Pure. */
@@ -695,6 +722,11 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       if (folds.length === root.querySelectorAll('.collector-hunt-section').length && index in folds) item.open = folds[index];
     });
   }
+  async function renderUpgrades(request) {
+    const upgrades = await json('/api/collector/upgrades');
+    if (request !== serial) return;
+    root.innerHTML = tabsMarkup('gaps', gapsCount) + gapsSwitchMarkup('upgrade') + upgradesMarkup(upgrades, escapeHtml);
+  }
   function renderFair() {
     root.innerHTML = tabsMarkup('gaps', gapsCount) + gapsSwitchMarkup('fair') + fairMarkup(fairCache, escapeHtml, { onlyPriority: fairPriority });
   }
@@ -711,6 +743,8 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         // The moment a collection becomes complete.
         if (before === false && detail.totals.complete) root.querySelector('.collector-complete')?.classList.add('is-new');
         if (openVolume) renderDrawer(openVolume);
+      } else if (state.view === 'gaps' && gapsMode === 'upgrade') {
+        await renderUpgrades(request);
       } else if (state.view === 'gaps' && gapsMode === 'fair') {
         const fair = await json('/api/collector/fair');
         if (request !== serial) return;
@@ -771,8 +805,21 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     if (!volume) return closeDrawer();
     openVolume = volumeId;
     drawerBody.innerHTML = drawerMarkup(volume, escapeHtml);
+    void loadUpgradeWish(volume);
     if (!drawer.open) drawer.showModal();
     void loadOffers(volumeId);
+  }
+  // „Szukam lepszego egzemplarza” under the owner's copies (only for a volume they have).
+  async function loadUpgradeWish(volume) {
+    if (volume.state !== 'owned') return;
+    try {
+      const wishes = await json('/api/collector/upgrade-wishes');
+      const copies = drawerBody.querySelector('[data-copy-add]')?.closest('details');
+      if (openVolume !== volume.id || !copies || drawerBody.querySelector('[data-upgrade-wish]')) return;
+      copies.insertAdjacentHTML('beforebegin', upgradeWishMarkup(volume, wishes[volume.id], escapeHtml));
+    } catch {
+      // Without the wish the drawer still works.
+    }
   }
   async function loadOffers(volumeId) {
     const box = drawerBody.querySelector('[data-volume-offers]');
@@ -843,7 +890,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       return;
     }
     if (target.dataset.gapsMode) {
-      gapsMode = target.dataset.gapsMode === 'fair' ? 'fair' : 'now';
+      gapsMode = ['fair', 'upgrade'].includes(target.dataset.gapsMode) ? target.dataset.gapsMode : 'now';
       await refresh();
       return;
     }
@@ -1149,6 +1196,16 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       await act(() => send(`/api/collector/copies/${encodeURIComponent(input.dataset.copyPhoto)}/photo`, 'PUT', photo), 'Zapisano zdjęcie egzemplarza.');
     } catch (error) {
       toast('Nie zapisano zdjęcia: ' + error.message);
+    }
+  });
+  drawer.addEventListener('change', async (event) => {
+    const select = event.target.closest?.('[data-upgrade-wish]');
+    if (!select) return;
+    try {
+      await send(`/api/collector/volumes/${encodeURIComponent(select.dataset.upgradeWish)}/upgrade`, 'PUT', { condition: select.value || null });
+      toast(select.value ? 'Szukasz lepszego egzemplarza: zobaczysz go w Brakach → Lepszy egzemplarz.' : 'Nie szukasz już lepszego egzemplarza.');
+    } catch (error) {
+      toast('Nie zapisano: ' + error.message);
     }
   });
   drawer.addEventListener('submit', async (event) => {

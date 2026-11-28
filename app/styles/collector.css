@@ -201,6 +201,15 @@
   }
 }
 
+/* Szukam lepszego egzemplarza */
+.collector-upgrade-wish {
+  max-width: 320px;
+  margin: 8px 0;
+}
+.collector-upgrade-sum {
+  margin: 4px 0 10px;
+}
+
 /* Zdjęcie egzemplarza w szufladzie */
 .collector-copy-photo {
   flex: none;

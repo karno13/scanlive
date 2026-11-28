@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (321) — Kolekcja: szukam lepszego egzemplarza
+
+- W szufladzie tomu, który masz, jest wybór **Szukam lepszego egzemplarza**: co najmniej dobry, co najmniej bardzo dobry albo tylko nowy.
+- W **Brakach** jest trzeci przełącznik **Lepszy egzemplarz**. Pokazuje te tomy ze stanem Twojego egzemplarza i najtańszą ofertą w żądanym stanie albo lepszym, z „Kup od …”. Oferty o nieznanym stanie się nie liczą.
+- Na kopii bazy 5 tomów „Herezji Horusa” w stanie dostatecznym miało w Brakach po ofercie w lepszym stanie, od 39,90 zł.
+
 ## 2026-11-28 (319) — Kolekcja: porządek w interfejsie, cztery zakładki
 
 Przegląd UX: mniej powtórzeń, jedna główna akcja na ekran, okładki wyżej. Nic nie zniknęło, tylko się przeniosło, scaliło albo zwinęło. Pomiar na kopii bazy (2 kolekcje, 88 tomów, 51 braków z ofertą), Edge 1440 i 390 px, 0 błędów strony, 0 przewijania w bok.

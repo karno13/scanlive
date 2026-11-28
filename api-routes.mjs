@@ -21,6 +21,7 @@ import {
 } from './my-series.mjs';
 import { setCollectionStatus } from './collection.mjs';
 import { collectionFromLabel, labelsForCollections } from './collector-import.mjs';
+import { collectorUpgrades, setUpgradeWish, upgradeWishes } from './collector-upgrade.mjs';
 import {
   addCopy,
   addVolume,
@@ -683,6 +684,11 @@ export const apiRoutes = createRouter()
   // „Kolekcja” (collector.mjs): the collector module of the „Mój” mode.
   .add('GET', '/api/collector', ({ repo }) => collectorShelf(repo))
   .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
+  .add('GET', '/api/collector/upgrades', ({ repo }) => collectorUpgrades(repo))
+  .add('GET', '/api/collector/upgrade-wishes', ({ repo }) => upgradeWishes(repo))
+  .add('PUT', '/api/collector/volumes/:id/upgrade', ({ repo, input, params }) =>
+    setUpgradeWish(repo, params.id, input ?? {}),
+  )
   .add('GET', '/api/collector/history', ({ repo }) => collectorHistory(repo))
   .add('GET', '/api/collector/reading-year', ({ repo, query }) => readingYear(repo, query?.year))
   .add('PUT', '/api/collector/reading-goal', ({ repo, input }) =>

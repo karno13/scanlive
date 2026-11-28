@@ -5,6 +5,8 @@ import {
   collectionMarkup,
   drawerMarkup,
   photoSize,
+  upgradeWishMarkup,
+  upgradesMarkup,
   groupsOf,
   gapsSwitchMarkup,
   readingNowMarkup,
@@ -498,4 +500,26 @@ test('a copy photo: shrunk to 1600 px at most; in the drawer a thumbnail and its
   assert.match(html, /<a class="collector-copy-photo" href="\/api\/collector\/copies\/c1\/photo\?v=1" target="_blank" rel="noopener"><img src="\/api\/collector\/copies\/c1\/photo\?v=1" alt="Twoje zdjęcie egzemplarza"/);
   assert.match(html, /Inne zdjęcie<input type="file" accept="image\/\*" data-copy-photo="c1" hidden><\/label><button type="button" class="link-button" data-copy-photo-delete="c1">Usuń zdjęcie/);
   assert.match(drawerMarkup(volume({ state: 'owned', copies: [{ ...copy, photo: null }] }), escapeHtml), /Dodaj zdjęcie<input type="file"/);
+});
+
+test('a better copy: the wish in the drawer of an owned volume, the list in Braki', () => {
+  assert.equal(upgradeWishMarkup(volume({ state: 'missing' }), null, escapeHtml), '');
+  const wish = upgradeWishMarkup(volume({ state: 'owned' }), 'very_good', escapeHtml);
+  assert.match(wish, /<select data-upgrade-wish="v1"><option value="">nie szukam<\/option><option value="good">co najmniej dobry<\/option><option value="very_good" selected>co najmniej bardzo dobry<\/option>/);
+  assert.match(upgradesMarkup({ items: [], summary: { wanted: 0, withOffer: 0 } }, escapeHtml), /Nie szukasz lepszego egzemplarza/);
+  const html = upgradesMarkup(
+    {
+      summary: { wanted: 2, withOffer: 1 },
+      items: [
+        { collectionId: 's', collection: 'WH', volumeId: 'v1', number: 1, title: 'Nekropolia', cover: null, wanted: 'very_good', own: 'satisfactory', offers: 2, best: { price: 2500, condition: 'very_good', source: 'Vinted', url: 'https://www.vinted.pl/items/2', offerId: 'Vinted:2' } },
+        { collectionId: 's', collection: 'WH', volumeId: 'v2', number: 2, title: 'Zdrajca', cover: null, wanted: 'new', own: null, offers: 0, best: null },
+      ],
+    },
+    escapeHtml,
+  );
+  assert.match(html, /2 tomy do wymiany · 1 z ofertą w lepszym stanie/);
+  assert.match(html, /<small>masz: dostateczny · szukasz: co najmniej bardzo dobry<\/small>/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/2"[^>]*>Kup od 25,00\s?zł<\/a><small>bardzo dobry · Vinted · 2 oferty<\/small>/);
+  assert.match(html, /stan Twojego egzemplarza nieznany · szukasz: tylko nowy[\s\S]*teraz brak ofert w tym stanie/);
+  assert.match(gapsSwitchMarkup('upgrade'), /data-gaps-mode="upgrade" aria-pressed="true">Lepszy egzemplarz/);
 });
