@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (294) — Kanon serii: lista tomów i dopasowanie do niej
+
+- Każda seria w „Moich seriach” może mieć **listę tomów (kanon)**: numer, polski tytuł, inne polskie tytuły tego samego tomu (inny przekład, po „ / ”), tytuł oryginalny i ISBN-y. Wklejasz ją w „Dodaj listę tomów”, np. „01. Wywyższenie Horusa (Horus Rising)”. Dla „Herezji Horusa” jest gotowa lista 47 tomów od Ciebie („Wstaw ją do pola”).
+- **Dopasowanie** pokazuje, która książka z katalogu jest którym tomem. Szuka po ISBN-ie (w całym katalogu), po tytule oryginalnym z opisu wydania albo po polskim tytule (tylko wśród książek etykiety i wydań z tą serią w opisie). „Zastosuj dopasowanie” dopisuje brakujące książki do etykiety i nadaje im numery tomów. Na kopii bazy „Herezja Horusa”: **39 z 47 tomów** ma książkę w katalogu (18 zmian). „Czas Horusa” i „Wywyższenie Horusa” to oba tom 1, a „Galaktyka w ogniu” to tom 3 (po tytule oryginalnym). Bez książki w katalogu jest 8 tomów („Legion”, „Ogień Śmierci”, „Oko Terry”, „Ścieżka Niebios”, „Pretorianin Dorna”, „Tallarn”, „Niszczycielski Sztorm”, „Stara Ziemia”), a 2 książki etykiety nie pasują do żadnego tomu.
+- Seria z listą tomów pokazuje **tomy, nie książki**: każdy z numerem, tytułami, książkami z katalogu, najtańszą ofertą i przyciskami Mam / W drodze / Pomiń. Postęp liczy tomy („2 z 47”). Tom bez książki w katalogu też możesz oznaczyć (np. masz go na półce), a **snajper szuka go po tytule**. Gdy pojawi się jego oferta i zostanie rozpoznana po ISBN, kolejne dopasowanie przypnie książkę i przeniesie Twój stan.
+- Oferty trafiają do tomu tylko przez wydanie (ISBN), nigdy przez sam tytuł. Tytuł dopasowuje książki z katalogu do tomów, czyli porządkuje.
+
 ## 2026-11-28 (293) — Najbardziej chcę
 
 - Przy brakującej książce jest **gwiazdka ☆ → ★ „Najbardziej chcę”**. Takie książki snajper sprawdza jako pierwsze spośród Twoich serii (najpóźniej oznaczona najpierw), Okazje dopisują przy nich „najbardziej chcesz”, a w filtrze jest **„★ Najbardziej chcę”**. Podsumowanie pokazuje, ile ich jest.

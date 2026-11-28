@@ -2778,6 +2778,44 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .my-series-seller .label-market-list {
   margin: 6px 0 10px;
 }
+.my-series-canon {
+  margin-bottom: 10px;
+}
+.my-series-canon summary,
+.my-series-outside summary,
+.my-series-proposal summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 32px;
+}
+.my-series-canon-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.my-series-canon-form {
+  display: grid;
+  gap: 8px;
+}
+.my-series-canon-form textarea {
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+}
+.my-series-proposal h4 {
+  margin: 0 0 6px;
+}
+.my-series-proposal ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.my-series-editions {
+  display: block;
+  color: var(--muted);
+}
+.my-series-outside {
+  margin-top: 10px;
+}
 .my-series-candidates {
   margin-bottom: 10px;
 }

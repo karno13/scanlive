@@ -4,16 +4,19 @@ import test from 'node:test';
 import {
   agoText,
   bookRowMarkup,
+  canonEditorMarkup,
   candidatesMarkup,
   chooserMarkup,
   collectionCsv,
   filterMarkup,
   missingListText,
   progressMarkup,
+  proposalMarkup,
   recentMarkup,
   sellersMarkup,
   seriesMarkup,
   summaryMarkup,
+  volumeRowMarkup,
   watchMarkup,
 } from './my-series.js';
 
@@ -166,4 +169,47 @@ test('the star of a missing book, none once collected; the deal says „najbardz
   assert.doesNotMatch(owned, /data-priority/);
   assert.match(filterMarkup('priority'), /data-my-series-filter="priority" aria-pressed="true">★ Najbardziej chcę/);
   assert.match(mySeriesMarkup({ mySeries: ['S'], myPriority: true }, escapeHtml), /· <b>najbardziej chcesz<\/b>/);
+});
+
+test('a canon volume: number, titles, its catalogue books or none, status buttons by volume', () => {
+  const missing = volumeRowMarkup({ volume: 7, title: 'Legion', originalTitle: 'Legion', works: [], status: null, cheapest: null, liveOffers: 0 }, 'Herezja Horusa', escapeHtml);
+  assert.match(missing, /<span class="label-market-volume">t\. 7<\/span> Legion <small>\(Legion\)<\/small>/);
+  assert.match(missing, /nie ma w katalogu — snajper szuka tego tytułu/);
+  assert.match(missing, /data-volume-status="owned" data-volume="7" data-volume-label="Herezja Horusa" aria-pressed="false">Mam/);
+  assert.doesNotMatch(missing, /data-volume-priority/);
+  const two = volumeRowMarkup({ volume: 1, title: 'Wywyższenie Horusa', originalTitle: null, works: [{ workId: 'a', title: 'Czas Horusa' }, { workId: 'b', title: 'Wywyższenie Horusa' }], status: null, cheapest: { price: 2000, source: 'Vinted', url: 'https://www.vinted.pl/items/1', worth: null }, liveOffers: 3, priority: true }, 'H', escapeHtml);
+  assert.match(two, /w katalogu: Czas Horusa · Wywyższenie Horusa/);
+  assert.match(two, /20,00\s?zł/);
+  assert.match(two, /data-priority-book/);
+  const owned = volumeRowMarkup({ volume: 1, title: 'W', works: [{ workId: 'a', title: 'W' }], status: 'owned', note: 'twarda' }, 'H', escapeHtml);
+  assert.match(owned, /data-state="owned">Masz/);
+  assert.match(owned, /data-volume-note="1" data-volume-label="H">Zmień notatkę/);
+});
+
+test('the matching proposal and the editor with a ready list', () => {
+  const proposal = {
+    label: 'H',
+    changes: 2,
+    volumes: [
+      { volume: 1, title: 'Wywyższenie Horusa', works: [{ workId: 'a', title: 'Czas Horusa', by: 'original', inLabel: true, currentVolume: null }] },
+      { volume: 7, title: 'Legion', works: [] },
+    ],
+    unmatched: [{ workId: 'z', title: 'z cyklu Herezja Horusa', volume: null }],
+  };
+  const html = proposalMarkup(proposal, escapeHtml);
+  assert.match(html, /Dopasowanie: 1 z 2 tomów ma książkę w katalogu/);
+  assert.match(html, /data-canon-apply="H">Zastosuj dopasowanie \(2 zmiany\)/);
+  assert.match(html, /<b>t\. 1<\/b> Wywyższenie Horusa ← Czas Horusa <small>\(tytuł oryginalny, było t\. —\)<\/small>/);
+  assert.match(html, /Bez książki w katalogu \(1\): t\. 7 Legion/);
+  assert.match(html, /Książki etykiety bez tomu na liście \(1\): z cyklu Herezja Horusa/);
+  const editor = canonEditorMarkup({ label: 'Herezja Horusa', text: '', preset: { name: 'Herezja Horusa', source: 'lista od właściciela', volumes: 47, text: '01. A' }, proposal: null }, escapeHtml);
+  assert.match(editor, /gotowa lista tej serii: <b>Herezja Horusa<\/b>, 47 tomów/);
+  assert.match(editor, /data-canon-preset="Herezja Horusa"/);
+  assert.match(editor, /<textarea name="text" rows="10" spellcheck="false"><\/textarea>/);
+  assert.match(missingListText({ label: 'H', progress: { total: 2 }, canon: [{ volume: 7, title: 'Legion', works: [], status: null, cheapest: null }, { volume: 1, title: 'W', works: [{}], status: 'owned' }] }), /- t\. 7 Legion — nie ma w katalogu/);
+});
+
+test('progress of a series with a canon counts volumes', () => {
+  const html = progressMarkup({ total: 47, owned: 2, ordered: 0, skipped: 0, missing: 45, percent: 4, finishCost: 156740, missingWithOffer: 37, missingWithoutOffer: 8 }, 'H', escapeHtml, { volumes: true });
+  assert.match(html, /za 37 tomów z ofertą, 8 bez oferty/);
 });

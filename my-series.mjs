@@ -6,6 +6,7 @@
 import { clean, fail, labelKey, listLabels } from './catalog-labels.mjs';
 import { labelMarket } from './label-market.mjs';
 import { addToLabel } from './label-collections.mjs';
+import { canonVolumes, getCanon, missingVolumePhrases, volumeStatuses } from './series-canon.mjs';
 import { learnedPhrases, sniperPhrase } from './market-index.mjs';
 import { setPriceTarget } from './price-targets.mjs';
 import { fold } from './title-proposals.mjs';
@@ -359,16 +360,31 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
         priority: wantedMost.has(String(book.workId)),
       };
     });
+    // With a canon (series-canon.mjs) the series counts volumes, not books.
+    const canon = getCanon(repository, market.label);
+    const byCanon = canon.length
+      ? canonVolumes(canon, books, volumeStatuses(repository, market.label))
+      : null;
     return {
       ...market,
       books,
-      progress: seriesProgress(books),
+      canon: byCanon?.volumes ?? null,
+      outside: byCanon?.outside ?? null,
+      progress: seriesProgress(byCanon ? byCanon.volumes : books),
       candidates: seriesCandidates(repository, market.label),
     };
   });
   const books = series.flatMap((item) => item.books);
-  // A book in two chosen series counts once in the summary.
-  const unique = [...new Map(books.map((book) => [String(book.workId), book])).values()];
+  // The summary counts canon volumes of the series that have a canon and books of the others; a
+  // book in two chosen series counts once.
+  /** @type {Map<string, any>} */
+  const units = new Map();
+  for (const item of series) {
+    if (item.canon)
+      for (const volume of item.canon) units.set(`${item.label}#${volume.volume}`, volume);
+    else for (const book of item.books) units.set(String(book.workId), book);
+  }
+  const unique = [...units.values()];
   const progress = seriesProgress(unique);
   return {
     series,
@@ -561,6 +577,26 @@ export function mySeriesPhrases(repository) {
     } catch {}
     const phrase = learned.get(String(row.id)) ?? sniperPhrase(String(row.title ?? ''), authors);
     if (phrase && !phrases.has(fold(phrase))) phrases.set(fold(phrase), phrase);
+  }
+  // Canon volumes with no catalogue book yet: their title, so a scan brings their offers in.
+  for (const label of getMySeries(repository).chosen) {
+    const canon = getCanon(repository, label);
+    if (!canon.length) continue;
+    const withBooks = new Set(
+      repository.database
+        .prepare(
+          'SELECT DISTINCT volume FROM work_labels WHERE normalized_label=? AND volume IS NOT NULL',
+        )
+        .all(labelKey(label))
+        .map((row) => Number(row.volume)),
+    );
+    for (const phrase of missingVolumePhrases(
+      label,
+      canon,
+      withBooks,
+      volumeStatuses(repository, label),
+    ))
+      if (!phrases.has(fold(phrase))) phrases.set(fold(phrase), phrase);
   }
   return [...phrases.values()];
 }

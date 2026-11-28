@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 153_collection_items.sql applied to an empty database.
+-- All migrations up to 155_series_volume_status.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -727,6 +727,28 @@ CREATE TABLE series_definitions (
   name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 200),
   titles_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(titles_json)),
   updated_at TEXT NOT NULL
+) STRICT;
+
+-- series_volume_status
+CREATE TABLE series_volume_status (
+  normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  volume INTEGER NOT NULL CHECK (volume BETWEEN 1 AND 10000),
+  status TEXT NOT NULL CHECK (status IN ('owned', 'ordered', 'skipped')),
+  note TEXT CHECK (note IS NULL OR length(note) <= 200),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (normalized_label, volume)
+) STRICT;
+
+-- series_volumes
+CREATE TABLE series_volumes (
+  normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  volume INTEGER NOT NULL CHECK (volume BETWEEN 1 AND 10000),
+  title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 300),
+  aliases_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(aliases_json)),
+  original_title TEXT CHECK (original_title IS NULL OR length(original_title) <= 300),
+  isbns_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(isbns_json)),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (normalized_label, volume)
 ) STRICT;
 
 -- source_health

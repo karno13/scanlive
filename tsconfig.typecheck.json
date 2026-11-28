@@ -79,6 +79,8 @@
     "label-market.mjs",
     "my-series.mjs",
     "collection.mjs",
+    "series-canon.mjs",
+    "series-canon-presets.mjs",
     "catalog-data-location.mjs",
     "catalog-insights.mjs",
     "catalog-migrations.mjs",

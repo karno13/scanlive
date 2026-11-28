@@ -119,11 +119,15 @@ export function bookRowMarkup(book, escapeHtml) {
 
 /** The missing books of a series as plain text (for a note or a book fair). Pure (tested). */
 export function missingListText(series) {
-  const missing = (series.books || []).filter((book) => !book.status);
+  const missing = (series.canon ?? series.books ?? []).filter((book) => !book.status);
   if (!missing.length) return `${series.label}: komplet.`;
   const lines = missing.map((book) => {
     const volume = book.volume ? `t. ${book.volume} ` : '';
-    const offer = book.cheapest ? `od ${money(book.cheapest.price)} (${book.cheapest.source})` : 'brak ofert';
+    const offer = book.cheapest
+      ? `od ${money(book.cheapest.price)} (${book.cheapest.source})`
+      : book.works && !book.works.length
+        ? 'nie ma w katalogu'
+        : 'brak ofert';
     return `- ${volume}${book.title} — ${offer}`;
   });
   return `${series.label} — brakuje ${missing.length} z ${series.progress?.total ?? missing.length}:\n${lines.join('\n')}`;
@@ -139,7 +143,7 @@ export function collectionCsv(series) {
   };
   const rows = [['Seria', 'Tom', 'Tytuł', 'Stan', 'Notatka', 'Najtańsza oferta (zł)', 'Źródło', 'Link']];
   for (const item of series)
-    for (const book of item.books || [])
+    for (const book of item.canon ?? item.books ?? [])
       rows.push([
         item.label,
         book.volume ?? '',
@@ -154,15 +158,80 @@ export function collectionCsv(series) {
 }
 
 /** Progress of one series: bar, counts and the cost of finishing it. Pure (tested). */
-export function progressMarkup(progress, label, escapeHtml) {
+export function progressMarkup(progress, label, escapeHtml, { volumes = false } = {}) {
+  const unit = volumes ? ['tom', 'tomy', 'tomów'] : ['książkę', 'książki', 'książek'];
   if (!progress?.total) return '';
   const have = progress.owned + progress.ordered;
   const finish = progress.missing
     ? progress.missingWithOffer
-      ? `Dokończenie: ${money(progress.finishCost)} za ${progress.missingWithOffer} ${plural(progress.missingWithOffer, 'książkę', 'książki', 'książek')} z ofertą${progress.missingWithoutOffer ? `, ${progress.missingWithoutOffer} bez oferty` : ''}.`
+      ? `Dokończenie: ${money(progress.finishCost)} za ${progress.missingWithOffer} ${plural(progress.missingWithOffer, ...unit)} z ofertą${progress.missingWithoutOffer ? `, ${progress.missingWithoutOffer} bez oferty` : ''}.`
       : `Żadna z ${progress.missing} brakujących nie ma teraz oferty.`
     : 'Komplet!';
   return `<div class="my-series-progress"><progress max="100" value="${progress.percent}" aria-label="${escapeHtml(label)}: ${progress.percent}% w kolekcji"></progress><p><b>${have} z ${progress.total}</b> (${progress.percent}%)${progress.ordered ? `, w tym ${progress.ordered} w drodze` : ''}${progress.skipped ? `; ${progress.skipped} pomijasz` : ''}. ${finish}</p></div>`;
+}
+
+const BY_TEXT = { isbn: 'ISBN', original: 'tytuł oryginalny', title: 'tytuł' };
+
+/** One canon volume: number, titles, its catalogue books, what the owner has, the cheapest offer. Pure (tested). */
+export function volumeRowMarkup(volume, label, escapeHtml) {
+  const status = volume.status || 'missing';
+  const hasBooks = volume.works.length > 0;
+  const star = volume.status || !hasBooks
+    ? ''
+    : `<button type="button" class="link-button my-series-star" data-volume-priority="${volume.volume}" data-volume-label="${escapeHtml(label)}" aria-pressed="${Boolean(volume.priority)}" aria-label="Najbardziej chcę: ${escapeHtml(volume.title)}" title="Najbardziej chcę">${volume.priority ? '★' : '☆'}</button>`;
+  const original = volume.originalTitle ? ` <small>(${escapeHtml(volume.originalTitle)})</small>` : '';
+  const note = volume.note ? ` <small class="my-series-note">${escapeHtml(volume.note)}</small>` : '';
+  const target = !volume.status && volume.target ? ` <small>cel ≤ ${escapeHtml(money(volume.target))}</small>` : '';
+  const books = hasBooks
+    ? `<small class="my-series-editions">w katalogu: ${volume.works.map((work) => escapeHtml(work.title)).join(' · ')}</small>`
+    : '<small class="my-series-editions">nie ma w katalogu — snajper szuka tego tytułu</small>';
+  const right = volume.status
+    ? `<span class="my-series-state" data-state="${status}">${STATUS_TEXT[volume.status] || ''}</span>`
+    : hasBooks
+      ? offerMarkup(volume, escapeHtml)
+      : '<span class="label-market-none">—</span>';
+  const buttons =
+    STATUS_BUTTONS.map(
+      ([value, text]) =>
+        `<button type="button" class="link-button" data-volume-status="${value}" data-volume="${volume.volume}" data-volume-label="${escapeHtml(label)}" aria-pressed="${volume.status === value}">${text}</button>`,
+    ).join('') +
+    (volume.status ? `<button type="button" class="link-button" data-volume-note="${volume.volume}" data-volume-label="${escapeHtml(label)}">${volume.note ? 'Zmień notatkę' : 'Notatka'}</button>` : '');
+  return `<li class="label-market-row my-series-book my-series-volume" data-status="${status}"${volume.priority && !volume.status ? ' data-priority-book' : ''}><span class="label-market-book">${star}<span class="label-market-volume">t. ${volume.volume}</span> ${escapeHtml(volume.title)}${original}${target}${note}${books}</span><span class="label-market-offer">${right}</span><span class="my-series-status" role="group" aria-label="Co masz: t. ${volume.volume} ${escapeHtml(volume.title)}">${buttons}</span></li>`;
+}
+
+/** The canon editor of a series, filled after it is opened (GET /api/my-series/canon). Pure (tested). */
+export function canonEditorMarkup(editor, escapeHtml) {
+  const label = escapeHtml(editor.label);
+  const preset = editor.preset
+    ? `<p class="inline-note">Jest gotowa lista tej serii: <b>${escapeHtml(editor.preset.name)}</b>, ${editor.preset.volumes} tomów (${escapeHtml(editor.preset.source)}). <button type="button" class="button secondary compact" data-canon-preset="${label}">Wstaw ją do pola</button></p>`
+    : '';
+  const proposal = editor.proposal ? proposalMarkup(editor.proposal, escapeHtml) : '';
+  return `${preset}<form class="my-series-canon-form" data-canon-form="${label}"><label class="field"><span>Jeden tom w wierszu: „01. Polski tytuł / inny przekład (Original title)”; ISBN-y w wierszu też się liczą</span><textarea name="text" rows="10" spellcheck="false">${escapeHtml(editor.text)}</textarea></label><button type="submit" class="button primary compact">Zapisz listę tomów</button></form>${proposal}`;
+}
+
+/** What matching the canon would do. Pure (tested). */
+export function proposalMarkup(proposal, escapeHtml) {
+  const matched = proposal.volumes.filter((item) => item.works.length).length;
+  const empty = proposal.volumes.filter((item) => !item.works.length);
+  const rows = proposal.volumes
+    .filter((item) => item.works.length)
+    .map(
+      (item) =>
+        `<li><b>t. ${item.volume}</b> ${escapeHtml(item.title)} ← ${item.works
+          .map((work) => `${escapeHtml(work.title)} <small>(${BY_TEXT[work.by] || work.by}${work.inLabel ? (work.currentVolume !== item.volume ? `, było t. ${work.currentVolume ?? '—'}` : '') : ', dojdzie do etykiety'})</small>`)
+          .join('; ')}</li>`,
+    )
+    .join('');
+  const unmatched = proposal.unmatched.length
+    ? `<p class="inline-note">Książki etykiety bez tomu na liście (${proposal.unmatched.length}): ${proposal.unmatched.map((work) => escapeHtml(work.title)).join(' · ')}. Jeśli to inny przekład tomu, dopisz jego tytuł po „ / ” w wierszu tomu.</p>`
+    : '';
+  const missing = empty.length
+    ? `<p class="inline-note">Bez książki w katalogu (${empty.length}): ${empty.map((item) => `t. ${item.volume} ${escapeHtml(item.title)}`).join(' · ')}. Snajper szuka ich po tytule; gdy oferta zostanie rozpoznana po ISBN, dopasuj ponownie.</p>`
+    : '';
+  const apply = proposal.changes
+    ? `<button type="button" class="button primary compact" data-canon-apply="${escapeHtml(proposal.label)}">Zastosuj dopasowanie (${proposal.changes} ${plural(proposal.changes, 'zmiana', 'zmiany', 'zmian')})</button>`
+    : '<p class="inline-note">Numery tomów w etykiecie zgadzają się z listą.</p>';
+  return `<section class="my-series-proposal"><h4>Dopasowanie: ${matched} z ${proposal.volumes.length} tomów ma książkę w katalogu</h4>${apply}<details><summary>Szczegóły dopasowania</summary><ul>${rows}</ul></details>${missing}${unmatched}</section>`;
 }
 
 /** „W katalogu są jeszcze”: books of this series by their metadata, not in the label yet. Pure (tested). */
@@ -184,16 +253,26 @@ export function seriesMarkup(series, escapeHtml) {
   const gaps = series.gaps?.length
     ? `<p class="inline-note">W numeracji brakuje tomów: ${series.gaps.join(', ')}${series.more ? ` i ${series.more} kolejnych` : ''} (nie ma ich w etykiecie).</p>`
     : '';
-  const missing = books.filter((book) => !book.status).length;
+  const missing = (series.canon ?? books).filter((item) => !item.status).length;
   const label = escapeHtml(series.label);
   const actions = books.length
     ? `<div class="my-series-actions"><button type="button" class="button secondary compact" data-my-series-copy="${label}"${missing ? '' : ' disabled'}>Kopiuj listę braków</button>${missing ? `<button type="button" class="button ghost compact" data-my-series-all-owned="${label}">Mam wszystkie brakujące (${missing})</button><form class="my-series-target" data-my-series-target="${label}"><label class="field"><span>Kupuję brakujące do … zł</span><input name="price" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><button type="submit" class="button secondary compact">Ustaw</button></form>` : ''}</div>`
     : '';
-  return `<article class="panel my-series-card" data-series="${label}"><header class="my-series-head"><h3>${label}</h3><small>${books.length} ${booksWord(books.length)}</small></header>${progressMarkup(series.progress, series.label, escapeHtml)}${gaps}${candidatesMarkup(series, escapeHtml)}${actions}${
-    books.length
+  const canon = series.canon;
+  const head = canon
+    ? `${canon.length} ${plural(canon.length, 'tom', 'tomy', 'tomów')} na liście, ${books.length} ${booksWord(books.length)} w etykiecie`
+    : `${books.length} ${booksWord(books.length)}`;
+  const editor = `<details class="my-series-canon" data-canon-label="${label}"><summary>${canon ? 'Lista tomów (kanon): edytuj i dopasuj' : 'Dodaj listę tomów (kanon serii)'}</summary><div class="my-series-canon-body"><p class="inline-note">Wczytywanie…</p></div></details>`;
+  const list = canon
+    ? `<ul class="label-market-list">${canon.map((volume) => volumeRowMarkup(volume, series.label, escapeHtml)).join('')}</ul><p class="inline-note my-series-empty">Nic do pokazania w tym filtrze.</p>${
+        series.outside?.length
+          ? `<details class="my-series-outside"><summary>Spoza listy tomów (${series.outside.length})</summary><ul class="label-market-list">${series.outside.map((book) => bookRowMarkup(book, escapeHtml)).join('')}</ul></details>`
+          : ''
+      }`
+    : books.length
       ? `<ul class="label-market-list">${books.map((book) => bookRowMarkup(book, escapeHtml)).join('')}</ul><p class="inline-note my-series-empty">Nic do pokazania w tym filtrze.</p>`
-      : '<p class="inline-note">Ta etykieta nie ma jeszcze książek.</p>'
-  }</article>`;
+      : '<p class="inline-note">Ta etykieta nie ma jeszcze książek.</p>';
+  return `<article class="panel my-series-card" data-series="${label}"><header class="my-series-head"><h3>${label}</h3><small>${head}</small></header>${progressMarkup(series.progress, series.label, escapeHtml, { volumes: Boolean(canon) })}${canon ? '' : gaps}${editor}${candidatesMarkup(series, escapeHtml)}${actions}${list}</article>`;
 }
 
 const FILTER_KEY = 'bookflip.mySeriesFilter';
@@ -238,6 +317,38 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
     if (again)
       [...body.querySelectorAll('[data-collection]')].find((button) => button.dataset.workId === again[0] && button.dataset.collection === again[1])?.focus();
   }
+
+  /** label → the last canon editor answer (preset text for „Wstaw ją do pola”). */
+  const editors = new Map();
+
+  async function setVolume(label, volume, status, done, note) {
+    try {
+      await json('/api/my-series/volume', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label, volume, status, ...(note === undefined ? {} : { note }) }) });
+      toast(done);
+      document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
+      await refresh();
+    } catch (error) {
+      toast('Nie udało się zapisać: ' + error.message);
+    }
+  }
+
+  async function fillEditor(details) {
+    const label = details.dataset.canonLabel;
+    const box = details.querySelector('.my-series-canon-body');
+    try {
+      const editor = await json(`/api/my-series/canon?label=${encodeURIComponent(label)}`);
+      editors.set(editor.label, editor);
+      box.innerHTML = canonEditorMarkup(editor, escapeHtml);
+    } catch (error) {
+      box.innerHTML = `<p class="inline-note">Nie udało się wczytać listy tomów: ${escapeHtml(error.message)}</p>`;
+    }
+  }
+
+  // The editor is filled when opened; a redraw keeps the ones that were open.
+  body.addEventListener('toggle', (event) => {
+    const details = event.target;
+    if (details?.matches?.('.my-series-canon') && details.open) void fillEditor(details);
+  }, true);
 
   async function setStatus(workIds, status, done, note) {
     try {
@@ -304,6 +415,54 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       }
       return;
     }
+    if (target.dataset.volumeStatus) {
+      const pressed = target.getAttribute('aria-pressed') === 'true';
+      const status = pressed ? null : target.dataset.volumeStatus;
+      await setVolume(target.dataset.volumeLabel, Number(target.dataset.volume), status, pressed ? 'Tom oznaczony jako brakujący.' : `Zapisano: ${STATUS_TEXT[status].toLowerCase()}.`);
+      return;
+    }
+    if (target.dataset.volumeNote) {
+      const series = shown.find((item) => item.label === target.dataset.volumeLabel);
+      const volume = series?.canon?.find((item) => item.volume === Number(target.dataset.volumeNote));
+      if (!volume?.status) return;
+      const note = window.prompt('Notatka (np. wydanie, stan egzemplarza); puste pole ją usuwa:', volume.note || '');
+      if (note === null) return;
+      await setVolume(series.label, volume.volume, volume.status, note.trim() ? 'Zapisano notatkę.' : 'Usunięto notatkę.', note);
+      return;
+    }
+    if (target.dataset.volumePriority) {
+      const series = shown.find((item) => item.label === target.dataset.volumeLabel);
+      const volume = series?.canon?.find((item) => item.volume === Number(target.dataset.volumePriority));
+      if (!volume?.works.length) return;
+      const on = target.getAttribute('aria-pressed') !== 'true';
+      try {
+        for (const work of volume.works) await json('/api/my-series/priority', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workId: work.workId, on }) });
+        toast(on ? 'Na szczycie listy: snajper sprawdzi ten tom wśród pierwszych.' : 'Zdjęto z listy „Najbardziej chcę”.');
+        await refresh();
+      } catch (error) {
+        toast('Nie udało się zapisać: ' + error.message);
+      }
+      return;
+    }
+    if (target.dataset.canonPreset) {
+      const box = target.closest('.my-series-canon-body');
+      const editor = editors.get(target.dataset.canonPreset);
+      if (box && editor?.preset) box.querySelector('textarea').value = editor.preset.text;
+      return;
+    }
+    if (target.dataset.canonApply) {
+      target.disabled = true;
+      try {
+        const result = await json('/api/my-series/canon/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: target.dataset.canonApply }) });
+        toast(`Dopasowano: ${result.added} ${plural(result.added, 'książka dodana', 'książki dodane', 'książek dodanych')} do etykiety, ${result.renumbered} z nowym numerem tomu.`);
+        document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
+        await refresh();
+      } catch (error) {
+        target.disabled = false;
+        toast('Nie udało się dopasować: ' + error.message);
+      }
+      return;
+    }
     if (target.dataset.priority) {
       const on = target.getAttribute('aria-pressed') !== 'true';
       try {
@@ -344,6 +503,21 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       }
       return;
     }
+    if (series.canon) {
+      const volumes = series.canon.filter((item) => !item.status);
+      if (!volumes.length) return;
+      const ok = await confirmDialog(`${volumes.length} ${plural(volumes.length, 'brakujący tom', 'brakujące tomy', 'brakujących tomów')} z serii „${series.label}” dostanie stan „Mam”. Każdy możesz potem zmienić.`, { title: 'Oznaczyć całą serię?', confirmLabel: 'Oznacz jako „Mam”' });
+      if (!ok) return;
+      try {
+        for (const item of volumes) await json('/api/my-series/volume', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: series.label, volume: item.volume, status: 'owned' }) });
+        toast(`Oznaczono ${volumes.length} jako „Mam”.`);
+      } catch (error) {
+        toast('Nie udało się zapisać wszystkich: ' + error.message);
+      }
+      document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
+      await refresh();
+      return;
+    }
     const missing = series.books.filter((book) => !book.status).map((book) => book.workId);
     if (!missing.length) return;
     const ok = await confirmDialog(`${missing.length} ${plural(missing.length, 'brakująca książka', 'brakujące książki', 'brakujących książek')} z serii „${series.label}” dostanie stan „Mam”. Każdą możesz potem zmienić; „W drodze” i „Pomiń” zostają.`, { title: 'Oznaczyć całą serię?', confirmLabel: 'Oznacz jako „Mam”' });
@@ -352,6 +526,28 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
   });
 
   body.addEventListener('submit', async (event) => {
+    const canonForm = event.target.closest?.('[data-canon-form]');
+    if (canonForm) {
+      event.preventDefault();
+      const label = canonForm.dataset.canonForm;
+      try {
+        const editor = await json('/api/my-series/canon', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label, text: canonForm.querySelector('textarea').value }) });
+        editors.set(editor.label, editor);
+        const skipped = editor.skipped?.length ? ` Pominięte wiersze: ${editor.skipped.length}.` : '';
+        toast(editor.volumes ? `Zapisano listę: ${editor.volumes} ${plural(editor.volumes, 'tom', 'tomy', 'tomów')}.${skipped}` : 'Usunięto listę tomów.');
+        const box = canonForm.closest('.my-series-canon-body');
+        if (box) box.innerHTML = canonEditorMarkup(editor, escapeHtml);
+        const open = box?.closest('details');
+        await refresh();
+        if (open) {
+          const again = [...body.querySelectorAll('.my-series-canon')].find((details) => details.dataset.canonLabel === open.dataset.canonLabel);
+          if (again) again.open = true;
+        }
+      } catch (error) {
+        toast(error.message === 'CANON_NOT_READ' ? 'Nie udało się odczytać żadnego tomu z listy.' : 'Nie zapisano listy: ' + error.message);
+      }
+      return;
+    }
     const form = event.target.closest?.('[data-my-series-target]');
     if (!form) return;
     event.preventDefault();

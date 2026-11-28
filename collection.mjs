@@ -83,8 +83,7 @@ export function setCollectionStatus(repository, input = {}, { now = () => new Da
   );
   const remove = database.prepare('DELETE FROM collection_items WHERE work_id=?');
   let changed = 0;
-  database.exec('BEGIN');
-  try {
+  const write = () => {
     for (const workId of workIds) {
       const before = existing.get(workId);
       if (input.onlyMissing === true && before) continue;
@@ -95,10 +94,19 @@ export function setCollectionStatus(repository, input = {}, { now = () => new Da
       upsert.run(workId, String(status), note === undefined ? (before?.note ?? null) : note, at);
       changed += 1;
     }
-    database.exec('COMMIT');
-  } catch (error) {
-    database.exec('ROLLBACK');
-    throw error;
+  };
+  // Inside a caller's transaction (series-canon.mjs applyCanon) the repository nests a savepoint.
+  const tx = /** @type {any} */ (repository).transaction;
+  if (typeof tx === 'function') tx.call(repository, write);
+  else {
+    database.exec('BEGIN');
+    try {
+      write();
+      database.exec('COMMIT');
+    } catch (error) {
+      database.exec('ROLLBACK');
+      throw error;
+    }
   }
   return { changed, items: Object.fromEntries(collectionStatuses(repository, workIds)) };
 }

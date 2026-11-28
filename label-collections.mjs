@@ -94,6 +94,11 @@ export function renameLabel(repository, current, input = {}, { now = () => new D
       database
         .prepare('UPDATE label_groups SET normalized_label=? WHERE normalized_label=?')
         .run(key, old.key);
+      // The series canon and its volume statuses (series-canon.mjs, migrations 154-155).
+      for (const table of ['series_volumes', 'series_volume_status'])
+        database
+          .prepare(`UPDATE ${table} SET normalized_label=? WHERE normalized_label=?`)
+          .run(key, old.key);
       return;
     }
     // Merge: the books of the old label that the target lacks follow its last book.
@@ -117,6 +122,9 @@ export function renameLabel(repository, current, input = {}, { now = () => new D
     database.prepare('DELETE FROM work_labels WHERE normalized_label=?').run(old.key);
     database.prepare('DELETE FROM labels WHERE normalized_label=?').run(old.key);
     database.prepare('DELETE FROM label_groups WHERE normalized_label=?').run(old.key);
+    // Merged: the target keeps its own canon; the old label's canon goes (its numbers stay on the books).
+    for (const table of ['series_volumes', 'series_volume_status'])
+      database.prepare(`DELETE FROM ${table} WHERE normalized_label=?`).run(old.key);
     renumber(database, target.key);
   });
   const final = target ?? { key, label };
@@ -139,6 +147,8 @@ export function deleteLabel(repository, name) {
     database.prepare('DELETE FROM work_labels WHERE normalized_label=?').run(found.key);
     database.prepare('DELETE FROM labels WHERE normalized_label=?').run(found.key);
     database.prepare('DELETE FROM label_groups WHERE normalized_label=?').run(found.key);
+    for (const table of ['series_volumes', 'series_volume_status'])
+      database.prepare(`DELETE FROM ${table} WHERE normalized_label=?`).run(found.key);
   });
   return { deleted: true, works };
 }

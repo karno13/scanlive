@@ -1,0 +1,503 @@
+// @ts-check
+// „Kanon serii” (2026-11-28, asked for by the owner): the master list of a series' volumes, kept per
+// label (migration 154). The owner pastes it once („01. Wywyższenie Horusa (Horus Rising)”), the
+// catalogue books are matched to volumes and get the volume number in the label, and the collection
+// („Moje serie”) counts volumes, not books. A volume is matched to a book by an ISBN of the volume
+// (any catalogue book), or, among the label's books and the books whose edition metadata names the
+// series, by the original title or a Polish title (the main title, before a subtitle). Offers reach
+// a volume only through their edition (ISBN evidence); a title only matches catalogue books to
+// volumes, which is organisation, never an offer assignment.
+import { clean, fail, labelKey } from './catalog-labels.mjs';
+import { addToLabel, need, setLabelVolume } from './label-collections.mjs';
+import { isbnKeys, normalizeISBN } from './isbn-normalization.mjs';
+import { fold } from './title-proposals.mjs';
+import { setCollectionStatus } from './collection.mjs';
+import { CANON_PRESETS } from './series-canon-presets.mjs';
+
+/** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
+/** @typedef {{ volume: number, title: string, aliases: string[], originalTitle: string|null, isbns: string[] }} Volume */
+
+export const MAX_VOLUMES = 500;
+const ISBN_TOKEN = /\b(?:97[89][-\s]?)?(?:\d[-\s]?){9}[\dXx]\b/g;
+const ARTICLES = /^(the|a|an) /;
+
+/**
+ * One line of a pasted list: „01. Polski tytuł / inny przekład (Original title) 9788373196032”.
+ * The number may be „1.”, „01)”, „1 -”, „Tom 1:”; without one the line takes the next number.
+ * @param {string} line @param {number} next
+ * @returns {Volume|null}
+ */
+export function parseCanonLine(line, next) {
+  let text = clean(line);
+  if (!text) return null;
+  const isbns = [];
+  text = text
+    .replace(ISBN_TOKEN, (token) => {
+      const isbn = normalizeISBN(token);
+      if (isbn) isbns.push(isbn);
+      return isbn ? ' ' : token;
+    })
+    .trim();
+  let volume = next;
+  const numbered = text.match(/^(?:tom|t\.|vol\.?|#)?\s*(\d{1,4})\s*[.)\-–—:]\s*(.*)$/i);
+  if (numbered) {
+    volume = Number(numbered[1]);
+    text = numbered[2].trim();
+  }
+  let originalTitle = null;
+  const original = text.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  if (original) {
+    text = original[1].trim();
+    originalTitle = clean(original[2]) || null;
+  }
+  const [title, ...aliases] = text
+    .split(/\s+\/\s+/)
+    .map((part) => clean(part))
+    .filter(Boolean);
+  if (!title || !fold(title) || volume < 1 || volume > 10000) return null;
+  return {
+    volume,
+    title: title.slice(0, 300),
+    aliases: aliases.map((alias) => alias.slice(0, 300)),
+    originalTitle: originalTitle ? originalTitle.slice(0, 300) : null,
+    isbns: [...new Set(isbns)],
+  };
+}
+
+/**
+ * A pasted list: one volume per line; repeated numbers keep the first line. Pure.
+ * @param {string} text
+ */
+export function parseCanon(text) {
+  /** @type {Volume[]} */
+  const volumes = [];
+  /** @type {string[]} */
+  const skipped = [];
+  let next = 1;
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    if (!clean(line)) continue;
+    const parsed = parseCanonLine(line, next);
+    if (!parsed || volumes.some((item) => item.volume === parsed.volume)) {
+      skipped.push(clean(line).slice(0, 120));
+      continue;
+    }
+    volumes.push(parsed);
+    next = parsed.volume + 1;
+  }
+  volumes.sort((a, b) => a.volume - b.volume);
+  return { volumes, skipped };
+}
+
+/**
+ * The volumes of a label's canon, by number; [] when it has none.
+ * @param {Repo} repository @param {string} label
+ * @returns {Volume[]}
+ */
+export function getCanon(repository, label) {
+  return repository.database
+    .prepare(
+      `SELECT volume, title, aliases_json AS aliases, original_title AS originalTitle, isbns_json AS isbns
+         FROM series_volumes WHERE normalized_label=? ORDER BY volume`,
+    )
+    .all(labelKey(label))
+    .map((row) => ({
+      volume: Number(row.volume),
+      title: String(row.title),
+      aliases: JSON.parse(String(row.aliases)),
+      originalTitle: row.originalTitle == null ? null : String(row.originalTitle),
+      isbns: JSON.parse(String(row.isbns)),
+    }));
+}
+
+/**
+ * Replaces a label's canon with a pasted list (an empty list removes it).
+ * @param {Repo} repository @param {string} name @param {{ text?: unknown }} input
+ */
+export function saveCanon(repository, name, input = {}, { now = () => new Date() } = {}) {
+  const found = need(repository.database, name);
+  if (typeof input.text !== 'string') fail('INVALID_CANON');
+  const text = String(input.text);
+  const { volumes, skipped } = parseCanon(text);
+  if (volumes.length > MAX_VOLUMES) fail('TOO_MANY_VOLUMES');
+  if (!volumes.length && clean(text)) fail('CANON_NOT_READ');
+  const at = now().toISOString();
+  const database = repository.database;
+  const insert = database.prepare(
+    `INSERT INTO series_volumes(normalized_label, volume, title, aliases_json, original_title, isbns_json, updated_at)
+     VALUES (?,?,?,?,?,?,?)`,
+  );
+  const write = () => {
+    database.prepare('DELETE FROM series_volumes WHERE normalized_label=?').run(found.key);
+    for (const item of volumes)
+      insert.run(
+        found.key,
+        item.volume,
+        item.title,
+        JSON.stringify(item.aliases),
+        item.originalTitle,
+        JSON.stringify(item.isbns),
+        at,
+      );
+  };
+  if (typeof repository.transaction === 'function') repository.transaction(write);
+  else write();
+  return { label: found.label, volumes: getCanon(repository, found.label), skipped };
+}
+
+/** A title as compared: folded, without a subtitle, a leading article or the series name. Pure. */
+export function titleKey(value, seriesKey = '') {
+  // „Herezja Horusa: Corax” — a leading segment that is only the series name is skipped.
+  const segments = String(value ?? '')
+    .split(/\s*:\s+|\.\s/)
+    .map((part) => fold(part).replace(ARTICLES, '').trim())
+    .filter(Boolean);
+  let text = (seriesKey ? segments.find((part) => part !== seriesKey) : segments[0]) ?? '';
+  if (seriesKey && text.startsWith(seriesKey + ' ')) text = text.slice(seriesKey.length + 1);
+  return text.trim();
+}
+
+/** A Polish work title matches a canon title: the same, or the canon title followed by more words. */
+function polishMatch(workKey, canonKey) {
+  return Boolean(canonKey) && (workKey === canonKey || workKey.startsWith(canonKey + ' '));
+}
+
+const STRENGTH = { isbn: 3, original: 2, title: 1 };
+
+/**
+ * What matching would do now: per volume the books it finds (by ISBN, original title or Polish
+ * title), whether each is in the label and its current volume number there; the label's books no
+ * volume matches; and the volumes with no book in the catalogue. A book found for two volumes goes
+ * to the stronger match (then the lower number). Read only.
+ * @param {Repo} repository @param {string} name
+ */
+export function canonProposal(repository, name) {
+  const database = repository.database;
+  const found = need(database, name);
+  const canon = getCanon(repository, found.label);
+  /** @type {Map<string, { volume: number|null }>} */
+  const inLabel = new Map(
+    database
+      .prepare('SELECT work_id AS id, volume FROM work_labels WHERE normalized_label=?')
+      .all(found.key)
+      .map((row) => [String(row.id), { volume: row.volume == null ? null : Number(row.volume) }]),
+  );
+  // Books that may be matched by title: the label's and those whose edition metadata names the series.
+  const pool = database
+    .prepare(
+      `SELECT w.id, w.title,
+              (SELECT group_concat(DISTINCT e.original_title) FROM editions e
+                WHERE e.work_id = w.id AND e.original_title IS NOT NULL AND e.is_unknown = 0) AS originals
+         FROM works w
+        WHERE (w.id IN (SELECT work_id FROM work_labels WHERE normalized_label = ?1)
+               OR w.id IN (SELECT e.work_id FROM edition_series es JOIN editions e ON e.id = es.edition_id
+                            WHERE es.normalized_name = ?1))
+          AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)`,
+    )
+    .all(found.key)
+    .map((row) => ({
+      id: String(row.id),
+      title: String(row.title),
+      key: titleKey(row.title, found.key),
+      originals: String(row.originals ?? '')
+        .split(',')
+        .map((title) => titleKey(title))
+        .filter(Boolean),
+    }));
+  const byIsbn = database.prepare(
+    `SELECT DISTINCT w.id, w.title FROM edition_identifiers i JOIN editions e ON e.id = i.edition_id
+       JOIN works w ON w.id = e.work_id
+      WHERE i.normalized_value IN (SELECT value FROM json_each(?)) AND e.is_unknown = 0
+        AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)`,
+  );
+  /** @type {Map<string, { volume: number, by: 'isbn'|'original'|'title', title: string }>} */
+  const best = new Map();
+  const offer = (
+    /** @type {string} */ id,
+    /** @type {string} */ title,
+    /** @type {number} */ volume,
+    /** @type {'isbn'|'original'|'title'} */ by,
+  ) => {
+    const current = best.get(id);
+    if (
+      !current ||
+      STRENGTH[by] > STRENGTH[current.by] ||
+      (STRENGTH[by] === STRENGTH[current.by] && volume < current.volume)
+    )
+      best.set(id, { volume, by, title });
+  };
+  for (const item of canon) {
+    if (item.isbns.length)
+      for (const row of byIsbn.all(JSON.stringify(item.isbns.flatMap((isbn) => isbnKeys(isbn)))))
+        offer(String(row.id), String(row.title), item.volume, 'isbn');
+    const original = item.originalTitle ? titleKey(item.originalTitle) : '';
+    const polish = [item.title, ...item.aliases].map((title) => titleKey(title, found.key));
+    for (const work of pool) {
+      if (original && work.originals.includes(original))
+        offer(work.id, work.title, item.volume, 'original');
+      else if (polish.some((key) => polishMatch(work.key, key)))
+        offer(work.id, work.title, item.volume, 'title');
+    }
+  }
+  const volumes = canon.map((item) => ({
+    ...item,
+    works: [...best]
+      .filter(([, match]) => match.volume === item.volume)
+      .map(([workId, match]) => ({
+        workId,
+        title: match.title,
+        by: match.by,
+        inLabel: inLabel.has(workId),
+        currentVolume: inLabel.get(workId)?.volume ?? null,
+      })),
+  }));
+  const titles = new Map(pool.map((work) => [work.id, work.title]));
+  return {
+    label: found.label,
+    volumes,
+    // The label's books no volume matched: the owner decides (another title, not in the series).
+    unmatched: [...inLabel.keys()]
+      .filter((id) => !best.has(id))
+      .map((workId) => ({
+        workId,
+        title: titles.get(workId) ?? workId,
+        volume: inLabel.get(workId)?.volume ?? null,
+      })),
+    changes: volumes
+      .flatMap((item) => item.works)
+      .filter((work) => !work.inLabel || work.currentVolume !== best.get(work.workId)?.volume)
+      .length,
+  };
+}
+
+/**
+ * Applies the proposal: every matched book goes to the label (if it was not there) with its
+ * volume number. Books no volume matches keep their number. Returns what changed.
+ * @param {Repo} repository @param {string} name
+ */
+export function applyCanon(repository, name, { now = () => new Date() } = {}) {
+  const proposal = canonProposal(repository, name);
+  let added = 0;
+  let renumbered = 0;
+  const run = () => {
+    for (const item of proposal.volumes)
+      for (const work of item.works) {
+        if (!work.inLabel) {
+          added += addToLabel(
+            /** @type {any} */ (repository),
+            proposal.label,
+            { workIds: [work.workId], volume: item.volume },
+            { now },
+          ).added;
+        } else if (work.currentVolume !== item.volume) {
+          setLabelVolume(/** @type {any} */ (repository), proposal.label, work.workId, {
+            volume: item.volume,
+          });
+          renumbered += 1;
+        }
+      }
+  };
+  // A volume the owner marked before it had a book: the status goes to its books now.
+  const carry = () => {
+    const own = volumeStatuses(repository, proposal.label);
+    const key = labelKey(proposal.label);
+    for (const [volume, mark] of own) {
+      const workIds = repository.database
+        .prepare('SELECT work_id AS id FROM work_labels WHERE normalized_label=? AND volume=?')
+        .all(key, volume)
+        .map((row) => String(row.id));
+      if (!workIds.length) continue;
+      setCollectionStatus(
+        /** @type {any} */ (repository),
+        {
+          workIds,
+          status: mark.status,
+          onlyMissing: true,
+          ...(mark.note ? { note: mark.note } : {}),
+        },
+        { now },
+      );
+      repository.database
+        .prepare('DELETE FROM series_volume_status WHERE normalized_label=? AND volume=?')
+        .run(key, volume);
+    }
+  };
+  const all = () => {
+    run();
+    carry();
+  };
+  if (typeof repository.transaction === 'function') repository.transaction(all);
+  else all();
+  return { label: proposal.label, added, renumbered };
+}
+
+/**
+ * Status of the canon volumes that have no catalogue book (migration 155), by volume number.
+ * @param {Repo} repository @param {string} label
+ * @returns {Map<number, { status: string, note: string|null }>}
+ */
+export function volumeStatuses(repository, label) {
+  return new Map(
+    repository.database
+      .prepare('SELECT volume, status, note FROM series_volume_status WHERE normalized_label=?')
+      .all(labelKey(label))
+      .map((row) => [
+        Number(row.volume),
+        { status: String(row.status), note: row.note == null ? null : String(row.note) },
+      ]),
+  );
+}
+
+const STATUS_ORDER = ['owned', 'ordered', 'skipped'];
+
+/**
+ * The collection of one series by its canon: per volume its catalogue books (label books with that
+ * volume number), the status (a book on the shelf makes the volume owned, then on its way; skipped
+ * only when every book is; a volume without books has its own status), the cheapest offer of any of
+ * its books and whether one is wanted most. Label books with no canon number are „outside”. Pure.
+ * @param {Volume[]} canon
+ * @param {any[]} books label-market books with status, note, priority
+ * @param {Map<number, { status: string, note: string|null }>} own volume statuses
+ */
+export function canonVolumes(canon, books, own = new Map()) {
+  const numbers = new Set(canon.map((item) => item.volume));
+  const volumes = canon.map((item) => {
+    const works = books.filter((book) => book.volume === item.volume);
+    let status = null;
+    let note = null;
+    if (works.length) {
+      const statuses = works.map((book) => book.status);
+      status =
+        statuses.find((value) => value === 'owned') ??
+        statuses.find((value) => value === 'ordered') ??
+        (statuses.every((value) => value === 'skipped') ? 'skipped' : null);
+      note = works.find((book) => book.note)?.note ?? null;
+    } else {
+      status = own.get(item.volume)?.status ?? null;
+      note = own.get(item.volume)?.note ?? null;
+    }
+    const offers = works.filter((book) => book.cheapest);
+    const cheapest = offers.length
+      ? offers.reduce((best, book) => (book.cheapest.price < best.cheapest.price ? book : best))
+          .cheapest
+      : null;
+    return {
+      volume: item.volume,
+      title: item.title,
+      aliases: item.aliases,
+      originalTitle: item.originalTitle,
+      works: works.map((book) => ({ workId: book.workId, title: book.title, status: book.status })),
+      status: STATUS_ORDER.includes(String(status)) ? status : null,
+      note,
+      cheapest,
+      liveOffers: works.reduce((sum, book) => sum + Number(book.liveOffers ?? 0), 0),
+      target: works.find((book) => book.target)?.target ?? null,
+      priority: works.some((book) => book.priority),
+    };
+  });
+  return {
+    volumes,
+    outside: books.filter((book) => !numbers.has(book.volume)),
+  };
+}
+
+/**
+ * Sets what the owner has of a canon volume: on its catalogue books when it has some
+ * (collection.mjs), else on the volume itself. null makes it missing again.
+ * @param {Repo} repository
+ * @param {{ label?: unknown, volume?: unknown, status?: unknown, note?: unknown }} input
+ */
+export function setVolumeStatus(repository, input = {}, { now = () => new Date() } = {}) {
+  const found = need(repository.database, clean(input.label));
+  const volume = Number(input.volume);
+  if (!getCanon(repository, found.label).some((item) => item.volume === volume))
+    fail('VOLUME_NOT_FOUND', 404);
+  const status = input.status ?? null;
+  if (status !== null && !STATUS_ORDER.includes(/** @type {any} */ (status)))
+    fail('INVALID_COLLECTION_STATUS');
+  if (input.note !== undefined && typeof input.note !== 'string') fail('INVALID_COLLECTION');
+  const workIds = repository.database
+    .prepare('SELECT work_id AS id FROM work_labels WHERE normalized_label=? AND volume=?')
+    .all(found.key, volume)
+    .map((row) => String(row.id));
+  if (workIds.length) {
+    setCollectionStatus(
+      /** @type {any} */ (repository),
+      { workIds, status, ...(input.note === undefined ? {} : { note: input.note }) },
+      { now },
+    );
+    return { label: found.label, volume, status, works: workIds.length };
+  }
+  const database = repository.database;
+  if (status === null)
+    database
+      .prepare('DELETE FROM series_volume_status WHERE normalized_label=? AND volume=?')
+      .run(found.key, volume);
+  else {
+    const before = volumeStatuses(repository, found.label).get(volume);
+    const note =
+      typeof input.note === 'string'
+        ? input.note.trim().slice(0, 200) || null
+        : (before?.note ?? null);
+    database
+      .prepare(
+        `INSERT INTO series_volume_status(normalized_label, volume, status, note, updated_at) VALUES (?,?,?,?,?)
+         ON CONFLICT(normalized_label, volume) DO UPDATE SET status=excluded.status, note=excluded.note, updated_at=excluded.updated_at`,
+      )
+      .run(found.key, volume, String(status), note, now().toISOString());
+  }
+  return { label: found.label, volume, status, works: 0 };
+}
+
+/**
+ * Sniper phrases of the canon volumes that have no catalogue book and are not collected: the title
+ * the sellers write, with the series name when it is one word („Legion Herezja Horusa”), so a
+ * newest scan brings their offers in (identified by ISBN as any offer). Pure.
+ * @param {string} label @param {Volume[]} canon
+ * @param {Set<number>} withBooks volumes that have catalogue books
+ * @param {Map<number, any>} own volume statuses
+ */
+export function missingVolumePhrases(label, canon, withBooks, own) {
+  return canon
+    .filter((item) => !withBooks.has(item.volume) && !own.has(item.volume))
+    .map((item) => {
+      const title = item.title.replace(/^[.…\s]+/, '');
+      return fold(title).split(' ').length >= 2 ? title : `${title} ${label}`;
+    });
+}
+
+/** A canon as the text the owner edits (the same shape parseCanon reads). Pure. */
+export function canonText(/** @type {Volume[]} */ canon) {
+  return canon
+    .map((item) => {
+      const titles = [item.title, ...item.aliases].join(' / ');
+      const original = item.originalTitle ? ` (${item.originalTitle})` : '';
+      const isbns = item.isbns.length ? ` ${item.isbns.join(' ')}` : '';
+      return `${String(item.volume).padStart(2, '0')}. ${titles}${original}${isbns}`;
+    })
+    .join('\n');
+}
+
+/**
+ * The canon editor of a label: the saved list as text, a ready list for this series when there is
+ * no saved one, and what matching would do now.
+ * @param {Repo} repository @param {string} name
+ */
+export function canonEditor(repository, name) {
+  const found = need(repository.database, clean(name));
+  const canon = getCanon(repository, found.label);
+  const preset = canon.length ? null : (CANON_PRESETS[found.key] ?? null);
+  return {
+    label: found.label,
+    text: canonText(canon),
+    volumes: canon.length,
+    preset: preset
+      ? {
+          name: preset.name,
+          source: preset.source,
+          text: preset.text,
+          volumes: parseCanon(preset.text).volumes.length,
+        }
+      : null,
+    proposal: canon.length ? canonProposal(repository, found.label) : null,
+  };
+}

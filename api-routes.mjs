@@ -20,6 +20,7 @@ import {
   mySeriesPhrases,
 } from './my-series.mjs';
 import { setCollectionStatus } from './collection.mjs';
+import { applyCanon, canonEditor, saveCanon, setVolumeStatus } from './series-canon.mjs';
 import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
@@ -641,6 +642,17 @@ export const apiRoutes = createRouter()
   .add('PUT', '/api/collection', ({ repo, input }) => setCollectionStatus(repo, input ?? {}))
   .add('PUT', '/api/my-series/target', ({ repo, input }) => setMissingTarget(repo, input ?? {}))
   .add('PUT', '/api/my-series/priority', ({ repo, input }) => setPriority(repo, input ?? {}))
+  // „Kanon serii” (series-canon.mjs): the master list of volumes of a label and its matching.
+  .add('GET', '/api/my-series/canon', ({ repo, query }) => canonEditor(repo, query?.label ?? ''))
+  .add('PUT', '/api/my-series/canon', ({ repo, input }) => {
+    const saved = saveCanon(repo, String(input?.label ?? ''), { text: input?.text });
+    return { ...canonEditor(repo, saved.label), skipped: saved.skipped };
+  })
+  .add('POST', '/api/my-series/canon/apply', ({ repo, input }) => {
+    const result = applyCanon(repo, String(input?.label ?? ''));
+    return { ...result, editor: canonEditor(repo, result.label) };
+  })
+  .add('PUT', '/api/my-series/volume', ({ repo, input }) => setVolumeStatus(repo, input ?? {}))
   .add('POST', '/api/my-series/candidates', ({ repo, input }) =>
     addSeriesCandidates(repo, input ?? {}),
   )
