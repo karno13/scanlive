@@ -495,7 +495,7 @@ export function recentOffers(repository, { at = Date.now() } = {}) {
  * @param {any} deals answer of listDeals
  * @param {Set<string>} workIds
  * @param {Map<string, { series: string[] }>} [seriesOf]
- * @param {Set<string>} [priority] „Najbardziej chcę” (myPriority on the item)
+ * @param {Set<string>} [priority] the books wanted most, Najbardziej chcę (myPriority on the item)
  */
 export function dealsForWorks(deals, workIds, seriesOf = new Map(), priority = new Set()) {
   const mine = (/** @type {any} */ item) => workIds.has(String(item.workId));
