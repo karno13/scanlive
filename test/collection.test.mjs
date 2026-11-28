@@ -5,6 +5,9 @@ import { collectedWorkIds, seriesProgress, setCollectionStatus } from '../collec
 import { recordDealAlerts } from '../deal-alerts.mjs';
 import { addToLabel, createLabel } from '../label-collections.mjs';
 import {
+  priorityWorkIds,
+  setPriority,
+  dealsForWorks,
   missingBySeller,
   addSeriesCandidates,
   seriesCandidates,
@@ -354,6 +357,52 @@ test('„Kup kilka naraz”: a seller with 2+ missing books, the cheapest offer 
     );
     setCollectionStatus(repository, { workIds: ['w1', 'w2'], status: 'owned' });
     assert.deepEqual(missingBySeller(repository), []);
+  } finally {
+    repository.close();
+  }
+});
+
+test('„Najbardziej chcę”: newest mark first, the sniper asks them first, deals are marked', () => {
+  const repository = world();
+  try {
+    assert.throws(() => setPriority(repository, { workId: 'w1' }), /INVALID_PRIORITY/);
+    setPriority(repository, { workId: 'w3', on: true });
+    setPriority(repository, { workId: 'w2', on: true });
+    assert.deepEqual(priorityWorkIds(repository), ['w2', 'w3']);
+    assert.deepEqual(mySeriesPhrases(repository), [
+      'Blask fantastyczny',
+      'Równoumagicznienie Pratchett',
+      'Kolor magii',
+    ]);
+    const overview = mySeriesOverview(repository, { at: AT });
+    assert.deepEqual(
+      overview.series[0].books
+        .filter((book) => book.priority)
+        .map((book) => book.workId)
+        .sort(),
+      ['w2', 'w3'],
+    );
+    assert.equal(overview.summary.priority, 2);
+    const deals = dealsForWorks(
+      { items: [{ workId: 'w2' }, { workId: 'w1' }], near: [] },
+      new Set(['w1', 'w2']),
+      new Map([
+        ['w1', { series: ['S'] }],
+        ['w2', { series: ['S'] }],
+      ]),
+      new Set(priorityWorkIds(repository)),
+    );
+    assert.deepEqual(
+      deals.items.map((item) => [item.workId, Boolean(item.myPriority)]),
+      [
+        ['w2', true],
+        ['w1', false],
+      ],
+    );
+    setPriority(repository, { workId: 'w2', on: false });
+    assert.deepEqual(priorityWorkIds(repository), ['w3']);
+    repository.createWork({ id: 'w9', title: 'Diuna', authors: [] });
+    assert.throws(() => setPriority(repository, { workId: 'w9', on: true }), /NOT_IN_MY_SERIES/);
   } finally {
     repository.close();
   }

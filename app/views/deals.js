@@ -124,7 +124,7 @@ export function triageMarkup(item, escapeHtml) {
 /** Tryb „Mój”: in which of the owner's series this book is missing. Pure (tested). */
 export function mySeriesMarkup(item, escapeHtml) {
   if (!item.mySeries?.length) return '';
-  return `<small class="deal-series">★ Brakuje w serii ${item.mySeries.map((name) => `„${escapeHtml(name)}”`).join(', ')}</small>`;
+  return `<small class="deal-series">★ Brakuje w serii ${item.mySeries.map((name) => `„${escapeHtml(name)}”`).join(', ')}${item.myPriority ? ' · <b>najbardziej chcesz</b>' : ''}</small>`;
 }
 
 export function boughtMarkup(item, escapeHtml) {

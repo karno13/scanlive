@@ -62,7 +62,7 @@ export function summaryMarkup(summary) {
   const chip = (value, label) => `<span class="my-series-chip"><b>${value}</b> ${label}</span>`;
   const have = (summary.owned ?? 0) + (summary.ordered ?? 0);
   const total = have + (summary.missing ?? 0);
-  return `<div class="my-series-summary">${chip(summary.series, plural(summary.series, 'seria', 'serie', 'serii'))}${chip(`${have} z ${total}`, `w kolekcji (${summary.percent ?? 0}%)`)}${summary.ordered ? chip(summary.ordered, 'w drodze') : ''}${chip(summary.missing ?? 0, 'brakuje')}${summary.finishCost ? chip(money(summary.finishCost), 'dokończenie (najtańsze oferty)') : ''}${chip(summary.belowWorth ?? 0, 'brakujących poniżej wyceny')}</div>`;
+  return `<div class="my-series-summary">${chip(summary.series, plural(summary.series, 'seria', 'serie', 'serii'))}${chip(`${have} z ${total}`, `w kolekcji (${summary.percent ?? 0}%)`)}${summary.ordered ? chip(summary.ordered, 'w drodze') : ''}${chip(summary.missing ?? 0, 'brakuje')}${summary.priority ? chip(`★ ${summary.priority}`, 'najbardziej chcesz') : ''}${summary.finishCost ? chip(money(summary.finishCost), 'dokończenie (najtańsze oferty)') : ''}${chip(summary.belowWorth ?? 0, 'brakujących poniżej wyceny')}</div>`;
 }
 
 /** How the sniper and the alerts follow „my series”. Pure (tested). */
@@ -79,6 +79,7 @@ export function watchMarkup(watch, alertsOnlyMine, chosen) {
 const FILTERS = [
   ['all', 'Wszystkie'],
   ['missing', 'Brakuje'],
+  ['priority', '★ Najbardziej chcę'],
   ['ordered', 'W drodze'],
   ['owned', 'Mam'],
 ];
@@ -106,11 +107,14 @@ export function bookRowMarkup(book, escapeHtml) {
   const right = book.status
     ? `<span class="my-series-state" data-state="${status}">${STATUS_TEXT[book.status] || ''}</span>`
     : offerMarkup(book, escapeHtml);
+  const star = book.status
+    ? ''
+    : `<button type="button" class="link-button my-series-star" data-priority="${escapeHtml(book.workId)}" aria-pressed="${Boolean(book.priority)}" aria-label="Najbardziej chcę: ${escapeHtml(book.title)}" title="Najbardziej chcę">${book.priority ? '★' : '☆'}</button>`;
   const buttons = STATUS_BUTTONS.map(
     ([value, label]) =>
       `<button type="button" class="link-button" data-collection="${value}" data-work-id="${escapeHtml(book.workId)}" aria-pressed="${book.status === value}">${label}</button>`,
   ).join('') + (book.status ? `<button type="button" class="link-button" data-collection-note="${escapeHtml(book.workId)}">${book.note ? 'Zmień notatkę' : 'Notatka'}</button>` : '');
-  return `<li class="label-market-row my-series-book" data-status="${status}"><span class="label-market-book">${volume}${escapeHtml(book.title)}${target}${note}</span><span class="label-market-offer">${right}</span><span class="my-series-status" role="group" aria-label="Co masz: ${escapeHtml(book.title)}">${buttons}</span></li>`;
+  return `<li class="label-market-row my-series-book" data-status="${status}"${book.priority && !book.status ? ' data-priority-book' : ''}><span class="label-market-book">${star}${volume}${escapeHtml(book.title)}${target}${note}</span><span class="label-market-offer">${right}</span><span class="my-series-status" role="group" aria-label="Co masz: ${escapeHtml(book.title)}">${buttons}</span></li>`;
 }
 
 /** The missing books of a series as plain text (for a note or a book fair). Pure (tested). */
@@ -297,6 +301,18 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       } catch (error) {
         target.disabled = false;
         toast('Nie udało się dodać: ' + error.message);
+      }
+      return;
+    }
+    if (target.dataset.priority) {
+      const on = target.getAttribute('aria-pressed') !== 'true';
+      try {
+        await json('/api/my-series/priority', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workId: target.dataset.priority, on }) });
+        toast(on ? 'Na szczycie listy: snajper sprawdzi ją wśród pierwszych.' : 'Zdjęto z listy „Najbardziej chcę”.');
+        document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
+        await refresh();
+      } catch (error) {
+        toast('Nie udało się zapisać: ' + error.message);
       }
       return;
     }

@@ -2789,6 +2789,24 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .my-series-candidates .label-market-list {
   margin: 8px 0;
 }
+.my-series-star {
+  min-width: 32px;
+  min-height: 32px;
+  margin-right: 4px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--warn-text);
+  text-decoration: none;
+}
+.my-series-star[aria-pressed='true'] {
+  color: var(--accent-amber);
+}
+@media (pointer: coarse) {
+  .my-series-star {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .my-series-note {
   color: var(--muted);
   font-style: italic;
@@ -2849,11 +2867,15 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .my-series-empty {
   display: none;
 }
+#mySeriesBody[data-filter='priority'] .my-series-book:not([data-priority-book]),
 #mySeriesBody[data-filter='missing'] .my-series-book:not([data-status='missing']),
 #mySeriesBody[data-filter='ordered'] .my-series-book:not([data-status='ordered']),
 #mySeriesBody[data-filter='owned'] .my-series-book:not([data-status='owned']) {
   display: none;
 }
+#mySeriesBody[data-filter='priority']
+  .my-series-card:not(:has([data-priority-book]))
+  .my-series-empty,
 #mySeriesBody[data-filter='missing']
   .my-series-card:not(:has([data-status='missing']))
   .my-series-empty,

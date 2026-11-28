@@ -18,6 +18,8 @@ import {
 
 const KEY = 'my_series';
 const ALERTS_KEY = 'my_series_alerts_only';
+const PRIORITY_KEY = 'my_series_priority';
+const MAX_PRIORITY = 100;
 const MAX_CHOSEN = 50;
 /** „Nowe w moich seriach”: offers first seen this many days back, at most RECENT_LIMIT. */
 export const RECENT_DAYS = 7;
@@ -64,6 +66,33 @@ function writePreference(/** @type {Repo} */ repository, key, value, at) {
  */
 export function alertsOnlyMine(repository) {
   return readPreference(repository, ALERTS_KEY) === true;
+}
+
+/**
+ * „Najbardziej chcę”: books the owner wants most (work ids, newest mark first). The sniper asks
+ * them first among „my series”, and they are marked in „Okazje”. A book that stops being missing
+ * keeps the mark but nothing looks for it.
+ * @param {Repo} repository
+ * @returns {string[]}
+ */
+export function priorityWorkIds(repository) {
+  const value = readPreference(repository, PRIORITY_KEY);
+  return Array.isArray(value) ? value.map(String) : [];
+}
+
+/**
+ * Marks or unmarks one book of „my series” as wanted most.
+ * @param {Repo} repository @param {{ workId?: unknown, on?: unknown }} input
+ */
+export function setPriority(repository, input = {}, { now = () => new Date() } = {}) {
+  const workId = String(input.workId ?? '');
+  if (!workId || typeof input.on !== 'boolean') fail('INVALID_PRIORITY');
+  if (input.on && !mySeriesWorkIds(repository).has(workId)) fail('NOT_IN_MY_SERIES', 404);
+  const list = priorityWorkIds(repository).filter((id) => id !== workId);
+  if (input.on) list.unshift(workId);
+  if (list.length > MAX_PRIORITY) fail('TOO_MANY_PRIORITY');
+  writePreference(repository, PRIORITY_KEY, list, now().toISOString());
+  return { workId, on: input.on, count: list.length };
 }
 
 /**
@@ -318,11 +347,17 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
     repository,
     markets.flatMap((item) => item.books.map((book) => String(book.workId))),
   );
+  const wantedMost = new Set(priorityWorkIds(repository));
   // Each book with what the owner has of it (collection.mjs), each series with its progress.
   const series = markets.map((market) => {
     const books = market.books.map((book) => {
       const own = statuses.get(String(book.workId));
-      return { ...book, status: own?.status ?? null, note: own?.note ?? null };
+      return {
+        ...book,
+        status: own?.status ?? null,
+        note: own?.note ?? null,
+        priority: wantedMost.has(String(book.workId)),
+      };
     });
     return {
       ...market,
@@ -350,6 +385,7 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
       percent: progress.percent,
       finishCost: progress.finishCost,
       missingWithoutOffer: progress.missingWithoutOffer,
+      priority: unique.filter((book) => book.priority && !book.status).length,
     },
   };
 }
@@ -459,12 +495,16 @@ export function recentOffers(repository, { at = Date.now() } = {}) {
  * @param {any} deals answer of listDeals
  * @param {Set<string>} workIds
  * @param {Map<string, { series: string[] }>} [seriesOf]
+ * @param {Set<string>} [priority] „Najbardziej chcę” (myPriority on the item)
  */
-export function dealsForWorks(deals, workIds, seriesOf = new Map()) {
+export function dealsForWorks(deals, workIds, seriesOf = new Map(), priority = new Set()) {
   const mine = (/** @type {any} */ item) => workIds.has(String(item.workId));
   const tag = (/** @type {any} */ item) => {
     const series = seriesOf.get(String(item.workId))?.series;
-    return series ? { ...item, mySeries: series } : item;
+    if (!series) return item;
+    return priority.has(String(item.workId))
+      ? { ...item, mySeries: series, myPriority: true }
+      : { ...item, mySeries: series };
   };
   const items = (deals.items ?? []).filter(mine).map(tag);
   const counts = { new: 0, snoozed: 0, seen: 0, dismissed: 0 };
@@ -502,9 +542,19 @@ export function mySeriesPhrases(repository) {
     )
     .all(JSON.stringify(keys));
   const learned = learnedPhrases(repository);
+  // „Najbardziej chcę” first, in the order they were marked; the rest in the owner's order.
+  const rank = new Map(priorityWorkIds(repository).map((id, index) => [id, index]));
+  const ordered = rows
+    .map((row, index) => ({ row, index }))
+    .sort(
+      (a, b) =>
+        (rank.get(String(a.row.id)) ?? Infinity) - (rank.get(String(b.row.id)) ?? Infinity) ||
+        a.index - b.index,
+    )
+    .map((item) => item.row);
   /** @type {Map<string, string>} */
   const phrases = new Map();
-  for (const row of rows) {
+  for (const row of ordered) {
     let authors = [];
     try {
       authors = JSON.parse(String(row.authors || '[]'));

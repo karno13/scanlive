@@ -78,6 +78,7 @@ test('overview: the market of each chosen label in the chosen order, with a summ
     percent: 0,
     finishCost: 1500,
     missingWithoutOffer: 2,
+    priority: 0,
   });
   assert.equal(overview.series[1].books[0].cheapest.price, 1500);
 });

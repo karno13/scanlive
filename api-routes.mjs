@@ -12,6 +12,8 @@ import {
   mySeriesWantedIds,
   mySeriesWorks,
   setMissingTarget,
+  setPriority,
+  priorityWorkIds,
   addSeriesCandidates,
   markOrderedOnPurchase,
   saveMySeries,
@@ -627,12 +629,18 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/deals', ({ repo, query }) => {
     const deals = listDealsCached(repo, { includeWatched: true, includeNear: true });
     return query?.scope === 'mine'
-      ? dealsForWorks(deals, mySeriesWantedIds(repo), mySeriesWorks(repo))
+      ? dealsForWorks(
+          deals,
+          mySeriesWantedIds(repo),
+          mySeriesWorks(repo),
+          new Set(priorityWorkIds(repo)),
+        )
       : deals;
   })
   .add('GET', '/api/my-series', ({ repo }) => getMySeries(repo))
   .add('PUT', '/api/collection', ({ repo, input }) => setCollectionStatus(repo, input ?? {}))
   .add('PUT', '/api/my-series/target', ({ repo, input }) => setMissingTarget(repo, input ?? {}))
+  .add('PUT', '/api/my-series/priority', ({ repo, input }) => setPriority(repo, input ?? {}))
   .add('POST', '/api/my-series/candidates', ({ repo, input }) =>
     addSeriesCandidates(repo, input ?? {}),
   )

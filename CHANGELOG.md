@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (293) — Najbardziej chcę
+
+- Przy brakującej książce jest **gwiazdka ☆ → ★ „Najbardziej chcę”**. Takie książki snajper sprawdza jako pierwsze spośród Twoich serii (najpóźniej oznaczona najpierw), Okazje dopisują przy nich „najbardziej chcesz”, a w filtrze jest **„★ Najbardziej chcę”**. Podsumowanie pokazuje, ile ich jest.
+- Gwiazdka znika z widoku, gdy książkę oznaczysz jako „Mam”, „W drodze” albo „Pomiń”. Lista ma najwyżej 100 książek.
+
 ## 2026-11-28 (292) — Kup kilka naraz
 
 - W „Moich seriach” nowa sekcja **„Kup kilka naraz”**: sprzedawcy, którzy mają teraz co najmniej 2 brakujące książki z Twoich serii, z liczbą książek i łączną ceną (najtańsza oferta każdej książki u tego sprzedawcy, bez przesyłki). Po rozwinięciu lista książek z linkami do ogłoszeń. Książki, które masz, masz w drodze albo pomijasz, się nie liczą.

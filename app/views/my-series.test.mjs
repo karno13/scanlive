@@ -156,3 +156,14 @@ test('sellers with several missing books: name or id, count, total, a link per b
   assert.match(html, /<b>Vinted · sprzedawca 123<\/b> — 2 brakujące, razem 20,00\s?zł/);
   assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/1"/);
 });
+
+test('the star of a missing book, none once collected; the deal says „najbardziej chcesz”', () => {
+  const missing = bookRowMarkup({ workId: 'w1', title: 'Mort', priority: true, cheapest: null }, escapeHtml);
+  assert.match(missing, /data-priority-book/);
+  assert.match(missing, /data-priority="w1" aria-pressed="true" aria-label="Najbardziej chcę: Mort" title="Najbardziej chcę">★/);
+  assert.match(bookRowMarkup({ workId: 'w1', title: 'Mort', cheapest: null }, escapeHtml), /aria-pressed="false"[^>]*>☆/);
+  const owned = bookRowMarkup({ workId: 'w1', title: 'Mort', priority: true, status: 'owned' }, escapeHtml);
+  assert.doesNotMatch(owned, /data-priority/);
+  assert.match(filterMarkup('priority'), /data-my-series-filter="priority" aria-pressed="true">★ Najbardziej chcę/);
+  assert.match(mySeriesMarkup({ mySeries: ['S'], myPriority: true }, escapeHtml), /· <b>najbardziej chcesz<\/b>/);
+});
