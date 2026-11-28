@@ -4,6 +4,12 @@ import test from 'node:test';
 import { createProductionCatalog } from '../catalog-production.mjs';
 import {
   addCopy,
+  collectorHunt,
+  collectorMarkOrdered,
+  collectorPhrases,
+  collectorWantedWorkIds,
+  collectorWorkIds,
+  collectorWorkSeries,
   collectionDetail,
   collectorShelf,
   createCollection,
@@ -533,5 +539,96 @@ test('when the matching rules change, the shelf matches every collection again',
     );
   } finally {
     repository.close();
+  }
+});
+
+test('the collection feeds the app: wanted books, sniper phrases, „Kupiłem”, the hunt', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const volumes = collectionDetail(repository, id, { at: AT }).volumes;
+    addCopy(repository, volumes[0].id, {});
+    updateVolume(repository, volumes[4].id, { skipped: true });
+    updateVolume(repository, volumes[3].id, { priority: true });
+    assert.deepEqual([...collectorWantedWorkIds(repository)].sort(), ['dark', 'gaunt']);
+    assert.deepEqual([...collectorWorkIds(repository)].sort(), [
+      'blight',
+      'dark',
+      'first',
+      'gaunt',
+    ]);
+    // Wanted most first; a volume without a book is searched by its title.
+    assert.deepEqual(collectorPhrases(repository), [
+      'Mroczne imperium',
+      'Komisarz Gaunt',
+      'Nekropolia WH',
+    ]);
+    assert.deepEqual(collectorWorkSeries(repository).get('gaunt'), {
+      series: ['WH t. 2'],
+      priority: false,
+    });
+    // The hunt: only missing volumes with an offer.
+    const hunt = collectorHunt(repository, { at: AT });
+    assert.deepEqual(
+      hunt.items.map((item) => [item.number, item.cheapest.price, item.inBudget]),
+      [[2, 2500, false]],
+    );
+    assert.deepEqual(
+      [hunt.summary.missing, hunt.summary.withOffer, hunt.summary.cost],
+      [3, 1, 2500],
+    );
+    updateVolume(repository, volumes[1].id, { maxPrice: 3000 });
+    assert.equal(collectorHunt(repository, { at: AT }).items[0].inBudget, true);
+    // „Kupiłem” on the offer of volume 2: a copy on its way, once.
+    assert.equal(collectorMarkOrdered(repository, ['e_gaunt', 'e_first']), 1);
+    assert.equal(collectorMarkOrdered(repository, ['e_gaunt']), 0);
+    const after = collectionDetail(repository, id, { at: AT }).volumes[1];
+    assert.deepEqual([after.state, after.copies[0].editionId], ['ordered', 'e_gaunt']);
+    assert.deepEqual(collectorHunt(repository, { at: AT }).items, []);
+  } finally {
+    repository.close();
+  }
+});
+
+test('HTTP: „Okazje” of the Mój mode carry the collection, „Kupiłem” marks it, the hunt answers', async () => {
+  const catalog = createProductionCatalog({ databasePath: ':memory:' });
+  world(catalog.repository);
+  catalog.repository.database
+    .prepare('UPDATE offers SET current_price=1000 WHERE id=?')
+    .run('Vinted:1');
+  const { setPriceTarget } = await import('../price-targets.mjs');
+  setPriceTarget(catalog.repository, { workId: 'gaunt', maxPrice: 5000 });
+  const { id } = createCollection(catalog.repository, {
+    name: 'WH',
+    text: LIST,
+    universes: ['Warhammer 40.000'],
+  });
+  const server = createLocalAppServer({ catalogProvider: () => catalog });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const deals = await (await fetch(base + '/api/deals?scope=mine')).json();
+    assert.deepEqual(
+      deals.items.map((item) => [item.workId, item.mySeries]),
+      [['gaunt', ['WH t. 2']]],
+    );
+    const hunt = await (await fetch(base + '/api/collector/hunt')).json();
+    assert.equal(hunt.items[0].title, 'Komisarz Gaunt');
+    const bought = await fetch(base + '/api/stock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: base },
+      body: JSON.stringify({ offerId: 'Vinted:1' }),
+    });
+    assert.equal((await bought.json()).collection, 1);
+    assert.equal(collectionDetail(catalog.repository, id, { at: AT }).volumes[1].state, 'ordered');
+    const after = await (await fetch(base + '/api/deals?scope=mine')).json();
+    assert.deepEqual(after.items, []);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    catalog.close?.();
   }
 });

@@ -13,6 +13,7 @@ import { worksMarket } from './label-market.mjs';
 import { parseCanon, polishMatch, titleKey, titleRank } from './series-canon.mjs';
 import { PRESET_LIST } from './series-canon-presets.mjs';
 import { fold } from './title-proposals.mjs';
+import { sniperPhrase } from './market-index.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
 
@@ -716,6 +717,7 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
         );
       const next = deals[0];
       return {
+        hunt: deals.length,
         id: detail.id,
         name: detail.name,
         description: detail.description,
@@ -1225,4 +1227,172 @@ export function deleteVolume(/** @type {Repo} */ repository, /** @type {string} 
     .run(String(volumeId));
   if (!result.changes) fail('VOLUME_NOT_FOUND', 404);
   return { deleted: true };
+}
+
+// ---- The collection feeds the rest of the app: „Okazje” of the „Mój” mode, alerts, sniper, „Kupiłem”
+
+/** Every catalogue book linked to a volume of any collection (not removed by the owner). */
+export function collectorWorkIds(/** @type {Repo} */ repository) {
+  return new Set(
+    repository.database
+      .prepare(
+        "SELECT DISTINCT work_id AS id FROM collector_volume_works WHERE match_by <> 'excluded'",
+      )
+      .all()
+      .map((/** @type {any} */ row) => String(row.id)),
+  );
+}
+
+/** SQL: volumes the owner still looks for (no copy, not skipped). */
+const MISSING = `v.skipped = 0 AND NOT EXISTS (SELECT 1 FROM collector_copies c WHERE c.volume_id = v.id)`;
+
+/** Catalogue books of the missing volumes: what „Okazje”, the alerts and the sniper look for. */
+export function collectorWantedWorkIds(/** @type {Repo} */ repository) {
+  return new Set(
+    repository.database
+      .prepare(
+        `SELECT DISTINCT l.work_id AS id FROM collector_volume_works l JOIN collector_volumes v ON v.id = l.volume_id
+          WHERE l.match_by <> 'excluded' AND ${MISSING}`,
+      )
+      .all()
+      .map((/** @type {any} */ row) => String(row.id)),
+  );
+}
+
+/** Book → the collections it is a volume of (for „★ Brakuje w …” in „Okazje”), and whether wanted most. */
+export function collectorWorkSeries(/** @type {Repo} */ repository) {
+  /** @type {Map<string, { series: string[], priority: boolean }>} */
+  const map = new Map();
+  for (const row of repository.database
+    .prepare(
+      `SELECT l.work_id, s.name, v.number, v.priority FROM collector_volume_works l
+         JOIN collector_volumes v ON v.id = l.volume_id JOIN collector_series s ON s.id = v.series_id
+        WHERE l.match_by <> 'excluded' ORDER BY s.position, v.number`,
+    )
+    .all()) {
+    const entry = map.get(String(row.work_id)) ?? { series: [], priority: false };
+    entry.series.push(`${row.name} t. ${row.number}`);
+    entry.priority = entry.priority || Boolean(row.priority);
+    map.set(String(row.work_id), entry);
+  }
+  return map;
+}
+
+/**
+ * Sniper phrases of the missing volumes: the words sellers write for its catalogue book, or the
+ * volume's title when it has no book yet (with the collection's name when it is one word). Wanted
+ * most first.
+ * @param {Repo} repository
+ */
+export function collectorPhrases(repository) {
+  const rows = repository.database
+    .prepare(
+      `SELECT v.id, v.title, v.priority, s.name AS series,
+              (SELECT w.title FROM collector_volume_works l JOIN works w ON w.id = l.work_id
+                WHERE l.volume_id = v.id AND l.match_by <> 'excluded' LIMIT 1) AS workTitle,
+              (SELECT w.authors_json FROM collector_volume_works l JOIN works w ON w.id = l.work_id
+                WHERE l.volume_id = v.id AND l.match_by <> 'excluded' LIMIT 1) AS authors
+         FROM collector_volumes v JOIN collector_series s ON s.id = v.series_id
+        WHERE ${MISSING}
+        ORDER BY v.priority DESC, s.position, v.number`,
+    )
+    .all();
+  /** @type {Map<string, string>} */
+  const phrases = new Map();
+  for (const row of rows) {
+    let phrase;
+    if (row.workTitle) {
+      let authors = [];
+      try {
+        authors = JSON.parse(String(row.authors || '[]'));
+      } catch {}
+      phrase = sniperPhrase(String(row.workTitle), authors);
+    } else {
+      const title = String(row.title).replace(/^[.…\s]+/, '');
+      phrase = fold(title).split(' ').length >= 2 ? title : `${title} ${row.series}`;
+    }
+    if (phrase && !phrases.has(fold(phrase))) phrases.set(fold(phrase), phrase);
+  }
+  return [...phrases.values()];
+}
+
+/**
+ * „Kupiłem” (a copy bought, stock.mjs) of a missing volume's book: a copy „w drodze” of that
+ * edition goes to the collection. Volumes the owner has or skips are left alone. Returns how many.
+ * @param {Repo} repository @param {string[]} editionIds
+ */
+export function collectorMarkOrdered(repository, editionIds, { now = () => new Date() } = {}) {
+  if (!editionIds.length) return 0;
+  const rows = repository.database
+    .prepare(
+      `SELECT DISTINCT v.id AS volumeId, e.id AS editionId FROM editions e
+         JOIN collector_volume_works l ON l.work_id = e.work_id AND l.match_by <> 'excluded'
+         JOIN collector_volumes v ON v.id = l.volume_id
+        WHERE e.id IN (SELECT value FROM json_each(?)) AND ${MISSING}`,
+    )
+    .all(JSON.stringify(editionIds));
+  const done = new Set();
+  for (const row of rows) {
+    if (done.has(row.volumeId)) continue;
+    done.add(row.volumeId);
+    addCopy(
+      repository,
+      String(row.volumeId),
+      { status: 'ordered', editionId: String(row.editionId), source: 'Kupiłem w BookFlip' },
+      { now },
+    );
+  }
+  return done.size;
+}
+
+/**
+ * „Polowanie”: every missing volume of every collection that has an offer now: wanted most first,
+ * then the ones at or under the owner's price, then the biggest saving, then the lowest price.
+ * @param {Repo} repository
+ */
+export function collectorHunt(repository, { at = Date.now() } = {}) {
+  const series = repository.database
+    .prepare('SELECT id FROM collector_series ORDER BY position, name')
+    .all();
+  const items = [];
+  let missing = 0;
+  for (const row of series) {
+    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
+    for (const volume of detail.volumes) {
+      if (volume.state !== 'missing') continue;
+      missing += 1;
+      if (!volume.cheapest) continue;
+      items.push({
+        collectionId: detail.id,
+        collection: detail.name,
+        volumeId: volume.id,
+        number: volume.number,
+        title: volume.title,
+        section: volume.section,
+        cover: volume.cover,
+        priority: volume.priority,
+        maxPrice: volume.maxPrice,
+        inBudget: volume.maxPrice != null && volume.cheapest.price <= volume.maxPrice,
+        cheapest: volume.cheapest,
+        liveOffers: volume.liveOffers,
+      });
+    }
+  }
+  items.sort(
+    (a, b) =>
+      Number(b.priority) - Number(a.priority) ||
+      Number(b.inBudget) - Number(a.inBudget) ||
+      Number(b.cheapest.saving ?? -Infinity) - Number(a.cheapest.saving ?? -Infinity) ||
+      a.cheapest.price - b.cheapest.price,
+  );
+  return {
+    items,
+    summary: {
+      missing,
+      withOffer: items.length,
+      belowWorth: items.filter((item) => Number(item.cheapest.saving) > 0).length,
+      inBudget: items.filter((item) => item.inBudget).length,
+      cost: items.reduce((sum, item) => sum + item.cheapest.price, 0),
+    },
+  };
 }

@@ -5,11 +5,13 @@ import {
   collectionMarkup,
   drawerMarkup,
   groupsOf,
+  huntMarkup,
   missingText,
   newCollectionMarkup,
   offersMarkup,
   ringMarkup,
   shelfMarkup,
+  tabsMarkup,
   tileMarkup,
   unassignedMarkup,
   volumeFormMarkup,
@@ -165,4 +167,21 @@ test('the volume form: new with the next number and the sub-series, existing wit
   assert.match(old, /name="isbns"[^>]*value="9788373196032"/);
   assert.match(old, /<option value="Duchy Gaunta" selected>/);
   assert.match(old, /data-volume-delete>Usuń tom/);
+});
+
+test('tabs and the hunt: badges, the offer to buy, „Kupiłem”, the alert switch, an empty hunt', () => {
+  assert.match(tabsMarkup('hunt', 5), /data-collector-tab="hunt" aria-pressed="true">Polowanie <span class="collector-tab-count">5<\/span>/);
+  assert.doesNotMatch(tabsMarkup('shelf', 0), /collector-tab-count/);
+  const hunt = {
+    summary: { missing: 10, withOffer: 1, belowWorth: 1, inBudget: 1, cost: 2500 },
+    items: [{ collectionId: 's', collection: 'Herezja <Horusa>', volumeId: 'v8', number: 8, title: 'Bitwa o Otchłań', section: null, cover: null, priority: true, maxPrice: 3000, inBudget: true, cheapest: { price: 2500, saving: 1500, worth: 4000, source: 'Vinted', url: 'https://www.vinted.pl/items/8' }, liveOffers: 3 }],
+  };
+  const html = huntMarkup(hunt, true, escapeHtml);
+  assert.match(html, /<h2>1 brak ma teraz ofertę<\/h2><p class="collector-sub">z 10 brakujących tomów we wszystkich kolekcjach · <b>1 poniżej wyceny<\/b> · <b>1 w Twojej cenie<\/b>/);
+  assert.match(html, /data-collector-alerts checked/);
+  assert.match(html, /<small>Herezja &#60;Horusa&#62;<\/small><b>t\. 8 Bitwa o Otchłań<\/b>/);
+  assert.match(html, /★ najbardziej chcesz.*w Twojej cenie \(do 30,00\s?zł\).*taniej o 15,00\s?zł/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><button type="button" class="button secondary compact" data-hunt-ordered="v8">Kupiłem — w drodze/);
+  assert.match(html, /data-hunt-open="s" data-volume="v8">Pokaż w kolekcji/);
+  assert.match(huntMarkup({ summary: { missing: 3, withOffer: 0, belowWorth: 0, inBudget: 0, cost: 0 }, items: [] }, false, escapeHtml), /Teraz żaden brakujący tom nie ma oferty/);
 });

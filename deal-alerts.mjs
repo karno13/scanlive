@@ -8,6 +8,7 @@ import { listDeals } from './deals.mjs';
 import { checkOffersNow } from './offer-lifecycle.mjs';
 import { sharedMarketplaceGate } from './marketplace-gate.mjs';
 import { alertsOnlyMine, mySeriesWantedIds, mySeriesWorkIds } from './my-series.mjs';
+import { collectorWantedWorkIds, collectorWorkIds } from './collector.mjs';
 
 const HOUR = 3_600_000;
 /** Only offers first seen this recently are news. */
@@ -34,8 +35,13 @@ function announceable(repository, at) {
   );
   // „Tylko moje serie” (tryb „Mój”): only the missing books of my series are announced (a book the
   // owner has, has on the way or skips is not); no series chosen = everything.
-  const limited = alertsOnlyMine(repository) && mySeriesWorkIds(repository).size > 0;
-  const wanted = limited ? mySeriesWantedIds(repository) : new Set();
+  // The collection („Kolekcja”, collector.mjs) counts as „mine” too.
+  const limited =
+    alertsOnlyMine(repository) &&
+    (mySeriesWorkIds(repository).size > 0 || collectorWorkIds(repository).size > 0);
+  const wanted = limited
+    ? new Set([...mySeriesWantedIds(repository), ...collectorWantedWorkIds(repository)])
+    : new Set();
   return listDeals(repository, { at }).items.filter(
     (item) =>
       !known.has(item.offerId) &&

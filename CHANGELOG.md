@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (303) — Polowanie i Kolekcja zasila Okazje, snajpera i powiadomienia
+
+- **Polowanie** (zakładka obok Półki, z licznikiem): wszystkie brakujące tomy ze wszystkich kolekcji, które mają teraz ofertę. Najpierw „★ najbardziej chcesz”, potem oferty w Twojej cenie („Kupuję do”), potem największa oszczędność. Przy każdym braku: okładka, kolekcja i podseria, wycena, „taniej o …”, **„Kup od …”**, **„Kupiłem — w drodze”** i „Pokaż w kolekcji” (otwiera kolekcję od razu z szufladą tomu). Na górze suma najtańszych ofert i przełącznik **„Powiadamiaj tylko o okazjach na braki z moich kolekcji”**.
+- **Okazje trybu „Mój”** pokazują teraz okazje na brakujące tomy kolekcji (oraz jak dotąd na braki z etykiet „moich serii”). Przy każdej jest kolekcja i numer tomu, np. „★ Brakuje w serii „Warhammer 40,000 – polskie wydania t. 26””.
+- **Snajper** w miejscach na „moje serie” sprawdza najpierw brakujące tomy kolekcji, z „najbardziej chcę” na początku. Tom bez książki w katalogu szuka po tytule.
+- **„Kupiłem”** przy okazji na brakujący tom zapisuje w kolekcji egzemplarz „w drodze” tego wydania. Tom znika wtedy z Polowania i z Okazji.
+- Na kopii bazy z trzema kolekcjami (Herezja Horusa, Warhammer Fantasy i AoS, Warhammer 40k): **111 ze 171** brakujących tomów ma teraz ofertę, **41 poniżej wyceny**, najtańsze razem 7536,34 zł. Okazje trybu „Mój”: 28 pozycji.
+
 ## 2026-11-28 (302) — Kolekcja widzi książki spoza swojego uniwersum
 
 - **Błąd:** „Zabójca Ghuli. Przygody Gotreka Gurnissona” jest w katalogu, ale bez serii w opisie wydania i tylko w etykiecie „Warhammer Fantasy”. Kolekcja z listy „Age of Sigmar” albo z całej bibliografii pokazywała więc ten tom jako brak w katalogu, choć w Piaskownicy książka jest. Kolekcja szukała książek tylko w swoich uniwersach i etykietach o tej nazwie.

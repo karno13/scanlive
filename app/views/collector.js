@@ -61,7 +61,32 @@ export function shelfMarkup(shelf, escapeHtml) {
     })
     .join('');
   const add = `<button type="button" class="collector-card collector-card-new" data-collector-new><span class="collector-new-plus" aria-hidden="true">+</span><span>Nowa kolekcja</span><small>z gotowej listy albo wklejonej</small></button>`;
-  return `${hero}<div class="collector-shelf">${cards}${add}</div>`;
+  const hunt = all.reduce((sum, item) => sum + Number(item.hunt ?? 0), 0);
+  return `${tabsMarkup('shelf', hunt)}${hero}<div class="collector-shelf">${cards}${add}</div>`;
+}
+
+/** Półka | Polowanie. Pure (tested). */
+export function tabsMarkup(active, hunt) {
+  const tab = (id, text) => `<button type="button" class="collector-tab" data-collector-tab="${id}" aria-pressed="${active === id}">${text}</button>`;
+  return `<nav class="collector-tabs" aria-label="Kolekcja">${tab('shelf', 'Półka')}${tab('hunt', `Polowanie${hunt ? ` <span class="collector-tab-count">${hunt}</span>` : ''}`)}</nav>`;
+}
+
+/** „Polowanie”: the missing volumes with an offer now, best first. Pure (tested). */
+export function huntMarkup(hunt, alertsOnlyMine, escapeHtml) {
+  const s = hunt.summary;
+  const head = `<section class="collector-hero collector-hunt-hero"><div><p class="collector-kicker">Polowanie</p><h2>${s.withOffer} ${plural(s.withOffer, 'brak ma', 'braki mają', 'braków ma')} teraz ofertę</h2><p class="collector-sub">z ${s.missing} ${plural(s.missing, 'brakującego tomu', 'brakujących tomów', 'brakujących tomów')} we wszystkich kolekcjach${s.belowWorth ? ` · <b>${s.belowWorth} poniżej wyceny</b>` : ''}${s.inBudget ? ` · <b>${s.inBudget} w Twojej cenie</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wszystkie najtańsze razem</dt><dd>${money(s.cost)}</dd></div></dl></section><label class="check-row collector-alerts"><input type="checkbox" data-collector-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach na braki z moich kolekcji</span></label>`;
+  if (!hunt.items.length) return `${head}<p class="collector-empty-state">Teraz żaden brakujący tom nie ma oferty. Snajper ich szuka; nowe pojawią się tutaj.</p>`;
+  const rows = hunt.items
+    .map((item) => {
+      const badges = [
+        item.priority ? '<span class="collector-hunt-badge is-priority">★ najbardziej chcesz</span>' : '',
+        item.inBudget ? `<span class="collector-hunt-badge is-budget">w Twojej cenie (do ${escapeHtml(money(item.maxPrice))})</span>` : '',
+        item.cheapest.saving > 0 ? `<span class="collector-hunt-badge is-deal">taniej o ${escapeHtml(money(item.cheapest.saving))}</span>` : '',
+      ].join('');
+      return `<li class="collector-hunt-row"><span class="collector-hunt-cover">${coverTile(item.cover, item.number, escapeHtml)}</span><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}${item.section ? ` · ${escapeHtml(item.section)}` : ''}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b><span class="collector-hunt-badges">${badges}</span><small>${escapeHtml(item.cheapest.source)}${item.liveOffers > 1 ? ` · ${item.liveOffers} ofert` : ''}${item.cheapest.worth != null ? ` · wycena ${escapeHtml(money(item.cheapest.worth))}` : ''}</small></span><span class="collector-hunt-actions"><a class="button primary compact" href="${escapeHtml(safeOfferHref(item.cheapest.url))}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.cheapest.price))}</a><button type="button" class="button secondary compact" data-hunt-ordered="${escapeHtml(item.volumeId)}">Kupiłem — w drodze</button><button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">Pokaż w kolekcji</button></span></li>`;
+    })
+    .join('');
+  return `${head}<ul class="collector-hunt">${rows}</ul>`;
 }
 
 /** The form of a new collection: a ready list or a pasted one. Pure (tested). */
@@ -266,6 +291,10 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         // The moment a collection becomes complete.
         if (before === false && detail.totals.complete) root.querySelector('.collector-complete')?.classList.add('is-new');
         if (openVolume) renderDrawer(openVolume);
+      } else if (state.view === 'hunt') {
+        const [hunt, mine] = await Promise.all([json('/api/collector/hunt'), json('/api/my-series')]);
+        if (request !== serial) return;
+        root.innerHTML = tabsMarkup('hunt', hunt.summary.withOffer) + huntMarkup(hunt, mine.alertsOnlyMine, escapeHtml);
       } else {
         const next = await json('/api/collector');
         if (request !== serial) return;
@@ -333,6 +362,20 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       root.innerHTML = '<p class="inline-note">Wczytywanie…</p>';
       await refresh();
       root.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (target.dataset.collectorTab) {
+      state = { view: target.dataset.collectorTab, id: null, edit: false };
+      await refresh();
+      return;
+    }
+    if (target.dataset.huntOrdered)
+      return act(() => send(`/api/collector/volumes/${encodeURIComponent(target.dataset.huntOrdered)}/copies`, 'POST', { status: 'ordered' }), 'Zapisano: w drodze.');
+    if (target.dataset.huntOpen) {
+      state = { view: 'series', id: target.dataset.huntOpen, edit: false };
+      detail = null;
+      openVolume = target.dataset.volume;
+      await refresh();
       return;
     }
     if (target.dataset.collectorEdit !== undefined) {
@@ -420,6 +463,17 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   });
 
   root.addEventListener('change', async (event) => {
+    const alerts = event.target.closest?.('[data-collector-alerts]');
+    if (alerts) {
+      try {
+        await send('/api/my-series', 'PUT', { alertsOnlyMine: alerts.checked });
+        toast(alerts.checked ? 'Powiadomienia: tylko okazje na braki z kolekcji.' : 'Powiadomienia: wszystkie okazje.');
+      } catch (error) {
+        alerts.checked = !alerts.checked;
+        toast('Nie udało się zapisać: ' + error.message);
+      }
+      return;
+    }
     const pick = event.target.closest?.('[data-assign-work]');
     if (!pick || !pick.value) return;
     const volume = detail?.volumes.find((item) => item.id === pick.value);

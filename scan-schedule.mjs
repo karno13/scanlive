@@ -12,6 +12,7 @@ import { listDeals } from './deals.mjs';
 import { fold } from './title-proposals.mjs';
 import { enabledPhrases } from './phrase-stats.mjs';
 import { mySeriesPhrases } from './my-series.mjs';
+import { collectorPhrases } from './collector.mjs';
 import { yieldTargets } from './phrase-yield.mjs';
 import { SLOTS, slotOf, sniperProfile } from './inflow-profile.mjs';
 import { STREAM_DEADLINE_MS, STREAM_EVERY_MS, STREAM_SLOTS } from './vinted-stream.mjs';
@@ -398,7 +399,15 @@ export function createScanScheduler({
   getPriorityPhrases = () => SNIPER_PRIORITY_PHRASES,
   getYieldTargets = (repository) => yieldTargets(repository),
   // Phrases of „my series” (my-series.mjs); a failure leaves their slots empty.
-  getMinePhrases = (repository) => mySeriesPhrases(repository),
+  // The collection's missing volumes first, then my series of the labels (one phrase once).
+  getMinePhrases = (repository) => [
+    ...new Map(
+      [...collectorPhrases(repository), ...mySeriesPhrases(repository)].map((phrase) => [
+        fold(phrase),
+        phrase,
+      ]),
+    ).values(),
+  ],
   getIsbnTargets = (repository) => isbnTargets(repository),
   // The ISBN rotation queue (isbn-rotation.mjs): { due: [{ phrase }], ... }; a failure leaves the slot empty.
   getIsbnRotation = (repository, options) => isbnRotation(repository, options),

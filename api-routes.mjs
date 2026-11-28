@@ -24,6 +24,10 @@ import {
   addCopy,
   addVolume,
   collectionDetail,
+  collectorHunt,
+  collectorMarkOrdered,
+  collectorWantedWorkIds,
+  collectorWorkSeries,
   collectorShelf,
   createCollection,
   deleteCollection,
@@ -656,17 +660,24 @@ export const apiRoutes = createRouter()
   // ?scope=mine: only the missing books of „my series” (tryb „Mój”, my-series.mjs, collection.mjs).
   .add('GET', '/api/deals', ({ repo, query }) => {
     const deals = listDealsCached(repo, { includeWatched: true, includeNear: true });
-    return query?.scope === 'mine'
-      ? dealsForWorks(
-          deals,
-          mySeriesWantedIds(repo),
-          mySeriesWorks(repo),
-          new Set(priorityWorkIds(repo)),
-        )
-      : deals;
+    if (query?.scope !== 'mine') return deals;
+    // „Mój”: the missing volumes of the collections („Kolekcja”) and of the labels picked as my series.
+    const series = mySeriesWorks(repo);
+    const priority = new Set(priorityWorkIds(repo));
+    for (const [workId, entry] of collectorWorkSeries(repo)) {
+      const own = series.get(workId);
+      series.set(workId, {
+        series: [...entry.series, ...(own?.series ?? [])],
+        status: own?.status ?? null,
+      });
+      if (entry.priority) priority.add(workId);
+    }
+    const wanted = new Set([...mySeriesWantedIds(repo), ...collectorWantedWorkIds(repo)]);
+    return dealsForWorks(deals, wanted, series, priority);
   })
   // „Kolekcja” (collector.mjs): the collector module of the „Mój” mode.
   .add('GET', '/api/collector', ({ repo }) => collectorShelf(repo))
+  .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
   .add('POST', '/api/collector', ({ repo, input }) => createCollection(repo, input ?? {}))
   .add('GET', '/api/collector/works', ({ repo, query }) => ({
     items: searchWorks(repo, String(query?.q ?? '')),
@@ -797,12 +808,20 @@ export const apiRoutes = createRouter()
       editionId: input?.editionId,
       note: input?.note,
     });
-    return { ...copy, collection: markOrderedOnPurchase(repo, [copy.editionId]) };
+    return {
+      ...copy,
+      collection:
+        markOrderedOnPurchase(repo, [copy.editionId]) +
+        collectorMarkOrdered(repo, [copy.editionId]),
+    };
   })
   .add('POST', '/api/stock/batch', ({ repo, input }) => {
     const result = addStockByIsbn(repo, input?.items);
     const editions = result.created.map((item) => item.editionId);
-    return { ...result, collection: markOrderedOnPurchase(repo, editions) };
+    return {
+      ...result,
+      collection: markOrderedOnPurchase(repo, editions) + collectorMarkOrdered(repo, editions),
+    };
   })
   .add('POST', '/api/stock/listed', ({ repo, input }) => listEdition(repo, input?.editionId))
   .add('POST', '/api/stock/:id/move', ({ repo, input, params }) =>
