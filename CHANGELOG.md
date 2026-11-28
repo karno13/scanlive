@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (280) — Okazje z klawiatury na komputerze
+
+- Lista „Okazje” da się przejrzeć bez myszy: **J/K** (albo ↓/↑) przechodzą do następnej i poprzedniej okazji (wyraźny niebieski obrys, lista przewija się sama), **O** lub **Enter** otwiera ogłoszenie w nowej karcie, **W** = „Obejrzane”, **L** = „Odłóż do jutra”, **N** = „Nie dla mnie”, **B** = „Kupiłem”, **D** = szczegóły oferty, **?** = ściąga (Esc ją zamyka). Po schowaniu okazji fokus przechodzi na następną, a czytnik ekranu słyszy tylko jej tytuł i cenę.
+- Klawisze milczą w polach tekstowych i listach wyboru, przy otwartej szufladzie lub oknie, z Ctrl/Alt i przy przytrzymaniu klawisza (żeby jedno przytrzymanie nie odrzuciło dziesięciu okazji). Nad listą na komputerze stoi podpowiedź „Skróty: J/K, O, W/L/N, ?”; na telefonie (dotyk) jej nie ma i nic się nie zmienia. Przycisk „Przegląd” działa jak dotąd (K, L, O, N, Z).
+- Sprawdzone w Edge na pustej bazie z 5 okazjami: sekwencja J, J, W, O, K, N (fokus i liczba kart po każdym klawiszu). Nie sprawdzono na prawdziwych danych ani z czytnikiem ekranu.
+
 ## 2026-11-28 (279) — Powiadomienie o okazji, z którego od razu kupujesz
 
 - Powiadomienie na telefonie ma teraz tytuł książki, „za 15 zł · warta ~35 zł (−57%) · Vinted” i okładkę (pobieraną z aplikacji przez Tailscale, nie z Vinted). Przyciski: „Otwórz ogłoszenie” (tylko bezpieczny adres https źródła) i „Pokaż w Okazjach”. Stuknięcie w samo powiadomienie otwiera Okazje przy karcie tej okazji: strona przewija się do niej i obrysowuje ją.

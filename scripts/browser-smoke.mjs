@@ -285,6 +285,19 @@ try {
   );
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#dealReview').isVisible(), false, 'Escape closes the review');
+  // The deal-list keys stay silent while another view is shown: no stock write from stray J/B presses.
+  const stockWrites = [];
+  const onRequest = (request) =>
+    request.method() !== 'GET' &&
+    request.url().includes('/api/stock') &&
+    stockWrites.push(request.url());
+  page.on('request', onRequest);
+  await goTo(page, 'today', '.sidebar');
+  for (const key of ['j', 'b', 'b']) await page.keyboard.press(key);
+  await page.waitForTimeout(300);
+  page.off('request', onRequest);
+  assert.deepEqual(stockWrites, [], 'B in a hidden „Okazje” view writes nothing');
+  await goTo(page, 'deals', '.sidebar');
   // Exercise real P0 flows instead of merely checking that views appear.
   // Edition buttons must work before the slower series editor has finished loading.
   await page.route('**/api/catalog/series', async (route) => {

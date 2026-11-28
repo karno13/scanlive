@@ -752,6 +752,28 @@ body.density-compact .work-row .cover-md {
   gap: 8px;
   margin-bottom: 12px;
 }
+/* Keyboard hint of the deal list: a computer only, a phone has no use for it. */
+.deals-keys {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+}
+.deals-keys-help {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--muted);
+  line-height: 1.9;
+}
+.deals-keys-help p {
+  margin: 0;
+}
+@media (hover: none) and (pointer: coarse) {
+  .deals-keys {
+    display: none;
+  }
+}
 .deals-note,
 .deals-verdicts {
   margin: 0 0 6px;

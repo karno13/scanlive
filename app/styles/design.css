@@ -199,8 +199,9 @@ textarea:focus {
 .deal-row.is-suspicious {
   border-top-color: var(--warn);
 }
-/* The deal a notification opened the app at. */
-.deal-row.is-targeted {
+/* The deal a notification opened the app at, and the card chosen with J/K. */
+.deal-row.is-targeted,
+.deal-row:focus-visible {
   outline: 3px solid var(--accent-blue);
   outline-offset: 3px;
 }

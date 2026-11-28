@@ -7,6 +7,7 @@ import { dateMarkup, safeOfferHref } from '../core/formatters.js';
 import { plural, zl } from '../core/valuation.js';
 import { targetBadgeMarkup } from './price-targets.js';
 import { installDealReview } from './deal-review.js';
+import { DEAL_KEY_LABELS, confirmPurchase, dealKeyAction, dealKeysIgnored, enterOwnedByControl, indexAfterRemoval, nextKeyMode, stepIndex } from './deals-keys.js';
 import { recordPurchase } from './stock.js';
 
 const CONDITION_LABELS = { new: 'nowa', very_good: 'bardzo dobra', good: 'dobra', satisfactory: 'zadowalająca', unknown: 'stan nieznany' };
@@ -114,18 +115,18 @@ export function triageMarkup(item, escapeHtml) {
   if (item.hidden && item.triage)
     return `<div class="deal-triage is-set"><small>${escapeHtml(TRIAGE_STATE_LABELS[item.triage.state] || item.triage.state)}</small><button type="button" class="link-button" data-deal-untriage="${id}">Cofnij</button></div>`;
   return `${badge ? `<div class="deal-triage-flag">${badge}</div>` : ''}<div class="deal-triage" role="group" aria-label="Skrzynka okazji">${TRIAGE_ACTIONS.map(
-    ([state, label, hint]) => `<button type="button" class="deal-triage-button" data-deal-triage="${id}" data-state="${state}" title="${escapeHtml(hint)}">${escapeHtml(label)}</button>`,
+    ([state, label, hint]) => `<button type="button" class="deal-triage-button" data-deal-triage="${id}" data-state="${state}" title="${escapeHtml(hint)} (klawisz ${DEAL_KEY_LABELS[state]})" aria-keyshortcuts="${DEAL_KEY_LABELS[state]}">${escapeHtml(label)}</button>`,
   ).join('')}</div>`;
 }
 
 /** "Kupiłem": the copy goes to the stock register (Łowca → Zapas), no amounts. */
 export function boughtMarkup(item, escapeHtml) {
-  return `<div class="deal-triage deal-bought"><button type="button" class="deal-triage-button" data-deal-bought="${escapeHtml(item.offerId)}" title="Zapisuje w zapasie, że kupiłeś tę książkę (bez kwot)">Kupiłem</button></div>`;
+  return `<div class="deal-triage deal-bought"><button type="button" class="deal-triage-button" data-deal-bought="${escapeHtml(item.offerId)}" title="Zapisuje w zapasie, że kupiłeś tę książkę (bez kwot) (klawisz B)" aria-keyshortcuts="B">Kupiłem</button></div>`;
 }
 
 /** The first action of a deal: open the listing at the source (the decision is taken there). Pure (tested). */
 export function openListingMarkup(item, escapeHtml) {
-  return `<a class="button primary deal-open-listing" href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer" title="Otwiera ogłoszenie w nowej karcie (${escapeHtml(item.source)})">Otwórz ogłoszenie ↗</a>`;
+  return `<a class="button primary deal-open-listing" href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer" title="Otwiera ogłoszenie w nowej karcie (${escapeHtml(item.source)}; klawisz O)" aria-keyshortcuts="O">Otwórz ogłoszenie ↗</a>`;
 }
 
 function verdictMarkup(item, escapeHtml) {
@@ -223,7 +224,7 @@ export function worthMarkup(item, { escapeHtml }) {
 export function dealMarkup(item, { escapeHtml, money, now = new Date() }) {
   const demand = demandLabel(item);
   const basis = [item.sold ? `${item.sold} ${plural(item.sold, 'sprzedaż', 'sprzedaże', 'sprzedaży')}` : '', item.live ? `${item.live} ${plural(item.live, 'oferta', 'oferty', 'ofert')}` : ''].filter(Boolean).join(', ');
-  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)}${item.copies > 1 ? ` · <span title="Sklep ma tyle egzemplarzy tego wydania w tej cenie i stanie: jedna okazja, w wycenie jedna cena">${Number(item.copies)} egz. w tej cenie</span>` : ''} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${item.lastSeenAt ? ` · widziana ${dateMarkup(item.lastSeenAt, now)}` : ''}${item.maybeGone ? ' · <span class="deal-warning" title="Źródło było czytane, a ta oferta nie była odświeżana od ponad 48 godzin — sprawdź, czy jeszcze jest">może nieaktualna</span>' : ''}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''}</small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${gaugeMarkup(item, { escapeHtml, money })}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni: liczba do porównywania okazji (kolejność listy), nie zysk — bez kosztów i opłat">wartość okazji ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${item.cheapestLive ? '<span class="deal-cheapest" title="Cena niższa niż każda inna żywa oferta tego wydania">najtańsza</span>' : ''}${newCheaperMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${nearMarkup(item, { escapeHtml, money })}${targetBadgeMarkup(item, { escapeHtml, money })}${worthMarkup(item, { escapeHtml })}<small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div><div class="deal-actions">${openListingMarkup(item, escapeHtml)}${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div></article>`;
+  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}" tabindex="-1" aria-label="${escapeHtml(`${tidyOfferTitle(item.title)}, za ${money(item.price)}, oszczędność ${zl(item.saving)}`)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" aria-keyshortcuts="D" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)}${item.copies > 1 ? ` · <span title="Sklep ma tyle egzemplarzy tego wydania w tej cenie i stanie: jedna okazja, w wycenie jedna cena">${Number(item.copies)} egz. w tej cenie</span>` : ''} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${item.lastSeenAt ? ` · widziana ${dateMarkup(item.lastSeenAt, now)}` : ''}${item.maybeGone ? ' · <span class="deal-warning" title="Źródło było czytane, a ta oferta nie była odświeżana od ponad 48 godzin — sprawdź, czy jeszcze jest">może nieaktualna</span>' : ''}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''}</small>${workLinkMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${gaugeMarkup(item, { escapeHtml, money })}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni: liczba do porównywania okazji (kolejność listy), nie zysk — bez kosztów i opłat">wartość okazji ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${item.cheapestLive ? '<span class="deal-cheapest" title="Cena niższa niż każda inna żywa oferta tego wydania">najtańsza</span>' : ''}${newCheaperMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${nearMarkup(item, { escapeHtml, money })}${targetBadgeMarkup(item, { escapeHtml, money })}${worthMarkup(item, { escapeHtml })}<small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div><div class="deal-actions">${openListingMarkup(item, escapeHtml)}${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div></article>`;
 }
 
 export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork, toast = () => {} }) {
@@ -234,6 +235,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   let summary = null;
   let triage = null;
   const keep = new Set();
+  let restoreKeyFocus = () => {}; // set by installKeys: after every render the keyboard cursor comes back
   function render() {
     const nearOn = Boolean($('#dealsShowNear')?.checked);
     const shown = visibleDeals(nearOn ? nearItems : items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, onlyCheapest: $('#dealsOnlyCheapest')?.checked, sort: $('#dealsSort').value, keep });
@@ -256,6 +258,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     list.querySelectorAll('[data-deal-bought]').forEach((button) => button.addEventListener('click', () => void recordPurchase({ json, toast, body: { offerId: button.dataset.dealBought } })));
     list.querySelectorAll('[data-deal-watch]').forEach((button) => button.addEventListener('click', () => toggleWatch(button.dataset.source, button.dataset.seller, !button.dataset.on)));
     list.querySelectorAll('[data-deal-unrate]').forEach((button) => button.addEventListener('click', () => rate(button.dataset.dealUnrate, null)));
+    restoreKeyFocus();
   }
   async function toggleWatch(source, sellerId, on) {
     try {
@@ -370,7 +373,96 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
       history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     }
   }
+  installKeys();
   return { refresh };
+
+  // Keyboard review on a computer (deals-keys.js): J/K move the focus over the cards, W/L/N/B/O/D act on
+  // the focused one. The focus is announced once through the card's aria-label; results through the toast.
+  function installKeys() {
+    const cards = () => [...list.querySelectorAll('.deal-row')];
+    let keyMode = false; // armed by J/K, disarmed by any pointer press in the list
+    let lastId = null;
+    let lastIndex = -1;
+    let pendingBuy = null;
+    const bought = new Set(); // deals bought by key in this session (the server also refuses a second copy: ALREADY_IN_STOCK)
+    const focusCard = (index) => {
+      const card = cards()[index];
+      if (!card) return;
+      lastId = card.dataset.dealOffer;
+      lastIndex = index;
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: 'nearest' });
+    };
+    list.addEventListener('pointerdown', () => {
+      keyMode = nextKeyMode(keyMode, 'pointer');
+    });
+    restoreKeyFocus = () => {
+      const active = document.activeElement;
+      if (!list.offsetParent) keyMode = false; // the list is not on screen: the keys start again from J
+      if (!keyMode || lastId == null || (active !== document.body && !list.contains(active))) return;
+      const all = cards();
+      const same = all.findIndex((card) => card.dataset.dealOffer === lastId);
+      focusCard(same >= 0 ? same : indexAfterRemoval(all.length, lastIndex));
+    };
+    const help = $('#dealsKeysHelp');
+    const setHelp = (open) => {
+      if (help) help.hidden = !open;
+      $('#dealsKeysHint')?.setAttribute('aria-expanded', String(open));
+    };
+    $('#dealsKeysHint')?.addEventListener('click', () => setHelp(Boolean(help?.hidden)));
+    document.addEventListener('keydown', (event) => {
+      const target = event.target;
+      const ignored = dealKeysIgnored({
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        repeat: event.repeat,
+        inField: Boolean(target.closest?.('input, textarea, select, [contenteditable]')),
+        drawerOpen: $('#offerDrawer')?.hidden === false,
+        dialogOpen: Boolean(document.querySelector('dialog[open]')),
+        touch: Boolean(globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches),
+        listVisible: Boolean(list.offsetParent) && !list.hidden && !$('#dealReview')?.offsetParent,
+      });
+      const action = dealKeyAction(event.key);
+      if (ignored || !action) return;
+      if (action === 'closeHelp') {
+        if (help?.hidden !== false) return;
+        setHelp(false);
+        return event.preventDefault();
+      }
+      if (action === 'help') {
+        event.preventDefault();
+        return setHelp(Boolean(help?.hidden));
+      }
+      keyMode = nextKeyMode(keyMode, action);
+      const onControl = Boolean(target.closest?.('button, a, summary, details'));
+      if (enterOwnedByControl(action, event.key, onControl)) return;
+      const all = cards();
+      const index = all.findIndex((card) => card.contains(document.activeElement));
+      if (action === 'next' || action === 'prev') {
+        event.preventDefault();
+        return focusCard(stepIndex(all.length, index, action));
+      }
+      const card = all[index];
+      if (!keyMode || !card) return; // the card keys act only on a card chosen with J/K, never on a mouse-focused one
+      const offerId = card.dataset.dealOffer;
+      event.preventDefault();
+      if (action === 'open') return void card.querySelector('.deal-open-listing')?.click();
+      if (action === 'details') return openOfferDrawer(offerId);
+      if (action === 'bought') {
+        if (bought.has(offerId)) return toast('Ta książka jest już w zapasie.');
+        const step = confirmPurchase(pendingBuy, offerId, Date.now());
+        pendingBuy = step.pending;
+        if (!step.confirmed) return toast('Naciśnij B jeszcze raz, by zapisać zakup.');
+        return void recordPurchase({ json, toast, body: { offerId } }).then((created) => {
+          if (created) bought.add(offerId);
+        });
+      }
+      if (!card.querySelector('[data-deal-triage]')) return; // already set aside (shows "Cofnij")
+      // The deal leaves the list; render() brings the cursor to the card that took its place.
+      void setTriage(offerId, action);
+    });
+  }
 }
 
 /** The deal a notification points at (?deal=<offer id>), or null. Pure (tested). */
