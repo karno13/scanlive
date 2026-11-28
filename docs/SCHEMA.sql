@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 155_series_volume_status.sql applied to an empty database.
+-- All migrations up to 156_series_volume_sections.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -747,7 +747,7 @@ CREATE TABLE series_volumes (
   aliases_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(aliases_json)),
   original_title TEXT CHECK (original_title IS NULL OR length(original_title) <= 300),
   isbns_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(isbns_json)),
-  updated_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL, section TEXT CHECK (section IS NULL OR length(section) <= 120),
   PRIMARY KEY (normalized_label, volume)
 ) STRICT;
 

@@ -12,10 +12,10 @@ import { addToLabel, need, setLabelVolume } from './label-collections.mjs';
 import { isbnKeys, normalizeISBN } from './isbn-normalization.mjs';
 import { fold } from './title-proposals.mjs';
 import { setCollectionStatus } from './collection.mjs';
-import { CANON_PRESETS } from './series-canon-presets.mjs';
+import { CANON_PRESETS, presetsFor } from './series-canon-presets.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
-/** @typedef {{ volume: number, title: string, aliases: string[], originalTitle: string|null, isbns: string[] }} Volume */
+/** @typedef {{ volume: number, title: string, aliases: string[], originalTitle: string|null, isbns: string[], section?: string|null }} Volume */
 
 export const MAX_VOLUMES = 500;
 const ISBN_TOKEN = /\b(?:97[89][-\s]?)?(?:\d[-\s]?){9}[\dXx]\b/g;
@@ -64,8 +64,20 @@ export function parseCanonLine(line, next) {
   };
 }
 
+/** A heading as a section name: „### Gotrek i Felix”, „## II. WARHAMMER AGE OF SIGMAR”. Pure. */
+export function sectionName(line) {
+  let text = clean(String(line).replace(/^#+/, '')).replace(/^[IVXLC]+\.\s+/, '');
+  if (text && text === text.toUpperCase() && /\p{L}/u.test(text))
+    text = text
+      .toLowerCase()
+      .replace(/(^|\s)(\p{L})/gu, (_, space, letter) => space + letter.toUpperCase());
+  return text.slice(0, 120);
+}
+
 /**
- * A pasted list: one volume per line; repeated numbers keep the first line. Pure.
+ * A pasted list: one volume per line; repeated numbers keep the first line. Headings („## …”,
+ * „### …”) start a section for the volumes under them; a single „# …” title and „---” rules are
+ * skipped. Pure.
  * @param {string} text
  */
 export function parseCanon(text) {
@@ -74,14 +86,21 @@ export function parseCanon(text) {
   /** @type {string[]} */
   const skipped = [];
   let next = 1;
+  /** @type {string|null} */
+  let section = null;
   for (const line of String(text ?? '').split(/\r?\n/)) {
-    if (!clean(line)) continue;
-    const parsed = parseCanonLine(line, next);
-    if (!parsed || volumes.some((item) => item.volume === parsed.volume)) {
-      skipped.push(clean(line).slice(0, 120));
+    const trimmed = clean(line);
+    if (!trimmed || /^[-–—*_=]{3,}$/.test(trimmed) || /^#(?!#)/.test(trimmed)) continue;
+    if (/^##/.test(trimmed)) {
+      section = sectionName(trimmed) || null;
       continue;
     }
-    volumes.push(parsed);
+    const parsed = parseCanonLine(line, next);
+    if (!parsed || volumes.some((item) => item.volume === parsed.volume)) {
+      skipped.push(trimmed.slice(0, 120));
+      continue;
+    }
+    volumes.push({ ...parsed, section });
     next = parsed.volume + 1;
   }
   volumes.sort((a, b) => a.volume - b.volume);
@@ -96,7 +115,7 @@ export function parseCanon(text) {
 export function getCanon(repository, label) {
   return repository.database
     .prepare(
-      `SELECT volume, title, aliases_json AS aliases, original_title AS originalTitle, isbns_json AS isbns
+      `SELECT volume, title, aliases_json AS aliases, original_title AS originalTitle, isbns_json AS isbns, section
          FROM series_volumes WHERE normalized_label=? ORDER BY volume`,
     )
     .all(labelKey(label))
@@ -106,6 +125,7 @@ export function getCanon(repository, label) {
       aliases: JSON.parse(String(row.aliases)),
       originalTitle: row.originalTitle == null ? null : String(row.originalTitle),
       isbns: JSON.parse(String(row.isbns)),
+      section: row.section == null ? null : String(row.section),
     }));
 }
 
@@ -123,8 +143,8 @@ export function saveCanon(repository, name, input = {}, { now = () => new Date()
   const at = now().toISOString();
   const database = repository.database;
   const insert = database.prepare(
-    `INSERT INTO series_volumes(normalized_label, volume, title, aliases_json, original_title, isbns_json, updated_at)
-     VALUES (?,?,?,?,?,?,?)`,
+    `INSERT INTO series_volumes(normalized_label, volume, title, aliases_json, original_title, isbns_json, section, updated_at)
+     VALUES (?,?,?,?,?,?,?,?)`,
   );
   const write = () => {
     database.prepare('DELETE FROM series_volumes WHERE normalized_label=?').run(found.key);
@@ -136,6 +156,7 @@ export function saveCanon(repository, name, input = {}, { now = () => new Date()
         JSON.stringify(item.aliases),
         item.originalTitle,
         JSON.stringify(item.isbns),
+        item.section ?? null,
         at,
       );
   };
@@ -156,12 +177,20 @@ export function titleKey(value, seriesKey = '') {
   return text.trim();
 }
 
-/** A Polish work title matches a canon title: the same, or the canon title followed by more words. */
-function polishMatch(workKey, canonKey) {
-  return Boolean(canonKey) && (workKey === canonKey || workKey.startsWith(canonKey + ' '));
+/**
+ * A Polish work title matches a canon title: the same, the canon title followed by more words, or
+ * (for a title of two words or more) the canon title as whole words inside it („David Guymer Miasto
+ * potępionych”, „Warhammer Zabójca Elfów Przygody Gotreka”).
+ */
+export function polishMatch(/** @type {string} */ workKey, /** @type {string} */ canonKey) {
+  if (!canonKey) return false;
+  if (workKey === canonKey || workKey.startsWith(canonKey + ' ')) return true;
+  return canonKey.includes(' ') && ` ${workKey} `.includes(` ${canonKey} `);
 }
 
 const STRENGTH = { isbn: 3, original: 2, title: 1 };
+/** A series or universe name shared by this many label books widens the books matched by title. */
+const UNIVERSE_MIN = 3;
 
 /**
  * What matching would do now: per volume the books it finds (by ISBN, original title or Polish
@@ -182,21 +211,38 @@ export function canonProposal(repository, name) {
       .map((row) => [String(row.id), { volume: row.volume == null ? null : Number(row.volume) }]),
   );
   // Books that may be matched by title: the label's and those whose edition metadata names the series.
+  // The series or universe names (edition metadata) that at least UNIVERSE_MIN books of the label
+  // share: their other books may be volumes too („Imperium : księga druga Trylogii Sigmara” in the
+  // Warhammer universe, outside the label). Those are matched more strictly (see below).
+  const universes = database
+    .prepare(
+      `SELECT es.normalized_name AS name FROM work_labels wl
+         JOIN editions e ON e.work_id = wl.work_id JOIN edition_series es ON es.edition_id = e.id
+        WHERE wl.normalized_label = ? GROUP BY es.normalized_name
+       HAVING count(DISTINCT wl.work_id) >= ?`,
+    )
+    .all(found.key, UNIVERSE_MIN)
+    .map((row) => String(row.name));
   const pool = database
     .prepare(
       `SELECT w.id, w.title,
               (SELECT group_concat(DISTINCT e.original_title) FROM editions e
-                WHERE e.work_id = w.id AND e.original_title IS NOT NULL AND e.is_unknown = 0) AS originals
+                WHERE e.work_id = w.id AND e.original_title IS NOT NULL AND e.is_unknown = 0) AS originals,
+              (w.id IN (SELECT work_id FROM work_labels WHERE normalized_label = ?1)
+               OR w.id IN (SELECT e.work_id FROM edition_series es JOIN editions e ON e.id = es.edition_id
+                            WHERE es.normalized_name = ?1)) AS near
          FROM works w
         WHERE (w.id IN (SELECT work_id FROM work_labels WHERE normalized_label = ?1)
                OR w.id IN (SELECT e.work_id FROM edition_series es JOIN editions e ON e.id = es.edition_id
-                            WHERE es.normalized_name = ?1))
+                            WHERE es.normalized_name = ?1 OR es.normalized_name IN (SELECT value FROM json_each(?2))))
           AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)`,
     )
-    .all(found.key)
+    .all(found.key, JSON.stringify(universes))
     .map((row) => ({
       id: String(row.id),
       title: String(row.title),
+      near: Boolean(row.near),
+      full: fold(row.title),
       key: titleKey(row.title, found.key),
       originals: String(row.originals ?? '')
         .split(',')
@@ -225,16 +271,32 @@ export function canonProposal(repository, name) {
     )
       best.set(id, { volume, by, title });
   };
+  // An original title two volumes share („City of the Damned” for two Polish books) decides nothing.
+  /** @type {Map<string, number>} */
+  const originalCount = new Map();
+  for (const item of canon) {
+    const key = item.originalTitle ? titleKey(item.originalTitle) : '';
+    if (key) originalCount.set(key, (originalCount.get(key) ?? 0) + 1);
+  }
   for (const item of canon) {
     if (item.isbns.length)
       for (const row of byIsbn.all(JSON.stringify(item.isbns.flatMap((isbn) => isbnKeys(isbn)))))
         offer(String(row.id), String(row.title), item.volume, 'isbn');
-    const original = item.originalTitle ? titleKey(item.originalTitle) : '';
+    const originalKey = item.originalTitle ? titleKey(item.originalTitle) : '';
+    const original = originalKey && originalCount.get(originalKey) === 1 ? originalKey : '';
     const polish = [item.title, ...item.aliases].map((title) => titleKey(title, found.key));
     for (const work of pool) {
       if (original && work.originals.includes(original))
         offer(work.id, work.title, item.volume, 'original');
-      else if (polish.some((key) => polishMatch(work.key, key)))
+      else if (
+        polish.some((key) =>
+          work.near
+            ? polishMatch(work.key, key) ||
+              (key.includes(' ') && ` ${work.full} `.includes(` ${key} `))
+            : // A book of the wider universe: the same title, or a title of two words or more in it.
+              work.key === key || (key.includes(' ') && ` ${work.full} `.includes(` ${key} `)),
+        )
+      )
         offer(work.id, work.title, item.volume, 'title');
     }
   }
@@ -271,16 +333,23 @@ export function canonProposal(repository, name) {
 
 /**
  * Applies the proposal: every matched book goes to the label (if it was not there) with its
- * volume number. Books no volume matches keep their number. Returns what changed.
+ * volume number, apart from the ones the owner unticked (skip). Books no volume matches keep their
+ * number. Returns what changed.
  * @param {Repo} repository @param {string} name
  */
-export function applyCanon(repository, name, { now = () => new Date() } = {}) {
+export function applyCanon(
+  repository,
+  name,
+  { now = () => new Date(), skip = /** @type {string[]} */ ([]) } = {},
+) {
   const proposal = canonProposal(repository, name);
+  const skipped = new Set(skip.map(String));
   let added = 0;
   let renumbered = 0;
   const run = () => {
     for (const item of proposal.volumes)
       for (const work of item.works) {
+        if (skipped.has(work.workId)) continue;
         if (!work.inLabel) {
           added += addToLabel(
             /** @type {any} */ (repository),
@@ -382,6 +451,7 @@ export function canonVolumes(canon, books, own = new Map()) {
       : null;
     return {
       volume: item.volume,
+      section: item.section ?? null,
       title: item.title,
       aliases: item.aliases,
       originalTitle: item.originalTitle,
@@ -467,12 +537,16 @@ export function missingVolumePhrases(label, canon, withBooks, own) {
 
 /** A canon as the text the owner edits (the same shape parseCanon reads). Pure. */
 export function canonText(/** @type {Volume[]} */ canon) {
+  /** @type {string|null|undefined} */
+  let section;
   return canon
     .map((item) => {
+      const heading = item.section && item.section !== section ? `### ${item.section}\n` : '';
+      section = item.section ?? section;
       const titles = [item.title, ...item.aliases].join(' / ');
       const original = item.originalTitle ? ` (${item.originalTitle})` : '';
       const isbns = item.isbns.length ? ` ${item.isbns.join(' ')}` : '';
-      return `${String(item.volume).padStart(2, '0')}. ${titles}${original}${isbns}`;
+      return `${heading}${String(item.volume).padStart(2, '0')}. ${titles}${original}${isbns}`;
     })
     .join('\n');
 }
@@ -498,6 +572,15 @@ export function canonEditor(repository, name) {
           volumes: parseCanon(preset.text).volumes.length,
         }
       : null,
+    // Every ready list, the ones for this label first: any can be loaded into any label.
+    presets: presetsFor(found.key).map((item) => ({
+      id: item.id,
+      name: item.name,
+      source: item.source,
+      text: item.text,
+      volumes: parseCanon(item.text).volumes.length,
+      suggested: item.suggested,
+    })),
     proposal: canon.length ? canonProposal(repository, found.label) : null,
   };
 }

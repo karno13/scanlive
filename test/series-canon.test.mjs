@@ -13,12 +13,14 @@ import {
   canonText,
   getCanon,
   parseCanon,
+  polishMatch,
   saveCanon,
   setVolumeStatus,
   titleKey,
   volumeStatuses,
 } from '../series-canon.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { PRESET_LIST, canonPart, presetsFor } from '../series-canon-presets.mjs';
 
 const LIST = `01. Wywyższenie Horusa (Horus Rising)
 02. Fałszywi Bogowie / Kłamliwi Bogowie (False Gods)
@@ -202,6 +204,10 @@ test('the canon follows its label: renamed with it, removed with it; a ready lis
     const editor = canonEditor(repository, 'Herezja Horusa');
     assert.equal(editor.text, '');
     assert.equal(editor.preset.volumes, 47);
+    assert.deepEqual(editor.presets.map((item) => [item.id, item.suggested]).slice(0, 2), [
+      ['herezja-horusa', true],
+      ['warhammer-fantasy', false],
+    ]);
     assert.equal(editor.proposal, null);
     saveCanon(repository, 'Herezja Horusa', { text: LIST });
     setVolumeStatus(repository, { label: 'Herezja Horusa', volume: 7, status: 'skipped' });
@@ -268,5 +274,86 @@ test('HTTP: canon editor, save, apply and volume status', async () => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
     catalog.close?.();
+  }
+});
+
+test('a bibliography with headings: sections kept, rules and the title skipped; parts numbered again', () => {
+  const text =
+    '# WARHAMMER\n\n## I. WARHAMMER FANTASY\n\n### Gotrek i Felix\n1. Zabójca Trolli (Trollslayer)\n2. Zabójca Skavenów (Skavenslayer)\n---\n## II. WARHAMMER AGE OF SIGMAR\n### Gotrek Gurnisson\n3. Zabójca Ghuli (Ghoulslayer)\n## III. INNE\n4. Wizje Herezji';
+  const { volumes, skipped } = parseCanon(text);
+  assert.deepEqual(skipped, []);
+  assert.deepEqual(
+    volumes.map((item) => [item.volume, item.section]),
+    [
+      [1, 'Gotrek i Felix'],
+      [2, 'Gotrek i Felix'],
+      [3, 'Gotrek Gurnisson'],
+      [4, 'Inne'],
+    ],
+  );
+  assert.equal(
+    canonPart(text, 3, 4, { renumber: true }),
+    '### Gotrek Gurnisson\n1. Zabójca Ghuli (Ghoulslayer)\n## III. INNE\n2. Wizje Herezji',
+  );
+  const prymarchs = parseCanon(PRESET_LIST.find((item) => item.id === 'prymarchowie').text).volumes;
+  assert.deepEqual(
+    [prymarchs.length, prymarchs[0].volume, prymarchs[0].title, prymarchs[0].section],
+    [14, 1, 'Roboute Guilliman: Władca Ultramaru', 'Prymarchowie'],
+  );
+  assert.equal(
+    parseCanon(PRESET_LIST.find((item) => item.id === 'warhammer-fantasy').text).volumes.length,
+    78,
+  );
+  assert.equal(
+    presetsFor('warhammer').some((item) => item.suggested),
+    false,
+  );
+});
+
+test('title matching: whole words inside for longer titles; a shared original title decides nothing', () => {
+  assert.equal(polishMatch('david guymer miasto potepionych', 'miasto potepionych'), true);
+  assert.equal(polishMatch('legion niesmiertelnych', 'legion'), true); // starts with: label books only
+  assert.equal(polishMatch('wielki legion', 'legion'), false);
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    const book = (id, title, original) => {
+      repository.createWork({ id, title, authors: [] });
+      repository.createEdition({ id: `e_${id}`, workId: id, title });
+      repository.database
+        .prepare('UPDATE editions SET original_title=? WHERE id=?')
+        .run(original, `e_${id}`);
+      repository.database
+        .prepare(
+          "INSERT INTO edition_series(edition_id, name, normalized_name, kind, source) VALUES (?,'Warhammer','warhammer','universe','test')",
+        )
+        .run(`e_${id}`);
+    };
+    book('smierc', 'Miasto śmierci', 'City of the damned');
+    book('a', 'Zabójca Trolli', 'Trollslayer');
+    book('b', 'Zabójca Skavenów', 'Skavenslayer');
+    book('c', 'Zabójca Ludzi', null);
+    book('imp', 'Imperium : księga druga Trylogii Sigmara', 'Empire');
+    book('leg', 'Legion nieśmiertelnych', null); // in the universe, not in the label
+    createLabel(repository, { name: 'Warhammer Fantasy' });
+    addToLabel(repository, 'Warhammer Fantasy', { workIds: ['smierc', 'a', 'b', 'c'] });
+    saveCanon(repository, 'Warhammer Fantasy', {
+      text: '14. Miasto Potępionych (City of the Damned)\n17. Imperium (Empire)\n50. Miasto Śmierci (City of the Damned)\n80. Legion (Legion)',
+    });
+    const proposal = canonProposal(repository, 'Warhammer Fantasy');
+    const by = Object.fromEntries(
+      proposal.volumes.map((item) => [
+        item.volume,
+        item.works.map((work) => `${work.workId}:${work.by}:${work.inLabel}`),
+      ]),
+    );
+    assert.deepEqual(by, { 14: [], 17: ['imp:original:false'], 50: ['smierc:title:true'], 80: [] });
+    // The owner unticks the book from outside the label: only the label book is numbered.
+    assert.deepEqual(applyCanon(repository, 'Warhammer Fantasy', { skip: ['imp'] }), {
+      label: 'Warhammer Fantasy',
+      added: 0,
+      renumbered: 1,
+    });
+  } finally {
+    repository.close();
   }
 });

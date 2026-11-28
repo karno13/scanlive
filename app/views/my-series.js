@@ -199,11 +199,27 @@ export function volumeRowMarkup(volume, label, escapeHtml) {
   return `<li class="label-market-row my-series-book my-series-volume" data-status="${status}"${volume.priority && !volume.status ? ' data-priority-book' : ''}><span class="label-market-book">${star}<span class="label-market-volume">t. ${volume.volume}</span> ${escapeHtml(volume.title)}${original}${target}${note}${books}</span><span class="label-market-offer">${right}</span><span class="my-series-status" role="group" aria-label="Co masz: t. ${volume.volume} ${escapeHtml(volume.title)}">${buttons}</span></li>`;
 }
 
+/** The volumes of a canon with a heading row where a section starts („Gotrek i Felix”). Pure (tested). */
+export function canonRowsMarkup(canon, label, escapeHtml) {
+  let section = null;
+  return canon
+    .map((volume) => {
+      const heading = volume.section && volume.section !== section ? `<li class="my-series-section" role="presentation"><h4>${escapeHtml(volume.section)}</h4></li>` : '';
+      section = volume.section ?? section;
+      return heading + volumeRowMarkup(volume, label, escapeHtml);
+    })
+    .join('');
+}
+
 /** The canon editor of a series, filled after it is opened (GET /api/my-series/canon). Pure (tested). */
 export function canonEditorMarkup(editor, escapeHtml) {
   const label = escapeHtml(editor.label);
-  const preset = editor.preset
-    ? `<p class="inline-note">Jest gotowa lista tej serii: <b>${escapeHtml(editor.preset.name)}</b>, ${editor.preset.volumes} tomów (${escapeHtml(editor.preset.source)}). <button type="button" class="button secondary compact" data-canon-preset="${label}">Wstaw ją do pola</button></p>`
+  const presets = editor.presets || [];
+  const suggested = presets.find((item) => item.suggested);
+  const preset = presets.length
+    ? `<div class="my-series-presets">${suggested && !editor.volumes ? `<p class="inline-note">Jest gotowa lista tej serii: <b>${escapeHtml(suggested.name)}</b> (${escapeHtml(suggested.source)}).</p>` : ''}<label class="field"><span>Gotowe listy</span><select data-canon-preset-pick>${presets
+        .map((item) => `<option value="${escapeHtml(item.id)}"${item === suggested ? ' selected' : ''}>${escapeHtml(item.name)}${item.suggested ? ' — dla tej etykiety' : ''}</option>`)
+        .join('')}</select></label><button type="button" class="button secondary compact" data-canon-preset="${label}">Wstaw wybraną do pola</button></div>`
     : '';
   const proposal = editor.proposal ? proposalMarkup(editor.proposal, escapeHtml) : '';
   return `${preset}<form class="my-series-canon-form" data-canon-form="${label}"><label class="field"><span>Jeden tom w wierszu: „01. Polski tytuł / inny przekład (Original title)”; ISBN-y w wierszu też się liczą</span><textarea name="text" rows="10" spellcheck="false">${escapeHtml(editor.text)}</textarea></label><button type="submit" class="button primary compact">Zapisz listę tomów</button></form>${proposal}`;
@@ -218,7 +234,11 @@ export function proposalMarkup(proposal, escapeHtml) {
     .map(
       (item) =>
         `<li><b>t. ${item.volume}</b> ${escapeHtml(item.title)} ← ${item.works
-          .map((work) => `${escapeHtml(work.title)} <small>(${BY_TEXT[work.by] || work.by}${work.inLabel ? (work.currentVolume !== item.volume ? `, było t. ${work.currentVolume ?? '—'}` : '') : ', dojdzie do etykiety'})</small>`)
+          .map((work) =>
+            work.inLabel
+              ? `${escapeHtml(work.title)} <small>(${BY_TEXT[work.by] || work.by}${work.currentVolume !== item.volume ? `, było t. ${work.currentVolume ?? '—'}` : ''})</small>`
+              : `<label class="check-row my-series-new"><input type="checkbox" data-canon-take="${escapeHtml(work.workId)}" checked> <span>${escapeHtml(work.title)} <small>(${BY_TEXT[work.by] || work.by}, dojdzie do etykiety)</small></span></label>`,
+          )
           .join('; ')}</li>`,
     )
     .join('');
@@ -231,7 +251,11 @@ export function proposalMarkup(proposal, escapeHtml) {
   const apply = proposal.changes
     ? `<button type="button" class="button primary compact" data-canon-apply="${escapeHtml(proposal.label)}">Zastosuj dopasowanie (${proposal.changes} ${plural(proposal.changes, 'zmiana', 'zmiany', 'zmian')})</button>`
     : '<p class="inline-note">Numery tomów w etykiecie zgadzają się z listą.</p>';
-  return `<section class="my-series-proposal"><h4>Dopasowanie: ${matched} z ${proposal.volumes.length} tomów ma książkę w katalogu</h4>${apply}<details><summary>Szczegóły dopasowania</summary><ul>${rows}</ul></details>${missing}${unmatched}</section>`;
+  const added = proposal.volumes.flatMap((item) => item.works).filter((work) => !work.inLabel).length;
+  const newNote = added
+    ? `<p class="inline-note">${added} ${plural(added, 'książka spoza etykiety pasuje', 'książki spoza etykiety pasują', 'książek spoza etykiety pasuje')} (ta sama seria lub uniwersum w opisie wydania). W szczegółach odznacz te, których nie chcesz dopisać.</p>`
+    : '';
+  return `<section class="my-series-proposal"><h4>Dopasowanie: ${matched} z ${proposal.volumes.length} tomów ma książkę w katalogu</h4>${apply}${newNote}<details${added ? ' open' : ''}><summary>Szczegóły dopasowania</summary><ul>${rows}</ul></details>${missing}${unmatched}</section>`;
 }
 
 /** „W katalogu są jeszcze”: books of this series by their metadata, not in the label yet. Pure (tested). */
@@ -264,7 +288,7 @@ export function seriesMarkup(series, escapeHtml) {
     : `${books.length} ${booksWord(books.length)}`;
   const editor = `<details class="my-series-canon" data-canon-label="${label}"><summary>${canon ? 'Lista tomów (kanon): edytuj i dopasuj' : 'Dodaj listę tomów (kanon serii)'}</summary><div class="my-series-canon-body"><p class="inline-note">Wczytywanie…</p></div></details>`;
   const list = canon
-    ? `<ul class="label-market-list">${canon.map((volume) => volumeRowMarkup(volume, series.label, escapeHtml)).join('')}</ul><p class="inline-note my-series-empty">Nic do pokazania w tym filtrze.</p>${
+    ? `<ul class="label-market-list">${canonRowsMarkup(canon, series.label, escapeHtml)}</ul><p class="inline-note my-series-empty">Nic do pokazania w tym filtrze.</p>${
         series.outside?.length
           ? `<details class="my-series-outside"><summary>Spoza listy tomów (${series.outside.length})</summary><ul class="label-market-list">${series.outside.map((book) => bookRowMarkup(book, escapeHtml)).join('')}</ul></details>`
           : ''
@@ -447,13 +471,21 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
     if (target.dataset.canonPreset) {
       const box = target.closest('.my-series-canon-body');
       const editor = editors.get(target.dataset.canonPreset);
-      if (box && editor?.preset) box.querySelector('textarea').value = editor.preset.text;
+      const id = box?.querySelector('[data-canon-preset-pick]')?.value;
+      const preset = editor?.presets?.find((item) => item.id === id);
+      if (box && preset) {
+        const field = box.querySelector('textarea');
+        if (field.value.trim() && !(await confirmDialog('Pole ma już listę. Zastąpić ją wybraną gotową listą? Zapisana lista zmieni się dopiero po „Zapisz listę tomów”.', { title: 'Zastąpić listę?', confirmLabel: 'Zastąp' }))) return;
+        field.value = preset.text;
+      }
       return;
     }
     if (target.dataset.canonApply) {
       target.disabled = true;
       try {
-        const result = await json('/api/my-series/canon/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: target.dataset.canonApply }) });
+        const box = target.closest('.my-series-proposal');
+        const skip = [...(box?.querySelectorAll('[data-canon-take]') || [])].filter((input) => !input.checked).map((input) => input.dataset.canonTake);
+        const result = await json('/api/my-series/canon/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: target.dataset.canonApply, skip }) });
         toast(`Dopasowano: ${result.added} ${plural(result.added, 'książka dodana', 'książki dodane', 'książek dodanych')} do etykiety, ${result.renumbered} z nowym numerem tomu.`);
         document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
         await refresh();

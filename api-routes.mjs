@@ -649,7 +649,8 @@ export const apiRoutes = createRouter()
     return { ...canonEditor(repo, saved.label), skipped: saved.skipped };
   })
   .add('POST', '/api/my-series/canon/apply', ({ repo, input }) => {
-    const result = applyCanon(repo, String(input?.label ?? ''));
+    const skip = Array.isArray(input?.skip) ? input.skip.map(String) : [];
+    const result = applyCanon(repo, String(input?.label ?? ''), { skip });
     return { ...result, editor: canonEditor(repo, result.label) };
   })
   .add('PUT', '/api/my-series/volume', ({ repo, input }) => setVolumeStatus(repo, input ?? {}))

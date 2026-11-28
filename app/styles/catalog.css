@@ -2809,6 +2809,28 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
   margin: 6px 0;
   padding-left: 18px;
 }
+.my-series-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.my-series-presets .inline-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.my-series-section {
+  list-style: none;
+  padding: 10px 2px 2px;
+}
+.my-series-section h4 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.my-series-new {
+  display: inline-flex;
+}
 .my-series-editions {
   display: block;
   color: var(--muted);

@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (295) — Bibliografia Warhammera jako listy tomów, z podseriami
+
+- Twoja **polska bibliografia Warhammera** (93 tytuły) jest w aplikacji jako gotowe listy do wyboru w każdej etykiecie: „Warhammer Fantasy i Age of Sigmar” (1–78, proponowana etykiecie „Warhammer Fantasy”), „Warhammer Age of Sigmar” (13), „Prymarchowie” (14, proponowana etykiecie „Prymarchowie”) i cała bibliografia (93; żadnej etykiecie nie jest proponowana sama, bo Twoja etykieta „Warhammer” to Warhammer 40k). Listy części są numerowane od 1.
+- Lista tomów może mieć **nagłówki** („### Gotrek i Felix”): tomy pokazują się pogrupowane w podserie (migracja 156). Tytuł „# …” i linie „---” są pomijane.
+- **Lepsze dopasowanie:** tytuł tomu z co najmniej dwóch słów może stać w dowolnym miejscu tytułu książki („David Guymer Miasto potępionych”, „Archaon: Władca Chaosu”). Brane są też pod uwagę książki z tej samej serii lub uniwersum co co najmniej 3 książki etykiety, ale tylko przy identycznym tytule albo dłuższym tytule w środku. Tytuł oryginalny, który na liście powtarza się przy dwóch tomach (City of the Damned, Mark of Chaos, The Enemy Within), nie decyduje.
+- Książki spoza etykiety są w szczegółach dopasowania z polem wyboru: **odznacz te, których nie chcesz dopisać**, zanim klikniesz „Zastosuj”.
+- Na kopii bazy „Warhammer Fantasy”: **41 z 78 tomów** ma książkę w katalogu, w tym 10 spoza etykiety (m.in. „Imperium” i „Bóg Imperator” z Trylogii Sigmara, „Czarnoksiężnik Drachenfels”, „Wieczna Genevieve”). „Krwawy sztorm” trafia do tomu „Pan Burzy”, bo oba mają ten sam tytuł oryginalny (Bloodstorm). „Prymarchowie”: 6 z 14. „Herezja Horusa” bez zmian (39 z 47).
+
 ## 2026-11-28 (294) — Kanon serii: lista tomów i dopasowanie do niej
 
 - Każda seria w „Moich seriach” może mieć **listę tomów (kanon)**: numer, polski tytuł, inne polskie tytuły tego samego tomu (inny przekład, po „ / ”), tytuł oryginalny i ISBN-y. Wklejasz ją w „Dodaj listę tomów”, np. „01. Wywyższenie Horusa (Horus Rising)”. Dla „Herezji Horusa” jest gotowa lista 47 tomów od Ciebie („Wstaw ją do pola”).

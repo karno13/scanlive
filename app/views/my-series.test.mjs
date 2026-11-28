@@ -5,6 +5,7 @@ import {
   agoText,
   bookRowMarkup,
   canonEditorMarkup,
+  canonRowsMarkup,
   candidatesMarkup,
   chooserMarkup,
   collectionCsv,
@@ -202,9 +203,17 @@ test('the matching proposal and the editor with a ready list', () => {
   assert.match(html, /<b>t\. 1<\/b> Wywyższenie Horusa ← Czas Horusa <small>\(tytuł oryginalny, było t\. —\)<\/small>/);
   assert.match(html, /Bez książki w katalogu \(1\): t\. 7 Legion/);
   assert.match(html, /Książki etykiety bez tomu na liście \(1\): z cyklu Herezja Horusa/);
-  const editor = canonEditorMarkup({ label: 'Herezja Horusa', text: '', preset: { name: 'Herezja Horusa', source: 'lista od właściciela', volumes: 47, text: '01. A' }, proposal: null }, escapeHtml);
-  assert.match(editor, /gotowa lista tej serii: <b>Herezja Horusa<\/b>, 47 tomów/);
-  assert.match(editor, /data-canon-preset="Herezja Horusa"/);
+  const editor = canonEditorMarkup({ label: 'Herezja Horusa', text: '', volumes: 0, presets: [{ id: 'hh', name: 'Herezja Horusa (47 powieści)', source: 'lista od właściciela', volumes: 47, suggested: true }, { id: 'wh', name: 'Warhammer', source: 'x', volumes: 93, suggested: false }], proposal: null }, escapeHtml);
+  assert.match(editor, /gotowa lista tej serii: <b>Herezja Horusa \(47 powieści\)<\/b>/);
+  assert.match(editor, /<option value="hh" selected>Herezja Horusa \(47 powieści\) — dla tej etykiety<\/option><option value="wh">Warhammer<\/option>/);
+  assert.match(editor, /data-canon-preset="Herezja Horusa">Wstaw wybraną do pola/);
+  const outside = proposalMarkup({ label: 'H', changes: 1, volumes: [{ volume: 17, title: 'Imperium', works: [{ workId: 'imp', title: 'Imperium : księga druga', by: 'original', inLabel: false, currentVolume: null }] }], unmatched: [] }, escapeHtml);
+  assert.match(outside, /1 książka spoza etykiety pasuje/);
+  assert.match(outside, /<input type="checkbox" data-canon-take="imp" checked> <span>Imperium : księga druga <small>\(tytuł oryginalny, dojdzie do etykiety\)/);
+  assert.match(outside, /<details open>/);
+  const rows = canonRowsMarkup([{ volume: 1, section: 'Gotrek i Felix', title: 'A', works: [] }, { volume: 2, section: 'Gotrek i Felix', title: 'B', works: [] }, { volume: 3, section: 'Trylogia Sigmara', title: 'C', works: [] }], 'W', escapeHtml);
+  assert.equal(rows.match(/my-series-section/g).length, 2);
+  assert.match(rows, /<h4>Trylogia Sigmara<\/h4><\/li><li class="label-market-row my-series-book my-series-volume"/);
   assert.match(editor, /<textarea name="text" rows="10" spellcheck="false"><\/textarea>/);
   assert.match(missingListText({ label: 'H', progress: { total: 2 }, canon: [{ volume: 7, title: 'Legion', works: [], status: null, cheapest: null }, { volume: 1, title: 'W', works: [{}], status: 'owned' }] }), /- t\. 7 Legion — nie ma w katalogu/);
 });
