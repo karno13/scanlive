@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createProductionCatalog } from '../catalog-production.mjs';
 import {
   addCopy,
+  collectorFairList,
   collectorHistory,
   collectorHunt,
   collectorMarkOrdered,
@@ -678,6 +679,45 @@ test('the history: latest copies, 12 months with money, complete sub-series and 
     assert.deepEqual(collectorHistory(repository, { at: AT }).complete, [
       { collection: 'WH', section: 'Duchy Gaunta', volumes: 3 },
     ]);
+  } finally {
+    repository.close();
+  }
+});
+
+test('the fair list: every missing volume by collection, the owner’s price before the valuation', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const volumes = collectionDetail(repository, id, { at: AT }).volumes;
+    addCopy(repository, volumes[0].id, {});
+    updateVolume(repository, volumes[2].id, { skipped: true });
+    updateVolume(repository, volumes[3].id, { priority: true, maxPrice: 1500 });
+    const fair = collectorFairList(repository, { at: AT });
+    assert.deepEqual(fair.summary, { missing: 3, priority: 1, withPrice: 1 });
+    assert.equal(fair.collections.length, 1);
+    assert.equal(fair.collections[0].total, 5);
+    assert.deepEqual(
+      fair.collections[0].volumes.map((volume) => [
+        volume.number,
+        volume.section,
+        volume.priority,
+        volume.payUpTo,
+        volume.payUpToFrom,
+        volume.cheapest,
+      ]),
+      [
+        [2, 'Duchy Gaunta', false, null, null, 2500],
+        [4, 'Mroczne Imperium', true, 1500, 'own', null],
+        [5, 'Mroczne Imperium', false, null, null, null],
+      ],
+    );
+    // Nothing missing: no collection on the list.
+    for (const volume of fair.collections[0].volumes) addCopy(repository, volume.id, {});
+    assert.deepEqual(collectorFairList(repository, { at: AT }).collections, []);
   } finally {
     repository.close();
   }

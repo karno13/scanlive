@@ -68,7 +68,72 @@ export function shelfMarkup(shelf, escapeHtml) {
 /** Półka | Polowanie. Pure (tested). */
 export function tabsMarkup(active, hunt) {
   const tab = (id, text) => `<button type="button" class="collector-tab" data-collector-tab="${id}" aria-pressed="${active === id}">${text}</button>`;
-  return `<nav class="collector-tabs" aria-label="Kolekcja">${tab('shelf', 'Półka')}${tab('hunt', `Polowanie${hunt ? ` <span class="collector-tab-count">${hunt}</span>` : ''}`)}${tab('history', 'Historia')}</nav>`;
+  return `<nav class="collector-tabs" aria-label="Kolekcja">${tab('shelf', 'Półka')}${tab('hunt', `Polowanie${hunt ? ` <span class="collector-tab-count">${hunt}</span>` : ''}`)}${tab('fair', 'Kiermasz')}${tab('history', 'Historia')}</nav>`;
+}
+
+/** „płać do 25,00 zł” with where the number comes from. Pure. */
+function payUpToText(volume) {
+  if (volume.payUpTo == null) return '';
+  return `płać do ${money(volume.payUpTo)}${volume.payUpToFrom === 'worth' ? ' (wycena)' : ''}`;
+}
+
+/** The volumes of one collection by sub-series, in order. Pure. */
+function fairGroups(collection) {
+  const groups = [];
+  for (const volume of collection.volumes) {
+    const last = groups.at(-1);
+    if (last && last.section === volume.section) last.volumes.push(volume);
+    else groups.push({ section: volume.section, volumes: [volume] });
+  }
+  return groups;
+}
+
+/**
+ * „Na kiermasz”: every missing volume of every collection, a box to tick on paper, the price to pay
+ * up to and the cheapest offer now; „★ tylko najbardziej chcę” narrows it. Prints alone. Pure (tested).
+ */
+export function fairMarkup(fair, escapeHtml, { onlyPriority = false } = {}) {
+  const s = fair.summary;
+  const head = `<section class="collector-hero collector-fair-hero"><div><p class="collector-kicker">Na kiermasz</p><h2>${s.missing} ${plural(s.missing, 'brakujący tom', 'brakujące tomy', 'brakujących tomów')}</h2><p class="collector-sub">${s.priority ? `${s.priority} ★ najbardziej chcesz · ` : ''}${s.withPrice} z ceną „płać do” (Twoja albo wycena). Książkę spoza listy sprawdzisz w Łowcy.</p></div><div class="collector-fair-actions"><button type="button" class="button primary compact" data-fair-print>Drukuj</button><button type="button" class="button secondary compact" data-fair-copy>Kopiuj jako tekst</button></div></section><label class="check-row collector-alerts"><input type="checkbox" data-fair-priority${onlyPriority ? ' checked' : ''}> <span>Tylko ★ najbardziej chcę</span></label>`;
+  if (!s.missing) return `${head}<p class="collector-empty-state">Nie brakuje Ci żadnego tomu. Wszystkie kolekcje są pełne albo w drodze.</p>`;
+  const blocks = fair.collections
+    .map((collection) => {
+      const shown = { ...collection, volumes: collection.volumes.filter((volume) => !onlyPriority || volume.priority) };
+      if (!shown.volumes.length) return '';
+      const groups = fairGroups(shown)
+        .map(
+          (group) =>
+            `${group.section ? `<h4 class="collector-fair-section">${escapeHtml(group.section)}</h4>` : ''}<ul class="collector-fair-list">${group.volumes
+              .map(
+                (volume) =>
+                  `<li class="collector-fair-row${volume.priority ? ' is-priority' : ''}"><span class="collector-fair-box" aria-hidden="true"></span><span class="collector-fair-number">${volume.number}</span><span class="collector-fair-title"><b>${volume.priority ? '★ ' : ''}${escapeHtml(volume.title)}</b>${volume.originalTitle ? `<small>${escapeHtml(volume.originalTitle)}</small>` : ''}</span><span class="collector-fair-price">${volume.payUpTo != null ? `<b>${escapeHtml(payUpToText(volume))}</b>` : ''}${volume.cheapest != null ? `<small>teraz od ${escapeHtml(money(volume.cheapest))}</small>` : ''}</span></li>`,
+              )
+              .join('')}</ul>`,
+        )
+        .join('');
+      return `<section class="collector-panel collector-fair"><h3 class="collector-section">${escapeHtml(collection.name)} <small>brakuje ${collection.volumes.length} z ${collection.total}</small></h3>${groups}</section>`;
+    })
+    .join('');
+  return `${head}<div class="collector-fair-sheet">${blocks || '<p class="collector-empty-state">Żaden brakujący tom nie ma ★.</p>'}</div>`;
+}
+
+/** The fair list as plain text, to paste into notes or a message. Pure (tested). */
+export function fairText(fair, { onlyPriority = false } = {}) {
+  const lines = [];
+  for (const collection of fair.collections) {
+    const volumes = collection.volumes.filter((volume) => !onlyPriority || volume.priority);
+    if (!volumes.length) continue;
+    if (lines.length) lines.push('');
+    lines.push(`${collection.name} (brakuje ${collection.volumes.length} z ${collection.total})`);
+    for (const group of fairGroups({ volumes })) {
+      if (group.section) lines.push(`  ${group.section}`);
+      for (const volume of group.volumes) {
+        const price = payUpToText(volume);
+        lines.push(`  [ ] t. ${volume.number} ${volume.priority ? '★ ' : ''}${volume.title}${volume.originalTitle ? ` (${volume.originalTitle})` : ''}${price ? ` — ${price}` : ''}`);
+      }
+    }
+  }
+  return lines.join('\n');
 }
 
 const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
@@ -320,6 +385,8 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   let shelfCache = null;
   let filter = readFilter();
   let serial = 0;
+  let fairCache = null;
+  let fairPriority = false;
 
   async function refresh() {
     const request = ++serial;
@@ -333,6 +400,11 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         // The moment a collection becomes complete.
         if (before === false && detail.totals.complete) root.querySelector('.collector-complete')?.classList.add('is-new');
         if (openVolume) renderDrawer(openVolume);
+      } else if (state.view === 'fair') {
+        const fair = await json('/api/collector/fair');
+        if (request !== serial) return;
+        fairCache = fair;
+        root.innerHTML = tabsMarkup('fair', 0) + fairMarkup(fair, escapeHtml, { onlyPriority: fairPriority });
       } else if (state.view === 'history') {
         const history = await json('/api/collector/history');
         if (request !== serial) return;
@@ -351,6 +423,28 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       if (request === serial) root.innerHTML = `<p class="inline-note">Nie udało się wczytać kolekcji: ${escapeHtml(error.message)}</p>`;
     }
   }
+
+  // Print only the list: a copy at the top of <body>; the print rule hides every other child.
+  function printFair() {
+    const list = root.querySelector('.collector-fair-sheet');
+    if (!list) return;
+    const sheet = document.createElement('div');
+    sheet.id = 'collectorPrintSheet';
+    sheet.innerHTML = `<h1>Braki w kolekcjach</h1>${list.innerHTML}`;
+    document.body.append(sheet);
+    document.body.classList.add('printing-collector-fair');
+    const done = () => {
+      document.body.classList.remove('printing-collector-fair');
+      sheet.remove();
+    };
+    globalThis.addEventListener('afterprint', done, { once: true });
+    globalThis.print();
+  }
+  root.addEventListener('change', (event) => {
+    if (!event.target.matches?.('[data-fair-priority]')) return;
+    fairPriority = event.target.checked;
+    if (fairCache) root.innerHTML = tabsMarkup('fair', 0) + fairMarkup(fairCache, escapeHtml, { onlyPriority: fairPriority });
+  });
 
   function renderDrawer(volumeId) {
     const volume = detail?.volumes.find((item) => item.id === volumeId);
@@ -413,6 +507,16 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     if (target.dataset.collectorTab) {
       state = { view: target.dataset.collectorTab, id: null, edit: false };
       await refresh();
+      return;
+    }
+    if ('fairPrint' in target.dataset) return printFair();
+    if ('fairCopy' in target.dataset && fairCache) {
+      try {
+        await navigator.clipboard.writeText(fairText(fairCache, { onlyPriority: fairPriority }));
+        toast('Skopiowano listę braków.');
+      } catch {
+        toast('Nie udało się skopiować: przeglądarka nie dała dostępu do schowka.');
+      }
       return;
     }
     if (target.dataset.huntOrdered)

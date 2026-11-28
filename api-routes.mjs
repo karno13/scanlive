@@ -25,6 +25,7 @@ import {
   addVolume,
   collectionDetail,
   collectorHistory,
+  collectorFairList,
   collectorHunt,
   collectorMarkOrdered,
   collectorWantedWorkIds,
@@ -680,6 +681,7 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/collector', ({ repo }) => collectorShelf(repo))
   .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
   .add('GET', '/api/collector/history', ({ repo }) => collectorHistory(repo))
+  .add('GET', '/api/collector/fair', ({ repo }) => collectorFairList(repo))
   .add('POST', '/api/collector', ({ repo, input }) => createCollection(repo, input ?? {}))
   .add('GET', '/api/collector/works', ({ repo, query }) => ({
     items: searchWorks(repo, String(query?.q ?? '')),

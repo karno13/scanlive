@@ -1520,3 +1520,44 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
     },
   };
 }
+
+/**
+ * „Na kiermasz”: every missing volume of every collection, by collection and sub-series, with the
+ * most the owner should pay (their own price, else the valuation) and the cheapest offer now. Read
+ * only; the list to print or keep on the phone at a fair.
+ * @param {Repo} repository
+ */
+export function collectorFairList(repository, { at = Date.now() } = {}) {
+  const series = repository.database
+    .prepare('SELECT id FROM collector_series ORDER BY position, name')
+    .all();
+  const collections = [];
+  for (const row of series) {
+    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
+    const volumes = detail.volumes
+      .filter((volume) => volume.state === 'missing')
+      .map((volume) => ({
+        id: volume.id,
+        number: volume.number,
+        title: volume.title,
+        originalTitle: volume.originalTitle ?? null,
+        section: volume.section ?? null,
+        priority: volume.priority,
+        payUpTo: volume.maxPrice ?? volume.worth ?? null,
+        payUpToFrom: volume.maxPrice != null ? 'own' : volume.worth != null ? 'worth' : null,
+        cheapest: volume.cheapest ? volume.cheapest.price : null,
+        cover: volume.cover,
+      }));
+    if (volumes.length)
+      collections.push({ id: detail.id, name: detail.name, volumes, total: detail.volumes.length });
+  }
+  const all = collections.flatMap((item) => item.volumes);
+  return {
+    collections,
+    summary: {
+      missing: all.length,
+      priority: all.filter((volume) => volume.priority).length,
+      withPrice: all.filter((volume) => volume.payUpTo != null).length,
+    },
+  };
+}

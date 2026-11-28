@@ -5,6 +5,8 @@ import {
   collectionMarkup,
   drawerMarkup,
   groupsOf,
+  fairMarkup,
+  fairText,
   historyMarkup,
   monthsChart,
   huntMarkup,
@@ -210,4 +212,39 @@ test('the history: chart of 12 months, trophies, a timeline, an empty history', 
   assert.match(html, /w drodze<\/span><b>18,00\s?zł<\/b><small>Łowca<\/small>/);
   assert.match(historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months, complete: [], recent: [] }, escapeHtml), /Nie ma jeszcze egzemplarzy/);
   assert.match(tabsMarkup('history', 0), /data-collector-tab="history" aria-pressed="true">Historia/);
+});
+
+test('the fair list: by collection and sub-series, a box to tick, the price to pay up to, only ★, as text', () => {
+  const fair = {
+    summary: { missing: 3, priority: 1, withPrice: 2 },
+    collections: [
+      {
+        id: 's',
+        name: 'Herezja <Horusa>',
+        total: 47,
+        volumes: [
+          { id: 'a', number: 2, title: 'Fałszywi bogowie', originalTitle: 'False Gods', section: null, priority: true, payUpTo: 3000, payUpToFrom: 'own', cheapest: 3500, cover: null },
+          { id: 'b', number: 13, title: 'Nemezis', originalTitle: null, section: 'Saga', priority: false, payUpTo: 2200, payUpToFrom: 'worth', cheapest: null, cover: null },
+          { id: 'c', number: 14, title: 'Pierwszy heretyk', originalTitle: null, section: 'Saga', priority: false, payUpTo: null, payUpToFrom: null, cheapest: null, cover: null },
+        ],
+      },
+    ],
+  };
+  const html = fairMarkup(fair, escapeHtml);
+  assert.match(html, /<h2>3 brakujące tomy<\/h2>/);
+  assert.match(html, /Herezja &#60;Horusa&#62; <small>brakuje 3 z 47<\/small>/);
+  assert.match(html, /is-priority"><span class="collector-fair-box" aria-hidden="true"><\/span><span class="collector-fair-number">2<\/span><span class="collector-fair-title"><b>★ Fałszywi bogowie<\/b><small>False Gods<\/small>/);
+  assert.match(html, /<b>płać do 30,00\s?zł<\/b><small>teraz od 35,00\s?zł<\/small>/);
+  assert.match(html, /<h4 class="collector-fair-section">Saga<\/h4>/);
+  assert.match(html, /płać do 22,00\s?zł \(wycena\)/);
+  assert.doesNotMatch(html, /style=/);
+  const only = fairMarkup(fair, escapeHtml, { onlyPriority: true });
+  assert.match(only, /Fałszywi bogowie/);
+  assert.doesNotMatch(only, /Nemezis/);
+  assert.match(fairMarkup({ summary: { missing: 0, priority: 0, withPrice: 0 }, collections: [] }, escapeHtml), /Nie brakuje Ci żadnego tomu/);
+  assert.equal(
+    fairText(fair).replace(/ /g, ' '),
+    ['Herezja <Horusa> (brakuje 3 z 47)', '  [ ] t. 2 ★ Fałszywi bogowie (False Gods) — płać do 30,00 zł', '  Saga', '  [ ] t. 13 Nemezis — płać do 22,00 zł (wycena)', '  [ ] t. 14 Pierwszy heretyk'].join('\n'),
+  );
+  assert.match(tabsMarkup('fair', 0), /data-collector-tab="fair" aria-pressed="true">Kiermasz/);
 });

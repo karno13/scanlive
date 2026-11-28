@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (306) — Kolekcja: lista na kiermasz
+
+- Nowa zakładka **Kiermasz** w Kolekcji: wszystkie brakujące tomy ze wszystkich kolekcji, po kolekcjach i podseriach, z kratką do odhaczania, tytułem oryginalnym, ceną **„płać do”** (Twoja z „Kupuję do” albo wycena) i najtańszą ofertą teraz.
+- **Drukuj** drukuje samą listę, w dwóch kolumnach, czarno na białym. **Kopiuj jako tekst** daje listę do notatek albo wiadomości. Przełącznik **Tylko ★ najbardziej chcę**.
+- Na kopii bazy z kolekcjami „Herezja Horusa” i „Warhammer 40,000”: 91 brakujących tomów, 45 z ceną „płać do”.
+
 ## 2026-11-28 (305) — Historia kolekcji
 
 - Trzecia zakładka **Historia**:
