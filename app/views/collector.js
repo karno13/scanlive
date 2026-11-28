@@ -158,17 +158,17 @@ export function drawerMarkup(volume, escapeHtml) {
 const AVAILABILITY = { available: 'dostępna', unconfirmed: 'dostępna?', reserved: 'zarezerwowana', sold: 'sprzedana', hidden: 'ukryta', not_seen: 'zniknęła', unknown: 'nieznana' };
 
 /** Every offer of the volume's catalogue books, to check them and pick a cover. Pure (tested). */
-export function offersMarkup(answer, escapeHtml) {
+export function offersMarkup(answer, escapeHtml, { covers = true } = {}) {
   const items = answer?.items ?? [];
   if (!items.length) return '<p class="inline-note">Żadna oferta nie jest podpięta do książek tego tomu.</p>';
   const buyable = items.filter((item) => item.buyable).length;
   const chosen = answer.coverOfferId
     ? '<p class="inline-note">Okładka tomu jest wybrana przez Ciebie. <button type="button" class="link-button" data-cover-reset>Przywróć automatyczną</button></p>'
     : '';
-  return `<p class="inline-note">${items.length} ${plural(items.length, 'oferta', 'oferty', 'ofert')}, ${buyable} do kupienia. Sprawdź, czy to ten tom; zdjęcie możesz ustawić jako okładkę.</p>${chosen}<ul class="collector-offers">${items
+  return `<p class="inline-note">${items.length} ${plural(items.length, 'oferta', 'oferty', 'ofert')}, ${buyable} do kupienia. ${covers ? 'Sprawdź, czy to ten tom; zdjęcie możesz ustawić jako okładkę.' : 'Otwórz ogłoszenie, żeby sprawdzić, który to tom.'}</p>${chosen}<ul class="collector-offers">${items
     .map(
       (item) =>
-        `<li class="collector-offer-row${item.buyable ? '' : ' is-gone'}${item.cover ? ' is-cover' : ''}"><span class="collector-offer-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="collector-offer-text"><a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a><small>${escapeHtml(item.source)} · ${item.price != null ? `<b>${escapeHtml(money(item.price))}</b>` : 'bez ceny'} · ${escapeHtml(AVAILABILITY[item.availability] || item.availability)}${CONDITION_TEXT[item.condition] ? ` · ${CONDITION_TEXT[item.condition]}` : ''}</small><small>${escapeHtml(item.edition)}${item.work !== item.edition ? ` · książka: ${escapeHtml(item.work)}` : ''}</small></span><span class="collector-offer-actions">${item.cover ? '<span class="collector-cover-mark">okładka ✓</span>' : item.image ? `<button type="button" class="link-button" data-cover-offer="${escapeHtml(item.offerId)}">Ustaw jako okładkę</button>` : ''}</span></li>`,
+        `<li class="collector-offer-row${item.buyable ? '' : ' is-gone'}${item.cover ? ' is-cover' : ''}"><span class="collector-offer-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="collector-offer-text"><a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a><small>${escapeHtml(item.source)} · ${item.price != null ? `<b>${escapeHtml(money(item.price))}</b>` : 'bez ceny'} · ${escapeHtml(AVAILABILITY[item.availability] || item.availability)}${CONDITION_TEXT[item.condition] ? ` · ${CONDITION_TEXT[item.condition]}` : ''}</small><small>${escapeHtml(item.edition)}${item.work !== item.edition ? ` · książka: ${escapeHtml(item.work)}` : ''}</small></span><span class="collector-offer-actions">${!covers ? '' : item.cover ? '<span class="collector-cover-mark">okładka ✓</span>' : item.image ? `<button type="button" class="link-button" data-cover-offer="${escapeHtml(item.offerId)}">Ustaw jako okładkę</button>` : ''}</span></li>`,
     )
     .join('')}</ul>`;
 }
@@ -180,7 +180,7 @@ export function unassignedMarkup(books, volumes, escapeHtml) {
   return `<section class="collector-unassigned"><h3 class="collector-section">Z etykiety, bez tomu <small>${books.length} — przypisz do tomu albo oznacz, że nie należy</small></h3><ul class="collector-unassigned-list">${books
     .map(
       (book) =>
-        `<li class="collector-unassigned-row"><span class="collector-offer-thumb">${book.cover ? `<img src="${escapeHtml(book.cover)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="collector-offer-text"><b>${escapeHtml(book.title)}</b><small>etykieta „${escapeHtml(book.label)}”${book.cheapest ? ` · od ${escapeHtml(money(book.cheapest.price))}` : ''}</small></span><span class="collector-unassigned-actions"><label class="field"><span class="sr-only">Przypisz do tomu: ${escapeHtml(book.title)}</span><select data-assign-work="${escapeHtml(book.workId)}"><option value="">Przypisz do tomu…</option>${options}</select></label><button type="button" class="link-button" data-ignore-work="${escapeHtml(book.workId)}">Nie należy</button></span></li>`,
+        `<li class="collector-unassigned-row"><span class="collector-offer-thumb">${book.cover ? `<img src="${escapeHtml(book.cover)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="collector-offer-text"><b>${escapeHtml(book.title)}</b><small>etykieta „${escapeHtml(book.label)}”${book.cheapest ? ` · <a href="${escapeHtml(safeOfferHref(book.cheapest.url))}" target="_blank" rel="noopener noreferrer">od ${escapeHtml(money(book.cheapest.price))} (${escapeHtml(book.cheapest.source)})</a>` : ' · brak dostępnych ofert'}</small></span><span class="collector-unassigned-actions"><label class="field"><span class="sr-only">Przypisz do tomu: ${escapeHtml(book.title)}</span><select data-assign-work="${escapeHtml(book.workId)}"><option value="">Przypisz do tomu…</option>${options}</select></label><button type="button" class="link-button" data-work-offers="${escapeHtml(book.workId)}" aria-expanded="false">Oferty${book.liveOffers ? ` (${book.liveOffers})` : ''}</button><button type="button" class="link-button" data-ignore-work="${escapeHtml(book.workId)}">Nie należy</button></span><div class="collector-work-offers" data-work-offers-box="${escapeHtml(book.workId)}" hidden></div></li>`,
     )
     .join('')}</ul></section>`;
 }
@@ -309,6 +309,24 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       return;
     }
     if (target.dataset.volumeOpen) return renderDrawer(target.dataset.volumeOpen);
+    if (target.dataset.workOffers) {
+      const box = root.querySelector(`[data-work-offers-box="${CSS.escape(target.dataset.workOffers)}"]`);
+      if (!box) return;
+      const open = box.hidden;
+      box.hidden = !open;
+      target.setAttribute('aria-expanded', String(open));
+      if (open && !box.dataset.loaded) {
+        box.innerHTML = '<p class="inline-note">Wczytywanie ofert…</p>';
+        try {
+          const answer = await json(`/api/collector/works/${encodeURIComponent(target.dataset.workOffers)}/offers`);
+          box.innerHTML = offersMarkup(answer, escapeHtml, { covers: false });
+          box.dataset.loaded = '1';
+        } catch (error) {
+          box.innerHTML = `<p class="inline-note">Nie udało się wczytać ofert: ${escapeHtml(error.message)}</p>`;
+        }
+      }
+      return;
+    }
     if (target.dataset.ignoreWork && detail)
       return act(() => send(`/api/collector/series/${encodeURIComponent(detail.id)}/ignore`, 'POST', { workId: target.dataset.ignoreWork }), 'Oznaczono: nie należy do tej kolekcji.');
     if (target.dataset.collectorCopy !== undefined && detail) {

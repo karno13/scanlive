@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (300) — Ogłoszenia książek bez tomu
+
+- W „Z etykiety, bez tomu” cena „od … zł (źródło)” jest linkiem do najtańszego ogłoszenia, a przycisk **„Oferty (N)”** rozwija pod książką wszystkie jej ogłoszenia: zdjęcie, tytuł z linkiem, cenę, dostępność, stan i wydanie. Możesz otworzyć ogłoszenie i sprawdzić, który to tom, zanim go przypiszesz.
+- Na kopii bazy: „Herezja Horusa : Kłamliwi Bogowie” ma 2 ogłoszenia. Na Vinted jest opisana jako „Herezja Horusa Tom 2: Kłamliwi Bogowie”, czyli inny przekład tomu 2 („Fałszywi Bogowie”).
+
 ## 2026-11-28 (299) — Oferty tomu, własna okładka i książki z etykiety bez tomu
 
 - W szufladzie tomu nowa sekcja **„Oferty podpięte do tomu”**: każda oferta książek tego tomu ze zdjęciem, tytułem ogłoszenia (link), ceną, dostępnością, stanem, wydaniem i książką. Dostępne są na górze, najtańsze pierwsze, a sprzedane wyszarzone. Możesz je sprawdzić i przy dowolnej kliknąć **„Ustaw jako okładkę”**: to zdjęcie staje się okładką tomu na ścianie i na półce. „Przywróć automatyczną” cofa wybór (migracja 158).

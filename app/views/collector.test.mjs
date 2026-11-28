@@ -119,9 +119,15 @@ test('offers of a volume: photo, link, price, availability, edition; pick a cove
 
 test('label books without a volume: a choice of volume and „Nie należy”', () => {
   assert.equal(unassignedMarkup([], [], escapeHtml), '');
-  const html = unassignedMarkup([{ workId: 'k', title: 'Kłamliwi Bogowie', label: 'Herezja Horusa', cover: null, cheapest: { price: 2000 } }], [{ id: 'v2', number: 2, title: 'Fałszywi Bogowie' }], escapeHtml);
+  const html = unassignedMarkup([{ workId: 'k', title: 'Kłamliwi Bogowie', label: 'Herezja Horusa', cover: null, liveOffers: 3, cheapest: { price: 2000, source: 'Vinted', url: 'https://www.vinted.pl/items/9' } }], [{ id: 'v2', number: 2, title: 'Fałszywi Bogowie' }], escapeHtml);
   assert.match(html, /Z etykiety, bez tomu <small>1 — przypisz/);
-  assert.match(html, /<b>Kłamliwi Bogowie<\/b><small>etykieta „Herezja Horusa” · od 20,00\s?zł<\/small>/);
+  assert.match(html, /<b>Kłamliwi Bogowie<\/b><small>etykieta „Herezja Horusa” · <a href="https:\/\/www\.vinted\.pl\/items\/9"[^>]*>od 20,00\s?zł \(Vinted\)<\/a><\/small>/);
+  assert.match(html, /data-work-offers="k" aria-expanded="false">Oferty \(3\)<\/button>/);
+  assert.match(html, /<div class="collector-work-offers" data-work-offers-box="k" hidden><\/div>/);
+  const offer = { offerId: 'a', source: 'Vinted', title: 'X', url: 'https://www.vinted.pl/items/1', price: 100, availability: 'available', buyable: true, condition: 'good', image: '/api/image?u=x', edition: 'X', work: 'X', cover: false };
+  const plain = offersMarkup({ items: [offer] }, escapeHtml, { covers: false });
+  assert.doesNotMatch(plain, /data-cover-offer/);
+  assert.match(plain, /Otwórz ogłoszenie, żeby sprawdzić, który to tom/);
   assert.match(html, /<select data-assign-work="k"><option value="">Przypisz do tomu…<\/option><option value="v2">t\. 2 Fałszywi Bogowie<\/option><\/select>/);
   assert.match(html, /data-ignore-work="k">Nie należy/);
 });

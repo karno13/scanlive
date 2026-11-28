@@ -672,6 +672,12 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.collector-work-offers {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 2px;
+}
 .collector-unassigned {
   margin-top: 8px;
 }

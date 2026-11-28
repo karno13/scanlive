@@ -486,6 +486,7 @@ export function unassignedLabelBooks(repository, series, { at = Date.now() } = {
     ...row,
     cover: covers.get(row.workId) ?? null,
     cheapest: market.get(row.workId)?.cheapest ?? null,
+    liveOffers: Number(market.get(row.workId)?.liveOffers ?? 0),
   }));
 }
 
@@ -519,40 +520,71 @@ export function volumeOffers(repository, volumeId, { limit = 150 } = {}) {
     repository.database.prepare('SELECT * FROM collector_volumes WHERE id=?').get(String(volumeId))
   );
   if (!volume) fail('VOLUME_NOT_FOUND', 404);
+  const workIds = repository.database
+    .prepare(
+      "SELECT work_id FROM collector_volume_works WHERE volume_id=? AND match_by <> 'excluded'",
+    )
+    .all(volume.id)
+    .map((/** @type {any} */ row) => String(row.work_id));
+  return {
+    volumeId: volume.id,
+    coverOfferId: volume.cover_offer_id == null ? null : String(volume.cover_offer_id),
+    items: offersOfWorks(repository, workIds, { limit }).map((item) => ({
+      ...item,
+      cover: volume.cover_offer_id === item.offerId,
+    })),
+  };
+}
+
+/**
+ * The offers of one catalogue book, to check what it is before assigning it to a volume.
+ * @param {Repo} repository @param {string} workId
+ */
+export function workOffers(repository, workId) {
+  if (!repository.database.prepare('SELECT 1 FROM works WHERE id=?').get(String(workId)))
+    fail('WORK_NOT_FOUND', 404);
+  return {
+    workId: String(workId),
+    coverOfferId: null,
+    items: offersOfWorks(repository, [String(workId)]),
+  };
+}
+
+/**
+ * Every offer assigned to the given catalogue books: buyable ones first, cheapest first.
+ * @param {Repo} repository @param {string[]} workIds
+ */
+function offersOfWorks(repository, workIds, { limit = 150 } = {}) {
+  if (!workIds.length) return [];
   const rows = repository.database
     .prepare(
       `SELECT o.id, o.source, o.original_title AS title, o.normalized_url AS url, o.current_price AS price,
               o.availability, coalesce(o.condition_class, 'unknown') AS condition, o.image_url, o.first_seen_at AS firstSeenAt,
               e.title AS editionTitle, e.publisher, w.title AS workTitle
-         FROM collector_volume_works l
-         JOIN editions e ON e.work_id = l.work_id AND e.is_unknown = 0
+         FROM editions e
          JOIN offer_matches m ON m.edition_id = e.id AND m.status = 'active'
          JOIN offers o ON o.id = m.offer_id
-         JOIN works w ON w.id = l.work_id
-        WHERE l.volume_id = ? AND l.match_by <> 'excluded'
+         JOIN works w ON w.id = e.work_id
+        WHERE e.work_id IN (SELECT value FROM json_each(?)) AND e.is_unknown = 0
         ORDER BY o.availability IN ('available','unconfirmed') DESC, o.current_price IS NULL, o.current_price
         LIMIT ?`,
     )
-    .all(volume.id, limit);
-  return {
-    volumeId: volume.id,
-    coverOfferId: volume.cover_offer_id == null ? null : String(volume.cover_offer_id),
-    items: rows.map((/** @type {any} */ row) => ({
-      offerId: String(row.id),
-      source: String(row.source),
-      title: String(row.title),
-      url: String(row.url),
-      price: row.price == null || Number(row.price) >= 1_000_000 ? null : Number(row.price),
-      availability: String(row.availability),
-      buyable: ['available', 'unconfirmed'].includes(String(row.availability)),
-      condition: String(row.condition),
-      image: row.image_url ? proxiedImage(row.image_url, 'thumb') : null,
-      firstSeenAt: row.firstSeenAt == null ? null : String(row.firstSeenAt),
-      edition: `${row.editionTitle}${row.publisher ? ` (${row.publisher})` : ''}`,
-      work: String(row.workTitle),
-      cover: volume.cover_offer_id === row.id,
-    })),
-  };
+    .all(JSON.stringify(workIds), limit);
+  return rows.map((/** @type {any} */ row) => ({
+    offerId: String(row.id),
+    source: String(row.source),
+    title: String(row.title),
+    url: String(row.url),
+    price: row.price == null || Number(row.price) >= 1_000_000 ? null : Number(row.price),
+    availability: String(row.availability),
+    buyable: ['available', 'unconfirmed'].includes(String(row.availability)),
+    condition: String(row.condition),
+    image: row.image_url ? proxiedImage(row.image_url, 'thumb') : null,
+    firstSeenAt: row.firstSeenAt == null ? null : String(row.firstSeenAt),
+    edition: `${row.editionTitle}${row.publisher ? ` (${row.publisher})` : ''}`,
+    work: String(row.workTitle),
+    cover: false,
+  }));
 }
 
 /** @param {any} series */

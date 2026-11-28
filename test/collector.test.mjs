@@ -14,6 +14,7 @@ import {
   updateCopy,
   updateVolume,
   volumeOffers,
+  workOffers,
   volumeState,
 } from '../collector.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
@@ -343,6 +344,13 @@ test('label books no volume has are listed; „nie należy” hides one, a link 
         .sort(),
       ['gaunt', 'other'],
     );
+    // Its offers, to open the listing and check which volume it is.
+    assert.deepEqual(
+      workOffers(repository, 'gaunt').items.map((item) => [item.offerId, item.price]),
+      [['Vinted:1', 2500]],
+    );
+    assert.deepEqual(workOffers(repository, 'other').items, []);
+    assert.throws(() => workOffers(repository, 'nie-ma'), /WORK_NOT_FOUND/);
     ignoreWork(repository, id, { workId: 'other' });
     linkWork(repository, volumes[2].id, { workId: 'gaunt' });
     assert.deepEqual(collectionDetail(repository, id, { at: AT }).unassigned, []);

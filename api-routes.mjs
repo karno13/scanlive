@@ -34,6 +34,7 @@ import {
   updateCopy,
   updateVolume,
   volumeOffers,
+  workOffers,
 } from './collector.mjs';
 import {
   applyCanon,
@@ -681,6 +682,7 @@ export const apiRoutes = createRouter()
   .add('POST', '/api/collector/volumes/:id/link', ({ repo, input, params }) =>
     linkWork(repo, params.id, input ?? {}),
   )
+  .add('GET', '/api/collector/works/:id/offers', ({ repo, params }) => workOffers(repo, params.id))
   .add('GET', '/api/collector/volumes/:id/offers', ({ repo, params }) =>
     volumeOffers(repo, params.id),
   )
