@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (302) — Kolekcja widzi książki spoza swojego uniwersum
+
+- **Błąd:** „Zabójca Ghuli. Przygody Gotreka Gurnissona” jest w katalogu, ale bez serii w opisie wydania i tylko w etykiecie „Warhammer Fantasy”. Kolekcja z listy „Age of Sigmar” albo z całej bibliografii pokazywała więc ten tom jako brak w katalogu, choć w Piaskownicy książka jest. Kolekcja szukała książek tylko w swoich uniwersach i etykietach o tej nazwie.
+- Teraz tom z tytułem z co najmniej dwóch słów jest szukany w **całym katalogu**, przy ścisłej zgodności: cały tytuł albo jego człon przed lub po kropce czy dwukropku, także tytuł oryginalny. Taka książka trafia tylko do tomu, który nie ma żadnej książki z uniwersum: komiks Sláine „Zabójca demonów” nie dołącza do warhammerowego, a książka o Ulrice spoza etykiet może wypełnić pusty tom. Krótkie tytuły („Legion”, „Rota”) dalej są szukane tylko w uniwersum. Listy „Age of Sigmar” i „cała bibliografia” szukają też w „Warhammer Fantasy”.
+- Istniejące kolekcje dopasują się na nowo same przy następnym otwarciu półki.
+- Na kopii bazy „Warhammer Fantasy i AoS” ma teraz **43 z 78** tomów z książką (było 40): doszły „Zahartowana we krwi”, „Błędny rycerz” i „Wewnętrzny wróg”. „Zabójca Ghuli” jest dopasowany we wszystkich trzech listach, w których występuje.
+
 ## 2026-11-28 (301) — Kreator kolekcji: podserie i tomy układane na ścianie
 
 - **Pusta kolekcja:** w „Nowa kolekcja” wystarczy nazwa. Kolekcja otwiera się od razu w kreatorze.

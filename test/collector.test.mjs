@@ -447,9 +447,10 @@ test('the builder: an empty collection, sub-series added, renamed, moved, delete
       [renamed.name, renamed.description, renamed.universes],
       ['Gaunt', 'Abnett', ['Gaunt']],
     );
+    // Long exact titles are found in the whole catalogue, with or without the universe.
     assert.deepEqual(
       renamed.volumes.map((volume) => volume.works.length),
-      [0, 0],
+      [1, 1],
     );
     renameCollection(repository, id, { universes: 'Warhammer 40.000 / Herezja Horusa' });
     renamed = collectionDetail(repository, id, { at: AT });
@@ -457,6 +458,78 @@ test('the builder: an empty collection, sub-series added, renamed, moved, delete
     assert.deepEqual(
       renamed.volumes.map((volume) => volume.works.length),
       [1, 1],
+    );
+  } finally {
+    repository.close();
+  }
+});
+
+test('a book outside the universes fills an empty volume by an exact long title, never a filled one or by one word', () => {
+  const repository = world();
+  try {
+    const plain = (id, title, series = null) => {
+      repository.createWork({ id, title, authors: [] });
+      repository.createEdition({ id: `e_${id}`, workId: id, title });
+      if (series)
+        repository.database
+          .prepare(
+            "INSERT INTO edition_series(edition_id, name, normalized_name, kind, source) VALUES (?, ?, lower(?), 'cycle', 'test')",
+          )
+          .run(`e_${id}`, series, series);
+    };
+    plain('ghoul', 'Zabójca Ghuli. Przygody Gotreka Gurnissona'); // no series, no label
+    plain('slaine', 'Komisarz Gaunt', 'Sláine'); // the same title as a volume that has its book
+    plain('legion', 'Legion'); // one word
+    const { id } = createCollection(repository, {
+      name: 'Mieszana',
+      text: '1. Zabójca Ghuli (Ghoulslayer)\n2. Komisarz Gaunt\n3. Legion',
+      universes: ['Warhammer 40.000'],
+    });
+    const detail = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(
+      detail.volumes.map((volume) => [volume.number, volume.works.map((work) => work.workId)]),
+      [
+        [1, ['ghoul']],
+        [2, ['gaunt']],
+        // „Legion nieśmiertelnych” is a book of the universe (a near match); the one-word „Legion” outside is not.
+        [3, ['other']],
+      ],
+    );
+  } finally {
+    repository.close();
+  }
+});
+
+test('when the matching rules change, the shelf matches every collection again', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    repository.database.prepare('DELETE FROM collector_volume_works').run();
+    repository.database
+      .prepare(
+        "INSERT INTO app_preferences(key,value_json,updated_at) VALUES('collector_match_version','1','x') ON CONFLICT(key) DO UPDATE SET value_json='1'",
+      )
+      .run();
+    assert.equal(
+      collectorShelf(repository, { at: AT }).collections[0].totals.missingNotInCatalogue,
+      1,
+    );
+    assert.equal(
+      collectionDetail(repository, id, { at: AT }).volumes.filter((volume) => volume.works.length)
+        .length,
+      4,
+    );
+    // The same version: nothing is matched again (a removed link stays removed).
+    repository.database.prepare('DELETE FROM collector_volume_works').run();
+    collectorShelf(repository, { at: AT });
+    assert.equal(
+      collectionDetail(repository, id, { at: AT }).volumes.filter((volume) => volume.works.length)
+        .length,
+      0,
     );
   } finally {
     repository.close();

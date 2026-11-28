@@ -20,6 +20,31 @@ const MAX_VOLUMES = 500;
 const CONDITIONS = ['new', 'very_good', 'good', 'satisfactory', 'poor'];
 const COPY_STATUSES = ['owned', 'ordered'];
 const STRENGTH = { isbn: 3, original: 2, title: 1 };
+/**
+ * The version of the matching rules: when it changes, every collection is matched again the next
+ * time the shelf is opened (2: exact long titles anywhere in the catalogue, 2026-11-28).
+ */
+export const MATCH_VERSION = 2;
+const MATCH_KEY = 'collector_match_version';
+
+/** Matches every collection again when the rules changed since the last time. */
+function rematchIfRulesChanged(/** @type {Repo} */ repository, { now = () => new Date() } = {}) {
+  const row = repository.database
+    .prepare('SELECT value_json FROM app_preferences WHERE key=?')
+    .get(MATCH_KEY);
+  if (Number(row?.value_json) === MATCH_VERSION) return 0;
+  const ids = repository.database
+    .prepare('SELECT id FROM collector_series')
+    .all()
+    .map((/** @type {any} */ item) => String(item.id));
+  for (const id of ids) matchCollection(repository, id, { now });
+  repository.database
+    .prepare(
+      'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
+    )
+    .run(MATCH_KEY, String(MATCH_VERSION), nowIso(now));
+  return ids.length;
+}
 
 /** @param {string} code @param {number} [statusCode] */
 function fail(code, statusCode = 400) {
@@ -46,10 +71,16 @@ const PRESET_UNIVERSES = {
     'Warhammer 40000',
   ],
   'warhammer-fantasy': ['Warhammer', 'Warhammer Fantasy', 'Warhammer Age of Sigmar'],
-  'age-of-sigmar': ['Warhammer', 'Warhammer Age of Sigmar'],
+  'age-of-sigmar': ['Warhammer', 'Warhammer Age of Sigmar', 'Warhammer Fantasy', 'Age of Sigmar'],
   prymarchowie: ['Herezja Horusa', 'Warhammer 40.000', 'Warhammer 40,000', 'Primarchs'],
   'warhammer-40k': ['Warhammer 40.000', 'Warhammer 40,000', 'Warhammer 40000', 'Warhammer'],
-  'warhammer-bibliografia': ['Warhammer', 'Warhammer 40.000', 'Herezja Horusa'],
+  'warhammer-bibliografia': [
+    'Warhammer',
+    'Warhammer Fantasy',
+    'Warhammer 40.000',
+    'Herezja Horusa',
+    'Prymarchowie',
+  ],
 };
 
 /** The ready lists a collection can start from. */
@@ -183,22 +214,27 @@ export function matchCollection(repository, seriesId, { now = () => new Date() }
   const volumes = volumesOf(repository, series.id);
   const universes = JSON.parse(String(series.universes_json)).map((name) => fold(name));
   const own = fold(series.name);
+  // Every catalogue book. The books of the collection's universes (edition metadata) and of the
+  // labels named like them are „near” and matched as before; any other book is matched only by an
+  // exact title of two words or more (or such an original title): „Zabójca Ghuli. Przygody Gotreka
+  // Gurnissona” has no series in its metadata and sits only in the label „Warhammer Fantasy”, yet is
+  // volume 1 of „Age of Sigmar”. One-word titles („Legion”, „Rota”) stay with the near books.
   const pool = database
     .prepare(
       `SELECT w.id, w.title,
               (SELECT group_concat(DISTINCT e.original_title) FROM editions e
-                WHERE e.work_id = w.id AND e.original_title IS NOT NULL AND e.is_unknown = 0) AS originals
-         FROM works w
-        WHERE (w.id IN (SELECT e.work_id FROM edition_series es JOIN editions e ON e.id = es.edition_id
+                WHERE e.work_id = w.id AND e.original_title IS NOT NULL AND e.is_unknown = 0) AS originals,
+              (w.id IN (SELECT e.work_id FROM edition_series es JOIN editions e ON e.id = es.edition_id
                          WHERE es.normalized_name IN (SELECT value FROM json_each(?1)))
-               OR w.id IN (SELECT work_id FROM work_labels WHERE normalized_label IN (SELECT value FROM json_each(?1))))
-          AND NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)`,
+               OR w.id IN (SELECT work_id FROM work_labels WHERE normalized_label IN (SELECT value FROM json_each(?1)))) AS near
+         FROM works w
+        WHERE NOT EXISTS (SELECT 1 FROM removed_works r WHERE r.work_id = w.id)`,
     )
     .all(JSON.stringify(universes))
     .map((/** @type {any} */ row) => ({
       id: String(row.id),
       title: String(row.title),
-      near: true,
+      near: Boolean(row.near),
       full: fold(row.title),
       key: titleKey(row.title, own),
       segments: String(row.title)
@@ -242,6 +278,8 @@ export function matchCollection(repository, seriesId, { now = () => new Date() }
     )
       best.set(workId, { volumeId: volume.id, number: volume.number, by, rank });
   };
+  /** @type {[string, any, 'original'|'title'][]} matches outside the universes */
+  const wide = [];
   for (const volume of volumes) {
     if (volume.isbns.length)
       for (const row of byIsbn.all(JSON.stringify(volume.isbns.flatMap((isbn) => isbnKeys(isbn)))))
@@ -249,14 +287,29 @@ export function matchCollection(repository, seriesId, { now = () => new Date() }
     const originalKey = volume.original_title ? titleKey(volume.original_title) : '';
     const original = originalKey && originalCount.get(originalKey) === 1 ? originalKey : '';
     const polish = [volume.title, ...volume.aliases].map((title) => titleKey(title, own));
+    const longOriginal = original.includes(' ') ? original : '';
+    const longPolish = polish.filter((key) => key.includes(' '));
     for (const work of pool) {
-      if (original && work.originals.includes(original)) offer(work.id, volume, 'original');
-      else {
-        const rank = titleRank(work, polish, original);
-        if (rank > 0) offer(work.id, volume, 'title', rank);
+      if (work.near) {
+        if (original && work.originals.includes(original)) offer(work.id, volume, 'original');
+        else {
+          const rank = titleRank(work, polish, original);
+          if (rank > 0) offer(work.id, volume, 'title', rank);
+        }
+        continue;
       }
+      // Outside the universes: exact titles of two words or more only, kept aside for now.
+      if (longOriginal && work.originals.includes(longOriginal))
+        wide.push([work.id, volume, 'original']);
+      else if (longPolish.some((key) => work.key === key || work.segments.includes(key)))
+        wide.push([work.id, volume, 'title']);
     }
   }
+  // A book from outside the universes only fills a volume no near book matched: another „Zabójca
+  // demonów” (a Sláine comic) must not join the Warhammer one, an unseen Ulrika book may.
+  const filled = new Set([...best.values()].map((match) => match.volumeId));
+  for (const [workId, volume, by] of wide)
+    if (!filled.has(volume.id) && !best.has(workId)) offer(workId, volume, by, 5);
   const at = nowIso(now);
   atomic(repository, () => {
     const ids = JSON.stringify(volumes.map((volume) => volume.id));
@@ -640,6 +693,7 @@ export function totals(/** @type {any[]} */ rows) {
  * @param {Repo} repository
  */
 export function collectorShelf(repository, { at = Date.now() } = {}) {
+  rematchIfRulesChanged(repository);
   const series = repository.database
     .prepare('SELECT * FROM collector_series ORDER BY position, name')
     .all();
