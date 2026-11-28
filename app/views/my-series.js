@@ -5,7 +5,8 @@
 // owner's order with the cheapest buyable Polish offer of the missing ones (label-market.mjs).
 import { booksWord, offerMarkup } from './label-collections.js';
 import { plural } from '../core/valuation.js';
-import { money, safeOfferHref } from '../core/formatters.js';
+import { money, moneyFromZloty, safeOfferHref, zlotyToGrosze } from '../core/formatters.js';
+import { confirmDialog } from '../core/dialogs.js';
 
 /** "3 godz. temu" / "2 dni temu" from an ISO time. Pure (tested). */
 export function agoText(iso, now = Date.now()) {
@@ -67,9 +68,9 @@ const FILTERS = [
 
 /** Which books the series show: all, missing, on the way, on the shelf. Pure (tested). */
 export function filterMarkup(active) {
-  return `<div class="my-series-filter" role="group" aria-label="Pokaż książki">${FILTERS.map(
+  return `<div class="my-series-toolbar"><div class="my-series-filter" role="group" aria-label="Pokaż książki">${FILTERS.map(
     ([value, label]) => `<button type="button" class="button secondary compact" data-my-series-filter="${value}" aria-pressed="${value === active}">${label}</button>`,
-  ).join('')}</div>`;
+  ).join('')}</div><button type="button" class="button ghost compact" data-my-series-export>Pobierz kolekcję (CSV)</button></div>`;
 }
 
 const STATUS_TEXT = { owned: 'Masz', ordered: 'W drodze', skipped: 'Pomijasz' };
@@ -83,15 +84,16 @@ const STATUS_BUTTONS = [
 export function bookRowMarkup(book, escapeHtml) {
   const status = book.status || 'missing';
   const volume = book.volume ? `<span class="label-market-volume">t. ${book.volume}</span> ` : '';
-  const note = book.note ? ` <small>${escapeHtml(book.note)}</small>` : '';
+  const note = book.note ? ` <small class="my-series-note">${escapeHtml(book.note)}</small>` : '';
+  const target = !book.status && book.target ? ` <small>cel ≤ ${escapeHtml(money(book.target))}</small>` : '';
   const right = book.status
     ? `<span class="my-series-state" data-state="${status}">${STATUS_TEXT[book.status] || ''}</span>`
     : offerMarkup(book, escapeHtml);
   const buttons = STATUS_BUTTONS.map(
     ([value, label]) =>
       `<button type="button" class="link-button" data-collection="${value}" data-work-id="${escapeHtml(book.workId)}" aria-pressed="${book.status === value}">${label}</button>`,
-  ).join('');
-  return `<li class="label-market-row my-series-book" data-status="${status}"><span class="label-market-book">${volume}${escapeHtml(book.title)}${note}</span><span class="label-market-offer">${right}</span><span class="my-series-status" role="group" aria-label="Co masz: ${escapeHtml(book.title)}">${buttons}</span></li>`;
+  ).join('') + (book.status ? `<button type="button" class="link-button" data-collection-note="${escapeHtml(book.workId)}">${book.note ? 'Zmień notatkę' : 'Notatka'}</button>` : '');
+  return `<li class="label-market-row my-series-book" data-status="${status}"><span class="label-market-book">${volume}${escapeHtml(book.title)}${target}${note}</span><span class="label-market-offer">${right}</span><span class="my-series-status" role="group" aria-label="Co masz: ${escapeHtml(book.title)}">${buttons}</span></li>`;
 }
 
 /** The missing books of a series as plain text (for a note or a book fair). Pure (tested). */
@@ -104,6 +106,30 @@ export function missingListText(series) {
     return `- ${volume}${book.title} — ${offer}`;
   });
   return `${series.label} — brakuje ${missing.length} z ${series.progress?.total ?? missing.length}:\n${lines.join('\n')}`;
+}
+
+const CSV_STATUS = { owned: 'mam', ordered: 'w drodze', skipped: 'pomijam' };
+
+/** The whole collection as CSV (semicolons, as a Polish spreadsheet opens it). Pure (tested). */
+export function collectionCsv(series) {
+  const cell = (value) => {
+    const text = value == null ? '' : String(value);
+    return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const rows = [['Seria', 'Tom', 'Tytuł', 'Stan', 'Notatka', 'Najtańsza oferta (zł)', 'Źródło', 'Link']];
+  for (const item of series)
+    for (const book of item.books || [])
+      rows.push([
+        item.label,
+        book.volume ?? '',
+        book.title,
+        CSV_STATUS[book.status] || 'brakuje',
+        book.note ?? '',
+        book.cheapest ? (book.cheapest.price / 100).toFixed(2).replace('.', ',') : '',
+        book.cheapest?.source ?? '',
+        book.cheapest?.url ?? '',
+      ]);
+  return rows.map((row) => row.map(cell).join(';')).join('\r\n');
 }
 
 /** Progress of one series: bar, counts and the cost of finishing it. Pure (tested). */
@@ -127,7 +153,7 @@ export function seriesMarkup(series, escapeHtml) {
   const missing = books.filter((book) => !book.status).length;
   const label = escapeHtml(series.label);
   const actions = books.length
-    ? `<div class="my-series-actions"><button type="button" class="button secondary compact" data-my-series-copy="${label}"${missing ? '' : ' disabled'}>Kopiuj listę braków</button>${missing ? `<button type="button" class="button ghost compact" data-my-series-all-owned="${label}">Mam wszystkie brakujące (${missing})</button>` : ''}</div>`
+    ? `<div class="my-series-actions"><button type="button" class="button secondary compact" data-my-series-copy="${label}"${missing ? '' : ' disabled'}>Kopiuj listę braków</button>${missing ? `<button type="button" class="button ghost compact" data-my-series-all-owned="${label}">Mam wszystkie brakujące (${missing})</button><form class="my-series-target" data-my-series-target="${label}"><label class="field"><span>Kupuję brakujące do … zł</span><input name="price" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><button type="submit" class="button secondary compact">Ustaw</button></form>` : ''}</div>`
     : '';
   return `<article class="panel my-series-card" data-series="${label}"><header class="my-series-head"><h3>${label}</h3><small>${books.length} ${booksWord(books.length)}</small></header>${progressMarkup(series.progress, series.label, escapeHtml)}${gaps}${actions}${
     books.length
@@ -179,9 +205,9 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       [...body.querySelectorAll('[data-collection]')].find((button) => button.dataset.workId === again[0] && button.dataset.collection === again[1])?.focus();
   }
 
-  async function setStatus(workIds, status, done) {
+  async function setStatus(workIds, status, done, note) {
     try {
-      await json('/api/collection', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workIds, status, onlyMissing: workIds.length > 1 }) });
+      await json('/api/collection', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workIds, status, onlyMissing: workIds.length > 1, ...(note === undefined ? {} : { note }) }) });
       toast(done);
       document.dispatchEvent(new CustomEvent('bookflip-my-series-changed'));
       await refresh();
@@ -215,6 +241,26 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       } catch {}
       return;
     }
+    if (target.dataset.mySeriesExport !== undefined) {
+      // A BOM so a spreadsheet reads the Polish letters as UTF-8.
+      const blob = new Blob(['\ufeff' + collectionCsv(shown)], { type: 'text/csv;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `moje-serie-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    }
+    if (target.dataset.collectionNote) {
+      const book = shown.flatMap((item) => item.books).find((entry) => entry.workId === target.dataset.collectionNote);
+      if (!book?.status) return;
+      const note = window.prompt('Notatka (np. wydanie, stan egzemplarza); puste pole ją usuwa:', book.note || '');
+      if (note === null) return;
+      await setStatus([book.workId], book.status, note.trim() ? 'Zapisano notatkę.' : 'Usunięto notatkę.', note);
+      return;
+    }
     if (target.dataset.collection) {
       // A pressed state pressed again makes the book missing again.
       const pressed = target.getAttribute('aria-pressed') === 'true';
@@ -236,8 +282,28 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       return;
     }
     const missing = series.books.filter((book) => !book.status).map((book) => book.workId);
-    if (!missing.length || !window.confirm(`Oznaczyć ${missing.length} ${plural(missing.length, 'brakującą książkę', 'brakujące książki', 'brakujących książek')} z serii „${series.label}” jako „Mam”? Każdą możesz potem zmienić.`)) return;
+    if (!missing.length) return;
+    const ok = await confirmDialog(`${missing.length} ${plural(missing.length, 'brakująca książka', 'brakujące książki', 'brakujących książek')} z serii „${series.label}” dostanie stan „Mam”. Każdą możesz potem zmienić; „W drodze” i „Pomiń” zostają.`, { title: 'Oznaczyć całą serię?', confirmLabel: 'Oznacz jako „Mam”' });
+    if (!ok) return;
     await setStatus(missing, 'owned', `Oznaczono ${missing.length} jako „Mam”.`);
+  });
+
+  body.addEventListener('submit', async (event) => {
+    const form = event.target.closest?.('[data-my-series-target]');
+    if (!form) return;
+    event.preventDefault();
+    const grosze = zlotyToGrosze(form.querySelector('input').value);
+    if (!grosze) return toast('Podaj cenę w złotych.');
+    const label = form.dataset.mySeriesTarget;
+    const ok = await confirmDialog(`Każda brakująca książka serii „${label}” dostanie cel „Kupuję do ${moneyFromZloty(grosze / 100)}”: oferta w tej cenie lub niższej to okazja, niezależnie od wyceny. Cele ustawione wcześniej na tych książkach zostaną zastąpione.`, { title: 'Ustawić cel dla brakujących?', confirmLabel: 'Ustaw' });
+    if (!ok) return;
+    try {
+      const result = await json('/api/my-series/target', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label, maxPrice: grosze }) });
+      toast(`Ustawiono cel ${money(result.maxPrice)} dla brakujących: ${result.works}.`);
+      await refresh();
+    } catch (error) {
+      toast(error.message === 'INVALID_TARGET_PRICE' ? 'Cena poza zakresem (do 9 999 zł).' : 'Nie ustawiono celu: ' + error.message);
+    }
   });
 
   body.addEventListener('change', async (event) => {

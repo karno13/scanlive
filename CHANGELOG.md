@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (289) — Notatki, eksport kolekcji i „Kupuję brakujące do”
+
+- **Notatka** przy książce, którą masz, masz w drodze albo pomijasz (np. „twarda okładka, stan dobry”), widoczna kursywą przy tytule i w eksporcie.
+- **Pobierz kolekcję (CSV)**: wszystkie serie, tom, tytuł, stan, notatka i najtańsza oferta brakujących; otwiera się w arkuszu z polskimi znakami.
+- **Kupuję brakujące do … zł** przy serii: cel ceny dla każdej brakującej książki naraz, a posiadane zostają bez zmian. Oferta w tej cenie lub niższej to okazja niezależnie od wyceny. Przy brakującej książce widać jej cel („cel ≤ 12,00 zł”).
+- Oznaczanie całej serii pyta teraz w oknie aplikacji, a nie w oknie przeglądarki.
+- Sprawdzone na kopii bazy („Świat dysku”, 45 książek): eksport ma 45 wierszy i nagłówek, a cel trafił do 44 brakujących.
+
 ## 2026-11-28 (288) — Twoje serie w Łowcy także bez zasięgu
 
 - Dane Łowcy do pracy bez sieci zawierają teraz Twoje serie i stan każdej książki. Na kiermaszu bez zasięgu skan książki z serii też mówi „Brakuje Ci jej w serii …” albo „Masz już”. Bez sieci nie da się nic zapisać, więc przycisków „Biorę” i „Już ją mam” wtedy nie ma; zaznaczysz po powrocie zasięgu.

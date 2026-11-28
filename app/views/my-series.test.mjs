@@ -5,6 +5,7 @@ import {
   agoText,
   bookRowMarkup,
   chooserMarkup,
+  collectionCsv,
   filterMarkup,
   missingListText,
   progressMarkup,
@@ -74,7 +75,7 @@ test('a book row: status buttons, the offer only while missing, the note', () =>
   assert.match(missing, /data-collection="owned" data-work-id="w1" aria-pressed="false">Mam/);
   const owned = bookRowMarkup({ workId: 'w1', title: 'Mort', status: 'owned', note: 'twarda', cheapest: { price: 1500, source: 'Vinted', url: 'x' } }, escapeHtml);
   assert.match(owned, /data-status="owned"/);
-  assert.match(owned, /Mort <small>twarda<\/small>/);
+  assert.match(owned, /Mort <small class="my-series-note">twarda<\/small>/);
   assert.match(owned, /data-state="owned">Masz/);
   assert.doesNotMatch(owned, /15,00/);
   assert.match(owned, /data-collection="owned" data-work-id="w1" aria-pressed="true"/);
@@ -99,4 +100,32 @@ test('progress, filter and the missing list', () => {
   };
   assert.match(missingListText(series), /^Świat Dysku — brakuje 2 z 4:\n- t\. 2 Blask fantastyczny — od 5,00\s?zł \(Vinted\)\n- Mort — brak ofert$/);
   assert.equal(missingListText({ label: 'X', books: [{ title: 'A', status: 'owned' }] }), 'X: komplet.');
+});
+
+test('CSV of the collection: one row per book, Polish decimals, quoted cells', () => {
+  const csv = collectionCsv([
+    {
+      label: 'Świat; Dysku',
+      books: [
+        { title: 'Mort', volume: 4, status: 'owned', note: 'twarda "1"' },
+        { title: 'Blask', volume: null, status: null, cheapest: { price: 1550, source: 'Vinted', url: 'https://www.vinted.pl/items/1' } },
+      ],
+    },
+  ]);
+  assert.equal(
+    csv,
+    'Seria;Tom;Tytuł;Stan;Notatka;Najtańsza oferta (zł);Źródło;Link\r\n' +
+      '"Świat; Dysku";4;Mort;mam;"twarda ""1""";;;\r\n' +
+      '"Świat; Dysku";;Blask;brakuje;;15,50;Vinted;https://www.vinted.pl/items/1',
+  );
+});
+
+test('a row shows the owner target while missing and a note button once it has a status', () => {
+  const missing = bookRowMarkup({ workId: 'w1', title: 'Mort', target: 1200, cheapest: null }, escapeHtml);
+  assert.match(missing, /Mort <small>cel ≤ 12,00\s?zł<\/small>/);
+  assert.doesNotMatch(missing, /data-collection-note/);
+  const owned = bookRowMarkup({ workId: 'w1', title: 'Mort', status: 'owned', note: 'twarda' }, escapeHtml);
+  assert.match(owned, /data-collection-note="w1">Zmień notatkę/);
+  assert.match(bookRowMarkup({ workId: 'w1', title: 'Mort', status: 'ordered' }, escapeHtml), /data-collection-note="w1">Notatka/);
+  assert.match(seriesMarkup({ label: 'S', books: [{ workId: 'w1', title: 'Mort' }], progress: { total: 1, owned: 0, ordered: 0, skipped: 0, missing: 1, percent: 0, finishCost: 0, missingWithOffer: 0, missingWithoutOffer: 1 } }, escapeHtml), /data-my-series-target="S"/);
 });

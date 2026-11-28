@@ -10,6 +10,7 @@ import {
   getMySeries,
   mySeriesOverview,
   mySeriesWantedIds,
+  setMissingTarget,
   markOrderedOnPurchase,
   saveMySeries,
   mySeriesPhrases,
@@ -627,6 +628,7 @@ export const apiRoutes = createRouter()
   })
   .add('GET', '/api/my-series', ({ repo }) => getMySeries(repo))
   .add('PUT', '/api/collection', ({ repo, input }) => setCollectionStatus(repo, input ?? {}))
+  .add('PUT', '/api/my-series/target', ({ repo, input }) => setMissingTarget(repo, input ?? {}))
   .add('PUT', '/api/my-series', ({ repo, input }) => saveMySeries(repo, input ?? {}))
   // watch: how the sniper and the alerts follow „my series” (scan-schedule.mjs SNIPER_MINE_SLOTS).
   .add('GET', '/api/my-series/overview', ({ repo }) => ({

@@ -2734,14 +2734,35 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .my-series-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: 8px;
   margin-bottom: 10px;
+}
+.my-series-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 .my-series-filter {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
+}
+.my-series-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.my-series-target input {
+  width: 110px;
+}
+.my-series-note {
+  color: var(--muted);
+  font-style: italic;
 }
 .my-series-filter [aria-pressed='true'] {
   background: var(--chip-bg);

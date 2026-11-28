@@ -6,6 +6,7 @@
 import { clean, fail, labelKey, listLabels } from './catalog-labels.mjs';
 import { labelMarket } from './label-market.mjs';
 import { learnedPhrases, sniperPhrase } from './market-index.mjs';
+import { setPriceTarget } from './price-targets.mjs';
 import { fold } from './title-proposals.mjs';
 import {
   collectedWorkIds,
@@ -203,6 +204,34 @@ export function markOrderedOnPurchase(repository, editionIds, { now = () => new 
   if (!workIds.length) return 0;
   return setCollectionStatus(repository, { workIds, status: 'ordered', onlyMissing: true }, { now })
     .changed;
+}
+
+/**
+ * „Kupuję brakujące do … zł”: the owner's price target (price-targets.mjs, per work, Polish
+ * editions) for every missing book of one chosen series; books the owner has, has on the way or
+ * skips keep theirs. An earlier target of a missing book is replaced.
+ * @param {Repo} repository @param {{ label?: unknown, maxPrice?: unknown }} input
+ */
+export function setMissingTarget(repository, input = {}, { now = () => new Date() } = {}) {
+  const key = labelKey(clean(input.label));
+  const { chosen } = getMySeries(repository);
+  const label = chosen.find((name) => labelKey(name) === key);
+  if (!label) fail('LABEL_NOT_FOUND', 404);
+  const collected = collectedWorkIds(repository);
+  const workIds = repository.database
+    .prepare('SELECT work_id AS id FROM work_labels WHERE normalized_label=?')
+    .all(key)
+    .map((row) => String(row.id))
+    .filter((id) => !collected.has(id));
+  if (!workIds.length) fail('NOTHING_MISSING');
+  const run = () => {
+    for (const workId of workIds)
+      setPriceTarget(repository, { workId, maxPrice: Number(input.maxPrice) }, { now });
+  };
+  const tx = /** @type {any} */ (repository).transaction;
+  if (typeof tx === 'function') tx.call(repository, run);
+  else run();
+  return { label, works: workIds.length, maxPrice: Number(input.maxPrice) };
 }
 
 /**

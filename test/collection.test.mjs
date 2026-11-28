@@ -5,6 +5,7 @@ import { collectedWorkIds, seriesProgress, setCollectionStatus } from '../collec
 import { recordDealAlerts } from '../deal-alerts.mjs';
 import { addToLabel, createLabel } from '../label-collections.mjs';
 import {
+  setMissingTarget,
   markOrderedOnPurchase,
   mySeriesOverview,
   mySeriesPhrases,
@@ -220,5 +221,35 @@ test('HTTP: POST /api/stock of a missing book of my series says the collection c
   } finally {
     await new Promise((resolve) => server.close(resolve));
     catalog.close?.();
+  }
+});
+
+test('„Kupuję brakujące do”: a target for each missing book of the series, none for the ones I have', () => {
+  const repository = world();
+  try {
+    setCollectionStatus(repository, { workIds: ['w1'], status: 'owned' });
+    const result = setMissingTarget(repository, { label: 'świat dysku', maxPrice: 1200 });
+    assert.deepEqual(result, { label: 'Świat Dysku', works: 2, maxPrice: 1200 });
+    const targets = repository.database
+      .prepare(
+        'SELECT work_id AS id, max_price AS price FROM price_targets WHERE active=1 AND work_id IS NOT NULL ORDER BY 1',
+      )
+      .all()
+      .map((row) => [row.id, row.price]);
+    assert.deepEqual(targets, [
+      ['w2', 1200],
+      ['w3', 1200],
+    ]);
+    assert.throws(
+      () => setMissingTarget(repository, { label: 'Nie ma', maxPrice: 1200 }),
+      /LABEL_NOT_FOUND/,
+    );
+    setCollectionStatus(repository, { workIds: ['w2', 'w3'], status: 'owned' });
+    assert.throws(
+      () => setMissingTarget(repository, { label: 'Świat Dysku', maxPrice: 1200 }),
+      /NOTHING_MISSING/,
+    );
+  } finally {
+    repository.close();
   }
 });
