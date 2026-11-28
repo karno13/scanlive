@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   collectionMarkup,
   drawerMarkup,
+  groupsOf,
   missingText,
   newCollectionMarkup,
   offersMarkup,
@@ -11,6 +12,7 @@ import {
   shelfMarkup,
   tileMarkup,
   unassignedMarkup,
+  volumeFormMarkup,
 } from './collector.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -120,7 +122,7 @@ test('offers of a volume: photo, link, price, availability, edition; pick a cove
 test('label books without a volume: a choice of volume and „Nie należy”', () => {
   assert.equal(unassignedMarkup([], [], escapeHtml), '');
   const html = unassignedMarkup([{ workId: 'k', title: 'Kłamliwi Bogowie', label: 'Herezja Horusa', cover: null, liveOffers: 3, cheapest: { price: 2000, source: 'Vinted', url: 'https://www.vinted.pl/items/9' } }], [{ id: 'v2', number: 2, title: 'Fałszywi Bogowie' }], escapeHtml);
-  assert.match(html, /Z etykiety, bez tomu <small>1 — przypisz/);
+  assert.match(html, /<details class="collector-unassigned" open><summary><h3 class="collector-section">Z etykiety, bez tomu <small>1 — przypisz/);
   assert.match(html, /<b>Kłamliwi Bogowie<\/b><small>etykieta „Herezja Horusa” · <a href="https:\/\/www\.vinted\.pl\/items\/9"[^>]*>od 20,00\s?zł \(Vinted\)<\/a><\/small>/);
   assert.match(html, /data-work-offers="k" aria-expanded="false">Oferty \(3\)<\/button>/);
   assert.match(html, /<div class="collector-work-offers" data-work-offers-box="k" hidden><\/div>/);
@@ -130,4 +132,37 @@ test('label books without a volume: a choice of volume and „Nie należy”', (
   assert.match(plain, /Otwórz ogłoszenie, żeby sprawdzić, który to tom/);
   assert.match(html, /<select data-assign-work="k"><option value="">Przypisz do tomu…<\/option><option value="v2">t\. 2 Fałszywi Bogowie<\/option><\/select>/);
   assert.match(html, /data-ignore-work="k">Nie należy/);
+});
+
+test('the builder: sub-series with their controls, an add tile per sub-series, tiles open the editor', () => {
+  const detail = { id: 's', name: 'Gaunt', description: null, totals: totals(), sections: ['Duchy Gaunta', 'Pusta'], unassigned: [], volumes: [volume({ id: 'a', number: 1, section: 'Duchy Gaunta' }), volume({ id: 'b', number: 2, section: null })] };
+  const html = collectionMarkup(detail, 'all', escapeHtml, { edit: true });
+  assert.match(html, /data-collector-edit>Gotowe/);
+  assert.match(html, /<h3 class="collector-section">Bez podserii <small>1<\/small><\/h3>/);
+  assert.match(html, /data-section-rename="Duchy Gaunta"><label class="field"><span class="sr-only">Nazwa podserii<\/span><input name="to" value="Duchy Gaunta"/);
+  assert.match(html, /data-section-move="Duchy Gaunta" data-direction="up" aria-label="Przesuń wyżej" disabled/);
+  assert.match(html, /data-section-move="Pusta" data-direction="down" aria-label="Przesuń niżej" disabled/);
+  // The empty sub-series is shown in the builder with its add tile.
+  assert.match(html, /data-volume-add="Pusta"/);
+  assert.match(html, /data-volume-edit="a" aria-label="Edytuj: t\. 1 Nekropolia"/);
+  assert.match(html, /data-section-add/);
+  assert.match(html, /data-collection-rename/);
+  assert.doesNotMatch(collectionMarkup(detail, 'all', escapeHtml), /data-volume-add|Pusta/);
+  assert.match(collectionMarkup({ ...detail, volumes: [] }, 'all', escapeHtml), /Ta kolekcja jest jeszcze pusta/);
+  assert.deepEqual(groupsOf(detail).map((group) => [group.section, group.volumes.length]), [[null, 1], ['Duchy Gaunta', 1], ['Pusta', 0]]);
+});
+
+test('the volume form: new with the next number and the sub-series, existing with its data and delete', () => {
+  const fresh = volumeFormMarkup(null, { sections: ['A', 'B'], section: 'B', number: 7 }, escapeHtml);
+  assert.match(fresh, /data-volume-form=""/);
+  assert.match(fresh, /name="number" type="number"[^>]*value="7"/);
+  assert.match(fresh, /<option value="B" selected>B<\/option>/);
+  assert.doesNotMatch(fresh, /data-volume-delete/);
+  const old = volumeFormMarkup(volume({ isbns: ['9788373196032'], aliases: ['Nekropola'] }), { sections: ['Duchy Gaunta'] }, escapeHtml);
+  assert.match(old, /data-volume-form="v1"/);
+  assert.match(old, /name="title" maxlength="300" required value="Nekropolia"/);
+  assert.match(old, /name="aliases"[^>]*value="Nekropola"/);
+  assert.match(old, /name="isbns"[^>]*value="9788373196032"/);
+  assert.match(old, /<option value="Duchy Gaunta" selected>/);
+  assert.match(old, /data-volume-delete>Usuń tom/);
 });

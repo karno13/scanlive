@@ -616,6 +616,79 @@
   min-height: 32px;
 }
 
+/* „Układaj kolekcję”: the builder */
+.collector-builder {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+  border: 2px dashed var(--brand-fill);
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+}
+.collector-builder .collector-sub {
+  margin: 0;
+}
+.collector-builder-name,
+.collector-section-add,
+.collector-section-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.collector-builder-name .field,
+.collector-section-add .field {
+  flex: 1 1 220px;
+}
+.collector-section-edit {
+  margin: 6px 0 10px;
+}
+.collector-section-edit .field {
+  flex: 1 1 200px;
+}
+.collector-section-edit input {
+  font-weight: 700;
+}
+.collector-group.is-edit {
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.collector-walls.is-edit {
+  display: grid;
+  gap: 14px;
+}
+.collector-add-cover {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--brand-fill);
+  background: var(--brand-soft);
+  color: var(--brand-fill);
+  font-size: 42px;
+  font-weight: 300;
+  box-shadow: none;
+}
+.collector-add-tile .collector-tile-title {
+  color: var(--brand-fill);
+}
+.collector-volume-form {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+}
+.collector-volume-form .collector-wide,
+.collector-volume-form .collector-form-actions {
+  grid-column: 1 / -1;
+}
+.collector-empty-state {
+  margin: 0;
+  padding: 28px;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-align: center;
+}
 /* Offers of a volume and label books without a volume */
 .collector-offers,
 .collector-unassigned-list {
@@ -680,6 +753,13 @@
 }
 .collector-unassigned {
   margin-top: 8px;
+}
+.collector-unassigned > summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+.collector-unassigned > summary h3 {
+  display: inline-flex;
 }
 .collector-unassigned-actions {
   display: flex;

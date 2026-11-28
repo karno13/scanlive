@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 158_collector_cover_ignored.sql applied to an empty database.
+-- All migrations up to 159_collector_sections.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -87,6 +87,15 @@ CREATE TABLE collector_ignored (
   work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
   created_at TEXT NOT NULL,
   PRIMARY KEY (series_id, work_id)
+) STRICT;
+
+-- collector_sections
+CREATE TABLE collector_sections (
+  series_id TEXT NOT NULL REFERENCES collector_series(id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (series_id, name)
 ) STRICT;
 
 -- collector_series

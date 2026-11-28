@@ -68,11 +68,11 @@ export function shelfMarkup(shelf, escapeHtml) {
 export function newCollectionMarkup(presets, escapeHtml) {
   return `<form class="collector-new-form" data-collector-create><h3>Nowa kolekcja</h3><label class="field"><span>Gotowa lista</span><select name="presetId"><option value="">— wkleję własną listę —</option>${presets
     .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} · ${item.volumes} tomów</option>`)
-    .join('')}</select></label><label class="field"><span>Nazwa (dla gotowej listy można zostawić pustą)</span><input name="name" maxlength="120"></label><label class="field"><span>Własna lista: jeden tom w wierszu, np. „01. Polski tytuł / inny przekład (Original title)”; nagłówki „### Podseria” grupują tomy</span><textarea name="text" rows="8" spellcheck="false"></textarea></label><div class="collector-form-actions"><button type="submit" class="button primary">Utwórz kolekcję</button><button type="button" class="button ghost" data-collector-cancel>Anuluj</button></div></form>`;
+    .join('')}</select></label><label class="field"><span>Nazwa (dla gotowej listy można zostawić pustą)</span><input name="name" maxlength="120"></label><label class="field"><span>Własna lista: jeden tom w wierszu, np. „01. Polski tytuł / inny przekład (Original title)”; nagłówki „### Podseria” grupują tomy. Możesz zostawić puste i ułożyć kolekcję w kreatorze.</span><textarea name="text" rows="8" spellcheck="false"></textarea></label><div class="collector-form-actions"><button type="submit" class="button primary">Utwórz kolekcję</button><button type="button" class="button ghost" data-collector-cancel>Anuluj</button></div></form>`;
 }
 
 /** One volume as a tile of the wall. Pure (tested). */
-export function tileMarkup(volume, escapeHtml) {
+export function tileMarkup(volume, escapeHtml, { edit = false } = {}) {
   const badges = [
     volume.state === 'owned' ? '<span class="collector-badge is-owned" aria-hidden="true">✓</span>' : '',
     volume.state === 'ordered' ? '<span class="collector-badge is-ordered">w drodze</span>' : '',
@@ -88,11 +88,11 @@ export function tileMarkup(volume, escapeHtml) {
           : '<span class="collector-tile-price is-none">szukam</span>'
       : '';
   const label = `t. ${volume.number} ${volume.title}, ${STATE_TEXT[volume.state]}${volume.state === 'missing' && volume.cheapest ? `, od ${money(volume.cheapest.price)}` : ''}`;
-  return `<li class="collector-tile is-${volume.state}" data-state="${volume.state}"${volume.priority && volume.state === 'missing' ? ' data-priority' : ''}><button type="button" class="collector-tile-button" data-volume-open="${escapeHtml(volume.id)}" aria-label="${escapeHtml(label)}"><span class="collector-cover">${coverTile(volume.cover, volume.number, escapeHtml)}${badges}<span class="collector-number">${volume.number}</span></span><span class="collector-tile-title">${escapeHtml(volume.title)}</span>${price}</button></li>`;
+  return `<li class="collector-tile is-${volume.state}" data-state="${volume.state}"${volume.priority && volume.state === 'missing' ? ' data-priority' : ''}><button type="button" class="collector-tile-button" ${edit ? 'data-volume-edit' : 'data-volume-open'}="${escapeHtml(volume.id)}" aria-label="${escapeHtml(edit ? `Edytuj: t. ${volume.number} ${volume.title}` : label)}"><span class="collector-cover">${coverTile(volume.cover, volume.number, escapeHtml)}${badges}<span class="collector-number">${volume.number}</span></span><span class="collector-tile-title">${escapeHtml(volume.title)}</span>${price}</button></li>`;
 }
 
 /** A collection: head with ring and numbers, filter, the wall grouped by sections. Pure (tested). */
-export function collectionMarkup(detail, filter, escapeHtml) {
+export function collectionMarkup(detail, filter, escapeHtml, { edit = false } = {}) {
   const t = detail.totals;
   const chips = [
     `<span><b>${t.owned}</b> masz</span>`,
@@ -102,27 +102,62 @@ export function collectionMarkup(detail, filter, escapeHtml) {
     t.shelfValue ? `<span>wartość półki <b>${money(t.shelfValue)}</b></span>` : '',
     t.spent ? `<span>wydane <b>${money(t.spent)}</b></span>` : '',
   ].join('');
-  const head = `<header class="collector-head"><button type="button" class="button ghost compact" data-collector-back>← Półka</button><div class="collector-head-main">${ringMarkup(t.percent, { size: 84 })}<div><h2>${escapeHtml(detail.name)}</h2><p class="collector-sub">${t.owned + t.ordered} z ${t.volumes} ${plural(t.volumes, 'tomu', 'tomów', 'tomów')}${t.complete ? ' · <b>Komplet!</b>' : ''}</p><p class="collector-chips">${chips}</p></div></div><div class="collector-head-actions"><button type="button" class="button secondary compact" data-collector-copy>Kopiuj listę braków</button><button type="button" class="button ghost compact" data-collector-match>Dopasuj do katalogu</button><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję</button></div></header>`;
+  const head = `<header class="collector-head"><button type="button" class="button ghost compact" data-collector-back>← Półka</button><div class="collector-head-main">${ringMarkup(t.percent, { size: 84 })}<div><h2>${escapeHtml(detail.name)}</h2><p class="collector-sub">${t.owned + t.ordered} z ${t.volumes} ${plural(t.volumes, 'tomu', 'tomów', 'tomów')}${t.complete ? ' · <b>Komplet!</b>' : ''}</p><p class="collector-chips">${chips}</p></div></div><div class="collector-head-actions"><button type="button" class="button primary compact" data-collector-edit>${edit ? 'Gotowe' : 'Układaj kolekcję'}</button><button type="button" class="button secondary compact" data-collector-copy>Kopiuj listę braków</button><button type="button" class="button ghost compact" data-collector-match>Dopasuj do katalogu</button><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję</button></div></header>`;
   const tabs = `<div class="collector-filter" role="group" aria-label="Pokaż tomy">${FILTERS.map(
     ([value, text]) => `<button type="button" class="collector-filter-button" data-collector-filter="${value}" aria-pressed="${value === filter}">${text}</button>`,
   ).join('')}</div>`;
-  /** @type {{ section: string|null, volumes: any[] }[]} */
-  const groups = [];
-  for (const volume of detail.volumes) {
-    const last = groups[groups.length - 1];
-    if (last && last.section === volume.section) last.volumes.push(volume);
-    else groups.push({ section: volume.section, volumes: [volume] });
-  }
+  const groups = groupsOf(detail);
+  const sections = sectionsIn(detail);
   const wall = groups
-    .map((group) => {
+    .filter((group) => edit || group.volumes.length)
+    .map((group, index) => {
       const owned = group.volumes.filter((volume) => volume.state === 'owned').length;
       const counted = group.volumes.filter((volume) => volume.state !== 'skipped').length;
-      const title = group.section ? `<h3 class="collector-section">${escapeHtml(group.section)} <small>${owned} z ${counted}${owned === counted && counted ? ' ✓' : ''}</small></h3>` : '';
-      return `<section class="collector-group">${title}<ul class="collector-wall">${group.volumes.map((volume) => tileMarkup(volume, escapeHtml)).join('')}</ul></section>`;
+      const tiles = group.volumes.map((volume) => tileMarkup(volume, escapeHtml, { edit })).join('');
+      if (!edit) {
+        const title = group.section ? `<h3 class="collector-section">${escapeHtml(group.section)} <small>${owned} z ${counted}${owned === counted && counted ? ' ✓' : ''}</small></h3>` : '';
+        return `<section class="collector-group">${title}<ul class="collector-wall">${tiles}</ul></section>`;
+      }
+      const name = group.section;
+      const at = name ? sections.indexOf(name) : -1;
+      const controls = name
+        ? `<form class="collector-section-edit" data-section-rename="${escapeHtml(name)}"><label class="field"><span class="sr-only">Nazwa podserii</span><input name="to" value="${escapeHtml(name)}" maxlength="120"></label><button type="submit" class="button ghost compact">Zmień nazwę</button><button type="button" class="button ghost compact" data-section-move="${escapeHtml(name)}" data-direction="up" aria-label="Przesuń wyżej"${at <= 0 ? ' disabled' : ''}>↑</button><button type="button" class="button ghost compact" data-section-move="${escapeHtml(name)}" data-direction="down" aria-label="Przesuń niżej"${at === sections.length - 1 ? ' disabled' : ''}>↓</button><button type="button" class="button ghost compact" data-section-delete="${escapeHtml(name)}">Usuń podserię</button></form>`
+        : `<h3 class="collector-section">Bez podserii <small>${group.volumes.length}</small></h3>`;
+      const add = `<li class="collector-tile collector-add-tile"><button type="button" class="collector-tile-button" data-volume-add="${escapeHtml(name ?? '')}"><span class="collector-cover collector-add-cover" aria-hidden="true">+</span><span class="collector-tile-title">Dodaj tom${name ? ` do „${escapeHtml(name)}”` : ''}</span></button></li>`;
+      return `<section class="collector-group is-edit" data-group="${index}">${controls}<ul class="collector-wall">${tiles}${add}</ul></section>`;
     })
     .join('');
   const celebrate = t.complete ? `<p class="collector-complete" role="status">Seria skompletowana — ${t.volumes} z ${t.volumes}!</p>` : '';
-  return `${head}${celebrate}${tabs}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
+  if (edit) {
+    const rename = `<form class="collector-builder-name" data-collection-rename><label class="field"><span>Nazwa kolekcji</span><input name="name" value="${escapeHtml(detail.name)}" maxlength="120" required></label><label class="field"><span>Opis</span><input name="description" value="${escapeHtml(detail.description ?? '')}" maxlength="300"></label><label class="field collector-wide"><span>Szukaj książek w katalogu w seriach / uniwersach (oddziel „/”)</span><input name="universes" value="${escapeHtml((detail.universes ?? []).join(' / '))}" maxlength="600" placeholder="np. Warhammer 40.000 / Herezja Horusa"></label><button type="submit" class="button secondary compact">Zapisz</button></form>`;
+    const addSection = `<form class="collector-section-add" data-section-add><label class="field"><span>Nowa podseria</span><input name="name" maxlength="120" placeholder="np. Gotrek i Felix" required></label><button type="submit" class="button primary compact">+ Dodaj podserię</button></form>`;
+    return `${head}<section class="collector-builder"><p class="collector-kicker">Układasz kolekcję</p><p class="collector-sub">Dodawaj podserie i tomy, zmieniaj ich kolejność i nazwy. Kliknij tom, żeby zmienić jego dane. Po każdej zmianie tomy łączą się z katalogiem.</p>${rename}</section><div class="collector-walls is-edit">${wall}</div>${addSection}`;
+  }
+  const empty = detail.volumes.length ? '' : '<p class="collector-empty-state">Ta kolekcja jest jeszcze pusta. Kliknij <b>Układaj kolekcję</b>, żeby dodać podserie i tomy.</p>';
+  return `${head}${celebrate}${detail.volumes.length ? tabs : ''}${empty}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
+}
+
+/** The sub-series of a collection: saved order, else the order the volumes name them. Pure. */
+export function sectionsIn(detail) {
+  return detail.sections ?? [...new Set(detail.volumes.map((volume) => volume.section).filter(Boolean))];
+}
+
+/** Volumes grouped by sub-series in the owner's order; volumes without one first. Pure (tested). */
+export function groupsOf(detail) {
+  const sections = sectionsIn(detail);
+  const byNumber = (a, b) => a.number - b.number;
+  const groups = [{ section: null, volumes: detail.volumes.filter((volume) => !volume.section || !sections.includes(volume.section)).sort(byNumber) }];
+  for (const section of sections) groups.push({ section, volumes: detail.volumes.filter((volume) => volume.section === section).sort(byNumber) });
+  return groups;
+}
+
+/** The builder's form of a volume (new when volume is null). Pure (tested). */
+export function volumeFormMarkup(volume, { sections = [], section = null, number = 1 } = {}, escapeHtml) {
+  const current = volume ? volume.section : section;
+  const options = [`<option value="">— bez podserii —</option>`, ...sections.map((name) => `<option value="${escapeHtml(name)}"${name === current ? ' selected' : ''}>${escapeHtml(name)}</option>`)].join('');
+  return `<div class="collector-drawer-head"><span class="collector-drawer-cover">${coverTile(volume?.cover ?? null, volume?.number ?? number, escapeHtml)}</span><div><p class="collector-kicker">${volume ? `Tom ${volume.number}` : 'Nowy tom'}</p><h3>${volume ? escapeHtml(volume.title) : 'Dodaj tom'}</h3></div><button type="button" class="button ghost compact collector-drawer-close" data-drawer-close aria-label="Zamknij">✕</button></div>
+<form class="collector-volume-form" data-volume-form="${escapeHtml(volume?.id ?? '')}"><label class="field"><span>Numer</span><input name="number" type="number" min="1" max="10000" step="1" required value="${volume?.number ?? number}"></label><label class="field collector-wide"><span>Polski tytuł</span><input name="title" maxlength="300" required value="${escapeHtml(volume?.title ?? '')}"></label><label class="field collector-wide"><span>Inne polskie tytuły (inne przekłady), oddziel „/”</span><input name="aliases" maxlength="600" value="${escapeHtml((volume?.aliases ?? []).join(' / '))}"></label><label class="field collector-wide"><span>Tytuł oryginalny</span><input name="originalTitle" maxlength="300" value="${escapeHtml(volume?.originalTitle ?? '')}"></label><label class="field collector-wide"><span>ISBN-y tego tomu, oddziel „/”</span><input name="isbns" maxlength="300" inputmode="numeric" value="${escapeHtml((volume?.isbns ?? []).join(' / '))}"></label><label class="field collector-wide"><span>Podseria</span><select name="section">${options}</select></label><div class="collector-form-actions"><button type="submit" class="button primary">${volume ? 'Zapisz tom' : 'Dodaj tom'}</button>${volume ? '<button type="button" class="button ghost" data-volume-delete>Usuń tom</button>' : ''}<button type="button" class="button ghost" data-drawer-close>Anuluj</button></div></form>
+<p class="inline-note">Polski tytuł, inne przekłady, tytuł oryginalny i ISBN łączą tom z książkami katalogu; stamtąd biorą się okładka, oferty i wycena.</p>`;
 }
 
 /** The drawer of one volume. Pure (tested). */
@@ -177,12 +212,13 @@ export function offersMarkup(answer, escapeHtml, { covers = true } = {}) {
 export function unassignedMarkup(books, volumes, escapeHtml) {
   if (!books?.length) return '';
   const options = volumes.map((volume) => `<option value="${escapeHtml(volume.id)}">t. ${volume.number} ${escapeHtml(volume.title)}</option>`).join('');
-  return `<section class="collector-unassigned"><h3 class="collector-section">Z etykiety, bez tomu <small>${books.length} — przypisz do tomu albo oznacz, że nie należy</small></h3><ul class="collector-unassigned-list">${books
+  // A long list (a big label) starts folded, so the wall stays the main thing.
+  return `<details class="collector-unassigned"${books.length <= 8 ? ' open' : ''}><summary><h3 class="collector-section">Z etykiety, bez tomu <small>${books.length} — przypisz do tomu albo oznacz, że nie należy</small></h3></summary><ul class="collector-unassigned-list">${books
     .map(
       (book) =>
         `<li class="collector-unassigned-row"><span class="collector-offer-thumb">${book.cover ? `<img src="${escapeHtml(book.cover)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="collector-offer-text"><b>${escapeHtml(book.title)}</b><small>etykieta „${escapeHtml(book.label)}”${book.cheapest ? ` · <a href="${escapeHtml(safeOfferHref(book.cheapest.url))}" target="_blank" rel="noopener noreferrer">od ${escapeHtml(money(book.cheapest.price))} (${escapeHtml(book.cheapest.source)})</a>` : ' · brak dostępnych ofert'}</small></span><span class="collector-unassigned-actions"><label class="field"><span class="sr-only">Przypisz do tomu: ${escapeHtml(book.title)}</span><select data-assign-work="${escapeHtml(book.workId)}"><option value="">Przypisz do tomu…</option>${options}</select></label><button type="button" class="link-button" data-work-offers="${escapeHtml(book.workId)}" aria-expanded="false">Oferty${book.liveOffers ? ` (${book.liveOffers})` : ''}</button><button type="button" class="link-button" data-ignore-work="${escapeHtml(book.workId)}">Nie należy</button></span><div class="collector-work-offers" data-work-offers-box="${escapeHtml(book.workId)}" hidden></div></li>`,
     )
-    .join('')}</ul></section>`;
+    .join('')}</ul></details>`;
 }
 
 /** The missing volumes as text, to copy for a book fair. Pure (tested). */
@@ -209,7 +245,9 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   const drawer = $('#collectorDrawer');
   const drawerBody = $('#collectorDrawerBody');
   const send = (url, method, body) => json(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
-  let state = { view: 'shelf', id: null };
+  let state = { view: 'shelf', id: null, edit: false };
+  /** The volume being edited in the builder: { id } or { id: null, section } for a new one. */
+  let editing = null;
   let detail = null;
   let openVolume = null;
   let shelfCache = null;
@@ -224,7 +262,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         const next = await json(`/api/collector/series/${encodeURIComponent(state.id)}`);
         if (request !== serial) return;
         detail = next;
-        root.innerHTML = collectionMarkup(detail, filter, escapeHtml);
+        root.innerHTML = collectionMarkup(detail, filter, escapeHtml, { edit: state.edit });
         // The moment a collection becomes complete.
         if (before === false && detail.totals.complete) root.querySelector('.collector-complete')?.classList.add('is-new');
         if (openVolume) renderDrawer(openVolume);
@@ -256,12 +294,24 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       if (box.isConnected) box.innerHTML = `<p class="inline-note">Nie udało się wczytać ofert: ${escapeHtml(error.message)}</p>`;
     }
   }
+  function openEditor(target) {
+    if (!detail) return;
+    editing = target;
+    openVolume = null;
+    const volume = target.id ? detail.volumes.find((item) => item.id === target.id) : null;
+    const number = detail.volumes.reduce((max, item) => Math.max(max, item.number), 0) + 1;
+    drawerBody.innerHTML = volumeFormMarkup(volume, { sections: detail.sections ?? [], section: target.section ?? null, number }, escapeHtml);
+    if (!drawer.open) drawer.showModal();
+    drawerBody.querySelector('input[name="title"]')?.focus();
+  }
   function closeDrawer() {
     openVolume = null;
+    editing = null;
     if (drawer.open) drawer.close();
   }
   drawer.addEventListener('close', () => {
     openVolume = null;
+    editing = null;
   });
 
   async function act(work, done) {
@@ -278,15 +328,29 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     const target = event.target.closest?.('button');
     if (!target || !root.contains(target)) return;
     if (target.dataset.collectorOpen) {
-      state = { view: 'series', id: target.dataset.collectorOpen };
+      state = { view: 'series', id: target.dataset.collectorOpen, edit: false };
       detail = null;
       root.innerHTML = '<p class="inline-note">Wczytywanie…</p>';
       await refresh();
       root.scrollIntoView({ block: 'start' });
       return;
     }
+    if (target.dataset.collectorEdit !== undefined) {
+      state = { ...state, edit: !state.edit };
+      await refresh();
+      return;
+    }
+    if (target.dataset.volumeAdd !== undefined && detail) return openEditor({ id: null, section: target.dataset.volumeAdd || null });
+    if (target.dataset.volumeEdit) return openEditor({ id: target.dataset.volumeEdit });
+    if (target.dataset.sectionMove && detail)
+      return act(() => send(`/api/collector/series/${encodeURIComponent(detail.id)}/sections`, 'POST', { action: 'move', name: target.dataset.sectionMove, direction: target.dataset.direction }));
+    if (target.dataset.sectionDelete && detail) {
+      const ok = await confirmDialog(`Podseria „${target.dataset.sectionDelete}” zniknie, a jej tomy zostaną w kolekcji bez podserii.`, { title: 'Usunąć podserię?', confirmLabel: 'Usuń podserię', danger: true });
+      if (!ok) return;
+      return act(() => send(`/api/collector/series/${encodeURIComponent(detail.id)}/sections`, 'POST', { action: 'delete', name: target.dataset.sectionDelete }), 'Usunięto podserię.');
+    }
     if (target.dataset.collectorBack !== undefined) {
-      state = { view: 'shelf', id: null };
+      state = { view: 'shelf', id: null, edit: false };
       await refresh();
       return;
     }
@@ -363,6 +427,17 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   });
 
   root.addEventListener('submit', async (event) => {
+    const builder = event.target.closest?.('[data-collection-rename], [data-section-add], [data-section-rename]');
+    if (builder && detail) {
+      event.preventDefault();
+      const data = new FormData(builder);
+      const base = `/api/collector/series/${encodeURIComponent(detail.id)}`;
+      if (builder.matches('[data-collection-rename]'))
+        return act(() => send(base, 'PUT', { name: data.get('name'), description: data.get('description'), universes: String(data.get('universes') || '') }), 'Zapisano. Tomy dopasowane do katalogu na nowo.');
+      if (builder.matches('[data-section-add]'))
+        return act(() => send(`${base}/sections`, 'POST', { action: 'add', name: data.get('name') }), `Dodano podserię „${data.get('name')}”.`);
+      return act(() => send(`${base}/sections`, 'POST', { action: 'rename', name: builder.dataset.sectionRename, to: data.get('to') }), 'Zmieniono nazwę podserii.');
+    }
     const form = event.target.closest?.('[data-collector-create]');
     if (!form) return;
     event.preventDefault();
@@ -370,8 +445,9 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     const body = { presetId: data.get('presetId') || undefined, name: String(data.get('name') || '').trim() || undefined, text: String(data.get('text') || '') };
     try {
       const made = await send('/api/collector', 'POST', body);
-      toast(`Utworzono „${made.name}”: ${made.volumes} tomów, ${made.matched} z książką w katalogu.`);
-      state = { view: 'series', id: made.id };
+      toast(made.volumes ? `Utworzono „${made.name}”: ${made.volumes} tomów, ${made.matched} z książką w katalogu.` : `Utworzono „${made.name}”. Dodaj podserie i tomy.`);
+      // An empty collection opens in the builder.
+      state = { view: 'series', id: made.id, edit: !made.volumes };
       await refresh();
     } catch (error) {
       toast(error.message === 'COLLECTION_EXISTS' ? 'Kolekcja o tej nazwie już jest.' : error.message === 'NO_VOLUMES' ? 'Wybierz gotową listę albo wklej tomy.' : 'Nie utworzono: ' + error.message);
@@ -380,6 +456,19 @@ export function installCollector({ $, json, toast, escapeHtml }) {
 
   drawer.addEventListener('click', async (event) => {
     const target = event.target.closest?.('button');
+    if (target && editing) {
+      if (target.dataset.drawerClose !== undefined) return closeDrawer();
+      if (target.dataset.volumeDelete !== undefined && editing.id) {
+        const volume = detail?.volumes.find((item) => item.id === editing.id);
+        const copies = volume?.copies.length ?? 0;
+        const ok = await confirmDialog(`Tom ${volume?.number} „${volume?.title}” zniknie z kolekcji${copies ? ` razem z zapisanymi egzemplarzami (${copies})` : ''}.`, { title: 'Usunąć tom?', confirmLabel: 'Usuń tom', danger: true });
+        if (!ok) return;
+        const id = editing.id;
+        closeDrawer();
+        return act(() => json(`/api/collector/volumes/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Usunięto tom.');
+      }
+      return;
+    }
     if (!target || !openVolume) return;
     const volume = detail?.volumes.find((item) => item.id === openVolume);
     if (!volume) return;
@@ -403,6 +492,31 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   drawer.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.target;
+    if (form.matches('[data-volume-form]') && detail) {
+      const data = new FormData(form);
+      const body = {
+        number: Number(data.get('number')),
+        title: data.get('title'),
+        aliases: String(data.get('aliases') || ''),
+        originalTitle: data.get('originalTitle'),
+        isbns: String(data.get('isbns') || ''),
+        section: data.get('section') || null,
+      };
+      const id = form.dataset.volumeForm;
+      try {
+        if (id) await send(`/api/collector/volumes/${encodeURIComponent(id)}/data`, 'PUT', body);
+        else await send(`/api/collector/series/${encodeURIComponent(detail.id)}/volumes`, 'POST', body);
+        toast(id ? 'Zapisano tom.' : `Dodano t. ${body.number} „${body.title}”.`);
+        closeDrawer();
+        await refresh();
+      } catch (error) {
+        toast(
+          { NUMBER_TAKEN: 'Ten numer ma już inny tom.', INVALID_ISBN: 'Któryś ISBN jest niepoprawny.', INVALID_TITLE: 'Podaj tytuł.' }[error.message] ||
+            'Nie zapisano: ' + error.message,
+        );
+      }
+      return;
+    }
     const volume = detail?.volumes.find((item) => item.id === openVolume);
     if (!volume) return;
     if (form.matches('[data-volume-max]')) {

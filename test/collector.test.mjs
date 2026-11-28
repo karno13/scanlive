@@ -8,6 +8,11 @@ import {
   collectorShelf,
   createCollection,
   deleteCollection,
+  addVolume,
+  deleteVolume,
+  editSection,
+  editVolume,
+  renameCollection,
   ignoreWork,
   linkWork,
   matchCollection,
@@ -354,6 +359,105 @@ test('label books no volume has are listed; „nie należy” hides one, a link 
     ignoreWork(repository, id, { workId: 'other' });
     linkWork(repository, volumes[2].id, { workId: 'gaunt' });
     assert.deepEqual(collectionDetail(repository, id, { at: AT }).unassigned, []);
+  } finally {
+    repository.close();
+  }
+});
+
+test('the builder: an empty collection, sub-series added, renamed, moved, deleted; volumes added, edited, removed', () => {
+  const repository = world();
+  try {
+    const made = createCollection(repository, {
+      name: 'Moje Gaunty',
+      universes: ['Warhammer 40.000'],
+    });
+    assert.deepEqual([made.volumes, made.matched], [0, 0]);
+    assert.throws(() => createCollection(repository, { name: 'Zła', text: '???' }), /NO_VOLUMES/);
+    const id = made.id;
+    editSection(repository, id, { action: 'add', name: 'Duchy Gaunta' });
+    editSection(repository, id, { action: 'add', name: 'Mroczne Imperium' });
+    assert.throws(
+      () => editSection(repository, id, { action: 'add', name: 'Duchy Gaunta' }),
+      /SECTION_EXISTS/,
+    );
+    // A sub-series with no volume yet is kept, in order.
+    assert.deepEqual(collectionDetail(repository, id, { at: AT }).sections, [
+      'Duchy Gaunta',
+      'Mroczne Imperium',
+    ]);
+    const first = addVolume(repository, id, { title: 'Komisarz Gaunt', section: 'Duchy Gaunta' });
+    assert.equal(first.number, 1);
+    addVolume(repository, id, {
+      title: 'Pierwszy i jedyny z Tanith',
+      originalTitle: 'First and Only',
+      section: 'Duchy Gaunta',
+    });
+    const blight = addVolume(repository, id, {
+      number: 10,
+      title: 'Boska Śnieć',
+      aliases: 'Godblight / Boża Zaraza',
+      isbns: '978-83-7319-603-2',
+      section: 'Mroczne Imperium',
+    });
+    assert.deepEqual(
+      [blight.aliases, blight.isbns],
+      [['Godblight', 'Boża Zaraza'], ['9788373196032']],
+    );
+    assert.throws(() => addVolume(repository, id, { number: 1, title: 'X' }), /NUMBER_TAKEN/);
+    assert.throws(() => addVolume(repository, id, { title: 'X', isbns: '123' }), /INVALID_ISBN/);
+    assert.throws(() => addVolume(repository, id, { title: '' }), /INVALID_TITLE/);
+    // Added volumes are matched to the catalogue at once.
+    let detail = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(
+      detail.volumes.map((volume) => [
+        volume.number,
+        volume.section,
+        volume.works.map((work) => work.workId),
+      ]),
+      [
+        [1, 'Duchy Gaunta', ['gaunt']],
+        [2, 'Duchy Gaunta', ['first']],
+        [10, 'Mroczne Imperium', ['blight']],
+      ],
+    );
+    editSection(repository, id, { action: 'rename', name: 'Duchy Gaunta', to: "Gaunt's Ghosts" });
+    editSection(repository, id, { action: 'move', name: 'Mroczne Imperium', direction: 'up' });
+    editVolume(repository, blight.id, { number: 3, section: null });
+    detail = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(detail.sections, ['Mroczne Imperium', "Gaunt's Ghosts"]);
+    assert.deepEqual(
+      detail.volumes.map((volume) => [volume.number, volume.section]),
+      [
+        [1, "Gaunt's Ghosts"],
+        [2, "Gaunt's Ghosts"],
+        [3, null],
+      ],
+    );
+    editSection(repository, id, { action: 'delete', name: "Gaunt's Ghosts" });
+    assert.deepEqual(
+      collectionDetail(repository, id, { at: AT }).volumes.map((volume) => volume.section),
+      [null, null, null],
+    );
+    deleteVolume(repository, first.id);
+    assert.equal(collectionDetail(repository, id, { at: AT }).volumes.length, 2);
+    // Where to look in the catalogue: without the universe nothing is found.
+    renameCollection(repository, id, { name: 'Gaunt', description: 'Abnett', universes: '' });
+    let renamed = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(
+      [renamed.name, renamed.description, renamed.universes],
+      ['Gaunt', 'Abnett', ['Gaunt']],
+    );
+    assert.deepEqual(
+      renamed.volumes.map((volume) => volume.works.length),
+      [0, 0],
+    );
+    renameCollection(repository, id, { universes: 'Warhammer 40.000 / Herezja Horusa' });
+    renamed = collectionDetail(repository, id, { at: AT });
+    assert.deepEqual(renamed.universes, ['Warhammer 40.000', 'Herezja Horusa', 'Gaunt']);
+    assert.deepEqual(
+      renamed.volumes.map((volume) => volume.works.length),
+      [1, 1],
+    );
   } finally {
     repository.close();
   }

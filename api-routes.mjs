@@ -22,14 +22,19 @@ import {
 import { setCollectionStatus } from './collection.mjs';
 import {
   addCopy,
+  addVolume,
   collectionDetail,
   collectorShelf,
   createCollection,
   deleteCollection,
   deleteCopy,
+  deleteVolume,
+  editSection,
+  editVolume,
   ignoreWork,
   linkWork,
   matchCollection,
+  renameCollection,
   searchWorks,
   updateCopy,
   updateVolume,
@@ -683,6 +688,20 @@ export const apiRoutes = createRouter()
     linkWork(repo, params.id, input ?? {}),
   )
   .add('GET', '/api/collector/works/:id/offers', ({ repo, params }) => workOffers(repo, params.id))
+  // „Układaj kolekcję”: the builder of a collection.
+  .add('PUT', '/api/collector/series/:id', ({ repo, input, params }) =>
+    renameCollection(repo, params.id, input ?? {}),
+  )
+  .add('POST', '/api/collector/series/:id/sections', ({ repo, input, params }) =>
+    editSection(repo, params.id, input ?? {}),
+  )
+  .add('POST', '/api/collector/series/:id/volumes', ({ repo, input, params }) =>
+    addVolume(repo, params.id, input ?? {}),
+  )
+  .add('PUT', '/api/collector/volumes/:id/data', ({ repo, input, params }) =>
+    editVolume(repo, params.id, input ?? {}),
+  )
+  .add('DELETE', '/api/collector/volumes/:id', ({ repo, params }) => deleteVolume(repo, params.id))
   .add('GET', '/api/collector/volumes/:id/offers', ({ repo, params }) =>
     volumeOffers(repo, params.id),
   )

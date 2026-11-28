@@ -2,6 +2,17 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (301) — Kreator kolekcji: podserie i tomy układane na ścianie
+
+- **Pusta kolekcja:** w „Nowa kolekcja” wystarczy nazwa. Kolekcja otwiera się od razu w kreatorze.
+- **„Układaj kolekcję”** (przycisk w każdej kolekcji) zamienia ścianę w kreator:
+  - nazwa, opis i **„Szukaj książek w katalogu w”** (serie lub uniwersa, np. „Warhammer 40.000”), czyli gdzie szukać książek do tomów;
+  - **„+ Dodaj podserię”**, a przy każdej podserii zmiana nazwy, ↑ ↓ i „Usuń podserię” (jej tomy zostają, bez podserii);
+  - na końcu każdej podserii kafelek **„+ Dodaj tom”**, a kliknięcie tomu otwiera **edytor tomu**: numer, polski tytuł, inne przekłady, tytuł oryginalny, ISBN-y, podseria, „Usuń tom”.
+- Po każdej zmianie tomy łączą się z katalogiem od razu, więc okładki, ceny i wyceny pojawiają się na bieżąco. „Gotowe” wraca do zwykłej ściany. Podserie pamiętają swoją kolejność, także zanim mają tomy (migracja 159).
+- Długa lista „Z etykiety, bez tomu” (powyżej 8 książek) jest domyślnie zwinięta.
+- Sprawdzone na kopii bazy: pusta kolekcja, 2 podserie, 5 tomów dodanych w kreatorze, zmiana kolejności i edycja tomu. 4 z 5 tomów od razu dostały okładkę i cenę; „Nekropolii” nie ma w katalogu, więc ma „szukam”.
+
 ## 2026-11-28 (300) — Ogłoszenia książek bez tomu
 
 - W „Z etykiety, bez tomu” cena „od … zł (źródło)” jest linkiem do najtańszego ogłoszenia, a przycisk **„Oferty (N)”** rozwija pod książką wszystkie jej ogłoszenia: zdjęcie, tytuł z linkiem, cenę, dostępność, stan i wydanie. Możesz otworzyć ogłoszenie i sprawdzić, który to tom, zanim go przypiszesz.

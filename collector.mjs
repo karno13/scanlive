@@ -82,7 +82,8 @@ export function createCollection(repository, input = {}, { now = () => new Date(
     fail('COLLECTION_EXISTS', 409);
   const text = preset ? preset.text : typeof input.text === 'string' ? input.text : '';
   const { volumes, skipped } = parseCanon(text);
-  if (!volumes.length) fail('NO_VOLUMES');
+  // An empty collection (a name only) is built by hand in „Układaj kolekcję”.
+  if (!volumes.length && (preset || clean(text))) fail('NO_VOLUMES');
   if (volumes.length > MAX_VOLUMES) fail('TOO_MANY_VOLUMES');
   const universes = [
     ...new Set(
@@ -114,7 +115,7 @@ export function createCollection(repository, input = {}, { now = () => new Date(
         key,
         clean(input.description).slice(0, 300) || null,
         JSON.stringify(universes),
-        preset ? `preset:${preset.id}` : 'paste',
+        preset ? `preset:${preset.id}` : volumes.length ? 'paste' : 'builder',
         position,
         at,
         at,
@@ -136,8 +137,14 @@ export function createCollection(repository, input = {}, { now = () => new Date(
         at,
         at,
       );
+    // The sub-series of the list in the order they come.
+    const sections = [...new Set(volumes.map((item) => item.section).filter(Boolean))];
+    const addSection = database.prepare(
+      'INSERT OR IGNORE INTO collector_sections(series_id, name, position, created_at) VALUES (?,?,?,?)',
+    );
+    sections.forEach((section, index) => addSection.run(id, section, index + 1, at));
   });
-  const matched = matchCollection(repository, id, { now });
+  const matched = volumes.length ? matchCollection(repository, id, { now }) : 0;
   return { id, name, volumes: volumes.length, skipped, matched };
 }
 
@@ -440,6 +447,7 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
     volumes: rows,
     totals: totals(rows),
     unassigned: unassignedLabelBooks(repository, series),
+    sections: sectionsOf(repository, series.id, rows),
   };
 }
 
@@ -901,4 +909,266 @@ export function searchWorks(
     )
     .slice(0, limit)
     .map((/** @type {any} */ row) => ({ workId: String(row.id), title: String(row.title) }));
+}
+
+// ---- „Układaj kolekcję”: the builder of a collection -------------------------------------------
+
+/**
+ * The sub-series of a collection in the owner's order: the saved ones, then any a volume names
+ * that is not saved (a list pasted before sub-series were kept). Read only.
+ * @param {Repo} repository @param {string} seriesId @param {{ section: string|null }[]} volumes
+ */
+export function sectionsOf(repository, seriesId, volumes) {
+  const saved = repository.database
+    .prepare('SELECT name FROM collector_sections WHERE series_id=? ORDER BY position, name')
+    .all(seriesId)
+    .map((/** @type {any} */ row) => String(row.name));
+  const named = volumes
+    .map((volume) => volume.section)
+    .filter((name) => name && !saved.includes(name));
+  return [...saved, ...new Set(named)];
+}
+
+/** @param {unknown} value */
+function sectionName(value) {
+  const name = clean(value);
+  if (!name || name.length > 120) fail('INVALID_SECTION');
+  return name;
+}
+
+/** Renames a collection, its description and where its books are looked for in the catalogue. */
+export function renameCollection(
+  /** @type {Repo} */ repository,
+  /** @type {string} */ id,
+  /** @type {{ name?: unknown, description?: unknown, universes?: unknown }} */ input = {},
+  { now = () => new Date() } = {},
+) {
+  const series = needSeries(repository, id);
+  const name = input.name === undefined ? series.name : clean(input.name);
+  if (!name || name.length > 120) fail('INVALID_NAME');
+  const key = fold(name);
+  const other = repository.database
+    .prepare('SELECT id FROM collector_series WHERE normalized_name=?')
+    .get(key);
+  if (other && String(/** @type {any} */ (other).id) !== series.id) fail('COLLECTION_EXISTS', 409);
+  const description =
+    input.description === undefined
+      ? series.description
+      : clean(input.description).slice(0, 300) || null;
+  // Where the books are looked for: the names the owner gives (or the saved ones), and the name.
+  const given =
+    input.universes === undefined
+      ? JSON.parse(String(series.universes_json))
+      : (Array.isArray(input.universes)
+          ? input.universes
+          : String(input.universes).split(/\s*[/;,]\s*/)
+        )
+          .map(clean)
+          .filter(Boolean);
+  const universes = [...new Set([...given, name])].slice(0, 20);
+  repository.database
+    .prepare(
+      'UPDATE collector_series SET name=?, normalized_name=?, description=?, universes_json=?, updated_at=? WHERE id=?',
+    )
+    .run(name, key, description, JSON.stringify(universes), nowIso(now), series.id);
+  if (input.universes !== undefined) matchCollection(repository, series.id, { now });
+  return { id: series.id, name, description, universes };
+}
+
+/**
+ * Sub-series: add (at the end), rename (its volumes follow), move up or down, delete (its volumes
+ * stay, without a sub-series).
+ * @param {Repo} repository @param {string} seriesId
+ * @param {{ action?: unknown, name?: unknown, to?: unknown, direction?: unknown }} input
+ */
+export function editSection(repository, seriesId, input = {}, { now = () => new Date() } = {}) {
+  const series = needSeries(repository, seriesId);
+  const database = repository.database;
+  const current = sectionsOf(repository, series.id, volumesOf(repository, series.id));
+  const name = sectionName(input.name);
+  const save = (/** @type {string[]} */ order) =>
+    atomic(repository, () => {
+      database.prepare('DELETE FROM collector_sections WHERE series_id=?').run(series.id);
+      const insert = database.prepare(
+        'INSERT INTO collector_sections(series_id, name, position, created_at) VALUES (?,?,?,?)',
+      );
+      order.forEach((section, index) => insert.run(series.id, section, index + 1, nowIso(now)));
+    });
+  if (input.action === 'add') {
+    if (current.includes(name)) fail('SECTION_EXISTS', 409);
+    save([...current, name]);
+  } else if (!current.includes(name)) fail('SECTION_NOT_FOUND', 404);
+  else if (input.action === 'rename') {
+    const to = sectionName(input.to);
+    if (to !== name && current.includes(to)) fail('SECTION_EXISTS', 409);
+    atomic(repository, () => {
+      database
+        .prepare('UPDATE collector_volumes SET section=? WHERE series_id=? AND section=?')
+        .run(to, series.id, name);
+      save(current.map((section) => (section === name ? to : section)));
+    });
+  } else if (input.action === 'move') {
+    const index = current.indexOf(name);
+    const target = index + (input.direction === 'up' ? -1 : 1);
+    if (target < 0 || target >= current.length) return { sections: current };
+    const order = [...current];
+    [order[index], order[target]] = [order[target], order[index]];
+    save(order);
+  } else if (input.action === 'delete') {
+    atomic(repository, () => {
+      database
+        .prepare('UPDATE collector_volumes SET section=NULL WHERE series_id=? AND section=?')
+        .run(series.id, name);
+      save(current.filter((section) => section !== name));
+    });
+  } else fail('INVALID_ACTION');
+  return { sections: sectionsOf(repository, series.id, volumesOf(repository, series.id)) };
+}
+
+/** Volume fields from the builder form: number, titles, original title, ISBNs, sub-series. */
+function volumeFields(
+  /** @type {Repo} */ repository,
+  /** @type {string} */ seriesId,
+  /** @type {any} */ input,
+  /** @type {string|null} */ selfId,
+) {
+  const title = clean(input.title);
+  if (!title || title.length > 300) fail('INVALID_TITLE');
+  const number = Number(input.number);
+  if (!Number.isInteger(number) || number < 1 || number > 10000) fail('INVALID_NUMBER');
+  const taken = repository.database
+    .prepare('SELECT id FROM collector_volumes WHERE series_id=? AND number=?')
+    .get(seriesId, number);
+  if (taken && String(/** @type {any} */ (taken).id) !== selfId) fail('NUMBER_TAKEN', 409);
+  const list = (/** @type {unknown} */ value) =>
+    (Array.isArray(value) ? value : String(value ?? '').split(/\s*[/;\n]\s*/))
+      .map(clean)
+      .filter(Boolean);
+  const isbns = list(input.isbns)
+    .map((value) => isbnKeys(value).find((key) => /^97[89]\d{10}$/.test(key)) ?? '')
+    .filter(Boolean);
+  if (list(input.isbns).length !== isbns.length) fail('INVALID_ISBN');
+  const section =
+    input.section == null || clean(input.section) === '' ? null : sectionName(input.section);
+  return {
+    number,
+    title,
+    originalTitle: clean(input.originalTitle).slice(0, 300) || null,
+    aliases: list(input.aliases).map((alias) => alias.slice(0, 300)),
+    isbns: [...new Set(isbns)],
+    section,
+  };
+}
+
+/** The next free number of a collection. */
+function nextNumber(/** @type {Repo} */ repository, /** @type {string} */ seriesId) {
+  return Number(
+    repository.database
+      .prepare('SELECT coalesce(max(number), 0) + 1 AS n FROM collector_volumes WHERE series_id=?')
+      .get(seriesId)?.n ?? 1,
+  );
+}
+
+/**
+ * Adds a volume by hand (the next free number unless one is given) and matches it to the catalogue.
+ * A new sub-series it names is added at the end.
+ * @param {Repo} repository @param {string} seriesId @param {any} input
+ */
+export function addVolume(repository, seriesId, input = {}, { now = () => new Date() } = {}) {
+  const series = needSeries(repository, seriesId);
+  const fields = volumeFields(
+    repository,
+    series.id,
+    { ...input, number: input.number ?? nextNumber(repository, series.id) },
+    null,
+  );
+  const id = randomUUID();
+  const at = nowIso(now);
+  atomic(repository, () => {
+    repository.database
+      .prepare(
+        `INSERT INTO collector_volumes(id, series_id, number, title, original_title, aliases_json, isbns_json, section, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      )
+      .run(
+        id,
+        series.id,
+        fields.number,
+        fields.title,
+        fields.originalTitle,
+        JSON.stringify(fields.aliases),
+        JSON.stringify(fields.isbns),
+        fields.section,
+        at,
+        at,
+      );
+    if (fields.section && !sectionsOf(repository, series.id, []).includes(fields.section))
+      repository.database
+        .prepare(
+          'INSERT OR IGNORE INTO collector_sections(series_id, name, position, created_at) VALUES (?, ?, (SELECT coalesce(max(position), 0) + 1 FROM collector_sections WHERE series_id = ?), ?)',
+        )
+        .run(series.id, fields.section, series.id, at);
+  });
+  matchCollection(repository, series.id, { now });
+  return { id, ...fields };
+}
+
+/** Changes a volume's number, titles, ISBNs or sub-series, then matches the collection again. */
+export function editVolume(
+  /** @type {Repo} */ repository,
+  /** @type {string} */ volumeId,
+  /** @type {any} */ input = {},
+  { now = () => new Date() } = {},
+) {
+  const row = /** @type {any} */ (
+    repository.database.prepare('SELECT * FROM collector_volumes WHERE id=?').get(String(volumeId))
+  );
+  if (!row) fail('VOLUME_NOT_FOUND', 404);
+  const fields = volumeFields(
+    repository,
+    row.series_id,
+    {
+      number: input.number ?? row.number,
+      title: input.title ?? row.title,
+      originalTitle: input.originalTitle === undefined ? row.original_title : input.originalTitle,
+      aliases: input.aliases === undefined ? JSON.parse(String(row.aliases_json)) : input.aliases,
+      isbns: input.isbns === undefined ? JSON.parse(String(row.isbns_json)) : input.isbns,
+      section: input.section === undefined ? row.section : input.section,
+    },
+    row.id,
+  );
+  const at = nowIso(now);
+  atomic(repository, () => {
+    repository.database
+      .prepare(
+        'UPDATE collector_volumes SET number=?, title=?, original_title=?, aliases_json=?, isbns_json=?, section=?, updated_at=? WHERE id=?',
+      )
+      .run(
+        fields.number,
+        fields.title,
+        fields.originalTitle,
+        JSON.stringify(fields.aliases),
+        JSON.stringify(fields.isbns),
+        fields.section,
+        at,
+        row.id,
+      );
+    if (fields.section && !sectionsOf(repository, row.series_id, []).includes(fields.section))
+      repository.database
+        .prepare(
+          'INSERT OR IGNORE INTO collector_sections(series_id, name, position, created_at) VALUES (?, ?, (SELECT coalesce(max(position), 0) + 1 FROM collector_sections WHERE series_id = ?), ?)',
+        )
+        .run(row.series_id, fields.section, row.series_id, at);
+  });
+  matchCollection(repository, row.series_id, { now });
+  return { id: row.id, ...fields };
+}
+
+/** Removes a volume with its copies and links. */
+export function deleteVolume(/** @type {Repo} */ repository, /** @type {string} */ volumeId) {
+  const result = repository.database
+    .prepare('DELETE FROM collector_volumes WHERE id=?')
+    .run(String(volumeId));
+  if (!result.changes) fail('VOLUME_NOT_FOUND', 404);
+  return { deleted: true };
 }
