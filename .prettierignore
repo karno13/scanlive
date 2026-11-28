@@ -14,3 +14,5 @@ artifacts/network/
 artifacts/ux-shots/
 # Local copies of the data and throwaway measurement scripts.
 scratch/
+# Git worktrees of agents (Claude Code isolation): another checkout, checked there.
+.claude/worktrees/

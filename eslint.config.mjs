@@ -112,6 +112,8 @@ export default [
       'scratch/**',
       'artifacts/**',
       'screens/**',
+      // Git worktrees of agents: another checkout, linted there.
+      '.claude/worktrees/**',
     ],
   },
   {
