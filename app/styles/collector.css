@@ -149,6 +149,15 @@
   }
 }
 
+/* Eksport CSV obok zakładek */
+.collector-tab-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 /* Nowa kolekcja z etykiety */
 .collector-from-label {
   display: grid;

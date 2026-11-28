@@ -2,6 +2,19 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (312) — Eksport kolekcji do CSV
+
+- **Eksport CSV** obok zakładek Kolekcji (wszystkie kolekcje) i w nagłówku każdej kolekcji (tylko ona). Plik otwiera się w polskim arkuszu i ma jeden wiersz na tom, z kolumnami:
+  - kolekcja, podseria, numer i tytuły;
+  - stan: mam, w drodze, brakuje albo nie zbieram;
+  - „Najbardziej chcę” i „Kupuję do”;
+  - egzemplarze: stan, ile zapłaciłeś, data, skąd, wydanie;
+  - wycena;
+  - czytanie: status, ocena, data, notatka;
+  - książki z katalogu przypięte do tomu.
+- Tytuł, który arkusz wziąłby za formułę, zostaje tekstem.
+- Na kopii bazy z dwiema kolekcjami: 88 wierszy (42 + 46).
+
 ## 2026-11-28 (310) — Kolekcja: Czytanie
 
 - W szufladzie tomu nowa sekcja **Czytanie**: „Nieprzeczytany / Czytam teraz / Przeczytany”, ocena **1–5 gwiazdek** (kliknięcie tej samej gwiazdki czyści ocenę), data przeczytania (domyślnie dziś) i krótka notatka z lektury. Czytanie należy do tomu, nie do egzemplarza.
