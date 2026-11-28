@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (284) — Snajper i powiadomienia pilnują moich serii
+
+- **Snajper** dostaje w każdym przebiegu 2 miejsca na książki z „moich serii” (na zmianę, kosztem zwykłej rotacji — liczba zapytań się nie zmienia; fraza wyłączona przez Ciebie zostaje wyłączona). Działa w obu trybach, gdy wybrałeś serie i snajper jest włączony.
+- W „Moich seriach” nowy przełącznik **„Powiadamiaj tylko o okazjach z moich serii”** (domyślnie wyłączony): „Nowe okazje” i powiadomienia na telefon dotyczą wtedy tylko ich książek. Bez wybranych serii powiadomienia idą jak dotąd. Okazja z innej książki, która nie została ogłoszona, zostanie ogłoszona po wyłączeniu przełącznika, jeśli wciąż ma mniej niż 48 godzin.
+- Nad seriami krótka informacja, ilu tytułów pilnuje snajper. Na kopii bazy, dla „Świat dysku” i „Herezja Horusa”: 83 frazy, liczone w 42 ms; przy 2 miejscach co 20 minut pełny obieg trwa około 14 godzin.
+
 ## 2026-11-28 (283) — Dwa tryby: „Mój” i „Piaskownica”
 
 - Na starcie aplikacja pyta **„W jakim trybie pracujesz?”** (raz na sesję przeglądarki; adres prowadzący do konkretnego widoku, np. z powiadomienia, otwiera go bez pytania). Tryb zmienisz przyciskiem „Tryb … zmień” w menu, a na telefonie: Więcej → Zmień tryb. Przeglądarka pamięta ostatni tryb.

@@ -5,8 +5,11 @@
 // migration); a label that no longer exists drops out of it. Organisation only, never ISBN evidence.
 import { clean, fail, labelKey, listLabels } from './catalog-labels.mjs';
 import { labelMarket } from './label-market.mjs';
+import { learnedPhrases, sniperPhrase } from './market-index.mjs';
+import { fold } from './title-proposals.mjs';
 
 const KEY = 'my_series';
+const ALERTS_KEY = 'my_series_alerts_only';
 const MAX_CHOSEN = 50;
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync }} Repo */
@@ -24,6 +27,34 @@ function storedKeys(/** @type {Repo} */ repository) {
   }
 }
 
+function readPreference(/** @type {Repo} */ repository, key) {
+  const row = repository.database
+    .prepare('SELECT value_json FROM app_preferences WHERE key=?')
+    .get(key);
+  try {
+    return JSON.parse(String(row?.value_json ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+
+function writePreference(/** @type {Repo} */ repository, key, value, at) {
+  repository.database
+    .prepare(
+      'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
+    )
+    .run(key, JSON.stringify(value), at);
+}
+
+/**
+ * Whether „Nowe okazje” (and the phone notifications) announce only deals of „my series”. Off by
+ * default; with no series chosen it announces everything whatever the switch says.
+ * @param {Repo} repository
+ */
+export function alertsOnlyMine(repository) {
+  return readPreference(repository, ALERTS_KEY) === true;
+}
+
 /**
  * Every label with its book count and whether it is one of „my series”.
  * @param {Repo} repository
@@ -38,31 +69,39 @@ export function getMySeries(repository) {
   return {
     chosen,
     labels: labels.map((item) => ({ ...item, chosen: picked.has(labelKey(item.label)) })),
+    alertsOnlyMine: alertsOnlyMine(repository),
   };
 }
 
 /**
- * Replaces the chosen labels. Unknown names are an error (the list comes from the labels shown).
+ * Replaces the chosen labels and/or the „only my series” alert switch (at least one of them).
+ * Unknown names are an error (the list comes from the labels shown).
  * @param {Repo} repository
- * @param {{ labels?: unknown }} input
+ * @param {{ labels?: unknown, alertsOnlyMine?: unknown }} input
  */
 export function saveMySeries(repository, input = {}, { now = () => new Date() } = {}) {
-  if (!Array.isArray(input.labels)) fail('INVALID_MY_SERIES');
-  const names = /** @type {unknown[]} */ (input.labels);
-  if (names.length > MAX_CHOSEN) fail('TOO_MANY_SERIES');
-  const known = new Set(listLabels(repository).items.map((item) => labelKey(item.label)));
+  const { labels, alertsOnlyMine: alerts } =
+    /** @type {{ labels?: unknown, alertsOnlyMine?: unknown }} */ (input);
+  const hasLabels = labels !== undefined;
+  const hasAlerts = alerts !== undefined;
+  if ((!hasLabels && !hasAlerts) || (hasLabels && !Array.isArray(labels)))
+    fail('INVALID_MY_SERIES');
+  if (hasAlerts && typeof alerts !== 'boolean') fail('INVALID_MY_SERIES');
   /** @type {string[]} */
   const keys = [];
-  for (const name of names) {
-    const key = labelKey(clean(name));
-    if (!key || !known.has(key)) fail('LABEL_NOT_FOUND', 404);
-    if (!keys.includes(key)) keys.push(key);
+  if (hasLabels) {
+    const names = /** @type {unknown[]} */ (labels);
+    if (names.length > MAX_CHOSEN) fail('TOO_MANY_SERIES');
+    const known = new Set(listLabels(repository).items.map((item) => labelKey(item.label)));
+    for (const name of names) {
+      const key = labelKey(clean(name));
+      if (!key || !known.has(key)) fail('LABEL_NOT_FOUND', 404);
+      if (!keys.includes(key)) keys.push(key);
+    }
   }
-  repository.database
-    .prepare(
-      'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
-    )
-    .run(KEY, JSON.stringify(keys), now().toISOString());
+  const at = now().toISOString();
+  if (hasLabels) writePreference(repository, KEY, keys, at);
+  if (hasAlerts) writePreference(repository, ALERTS_KEY, alerts, at);
   return getMySeries(repository);
 }
 
@@ -125,4 +164,37 @@ export function dealsForWorks(deals, workIds) {
     triage: { ...(deals.triage ?? {}), counts },
     scope: 'mine',
   };
+}
+
+/**
+ * Sniper phrases of the books in „my series” (the same words as the sniper's own targets: a phrase
+ * learned from the work's listings, else the main title), one per phrase, in the owner's order of
+ * series and books. The sniper gives them SNIPER_MINE_SLOTS of every batch, in turn.
+ * @param {Repo} repository
+ * @returns {string[]}
+ */
+export function mySeriesPhrases(repository) {
+  const keys = storedKeys(repository);
+  if (!keys.length) return [];
+  const rows = repository.database
+    .prepare(
+      `SELECT w.id, w.title, w.authors_json AS authors FROM work_labels wl
+         JOIN json_each(?) k ON k.value = wl.normalized_label
+         JOIN works w ON w.id = wl.work_id
+        WHERE NOT EXISTS (SELECT 1 FROM removed_works rw WHERE rw.work_id = w.id)
+        ORDER BY k.key, wl.position, w.title`,
+    )
+    .all(JSON.stringify(keys));
+  const learned = learnedPhrases(repository);
+  /** @type {Map<string, string>} */
+  const phrases = new Map();
+  for (const row of rows) {
+    let authors = [];
+    try {
+      authors = JSON.parse(String(row.authors || '[]'));
+    } catch {}
+    const phrase = learned.get(String(row.id)) ?? sniperPhrase(String(row.title ?? ''), authors);
+    if (phrase && !phrases.has(fold(phrase))) phrases.set(fold(phrase), phrase);
+  }
+  return [...phrases.values()];
 }

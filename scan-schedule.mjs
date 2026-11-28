@@ -11,6 +11,7 @@ import { isbnTargets, sniperPhrase, sniperTargets } from './market-index.mjs';
 import { listDeals } from './deals.mjs';
 import { fold } from './title-proposals.mjs';
 import { enabledPhrases } from './phrase-stats.mjs';
+import { mySeriesPhrases } from './my-series.mjs';
 import { yieldTargets } from './phrase-yield.mjs';
 import { SLOTS, slotOf, sniperProfile } from './inflow-profile.mjs';
 import { STREAM_DEADLINE_MS, STREAM_EVERY_MS, STREAM_SLOTS } from './vinted-stream.mjs';
@@ -97,6 +98,11 @@ export const SNIPER_PRIORITY_PHRASES = [
  */
 export const SNIPER_YIELD_SLOTS = 2;
 /**
+ * Tryb „Mój” (2026-11-28): the books of the labels the owner picked as „my series” (my-series.mjs)
+ * take up to this many slots of every batch, in turn, from the regular share (same request count).
+ */
+export const SNIPER_MINE_SLOTS = 2;
+/**
  * The most valuable editions searched by their ISBN (market-index.mjs isbnTargets): one slot of the
  * batch, in turn. Catches listings whose title has a typo or no searchable words (2026-11-23).
  */
@@ -129,6 +135,7 @@ function sniperSchedule(saved = {}) {
         : 0,
     yieldCursor:
       Number.isInteger(saved.yieldCursor) && saved.yieldCursor >= 0 ? saved.yieldCursor : 0,
+    mineCursor: Number.isInteger(saved.mineCursor) && saved.mineCursor >= 0 ? saved.mineCursor : 0,
     isbnCursor: Number.isInteger(saved.isbnCursor) && saved.isbnCursor >= 0 ? saved.isbnCursor : 0,
     lastPhrases: Array.isArray(saved.lastPhrases) ? saved.lastPhrases.map(String) : [],
     // The last stream reading: new listings seen, pages read, phrases it put in the batch.
@@ -390,6 +397,8 @@ export function createScanScheduler({
   getBoostTargets = (repository) => lowConfidenceDealTargets(repository),
   getPriorityPhrases = () => SNIPER_PRIORITY_PHRASES,
   getYieldTargets = (repository) => yieldTargets(repository),
+  // Phrases of „my series” (my-series.mjs); a failure leaves their slots empty.
+  getMinePhrases = (repository) => mySeriesPhrases(repository),
   getIsbnTargets = (repository) => isbnTargets(repository),
   // The ISBN rotation queue (isbn-rotation.mjs): { due: [{ phrase }], ... }; a failure leaves the slot empty.
   getIsbnRotation = (repository, options) => isbnRotation(repository, options),
@@ -609,6 +618,7 @@ export function createScanScheduler({
     let boostCursor = schedule.sniper.boostCursor;
     let priorityCursor = schedule.sniper.priorityCursor;
     let yieldCursor = schedule.sniper.yieldCursor;
+    let mineCursor = schedule.sniper.mineCursor;
     let isbnCursor = schedule.sniper.isbnCursor;
     /** @type {string[]} */
     let isbnAsked = [];
@@ -691,6 +701,24 @@ export function createScanScheduler({
           yieldCount,
         );
         if (yieldAll.length) yieldCursor = (yieldStart + yieldCount) % yieldAll.length;
+        // „My series”: not switched off, not asked already in this batch.
+        const yieldKeys = new Set([...takenKeys, ...yielded.map(fold)]);
+        let mineAll = /** @type {string[]} */ ([]);
+        try {
+          mineAll = enabledPhrases(repository, getMinePhrases(repository)).filter(
+            (phrase) => !yieldKeys.has(fold(phrase)),
+          );
+        } catch {
+          mineAll = [];
+        }
+        const mineCount = Math.min(SNIPER_MINE_SLOTS, mineAll.length, left);
+        left -= mineCount;
+        const mineStart = mineAll.length ? mineCursor % mineAll.length : 0;
+        const mined = [...mineAll.slice(mineStart), ...mineAll.slice(0, mineStart)].slice(
+          0,
+          mineCount,
+        );
+        if (mineAll.length) mineCursor = (mineStart + mineCount) % mineAll.length;
         // The most valuable editions by ISBN, in turn.
         const isbnAll = enabledPhrases(repository, isbnPhrases(repository));
         const isbnCount = Math.min(SNIPER_ISBN_SLOTS, isbnAll.length, left);
@@ -724,7 +752,7 @@ export function createScanScheduler({
         let trialed = /** @type {string[]} */ ([]);
         try {
           const taken = new Set(
-            [...boosted, ...priority, ...yielded, ...isbned, ...rotated].map(fold),
+            [...boosted, ...priority, ...yielded, ...mined, ...isbned, ...rotated].map(fold),
           );
           const trials = getTrials(repository, {
             at: now(),
@@ -743,7 +771,7 @@ export function createScanScheduler({
         }
         left -= trialed.length;
         const priorityKeys = new Set(
-          [...priority, ...yielded, ...isbned, ...rotated, ...trialed].map(fold),
+          [...priority, ...yielded, ...mined, ...isbned, ...rotated, ...trialed].map(fold),
         );
         const room = Math.max(0, left);
         const start = targets.length ? cursor % targets.length : 0;
@@ -760,6 +788,7 @@ export function createScanScheduler({
           ...boosted,
           ...priority,
           ...yielded,
+          ...mined,
           ...isbned,
           ...rotated,
           ...trialed,
@@ -815,6 +844,7 @@ export function createScanScheduler({
           priorityCursor:
             result === 'ok' || advance ? priorityCursor : schedule.sniper.priorityCursor,
           yieldCursor: result === 'ok' || advance ? yieldCursor : schedule.sniper.yieldCursor,
+          mineCursor: result === 'ok' || advance ? mineCursor : schedule.sniper.mineCursor,
           isbnCursor: result === 'ok' || advance ? isbnCursor : schedule.sniper.isbnCursor,
           lastPhrases: phrases,
         },

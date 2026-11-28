@@ -11,6 +11,7 @@ import {
   mySeriesOverview,
   mySeriesWorkIds,
   saveMySeries,
+  mySeriesPhrases,
 } from './my-series.mjs';
 import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
@@ -70,6 +71,7 @@ import { dismissOfferSet } from './offer-sets.mjs';
 import { reviewQueueSummary } from './review-queue.mjs';
 import {
   getScanSchedule,
+  SNIPER_MINE_SLOTS,
   saveScanSchedule,
   saveSniper,
   nextRunAt,
@@ -623,7 +625,15 @@ export const apiRoutes = createRouter()
   })
   .add('GET', '/api/my-series', ({ repo }) => getMySeries(repo))
   .add('PUT', '/api/my-series', ({ repo, input }) => saveMySeries(repo, input ?? {}))
-  .add('GET', '/api/my-series/overview', ({ repo }) => mySeriesOverview(repo))
+  // watch: how the sniper and the alerts follow „my series” (scan-schedule.mjs SNIPER_MINE_SLOTS).
+  .add('GET', '/api/my-series/overview', ({ repo }) => ({
+    ...mySeriesOverview(repo),
+    watch: {
+      phrases: mySeriesPhrases(repo).length,
+      slots: SNIPER_MINE_SLOTS,
+      sniper: getScanSchedule(repo).sniper.enabled,
+    },
+  }))
   .add('PUT', '/api/deals/:offerId/verdict', ({ repo, input, params }) =>
     saveDealVerdict(repo, params.offerId, input?.verdict),
   )

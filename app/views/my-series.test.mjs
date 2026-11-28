@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { chooserMarkup, seriesMarkup, summaryMarkup } from './my-series.js';
+import { chooserMarkup, seriesMarkup, summaryMarkup, watchMarkup } from './my-series.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -28,4 +28,13 @@ test('summary and one series: books, offers and the gaps in the volume numbers',
   assert.match(html, /Brakuje tomów: 3\./);
   assert.match(html, /brak ofert/);
   assert.match(seriesMarkup({ label: 'Pusta', books: [] }, escapeHtml), /nie ma jeszcze książek/);
+});
+
+test('watch: what the sniper follows and the alert switch, nothing before a choice', () => {
+  assert.equal(watchMarkup({ phrases: 5, slots: 2, sniper: true }, false, 0), '');
+  const on = watchMarkup({ phrases: 22, slots: 2, sniper: true }, true, 2);
+  assert.match(on, /Snajper pilnuje 22 tytułów z Twoich serii, po 2 w każdym przebiegu/);
+  assert.match(on, /data-my-series-alerts checked/);
+  assert.match(watchMarkup({ phrases: 1, slots: 2, sniper: false }, false, 1), /Po włączeniu snajpera .* 1 tytułu/);
+  assert.match(watchMarkup({ phrases: 0, slots: 2, sniper: true }, false, 1), /nie ma jeszcze tytułów/);
 });

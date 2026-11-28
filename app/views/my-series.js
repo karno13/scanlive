@@ -23,6 +23,17 @@ export function summaryMarkup(summary) {
   return `<div class="my-series-summary">${chip(summary.series, plural(summary.series, 'seria', 'serie', 'serii'))}${chip(summary.books, booksWord(summary.books))}${chip(summary.withOffer, 'z ofertą')}${chip(summary.belowWorth, 'poniżej wyceny')}</div>`;
 }
 
+/** How the sniper and the alerts follow „my series”. Pure (tested). */
+export function watchMarkup(watch, alertsOnlyMine, chosen) {
+  if (!chosen) return '';
+  const sniper = !watch?.phrases
+    ? 'Snajper nie ma jeszcze tytułów z Twoich serii.'
+    : watch.sniper
+      ? `Snajper pilnuje ${watch.phrases} ${plural(watch.phrases, 'tytułu', 'tytułów', 'tytułów')} z Twoich serii, po ${watch.slots} w każdym przebiegu, na zmianę.`
+      : `Po włączeniu snajpera (Piaskownica → Okazje → Snajper) będzie pilnował ${watch.phrases} ${plural(watch.phrases, 'tytułu', 'tytułów', 'tytułów')} z Twoich serii.`;
+  return `<div class="panel my-series-watch"><p class="inline-note" role="status">${sniper}</p><label class="check-row"><input type="checkbox" data-my-series-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach z moich serii</span></label></div>`;
+}
+
 /** One series: its books with the cheapest offer and the gaps. Pure (tested). */
 export function seriesMarkup(series, escapeHtml) {
   const books = series.books || [];
@@ -57,7 +68,7 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
     // Nothing chosen yet: the choice is the first thing to do, so it stays open.
     $('#mySeriesPick').open = !choice.chosen.length;
     body.innerHTML = overview.series.length
-      ? summaryMarkup(overview.summary) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
+      ? summaryMarkup(overview.summary) + watchMarkup(overview.watch, choice.alertsOnlyMine, choice.chosen.length) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
       : '<p class="inline-note">Wybierz powyżej etykiety, które są Twoimi seriami. Tryb „Mój” pokaże tylko ich książki i okazje.</p>';
   }
 
@@ -71,6 +82,18 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
       await refresh();
     } catch (error) {
       toast('Nie udało się zapisać wyboru: ' + error.message);
+    }
+  });
+
+  body.addEventListener('change', async (event) => {
+    const box = event.target.closest?.('[data-my-series-alerts]');
+    if (!box) return;
+    try {
+      await json('/api/my-series', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alertsOnlyMine: box.checked }) });
+      toast(box.checked ? 'Powiadomienia: tylko okazje z moich serii.' : 'Powiadomienia: wszystkie okazje.');
+    } catch (error) {
+      box.checked = !box.checked;
+      toast('Nie udało się zapisać: ' + error.message);
     }
   });
 

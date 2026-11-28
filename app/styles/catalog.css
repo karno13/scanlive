@@ -2686,6 +2686,14 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .my-series-card {
   margin-bottom: 16px;
 }
+.my-series-watch {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.my-series-watch p {
+  margin: 0;
+}
 .my-series-head {
   display: flex;
   flex-wrap: wrap;
