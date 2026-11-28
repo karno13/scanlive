@@ -8,6 +8,8 @@
 // Kolejka keeps its own tab bar (queue.js: review / sets / two catalogue checks); here it only
 // lists the views it owns.
 export const NAV_GROUPS = [
+  // Tryb „Mój” only (core/app-mode.js): the owner's chosen series.
+  { id: 'mine', label: 'Moje serie', tabs: [{ id: 'mine', view: 'mine', label: 'Moje serie' }] },
   { id: 'today', label: 'Dziś', tabs: [{ id: 'today', view: 'today', label: 'Dziś' }] },
   {
     id: 'deals',
@@ -58,7 +60,7 @@ export const NAV_GROUPS = [
 ];
 
 /** Groups on the phone's bottom bar; the rest sit under "Więcej". */
-export const MOBILE_PRIMARY = ['today', 'deals', 'hunter', 'queue'];
+export const MOBILE_PRIMARY = ['mine', 'today', 'deals', 'hunter', 'queue'];
 export const MOBILE_MORE = ['catalog', 'scanner', 'settings'];
 
 /** Every view (section id without "view-") exactly once, in navigation order. */

@@ -25,6 +25,7 @@
 <body>
   <svg class="icon-sprite" aria-hidden="true" focusable="false" width="0" height="0">
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/></symbol>
+    <symbol id="i-mine" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4-6 4z"/></symbol>
     <symbol id="i-today" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8.5 14.5l2.2 2 4.8-4.5"/></symbol>
     <symbol id="i-queue" viewBox="0 0 24 24"><path d="M9 11.5l2.2 2.2L15.5 9"/><circle cx="12" cy="12" r="9"/></symbol>
     <symbol id="i-books" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6"/></symbol>
@@ -40,7 +41,9 @@
   <div class=app-shell>
     <aside class=sidebar>
       <div class=brand><span class="brand-mark" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-book"/></svg></span><span class="brand-word">BookFlip <small>3.2</small></span></div><p class="sidebar-caption">Skanowanie, katalog, weryfikacja</p><div class="sidebar-collection"><span class="sidebar-collection-icon" aria-hidden="true">✦</span><span><b>Katalog rynku książek</b><small>Stanowisko badawcze</small></span></div>
+      <button class="mode-switch" type="button" id="modeSwitch" title="Wybierz tryb: Mój albo Piaskownica"><span>Tryb</span><b id="modeSwitchLabel">Piaskownica</b><small>zmień</small></button>
       <nav class="nav-list" aria-label="Główna nawigacja">
+        <button class="nav-item" type="button" data-view="mine" title="Moje serie" hidden><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-mine"/></svg></span><span class="nav-label">Moje serie</span><small>Twoje kolekcje i ich rynek</small></button>
         <button class="nav-item active" type="button" data-view="today" title="Dziś"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-today"/></svg></span><span class="nav-label">Dziś</span><small>Zmiany od ostatniej wizyty</small></button>
         <button class="nav-item" type="button" data-view="deals" title="Okazje"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-deals"/></svg></span><span class="nav-label">Okazje</span><small id="dealsNavCount">Poniżej wyceny</small></button>
         <button class="nav-item" type="button" data-view="hunter" title="Łowca"><span class="nav-glyph" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-hunter"/></svg></span><span class="nav-label">Łowca</span><small>Sprawdź książkę po ISBN lub tytule</small></button>
@@ -59,6 +62,11 @@
         <div class="entity-search"><input id="entitySearch" type="search" autocomplete="off" placeholder="Szukaj autora, serii, sprzedawcy (/)" aria-label="Szukaj autora, serii lub sprzedawcy" aria-controls="entityResults"><div id="entityResults" class="entity-results" hidden aria-live="polite"></div></div>
       </header>
       <main class=workspace id="mainContent">
+        <section class="view" id="view-mine" data-title="Moje serie" hidden>
+          <div class="view-heading"><div><p class="section-eyebrow">Tryb „Mój”</p><h2>Moje serie</h2></div></div>
+          <details class="panel my-series-pick" id="mySeriesPick"><summary>Wybierz serie</summary><div id="mySeriesChooser"><p class="inline-note">Wczytywanie…</p></div></details>
+          <div id="mySeriesBody" class="my-series-body" aria-live="polite"><p class="inline-note">Wczytywanie…</p></div>
+        </section>
         <section class="view active" id="view-today" data-title="Dziś">
           <div class="view-heading today-heading"><div><p class="section-eyebrow">Co wymaga uwagi</p><h2>Dziś</h2></div><span class="state-badge neutral" id="todaySince" role="status">Wczytywanie…</span><button class="button primary" type="button" id="todayReview">Weryfikacja</button><button class="button secondary" type="button" id="todayScan">Nowy skan</button></div>
           <div id="todayBody" class="today-body" aria-live="polite"><p class="inline-note">Wczytywanie podsumowania…</p></div>
@@ -314,6 +322,7 @@
     </form>
   </dialog>
   <nav class="mobile-bottom-nav" aria-label="Nawigacja mobilna">
+    <button class="mobile-nav-item" data-view="mine" type="button" hidden><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-mine"/></svg></span><span>Moje serie</span></button>
     <button class="mobile-nav-item active" data-view="today" aria-current="page" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-today"/></svg></span><span>Dziś</span></button>
     <button class="mobile-nav-item" data-view="deals" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-deals"/></svg></span><span>Okazje</span></button>
     <button class="mobile-nav-item" data-view="hunter" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-hunter"/></svg></span><span>Łowca</span></button>
@@ -324,7 +333,9 @@
     <button class="mobile-more-item" data-view="catalog" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-books"/></svg></span><span>Książki</span></button>
     <button class="mobile-more-item" data-view="scanner" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-sources"/></svg></span><span>Skan</span></button>
     <button class="mobile-more-item" data-view="settings" type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-settings"/></svg></span><span>Ustawienia</span></button>
+    <button class="mobile-more-item" data-mode-switch type="button"><span class="mobile-nav-icon" aria-hidden="true"><svg class="ui-icon" width="22" height="22" focusable="false" aria-hidden="true"><use href="#i-more"/></svg></span><span>Zmień tryb</span></button>
   </div>
+  <dialog id="modePicker" class="mode-picker" aria-labelledby="modePickerTitle"><div class="mode-picker-body"><p class="topbar-kicker">BookFlip</p><h2 id="modePickerTitle">W jakim trybie pracujesz?</h2><div class="mode-picker-options"><button type="button" class="mode-option" data-pick-mode="mine"><span class="mode-option-icon" aria-hidden="true"><svg class="ui-icon" width="28" height="28" focusable="false" aria-hidden="true"><use href="#i-mine"/></svg></span><b>Mój</b><span>Tylko serie, które wybierzesz: ich książki, najtańsze oferty, luki w tomach i okazje w nich.</span></button><button type="button" class="mode-option" data-pick-mode="sandbox"><span class="mode-option-icon" aria-hidden="true"><svg class="ui-icon" width="28" height="28" focusable="false" aria-hidden="true"><use href="#i-deals"/></svg></span><b>Piaskownica</b><span>Cały rynek: wszystkie okazje, indeks rynku, snajper, skaner, kolejka i katalog.</span></button></div><p class="inline-note">Tryb zmienisz w każdej chwili przyciskiem „Tryb” w menu (na telefonie: Więcej → Zmień tryb).</p></div></dialog>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
   <script src="/app.js" type="module"></script>
 </body>

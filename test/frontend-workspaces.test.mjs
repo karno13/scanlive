@@ -18,7 +18,17 @@ test('desktop shell starts on Dziś and keeps every workspace in order', () => {
   );
   // Navigation groups (2026-11-21): seven entries; Okazje, Książki (with Oferty) and Skan (with
   // Frazy) show their sub-views as tabs. "Kolejka" keeps review, sets and checks as its tabs.
-  assert.deepEqual(views, ['today', 'deals', 'hunter', 'queue', 'catalog', 'scanner', 'settings']);
+  // Tryb „Mój” (2026-11-28) adds „Moje serie” first; app-mode.js hides the groups of the other mode.
+  assert.deepEqual(views, [
+    'mine',
+    'today',
+    'deals',
+    'hunter',
+    'queue',
+    'catalog',
+    'scanner',
+    'settings',
+  ]);
   for (const id of ['view-review', 'view-sets', 'view-checks'])
     assert.match(html, new RegExp('id="' + id + '" data-title="Kolejka"'));
   assert.match(html, /class="view active" id="view-today" data-title="Dziś"/);

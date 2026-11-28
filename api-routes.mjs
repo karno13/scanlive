@@ -5,6 +5,13 @@ import { recentRelistDecisions, undoRelist } from './offer-status.mjs';
 import { listScanProfiles } from './scan-profiles-api.mjs';
 import { groupedPriceStats } from './price-stats.mjs';
 import { listDealsCached, removeDealVerdict, saveDealVerdict } from './deals.mjs';
+import {
+  dealsForWorks,
+  getMySeries,
+  mySeriesOverview,
+  mySeriesWorkIds,
+  saveMySeries,
+} from './my-series.mjs';
 import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
 import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
 import { sniperTargets } from './market-index.mjs';
@@ -609,9 +616,14 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/trading-defaults', ({ repo }) => getTradingDefaults(repo))
   .add('PUT', '/api/trading-defaults', ({ repo, input }) => saveTradingDefaults(repo, input))
   .add('GET', '/api/scan-runs', ({ repo }) => ({ items: listScanRuns(repo) }))
-  .add('GET', '/api/deals', ({ repo }) =>
-    listDealsCached(repo, { includeWatched: true, includeNear: true }),
-  )
+  // ?scope=mine: only the books of „my series” (tryb „Mój”, my-series.mjs).
+  .add('GET', '/api/deals', ({ repo, query }) => {
+    const deals = listDealsCached(repo, { includeWatched: true, includeNear: true });
+    return query?.scope === 'mine' ? dealsForWorks(deals, mySeriesWorkIds(repo)) : deals;
+  })
+  .add('GET', '/api/my-series', ({ repo }) => getMySeries(repo))
+  .add('PUT', '/api/my-series', ({ repo, input }) => saveMySeries(repo, input ?? {}))
+  .add('GET', '/api/my-series/overview', ({ repo }) => mySeriesOverview(repo))
   .add('PUT', '/api/deals/:offerId/verdict', ({ repo, input, params }) =>
     saveDealVerdict(repo, params.offerId, input?.verdict),
   )

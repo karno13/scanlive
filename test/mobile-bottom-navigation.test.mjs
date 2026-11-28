@@ -14,7 +14,9 @@ test('mobile bottom navigation reaches every BookFlip view', async () => {
   // and Ustawienia; Oferty and Frazy are tabs of Książki and Skan.
   for (const view of ['today', 'deals', 'hunter', 'queue'])
     assert.match(nav, new RegExp('data-view="' + view + '"'));
-  assert.equal(nav.match(/<button/g).length, 5);
+  // Tryb „Mój” (2026-11-28): „Moje serie” sits on the bar too; each mode shows at most five places.
+  assert.equal(nav.match(/<button/g).length, 6);
+  assert.match(nav, /data-view="mine" type="button" hidden/);
   assert.match(nav, /data-more[^>]*aria-controls="mobileMore"/);
   const more = html.match(/<div class="mobile-more" id="mobileMore"[\s\S]*?<\/div>/)?.[0];
   assert.ok(more);

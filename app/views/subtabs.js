@@ -4,7 +4,7 @@
 // Kolejka keeps its own bar (queue.js). Model and order: core/nav-groups.js.
 import { groupById, groupOf } from '../core/nav-groups.js';
 
-export function installSubtabs({ $, escapeHtml, onSelect }) {
+export function installSubtabs({ $, escapeHtml, onSelect, allowed = () => true }) {
   const bar = document.createElement('nav');
   bar.className = 'subtabs rv-tabs';
   bar.id = 'subTabs';
@@ -13,13 +13,14 @@ export function installSubtabs({ $, escapeHtml, onSelect }) {
   /** Shows the bar for `view` with `tabId` pressed, or hides it when the group has nothing to choose. */
   function attach(view, tabId) {
     const group = groupById(groupOf(view));
-    if (!group || group.ownBar || group.tabs.length < 2) {
+    const tabs = (group?.tabs || []).filter((tab) => allowed(tab.id));
+    if (!group || group.ownBar || tabs.length < 2) {
       bar.hidden = true;
       return;
     }
     bar.hidden = false;
     bar.setAttribute('aria-label', 'Podwidoki: ' + group.label);
-    bar.innerHTML = group.tabs
+    bar.innerHTML = tabs
       .map((tab) => `<button type="button" class="rv-tab${tab.id === tabId ? ' is-active' : ''}" data-subtab="${escapeHtml(tab.id)}" aria-pressed="${tab.id === tabId}"${tab.hint ? ` title="${escapeHtml(tab.hint)}"` : ''}>${escapeHtml(tab.label)}</button>`)
       .join('');
     const section = $('#view-' + view);

@@ -209,9 +209,47 @@ try {
   // BOOKFLIP_BROWSER_CHANNEL=msedge runs the installed Edge when Chromium cannot be downloaded.
   const channel = process.env.BOOKFLIP_BROWSER_CHANNEL || undefined;
   browser = await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
+  // Start screen (2026-11-28): the mode is asked once per session; „Mój” shows only my series.
+  {
+    const fresh = await browser.newPage();
+    const failures = [];
+    fresh.on('pageerror', (error) => failures.push(error.stack || error.message));
+    await fresh.goto(url, { waitUntil: 'domcontentloaded' });
+    await fresh.locator('#modePicker[open]').waitFor({ timeout: 9000 });
+    await fresh.locator('[data-pick-mode="mine"]').click();
+    await fresh.locator('#view-mine:not([hidden])').waitFor({ timeout: 9000 });
+    assert.equal(
+      await fresh.locator('.sidebar [data-view="scanner"]').isHidden(),
+      true,
+      '„Mój” hides Skan',
+    );
+    assert.equal(await fresh.locator('#modeSwitchLabel').textContent(), 'Mój');
+    await fresh.locator('.sidebar [data-view="deals"]').click();
+    assert.equal(
+      await fresh.locator('#subTabs [data-subtab="sniper"]').count(),
+      0,
+      '„Mój” hides Snajper',
+    );
+    await fresh.reload({ waitUntil: 'domcontentloaded' });
+    await fresh.locator('#view-deals:not([hidden])').waitFor({ timeout: 9000 });
+    assert.equal(await fresh.locator('#modePicker[open]').count(), 0, 'asked once per session');
+    await fresh.locator('#modeSwitch').click();
+    await fresh.locator('[data-pick-mode="sandbox"]').click();
+    await fresh.locator('#view-today:not([hidden])').waitFor({ timeout: 9000 });
+    assert.equal(
+      await fresh.locator('.sidebar [data-view="mine"]').isHidden(),
+      true,
+      'sandbox hides Moje serie',
+    );
+    assert.deepEqual(failures, [], 'Unexpected frontend exceptions on the start screen');
+    await fresh.close();
+  }
   const page = await browser.newPage();
   // The purchase scenario and target price live in trading mode (off by default).
-  await page.addInitScript(() => localStorage.setItem('bookflip.tradingMode', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('bookflip.tradingMode', '1');
+    sessionStorage.setItem('bookflip.modePicked', '1');
+  });
   const errors = [];
   const diagnostics = [];
   page.on('pageerror', (error) => errors.push(error.stack || error.message));
@@ -535,6 +573,7 @@ try {
 
   // Reduced motion: nothing animates or transitions.
   const calm = await browser.newContext({ reducedMotion: 'reduce' });
+  await calm.addInitScript(() => sessionStorage.setItem('bookflip.modePicked', '1'));
   const still = await calm.newPage();
   await gotoSettled(still, url);
   const moving = await still.evaluate(() =>
@@ -559,6 +598,7 @@ try {
         colorScheme,
         viewport: { width, height: width === 390 ? 844 : 900 },
       });
+      await context.addInitScript(() => sessionStorage.setItem('bookflip.modePicked', '1'));
       const themed = await context.newPage();
       await gotoSettled(themed, url);
       const views = ['today', 'offers', 'review', 'sets', 'checks', 'catalog', 'settings'];

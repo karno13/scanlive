@@ -2651,3 +2651,51 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
     grid-template-columns: 1fr;
   }
 }
+/* „Moje serie” (tryb „Mój”, app/views/my-series.js); the book rows are the label-market rows above. */
+.my-series-pick {
+  margin-bottom: 16px;
+}
+.my-series-pick summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.my-series-chooser fieldset {
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+.my-series-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 16px;
+  margin-top: 8px;
+}
+.my-series-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.my-series-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  font-size: 13px;
+}
+.my-series-card {
+  margin-bottom: 16px;
+}
+.my-series-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.my-series-head h3 {
+  margin: 0;
+}
+.my-series-head small {
+  color: var(--muted);
+}

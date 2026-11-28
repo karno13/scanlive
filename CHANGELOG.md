@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (283) — Dwa tryby: „Mój” i „Piaskownica”
+
+- Na starcie aplikacja pyta **„W jakim trybie pracujesz?”** (raz na sesję przeglądarki; adres prowadzący do konkretnego widoku, np. z powiadomienia, otwiera go bez pytania). Tryb zmienisz przyciskiem „Tryb … zmień” w menu, a na telefonie: Więcej → Zmień tryb. Przeglądarka pamięta ostatni tryb.
+- **Mój** — tylko serie, które wybierzesz: nowy widok **„Moje serie”** (wybierasz etykiety, które są Twoimi seriami; wybór zapisuje się w bazie, więc telefon widzi to samo), dla każdej serii jej książki w Twojej kolejności z najtańszą dostępną polską ofertą, wyceną i luką w numeracji tomów, nad nimi podsumowanie (serie, książki, z ofertą, poniżej wyceny). „Okazje” w tym trybie pokazują tylko książki z wybranych serii (zakładki Okazje i Kupuję do; bez Paczek, Indeksu rynku i Snajpera). W menu: Moje serie, Okazje, Łowca, Ustawienia; strona książki otwiera się jak dotąd.
+- **Piaskownica** — cała aplikacja jak dotąd: szeroka analiza rynku, wszystkie okazje, indeks, snajper, skaner, kolejka, katalog. Widok spoza „Mojego” (np. z palety poleceń) przełącza na Piaskownicę z krótkim komunikatem.
+- Na kopii bazy (10 etykiet) z wybranymi „Świat dysku” i „Herezja Horusa”: 87 książek, 83 z ofertą, 32 poniżej wyceny; „Okazje” w trybie Mój: 31 z 148 (bliskie okazje 15 z 35). Snajper i powiadomienia działają jak dotąd dla całego rynku — nie są jeszcze ograniczane do moich serii.
+
 ## 2026-11-28 (282) — Szybszy start na telefonie
 
 - Pomiar na emulowanym telefonie (Edge, 390 px, 1,6 Mb/s, 150 ms RTT, CPU 4×, seed 1500 dzieł / 10 500 ofert / 150 okazji): kolejne otwarcie „Dziś” trwało **4,4 s** (113 żądań, każde plik sprawdzany u komputera), teraz **1,45 s**; „Okazje” 4,4 s → 1,7 s, „Łowca” 4,1 s → 1,2 s, „Oferty” 4,4 s → 1,4 s. Pierwsze otwarcie (zimne): 5,3–5,9 s → 4,7–5,6 s (zależne od łącza, bez bundlera niewiele więcej).

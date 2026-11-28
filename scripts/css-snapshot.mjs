@@ -603,6 +603,8 @@ async function capture({ base, out, rev, coverage, only, workers, coverageOnly =
         ([value, trade]) => {
           try {
             localStorage.setItem('bookflip.theme', value);
+            // The start screen (mode choice) is not part of the captured views.
+            sessionStorage.setItem('bookflip.modePicked', '1');
             if (trade) localStorage.setItem('bookflip.tradingMode', '1');
           } catch {}
           window.__lastMutation = 0;

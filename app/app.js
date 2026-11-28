@@ -10,6 +10,8 @@ import { installQueue, QUEUE_TYPES, QUEUE_VIEWS } from './views/queue.js';
 import { mountRuleSettings } from './views/reject-rule.js';
 import { installSources } from './views/sources.js';
 import { installDeals } from './views/deals.js';
+import { installMySeries } from './views/my-series.js';
+import { MODES, modeOf, groupAllowed, viewAllowed, tabAllowed, readMode, writeMode, shouldAskMode, markModeAsked } from './core/app-mode.js';
 import { installHunter } from './views/hunter.js';
 import { installStock } from './views/stock.js';
 import { installTargetsList } from './views/price-targets.js';
@@ -46,7 +48,7 @@ import { installPreferences } from './core/preferences.js';
 import { installCommandPalette } from './views/palette.js';
 import { installEntitySearch } from './views/entity-search.js';
 import { installSubtabs } from './views/subtabs.js';
-import { NAV_VIEWS, MOBILE_MORE, groupOf, tabById, tabForView, defaultTab, rememberTab } from './core/nav-groups.js';
+import { NAV_VIEWS, MOBILE_MORE, groupOf, tabById, tabsOf, tabForView, defaultTab, rememberTab } from './core/nav-groups.js';
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -183,7 +185,9 @@ function openGroup(group) {
   const tab = defaultTab(group, navStorage());
   return showView(tab?.view || group, { tab: tab?.id });
 }
-const subtabs = installSubtabs({ $, escapeHtml, onSelect: (id) => { const tab = tabById(id); if (tab) showView(tab.view, { tab: id }); } });
+// Tryb „Mój” or „Piaskownica” (core/app-mode.js), remembered per browser; asked on the start screen.
+let appMode = readMode(navStorage()) || 'sandbox';
+const subtabs = installSubtabs({ $, escapeHtml, allowed: (id) => tabAllowed(appMode, id), onSelect: (id) => { const tab = tabById(id); if (tab) showView(tab.view, { tab: id }); } });
 // Phone: "Więcej" opens a short list of the groups that have no place on the bottom bar.
 function closeMoreSheet() {
   const sheet = $('#mobileMore');
@@ -206,6 +210,46 @@ document.addEventListener('keydown', (event) => {
   $('[data-more]')?.focus();
 });
 
+// Shows the menu entries of the mode and its name on the switch.
+function applyAppMode() {
+  document.body.dataset.mode = appMode;
+  $$('.nav-item[data-view], .mobile-nav-item[data-view], .mobile-more-item[data-view]').forEach((button) => {
+    button.hidden = !groupAllowed(appMode, button.dataset.view);
+  });
+  const label = $('#modeSwitchLabel');
+  if (label) label.textContent = modeOf(appMode).label;
+}
+function setAppMode(id) {
+  const next = modeOf(id).id;
+  writeMode(next, navStorage());
+  if (next === appMode) return;
+  appMode = next;
+  applyAppMode();
+  // „Okazje” of the other mode are another list (all deals or only my series).
+  void dealsView?.refresh();
+}
+function sessionStorageOrNull() {
+  try { return window.sessionStorage; } catch { return null; }
+}
+function openModePicker() {
+  closeMoreSheet();
+  const dialog = $('#modePicker');
+  if (!dialog) return;
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector('[data-pick-mode="' + appMode + '"]')?.focus();
+}
+$('#modeSwitch')?.addEventListener('click', openModePicker);
+$$('[data-mode-switch]').forEach((button) => button.addEventListener('click', openModePicker));
+$('#modePicker')?.addEventListener('click', (event) => {
+  const id = event.target.closest('[data-pick-mode]')?.dataset.pickMode;
+  if (!id || !MODES[id]) return;
+  $('#modePicker').close();
+  setAppMode(id);
+  showView(modeOf(id).home);
+});
+// Closing (a choice or Esc, which keeps the mode the app has) counts as asked for this session.
+$('#modePicker')?.addEventListener('close', () => markModeAsked(sessionStorageOrNull()));
+
 let firstViewRender = true;
 // Returns true when the view was switched, false when the user kept unsaved changes.
 // options.fromHistory: called by popstate, the URL is already correct and must not be touched.
@@ -213,7 +257,7 @@ const viewScroll = new Map();
 function showView(name, options = {}) {
   // "Kolejka" opens the queue type used last (review, sets or one of the catalogue checks).
   if (name === 'queue') name = QUEUE_TYPES.find((type) => type.id === state.queueType)?.view || 'review';
-  if (!NAV_VIEWS.includes(name)) name = 'today';
+  if (!NAV_VIEWS.includes(name)) name = modeOf(appMode).home;
   if (hasUnsavedChanges()) {
     // Ask without blocking the page; the switch continues only after the user agrees.
     void confirmDiscard().then((ok) => { if (ok) showView(name, options); });
@@ -221,6 +265,11 @@ function showView(name, options = {}) {
   }
   // Each tab keeps its own scroll position: a new tab opens at its top, not halfway down the
   // previous tab's list; coming back to a tab returns to where it was left.
+  // A view outside „Mój” (palette, a link, a button of another view) opens the sandbox.
+  if (!viewAllowed(appMode, name, groupOf(name))) {
+    setAppMode('sandbox');
+    toast('Ten widok jest w trybie Piaskownica — przełączono tryb.');
+  }
   const previous = state.activeView;
   if (previous && previous !== name) viewScroll.set(previous, window.scrollY);
   state.activeView = name;
@@ -231,7 +280,9 @@ function showView(name, options = {}) {
   if (previous !== name) window.scrollTo({ top: viewScroll.get(name) || 0, behavior: 'instant' });
   const navName = groupOf(name);
   // A view with several tabs opens the one asked for (palette, tab bar) or the one used last.
-  const tab = options.tab && tabById(options.tab)?.view === name ? tabById(options.tab) : tabForView(name, navStorage());
+  let tab = options.tab && tabById(options.tab)?.view === name ? tabById(options.tab) : tabForView(name, navStorage());
+  // A tab the mode hides (Paczki, Indeks rynku, Snajper in „Mój”) gives way to the first one it shows.
+  if (tab && !tabAllowed(appMode, tab.id)) tab = tabsOf(navName).find((item) => item.view === name && tabAllowed(appMode, item.id)) ?? tab;
   if (tab) rememberTab(tab.id, navStorage());
   $$('.nav-item, .mobile-nav-item').forEach((button) => {
     // "Więcej" (no data-view) is lit while one of the views behind it is shown.
@@ -267,6 +318,7 @@ function showView(name, options = {}) {
   if (name === 'catalog') renderCatalog();
   if (name === 'offers') renderOffers();
   if (name === 'deals') showDealsTab(tab);
+  if (name === 'mine') void mySeriesView?.refresh();
   if (name === 'hunter') hunterView?.focus();
   else hunterView?.stop?.();
   if (name === 'stock') void stockView?.refresh();
@@ -1165,7 +1217,9 @@ const hunterView = installHunter({ $, json, escapeHtml, money, toast });
 if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 const stockView = installStock({ $, json, escapeHtml, toast });
 const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, toast });
-const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast });
+const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast, scope: () => (appMode === 'mine' ? 'mine' : '') });
+const mySeriesView = installMySeries({ $, json, toast, escapeHtml });
+document.addEventListener('bookflip-my-series-changed', () => void dealsView.refresh());
 const targetsView = installTargetsList({ $, json, escapeHtml, money, toast, onChange: () => void dealsView.refresh() });
 const bundlesView = installBundles({ $, json, escapeHtml, money, toast });
 const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#sniperPanel').hidden });
@@ -1217,9 +1271,15 @@ const tradingControls = installTradingControls({state,$,json,toast,showView,load
 installDataTools({ $, json });
 const refreshWorkflowDashboard = installDashboard({ state, showView });
 const todayView = installTodayView({ $, json, escapeHtml, showView, openOffers });
-const startupView = viewFromSearch(location.search);
+// Start screen: the mode is asked once per browser session; an address that names a view opens it
+// (in „Piaskownica” when the view is not part of „Mój”).
+const namedView = new URLSearchParams(location.search).get('view') ? viewFromSearch(location.search) : null;
+if (namedView && !viewAllowed(appMode, namedView, groupOf(namedView))) appMode = 'sandbox';
+applyAppMode();
+const startupView = namedView || modeOf(appMode).home;
 const startupItem = idFromSearch(location.search);
 showView(startupView);
+if (shouldAskMode(location.search, sessionStorageOrNull())) openModePicker();
 Promise.all([loadSources().then(() => installScanProfiles({ queriesInput: $('#queries'), sourceGrid: $('#sourceGrid'), panel: $('.scanner-form-panel'), toast, json, deadSources: () => state.deadSources, startScan: () => startSearch() }).then((profiles) => mountScanSchedule({ panel: $('.scanner-form-panel'), json, toast, escapeHtml, profiles }))), loadCatalogStatus(), ensureViewData(startupView), restoreLastScanStatus()]).catch(
   (error) => {
     $('#connectionLabel').textContent = 'Błąd połączenia';

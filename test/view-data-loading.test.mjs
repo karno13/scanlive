@@ -8,7 +8,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('startup reads no list data: lists load on the first visit of their view', async () => {
   const app = await read('../app/app.js');
-  const startup = app.slice(app.indexOf('const startupView = viewFromSearch'));
+  const startup = app.slice(app.indexOf('const startupView = '));
   const boot = startup.slice(0, startup.indexOf('.catch('));
   assert.doesNotMatch(boot, /loadHistory\(\)/, 'no /api/history/brief at startup');
   assert.doesNotMatch(boot, /loadCatalogData\(\)/, 'no works/jobs/offers lists at startup');

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NAV_GROUPS, NAV_VIEWS, MOBILE_PRIMARY, MOBILE_MORE, groupOf, tabsOf, defaultTab, rememberTab, tabForView } from './nav-groups.js';
 import { VIEWS } from './view-history.js';
+import { MODES } from './app-mode.js';
 
 const memory = (initial = {}) => {
   const data = { ...initial };
@@ -17,7 +18,7 @@ test('every view the app can show belongs to exactly one group', () => {
 });
 
 test('groups hold the agreed sub-views and keep their labels', () => {
-  assert.deepEqual(NAV_GROUPS.map((group) => group.label), ['Dziś', 'Okazje', 'Łowca', 'Kolejka', 'Książki', 'Skan', 'Ustawienia']);
+  assert.deepEqual(NAV_GROUPS.map((group) => group.label), ['Moje serie', 'Dziś', 'Okazje', 'Łowca', 'Kolejka', 'Książki', 'Skan', 'Ustawienia']);
   assert.deepEqual(tabsOf('deals').map((tab) => tab.label), ['Okazje', 'Paczki', 'Kupuję do', 'Indeks rynku', 'Snajper']);
   assert.deepEqual(tabsOf('hunter').map((tab) => tab.label), ['Łowca', 'Zapas']);
   assert.equal(groupOf('stock'), 'hunter');
@@ -31,7 +32,11 @@ test('tab ids are unique and the phone bar plus "Więcej" cover every group once
   const ids = NAV_GROUPS.flatMap((group) => group.tabs.map((tab) => tab.id));
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual([...MOBILE_PRIMARY, ...MOBILE_MORE].sort(), NAV_GROUPS.map((group) => group.id).sort());
-  assert.equal(MOBILE_PRIMARY.length + 1, 5);
+  // Each mode (core/app-mode.js) shows at most four groups plus "Więcej" on the phone bar.
+  for (const mode of Object.values(MODES))
+    assert.ok(MOBILE_PRIMARY.filter((group) => mode.groups.includes(group)).length + 1 <= 5, mode.id);
+  // Every group belongs to at least one mode.
+  for (const group of NAV_GROUPS) assert.ok(Object.values(MODES).some((mode) => mode.groups.includes(group.id)), group.id);
 });
 
 test('a group opens its first tab until another is used, then the last one', () => {
