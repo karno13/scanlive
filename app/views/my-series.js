@@ -28,6 +28,23 @@ export function recentMarkup(recent, escapeHtml, { now = Date.now() } = {}) {
     .join('')}</ul></section>`;
 }
 
+/** „Kup kilka naraz”: sellers with several missing books now, one parcel. Pure (tested). */
+export function sellersMarkup(sellers, escapeHtml) {
+  if (!sellers?.length) return '';
+  const name = (seller) => seller.sellerName || `sprzedawca ${seller.sellerId}`;
+  return `<section class="panel my-series-sellers"><h3>Kup kilka naraz <small>sprzedawcy z co najmniej 2 brakującymi</small></h3>${sellers
+    .map(
+      (seller) =>
+        `<details class="my-series-seller"><summary><b>${escapeHtml(seller.source)} · ${escapeHtml(name(seller))}</b> — ${seller.books.length} ${plural(seller.books.length, 'brakująca', 'brakujące', 'brakujących')}, razem ${escapeHtml(money(seller.total))}</summary><ul class="label-market-list">${seller.books
+          .map(
+            (book) =>
+              `<li class="label-market-row"><span class="label-market-book">${escapeHtml(book.title)}</span><span class="label-market-offer"><a href="${escapeHtml(safeOfferHref(book.url))}" target="_blank" rel="noopener noreferrer"><strong>${escapeHtml(money(book.price))}</strong></a></span></li>`,
+          )
+          .join('')}</ul></details>`,
+    )
+    .join('')}<p class="inline-note">Ceny bez przesyłki; jedna paczka od sprzedawcy zwykle kosztuje mniej niż kilka osobnych.</p></section>`;
+}
+
 /** The checkbox list that picks „my series”. Pure (tested). */
 export function chooserMarkup(labels, escapeHtml) {
   if (!labels.length)
@@ -212,7 +229,7 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
     const focused = document.activeElement?.closest?.('[data-collection]');
     const again = focused && body.contains(focused) ? [focused.dataset.workId, focused.dataset.collection] : null;
     body.innerHTML = overview.series.length
-      ? summaryMarkup(overview.summary) + watchMarkup(overview.watch, choice.alertsOnlyMine, choice.chosen.length) + recentMarkup(overview.recent, escapeHtml) + filterMarkup(filter) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
+      ? summaryMarkup(overview.summary) + watchMarkup(overview.watch, choice.alertsOnlyMine, choice.chosen.length) + recentMarkup(overview.recent, escapeHtml) + sellersMarkup(overview.sellers, escapeHtml) + filterMarkup(filter) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
       : '<p class="inline-note">Wybierz powyżej etykiety, które są Twoimi seriami. Tryb „Mój” pokaże ich książki, to, czego Ci brakuje, i okazje na brakujące.</p>';
     if (again)
       [...body.querySelectorAll('[data-collection]')].find((button) => button.dataset.workId === again[0] && button.dataset.collection === again[1])?.focus();

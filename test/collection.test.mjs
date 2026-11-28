@@ -5,6 +5,7 @@ import { collectedWorkIds, seriesProgress, setCollectionStatus } from '../collec
 import { recordDealAlerts } from '../deal-alerts.mjs';
 import { addToLabel, createLabel } from '../label-collections.mjs';
 import {
+  missingBySeller,
   addSeriesCandidates,
   seriesCandidates,
   setMissingTarget,
@@ -306,6 +307,53 @@ test('catalogue books of the series by edition metadata, not in the label, are s
     assert.deepEqual(seriesCandidates(repository, 'Świat Dysku'), []);
     // Added books are missing until marked.
     assert.ok(mySeriesWantedIds(repository).has('w4'));
+  } finally {
+    repository.close();
+  }
+});
+
+test('„Kup kilka naraz”: a seller with 2+ missing books, the cheapest offer per book, owned books left out', () => {
+  const repository = world();
+  try {
+    const add = (id, workId, price, seller) => {
+      repository.upsertOffer({
+        id,
+        source: 'Vinted',
+        normalizedUrl: `https://www.vinted.pl/items/${id}`,
+        originalTitle: id,
+        currentPrice: price,
+        conditionClass: 'good',
+        availability: 'available',
+        firstSeenAt: new Date(AT).toISOString(),
+        sellerId: seller,
+      });
+      repository.assignOfferToEdition(id, `e_${workId}`, {
+        id: `m_${id}`,
+        method: 'manual',
+        status: 'active',
+      });
+    };
+    add('a1', 'w1', 900, 'S1');
+    add('a2', 'w2', 700, 'S1');
+    add('a3', 'w2', 600, 'S1');
+    add('a4', 'w3', 500, 'S1');
+    add('b1', 'w3', 400, 'S2');
+    const [first, ...rest] = missingBySeller(repository);
+    assert.equal(rest.length, 0);
+    assert.deepEqual(
+      [first.sellerId, first.books.map((book) => [book.workId, book.price]), first.total],
+      [
+        'S1',
+        [
+          ['w3', 500],
+          ['w2', 600],
+          ['w1', 900],
+        ],
+        2000,
+      ],
+    );
+    setCollectionStatus(repository, { workIds: ['w1', 'w2'], status: 'owned' });
+    assert.deepEqual(missingBySeller(repository), []);
   } finally {
     repository.close();
   }

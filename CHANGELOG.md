@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (292) — Kup kilka naraz
+
+- W „Moich seriach” nowa sekcja **„Kup kilka naraz”**: sprzedawcy, którzy mają teraz co najmniej 2 brakujące książki z Twoich serii, z liczbą książek i łączną ceną (najtańsza oferta każdej książki u tego sprzedawcy, bez przesyłki). Po rozwinięciu lista książek z linkami do ogłoszeń. Książki, które masz, masz w drodze albo pomijasz, się nie liczą.
+- Na kopii bazy, dla „Świat dysku” i „Herezja Horusa”: 8 sprzedawców (m.in. 9 brakujących u jednego sklepu w Empiku, 8 u jednego sprzedawcy na Vinted); cały przegląd „Moich serii” liczy się w 220 ms.
+
 ## 2026-11-28 (291) — Uzupełnij serię z katalogu
 
 - Pod paskiem postępu serii nowa sekcja **„W katalogu jest jeszcze N książek z tej serii, których nie ma w etykiecie”**. To książki, których wydania mają w opisie (BN, Open Library) tę samą serię, z numerem tomu, jeśli opis go podaje. **Dodaj do serii** albo **Dodaj wszystkie**: książka trafia do etykiety z tym numerem tomu i jest brakująca, dopóki jej nie oznaczysz.

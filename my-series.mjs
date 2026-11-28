@@ -338,6 +338,7 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
   return {
     series,
     recent: recentOffers(repository, { at }),
+    sellers: missingBySeller(repository),
     summary: {
       series: series.length,
       books: unique.length,
@@ -351,6 +352,70 @@ export function mySeriesOverview(repository, { at = Date.now() } = {}) {
       missingWithoutOffer: progress.missingWithoutOffer,
     },
   };
+}
+
+/** „Kup kilka naraz”: a seller needs at least this many missing books; at most SELLER_LIMIT sellers. */
+export const SELLER_MIN_BOOKS = 2;
+const SELLER_LIMIT = 8;
+
+/**
+ * „Kup kilka naraz”: sellers (marketplace seller id) who list at least SELLER_MIN_BOOKS missing
+ * books of „my series” now: one parcel instead of several. Per book the seller's cheapest buyable
+ * offer, assigned to its edition (prices in grosze). Most books first, then the lowest total.
+ * @param {Repo} repository
+ */
+export function missingBySeller(repository) {
+  const wanted = mySeriesWantedIds(repository);
+  if (wanted.size < SELLER_MIN_BOOKS) return [];
+  const rows = repository.database
+    .prepare(
+      `SELECT o.source, o.seller_id AS sellerId, o.seller_name AS sellerName, e.work_id AS workId,
+              w.title, o.current_price AS price, o.normalized_url AS url
+         FROM offer_matches m
+         JOIN offers o ON o.id = m.offer_id
+         JOIN editions e ON e.id = m.edition_id AND e.is_unknown = 0
+         JOIN works w ON w.id = e.work_id
+        WHERE m.status = 'active' AND o.availability IN ('available', 'unconfirmed')
+          AND o.current_price > 0 AND o.current_price < 1000000
+          AND o.seller_id IS NOT NULL AND o.seller_id <> ''
+          AND e.work_id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(JSON.stringify([...wanted]));
+  /** @type {Map<string, { source: string, sellerId: string, sellerName: string|null, books: Map<string, any> }>} */
+  const sellers = new Map();
+  for (const row of rows) {
+    const key = `${row.source}\u0000${row.sellerId}`;
+    const seller = sellers.get(key) ?? {
+      source: String(row.source),
+      sellerId: String(row.sellerId),
+      sellerName: row.sellerName ? String(row.sellerName) : null,
+      books: new Map(),
+    };
+    if (!seller.sellerName && row.sellerName) seller.sellerName = String(row.sellerName);
+    const book = seller.books.get(String(row.workId));
+    if (!book || Number(row.price) < book.price)
+      seller.books.set(String(row.workId), {
+        workId: String(row.workId),
+        title: String(row.title),
+        price: Number(row.price),
+        url: String(row.url),
+      });
+    sellers.set(key, seller);
+  }
+  return [...sellers.values()]
+    .filter((seller) => seller.books.size >= SELLER_MIN_BOOKS)
+    .map((seller) => {
+      const books = [...seller.books.values()].sort((a, b) => a.price - b.price);
+      return {
+        source: seller.source,
+        sellerId: seller.sellerId,
+        sellerName: seller.sellerName,
+        books,
+        total: books.reduce((sum, book) => sum + book.price, 0),
+      };
+    })
+    .sort((a, b) => b.books.length - a.books.length || a.total - b.total)
+    .slice(0, SELLER_LIMIT);
 }
 
 /**

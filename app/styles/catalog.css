@@ -2760,6 +2760,24 @@ body.density-compact #view-catalog#view-catalog #catalogList:not(.is-grid):not(.
 .my-series-target input {
   width: 110px;
 }
+.my-series-sellers {
+  margin-bottom: 16px;
+}
+.my-series-sellers h3 {
+  margin: 0 0 8px;
+}
+.my-series-sellers h3 small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.my-series-seller summary {
+  cursor: pointer;
+  min-height: 32px;
+  padding: 4px 0;
+}
+.my-series-seller .label-market-list {
+  margin: 6px 0 10px;
+}
 .my-series-candidates {
   margin-bottom: 10px;
 }

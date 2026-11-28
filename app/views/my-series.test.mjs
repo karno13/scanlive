@@ -11,6 +11,7 @@ import {
   missingListText,
   progressMarkup,
   recentMarkup,
+  sellersMarkup,
   seriesMarkup,
   summaryMarkup,
   watchMarkup,
@@ -147,4 +148,11 @@ test('suggestions from the catalogue: volume, title, one button each and all at 
   assert.match(html, /W katalogu jest jeszcze 2 książki z tej serii/);
   assert.match(html, /t\. 4<\/span> Mort<\/span><button type="button" class="link-button" data-candidate-add="w4" data-candidate-series="Świat Dysku">Dodaj do serii/);
   assert.match(html, /data-candidate-all="Świat Dysku">Dodaj wszystkie \(2\)/);
+});
+
+test('sellers with several missing books: name or id, count, total, a link per book', () => {
+  assert.equal(sellersMarkup([], escapeHtml), '');
+  const html = sellersMarkup([{ source: 'Vinted', sellerId: '123', sellerName: null, total: 2000, books: [{ title: 'Mort', price: 900, url: 'https://www.vinted.pl/items/1' }, { title: 'Eryk', price: 1100, url: 'https://www.vinted.pl/items/2' }] }], escapeHtml);
+  assert.match(html, /<b>Vinted · sprzedawca 123<\/b> — 2 brakujące, razem 20,00\s?zł/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/1"/);
 });
