@@ -12,7 +12,11 @@ import {
   vapidKeys,
   VAPID_SUBJECT,
   DEALS_URL,
+  MAX_PAYLOAD_BYTES,
+  sourceDomains,
 } from '../push-notify.mjs';
+import { encryptPayload } from '../web-push.mjs';
+import { dealFromSearch } from '../app/views/deals.js';
 import { createLocalAppServer } from '../local-app.mjs';
 import { viewFromSearch } from '../app/core/view-history.js';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
@@ -68,20 +72,96 @@ test('one notification per batch of deals: the biggest saving named, the rest co
     saving,
     ...extra,
   });
-  assert.deepEqual(dealMessage([deal('a', 2000)]), {
-    title: 'BookFlip: nowa okazja',
-    body: 'Mort — 15 zł (Vinted), warta ok. 35 zł',
-    url: '/?view=deals',
+  const one = dealMessage([
+    deal('a', 2000, {
+      url: 'https://www.vinted.pl/items/1-mort',
+      image: '/api/image?u=https%3A%2F%2Fimages.vinted.net%2Fa.jpg',
+    }),
+  ]);
+  assert.deepEqual(one, {
+    title: 'Okazja: Mort',
+    body: 'za 15 zł · warta ~35 zł (−57%) · Vinted',
+    url: '/?view=deals&deal=a',
     tag: 'bookflip-deal-a',
+    actions: [
+      { action: 'open', title: 'Otwórz ogłoszenie' },
+      { action: 'deals', title: 'Pokaż w Okazjach' },
+    ],
+    icon: '/api/image?u=https%3A%2F%2Fimages.vinted.net%2Fa.jpg&thumb=1',
+    offerUrl: 'https://www.vinted.pl/items/1-mort',
   });
+  // The tap opens „Okazje” at the card, which the page reads back.
+  assert.equal(dealFromSearch(new URL(one.url, 'https://x').search), 'a');
+  assert.equal(viewFromSearch(new URL(one.url, 'https://x').search), 'deals');
+  assert.equal(dealFromSearch('?view=deals'), null);
+
   const many = dealMessage([
     deal('a', 500),
-    deal('b', 3000, { workTitle: 'Legion' }),
+    deal('b', 3000, { workTitle: 'Legion', url: 'https://www.vinted.pl/items/2' }),
     deal('c', 900),
   ]);
-  assert.equal(many.title, 'BookFlip: 3 nowe okazje');
-  assert.equal(many.body, 'Legion — 15 zł (Vinted), warta ok. 45 zł; i 2 inne');
-  assert.equal(many.tag, 'bookflip-deal-b');
+  assert.equal(many.title, '3 nowe okazje');
+  assert.equal(many.body, 'Legion — 15 zł (−67%)\nMort — 15 zł (−38%)\nMort — 15 zł (−25%)');
+  assert.equal(many.url, DEALS_URL, 'a summary opens the list');
+  assert.equal(many.tag, 'bookflip-deals-b');
+  assert.equal(many.actions[0].title, 'Otwórz najlepszą');
+  assert.equal(many.offerUrl, 'https://www.vinted.pl/items/2');
+  const six = dealMessage(Array.from({ length: 6 }, (_, i) => deal('d' + i, 100 + i)));
+  assert.equal(six.body.split('\n').length, 5);
+  assert.match(six.body, /i 2 więcej$/);
+});
+
+test('the notification never carries an unsafe listing address or an image from outside the app', () => {
+  const base = {
+    offerId: 'a',
+    title: 't',
+    source: 'Vinted',
+    price: 1000,
+    worth: 2000,
+    saving: 1000,
+  };
+  for (const url of [
+    'http://x.pl/a',
+    'javascript:alert(1)',
+    'https://u:p@x.pl/a',
+    'https://x.pl:8080/a',
+    '',
+    undefined,
+  ]) {
+    const message = dealMessage([{ ...base, url, image: 'https://images.vinted.net/a.jpg' }]);
+    assert.equal('offerUrl' in message, false, String(url));
+    assert.deepEqual(message.actions, [{ action: 'deals', title: 'Pokaż w Okazjach' }]);
+    assert.equal('icon' in message, false, "only the app's own /api/image address is an icon");
+  }
+});
+
+test('long titles are cut and the payload always fits one Web Push record', () => {
+  const longTitle = 'Bardzo długi tytuł książki '.repeat(40);
+  const long = (id, extra = {}) => ({
+    offerId: id,
+    title: longTitle,
+    source: 'Vinted',
+    price: 1000,
+    worth: 5000,
+    saving: 4000,
+    url: 'https://www.vinted.pl/items/' + 'x'.repeat(5000),
+    image: '/api/image?u=' + 'y'.repeat(5000),
+    ...extra,
+  });
+  const single = dealMessage([long('a')]);
+  assert.ok(single.title.length <= 70 && single.title.endsWith('…'));
+  assert.ok(Buffer.byteLength(JSON.stringify(single)) <= MAX_PAYLOAD_BYTES);
+  assert.equal('icon' in single, false, 'an oversized cover is dropped first');
+  assert.equal('offerUrl' in single, false);
+  const group = dealMessage(
+    Array.from({ length: 30 }, (_, i) => long('b' + i, { saving: 100 + i })),
+  );
+  assert.ok(Buffer.byteLength(JSON.stringify(group)) <= MAX_PAYLOAD_BYTES);
+  assert.equal(group.title, '30 nowe okazje');
+  const huge = dealMessage([long('c'.repeat(9000), { url: undefined, image: undefined })]);
+  assert.ok(Buffer.byteLength(JSON.stringify(huge)) <= MAX_PAYLOAD_BYTES);
+  // Encrypted for a phone it still fits (no PUSH_PAYLOAD_TOO_LONG).
+  assert.ok(encryptPayload(KEYS, JSON.stringify(group)).length < 4200);
 });
 
 test('sending: success clears failures, a dropped subscription is deleted, errors count up to the limit', async () => {
@@ -197,4 +277,59 @@ test('the push routes subscribe and unsubscribe over HTTP', async () => {
     await new Promise((resolve) => server.close(() => resolve(null)));
     repository.close();
   }
+});
+
+test('the listing action opens only addresses of the scanned sources (server and service worker agree)', async () => {
+  const base = {
+    offerId: 'a',
+    title: 't',
+    source: 'Vinted',
+    price: 1000,
+    worth: 2000,
+    saving: 1000,
+  };
+  for (const url of [
+    'https://evil.example/items/1',
+    'https://vinted.pl.evil.example/x',
+    'https://notvinted.pl/x',
+  ]) {
+    const message = dealMessage([{ ...base, url }]);
+    assert.equal('offerUrl' in message, false, url);
+    assert.deepEqual(message.actions, [{ action: 'deals', title: 'Pokaż w Okazjach' }]);
+  }
+  for (const url of [
+    'https://www.vinted.pl/items/1',
+    'https://vinted.pl/items/1',
+    'https://sklep.insignis.pl/a',
+  ])
+    assert.equal(dealMessage([{ ...base, url }]).offerUrl, url);
+  // The worker cannot import server modules: its constant list must equal the sources' hosts.
+  const { readFile } = await import('node:fs/promises');
+  const worker = await readFile(new URL('../app/sw.js', import.meta.url), 'utf8');
+  const listed = JSON.parse(/const SOURCE_DOMAINS = (\[.*?\]);/s.exec(worker)[1]);
+  assert.deepEqual([...listed].sort(), sourceDomains().sort());
+});
+
+test('titles are cut by characters, never through an emoji or a multi-byte letter', () => {
+  const emoji = '📚'.repeat(80);
+  const message = dealMessage([
+    { offerId: 'a', title: emoji, source: 'Vinted', price: 1000, worth: 2000, saving: 1000 },
+  ]);
+  const title = message.title.replace('Okazja: ', '');
+  assert.ok(
+    !/[\ud800-\udfff]/.test(title.replace(/[\ud800-\udbff][\udc00-\udfff]/g, '')),
+    'no lone surrogate',
+  );
+  assert.ok(Array.from(title).length <= 60 && title.endsWith('…'));
+  const polish = dealMessage([
+    {
+      offerId: 'b',
+      title: 'Żółć gęślą jaźń '.repeat(20),
+      source: 'Vinted',
+      price: 1000,
+      worth: 2000,
+      saving: 1000,
+    },
+  ]);
+  assert.ok(polish.title.endsWith('…') && Array.from(polish.title).length <= 70);
 });

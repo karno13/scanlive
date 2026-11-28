@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (279) — Powiadomienie o okazji, z którego od razu kupujesz
+
+- Powiadomienie na telefonie ma teraz tytuł książki, „za 15 zł · warta ~35 zł (−57%) · Vinted” i okładkę (pobieraną z aplikacji przez Tailscale, nie z Vinted). Przyciski: „Otwórz ogłoszenie” (tylko bezpieczny adres https źródła) i „Pokaż w Okazjach”. Stuknięcie w samo powiadomienie otwiera Okazje przy karcie tej okazji: strona przewija się do niej i obrysowuje ją.
+- Kilka nowych okazji naraz to jedno powiadomienie („3 nowe okazje”): do czterech najlepszych w osobnych wierszach, reszta „i N więcej”; przycisk „Otwórz najlepszą”, stuknięcie otwiera listę Okazji. Długie tytuły są przycinane, a całość mieści się w jednym rekordzie Web Push (do 3,5 KB przed szyfrowaniem).
+- „Otwórz ogłoszenie” otwiera adresy tylko ze źródeł skanowanych przez aplikację (serwer i telefon sprawdzają to osobno). Okładka do sprawdzenia na telefonie; bez niej powiadomienie przychodzi bez obrazka.
+- Nie sprawdzono na prawdziwym telefonie (przyciski powiadomień zależą od przeglądarki; bez nich działa stuknięcie).
+
 ## 2026-11-28 (278) — „Na rynku, a nie w katalogu”: lepsze grupowanie tytułów
 
 - „Komiks Wiedźmin” i „Wiedźmin komiksy” to teraz jedna pozycja (końcówki słów są zrównywane po pierwszych sześciu literach), a nazwisko autora z początku tytułu („Ben Macintyre Agent Zigzag”) nie tworzy już pozycji „Ben Macintyre”, tylko „Agent Zigzag”. Słowa opisujące wydanie („oficjalna”, „kompletna”, „edycja”, „saga”, „seria”…) są pomijane przy wyborze dwóch słów tytułu.

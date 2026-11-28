@@ -5,6 +5,7 @@
 // 151). Each message is encrypted for that phone (web-push.mjs) and goes to the browser vendor's
 // push service, which cannot read it. Off unless the owner switches it on; BOOKFLIP_PUSH=0 stops
 // all sending.
+import { localSourceHosts } from './local-scan.mjs';
 import { generateVapidKeys, knownPushEndpoint, sendPush, vapidPublicKey } from './web-push.mjs';
 
 const VAPID_KEY = 'push_vapid_v1';
@@ -84,23 +85,114 @@ export function removePushSubscription(repository, input) {
 
 const zl = (/** @type {number} */ grosze) => `${Math.round(grosze / 100)} zł`;
 
+/** Web Push carries 4096 bytes per record (4079 of text); the message stays well under it. */
+export const MAX_PAYLOAD_BYTES = 3500;
+const MAX_LISTED = 4;
+const byteLength = (/** @type {unknown} */ value) => Buffer.byteLength(JSON.stringify(value));
+
+/** A title cut to `max` characters (code points, never half an emoji) with an ellipsis, on a word edge when one is near. */
+function clip(/** @type {unknown} */ text, max) {
+  const clean = String(text ?? '')
+    .replace(/s+/g, ' ')
+    .trim();
+  const chars = Array.from(clean);
+  if (chars.length <= max) return clean;
+  const cut = chars.slice(0, max - 1).join('');
+  const space = cut.lastIndexOf(' ');
+  return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[s,;:.-]+$/, '') + '…';
+}
+
+/** Hosts of the sources the app reads (a listing opens only there); the service worker keeps the same list. */
+const SOURCE_DOMAINS = [
+  ...new Set(Object.values(localSourceHosts).map((host) => host.replace(/^www./, ''))),
+];
+export const sourceDomains = () => [...SOURCE_DOMAINS];
+
+/** Only an https address of a source (host or its subdomain), no credentials or port. */
+function safeHttps(/** @type {unknown} */ value) {
+  try {
+    const url = new URL(String(value));
+    const host = url.hostname.toLowerCase();
+    const known = SOURCE_DOMAINS.some((domain) => host === domain || host.endsWith('.' + domain));
+    return url.protocol === 'https:' && known && !url.username && !url.password && !url.port
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The cover as the app's own image address (relative: the phone fetches it from the app, never from the source). */
+function coverIcon(/** @type {unknown} */ image) {
+  const value = String(image ?? '');
+  if (!/^\/api\/image\?u=[^\s]+$/.test(value)) return null;
+  return value.includes('thumb=1') ? value : value + '&thumb=1';
+}
+
+const percent = (/** @type {any} */ deal) =>
+  Number.isFinite(deal.discount)
+    ? Math.round(deal.discount)
+    : deal.worth > 0
+      ? Math.round(((deal.worth - deal.price) / deal.worth) * 100)
+      : 0;
+
+/** Address that opens „Okazje” at one deal's card (app/views/deals.js highlights it). */
+export const dealCardUrl = (/** @type {string} */ offerId) =>
+  `${DEALS_URL}&deal=${encodeURIComponent(offerId)}`;
+
 /**
- * One notification for a batch of new deals: the biggest saving first, the rest counted.
- * @param {{ offerId: string, title: string, workTitle?: string, source: string, price: number, worth: number, saving: number }[]} deals
+ * One notification for a batch of new deals, the biggest saving first. One deal: its title, price,
+ * valuation and source, a tap opens its card, with the actions „Otwórz ogłoszenie” and „Pokaż w
+ * Okazjach”. Several: one summary listing the best ones, a tap opens the list. The payload is
+ * trimmed to fit MAX_PAYLOAD_BYTES (the cover, then the listing address, then listed lines go first).
+ * @param {{ offerId: string, title: string, workTitle?: string, source: string, price: number, worth: number, saving: number, discount?: number, url?: string, image?: string|null }[]} deals
  */
 export function dealMessage(deals) {
   const sorted = [...deals].sort((a, b) => b.saving - a.saving);
   const top = sorted[0];
-  const name = String(top.workTitle || top.title || 'Książka').slice(0, 80);
-  const more = sorted.length - 1;
-  return {
-    title: sorted.length === 1 ? 'BookFlip: nowa okazja' : `BookFlip: ${sorted.length} nowe okazje`,
-    body:
-      `${name} — ${zl(top.price)} (${top.source}), warta ok. ${zl(top.worth)}` +
-      (more ? `; i ${more} ${more === 1 ? 'inna' : 'inne'}` : ''),
-    url: DEALS_URL,
-    tag: `bookflip-deal-${top.offerId}`,
-  };
+  const nameOf = (/** @type {any} */ deal, max) =>
+    clip(deal.workTitle || deal.title || 'Książka', max);
+  const offerUrl = safeHttps(top.url);
+  const actions = [];
+  if (offerUrl)
+    actions.push({
+      action: 'open',
+      title: sorted.length === 1 ? 'Otwórz ogłoszenie' : 'Otwórz najlepszą',
+    });
+  actions.push({ action: 'deals', title: 'Pokaż w Okazjach' });
+  const single = sorted.length === 1;
+  const lines = sorted
+    .slice(0, MAX_LISTED)
+    .map((deal) => `${nameOf(deal, 50)} — ${zl(deal.price)} (−${percent(deal)}%)`);
+  const message = /** @type {Record<string, any>} */ ({
+    title: single ? `Okazja: ${nameOf(top, 60)}` : `${sorted.length} nowe okazje`,
+    body: single
+      ? `za ${zl(top.price)} · warta ~${zl(top.worth)} (−${percent(top)}%) · ${clip(top.source, 30)}`
+      : [
+          ...lines,
+          ...(sorted.length > MAX_LISTED ? [`i ${sorted.length - MAX_LISTED} więcej`] : []),
+        ].join('\n'),
+    url: single ? dealCardUrl(top.offerId) : DEALS_URL,
+    tag: single ? `bookflip-deal-${top.offerId}` : `bookflip-deals-${top.offerId}`,
+    actions,
+  });
+  const icon = coverIcon(top.image);
+  if (icon) message.icon = icon;
+  if (offerUrl) message.offerUrl = offerUrl;
+  // Trim until it fits: cover, listing address (and its action), listed lines, then the text.
+  if (byteLength(message) > MAX_PAYLOAD_BYTES) delete message.icon;
+  if (byteLength(message) > MAX_PAYLOAD_BYTES) {
+    delete message.offerUrl;
+    message.actions = actions.filter((action) => action.action !== 'open');
+  }
+  while (byteLength(message) > MAX_PAYLOAD_BYTES && message.body.includes('\n'))
+    message.body = message.body.split('\n').slice(0, -1).join('\n');
+  if (byteLength(message) > MAX_PAYLOAD_BYTES) {
+    message.body = clip(message.body, 200);
+    message.url = DEALS_URL;
+    message.tag = 'bookflip-deals';
+  }
+  return message;
 }
 
 /**

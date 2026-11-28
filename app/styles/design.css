@@ -199,6 +199,11 @@ textarea:focus {
 .deal-row.is-suspicious {
   border-top-color: var(--warn);
 }
+/* The deal a notification opened the app at. */
+.deal-row.is-targeted {
+  outline: 3px solid var(--accent-blue);
+  outline-offset: 3px;
+}
 .deal-row > .cover {
   grid-column: 1;
   grid-row: 1 / span 2;

@@ -347,6 +347,34 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
       return;
     }
     render();
+    showPendingDeal();
+  }
+  // A notification opened the app at one deal (?view=deals&deal=<id>): at the first render of the
+  // visible list scroll to its card and mark it, or say why it is not there. Then the parameter is gone.
+  let pendingDeal = dealFromSearch(location.search);
+  function showPendingDeal() {
+    if (!pendingDeal || !list.offsetParent) return;
+    const card = [...list.querySelectorAll('[data-deal-offer]')].find((element) => element.dataset.dealOffer === pendingDeal);
+    if (card) {
+      card.classList.add('is-targeted');
+      card.scrollIntoView({ block: 'center' });
+    } else if ([...items, ...nearItems].some((item) => item.offerId === pendingDeal)) {
+      toast('Ta okazja jest ukryta przez filtry listy (oceniona, odłożona albo niska wiarygodność).');
+    } else {
+      toast('Ta okazja nie jest już na liście (sprzedana, oceniona albo wygasła).');
+    }
+    pendingDeal = null;
+    const url = new URL(location.href);
+    if (url.searchParams.has('deal')) {
+      url.searchParams.delete('deal');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
   }
   return { refresh };
+}
+
+/** The deal a notification points at (?deal=<offer id>), or null. Pure (tested). */
+export function dealFromSearch(search) {
+  const id = new URLSearchParams(search || '').get('deal');
+  return id && id.length <= 200 ? id : null;
 }
