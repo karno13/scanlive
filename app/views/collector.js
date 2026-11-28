@@ -6,6 +6,7 @@
 import { money, safeOfferHref, zlotyToGrosze } from '../core/formatters.js';
 import { plural } from '../core/valuation.js';
 import { confirmDialog } from '../core/dialogs.js';
+import { savePoster } from './collector-poster.js';
 
 const CONDITIONS = [
   ['new', 'nowa'],
@@ -234,7 +235,7 @@ export function collectionMarkup(detail, filter, escapeHtml, { edit = false } = 
     t.shelfValue ? `<span>wartość półki <b>${money(t.shelfValue)}</b></span>` : '',
     t.spent ? `<span>wydane <b>${money(t.spent)}</b></span>` : '',
   ].join('');
-  const head = `<header class="collector-head"><button type="button" class="button ghost compact" data-collector-back>← Półka</button><div class="collector-head-main">${ringMarkup(t.percent, { size: 84 })}<div><h2>${escapeHtml(detail.name)}</h2><p class="collector-sub">${t.owned + t.ordered} z ${t.volumes} ${plural(t.volumes, 'tomu', 'tomów', 'tomów')}${t.complete ? ' · <b>Komplet!</b>' : ''}</p><p class="collector-chips">${chips}</p></div></div><div class="collector-head-actions"><button type="button" class="button primary compact" data-collector-edit>${edit ? 'Gotowe' : 'Układaj kolekcję'}</button><button type="button" class="button secondary compact" data-collector-copy>Kopiuj listę braków</button><button type="button" class="button ghost compact" data-collector-match>Dopasuj do katalogu</button><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję</button></div></header>`;
+  const head = `<header class="collector-head"><button type="button" class="button ghost compact" data-collector-back>← Półka</button><div class="collector-head-main">${ringMarkup(t.percent, { size: 84 })}<div><h2>${escapeHtml(detail.name)}</h2><p class="collector-sub">${t.owned + t.ordered} z ${t.volumes} ${plural(t.volumes, 'tomu', 'tomów', 'tomów')}${t.complete ? ' · <b>Komplet!</b>' : ''}</p><p class="collector-chips">${chips}</p></div></div><div class="collector-head-actions"><button type="button" class="button primary compact" data-collector-edit>${edit ? 'Gotowe' : 'Układaj kolekcję'}</button><button type="button" class="button secondary compact" data-collector-copy>Kopiuj listę braków</button><button type="button" class="button secondary compact" data-collector-poster>Plakat (PNG)</button><button type="button" class="button ghost compact" data-collector-match>Dopasuj do katalogu</button><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję</button></div></header>`;
   const tabs = `<div class="collector-filter" role="group" aria-label="Pokaż tomy">${FILTERS.map(
     ([value, text]) => `<button type="button" class="collector-filter-button" data-collector-filter="${value}" aria-pressed="${value === filter}">${text}</button>`,
   ).join('')}</div>`;
@@ -586,6 +587,18 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     }
     if (target.dataset.ignoreWork && detail)
       return act(() => send(`/api/collector/series/${encodeURIComponent(detail.id)}/ignore`, 'POST', { workId: target.dataset.ignoreWork }), 'Oznaczono: nie należy do tej kolekcji.');
+    if (target.dataset.collectorPoster !== undefined && detail) {
+      target.disabled = true;
+      try {
+        const how = await savePoster(detail);
+        toast(how === 'shared' ? 'Plakat udostępniony.' : 'Plakat zapisany w pobranych.');
+      } catch (error) {
+        if (error?.name !== 'AbortError') toast('Nie udało się zrobić plakatu: ' + error.message);
+      } finally {
+        target.disabled = false;
+      }
+      return;
+    }
     if (target.dataset.collectorCopy !== undefined && detail) {
       const text = missingText(detail);
       try {

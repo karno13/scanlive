@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (308) — Plakat kolekcji
+
+- W kolekcji nowy przycisk **Plakat (PNG)**: obrazek ze ścianą okładek, z nazwą, postępem i datą. Masz w kolorze z numerem w zielonym kółku, w drodze z kółkiem złotym, braki szare z dużym numerem.
+- Na komputerze plik trafia do pobranych, a na telefonie otwiera się udostępnianie. Obrazek powstaje w przeglądarce z okładek, które aplikacja już ma, więc nic nie wychodzi z komputera, dopóki sam go nie wyślesz.
+- Na kopii bazy „Herezja Horusa” (47 tomów, 8 kolumn) daje plik 1600 × 1870 px.
+
 ## 2026-11-28 (307) — Łowca: „płać do” przy brakującym tomie i braki kolekcji w ściądze
 
 - Gdy zeskanowana książka jest brakującym tomem Twojej kolekcji, Łowca podaje **„płać do”**: Twoją cenę z „Kupuję do” tomu albo wycenę tego wydania. Mówi też, czy cena z półki się w niej mieści, albo o ile jest drożej.
