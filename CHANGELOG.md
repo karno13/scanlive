@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-28 (296) — Warhammer 40,000: lista 46 polskich wydań
+
+- Twoja lista **Warhammer 40,000 – polskie wydania** (46 tytułów w 7 podseriach: Duchy Gaunta, Ognisty Brzask, Mroczne Imperium, Kosmiczny Wilk, Bitwy Kosmicznych Marines, Inkwizycja i Eisenhorn, pozostałe) jest gotową listą proponowaną Twojej etykiecie „Warhammer”.
+- **Dopasowanie przy tytule „Seria: Tytuł”** rozstrzyga człon szczegółowy: „Mroczne Imperium: Boska Śnieć” to tom „Boska Śnieć”, a nie „Mroczne Imperium”. Książka zatytułowana oryginalnym tytułem tomu też pasuje („Honour Guard” → „Gwardia Honorowa”, „Eisenhorn Omnibus” → „Omnibus Eisenhorn”).
+- Na kopii bazy „Warhammer”: **33 z 46 tytułów** ma książkę w katalogu (m.in. całe „Duchy Gaunta” bez „Nekropolii”, „Honor wilka” przez tytuł oryginalny „Synowie Fenrisa”). 2 książki spoza etykiety pasują: „Malleus” i „Strefa śmierci”. 14 książek etykiety to kodeksy i gry fabularne, które nie są na liście. Pozostałe wyniki bez zmian: Herezja Horusa 39 z 47, Warhammer Fantasy 41 z 78, Prymarchowie 6 z 14.
+
 ## 2026-11-28 (295) — Bibliografia Warhammera jako listy tomów, z podseriami
 
 - Twoja **polska bibliografia Warhammera** (93 tytuły) jest w aplikacji jako gotowe listy do wyboru w każdej etykiecie: „Warhammer Fantasy i Age of Sigmar” (1–78, proponowana etykiecie „Warhammer Fantasy”), „Warhammer Age of Sigmar” (13), „Prymarchowie” (14, proponowana etykiecie „Prymarchowie”) i cała bibliografia (93; żadnej etykiecie nie jest proponowana sama, bo Twoja etykieta „Warhammer” to Warhammer 40k). Listy części są numerowane od 1.

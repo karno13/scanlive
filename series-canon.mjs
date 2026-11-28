@@ -189,6 +189,28 @@ export function polishMatch(/** @type {string} */ workKey, /** @type {string} */
 }
 
 const STRENGTH = { isbn: 3, original: 2, title: 1 };
+
+/**
+ * How well a book's Polish title matches one volume's titles; 0 = not at all. A segment of the
+ * title that is exactly a volume title beats a looser match, and a later segment beats an earlier
+ * one („Mroczne Imperium: Boska Śnieć” is „Boska Śnieć”, the second book of „Mroczne Imperium”).
+ * The book's title equal to the volume's original title counts too („Honour Guard”). A book of the
+ * wider universe matches only exactly or with a title of two words or more inside it. Pure.
+ * @param {{ key: string, full: string, segments: string[], near: boolean }} work
+ * @param {string[]} polish @param {string} original
+ */
+export function titleRank(work, polish, original) {
+  let rank = 0;
+  for (const key of polish) {
+    if (!key) continue;
+    const segment = work.segments.lastIndexOf(key);
+    if (segment >= 0) rank = Math.max(rank, 10 + segment);
+    else if (key.includes(' ') && ` ${work.full} `.includes(` ${key} `)) rank = Math.max(rank, 2);
+    else if (work.near && polishMatch(work.key, key)) rank = Math.max(rank, 1);
+  }
+  if (original && (work.key === original || work.full === original)) rank = Math.max(rank, 10);
+  return rank;
+}
 /** A series or universe name shared by this many label books widens the books matched by title. */
 const UNIVERSE_MIN = 3;
 
@@ -243,6 +265,10 @@ export function canonProposal(repository, name) {
       title: String(row.title),
       near: Boolean(row.near),
       full: fold(row.title),
+      segments: String(row.title)
+        .split(/\s*:\s+|\.\s|\s[-–—]\s/)
+        .map((part) => fold(part).replace(ARTICLES, '').trim())
+        .filter(Boolean),
       key: titleKey(row.title, found.key),
       originals: String(row.originals ?? '')
         .split(',')
@@ -278,6 +304,8 @@ export function canonProposal(repository, name) {
     const key = item.originalTitle ? titleKey(item.originalTitle) : '';
     if (key) originalCount.set(key, (originalCount.get(key) ?? 0) + 1);
   }
+  /** @type {Map<string, { volume: number, rank: number }>} the best title match of each book */
+  const byTitle = new Map();
   for (const item of canon) {
     if (item.isbns.length)
       for (const row of byIsbn.all(JSON.stringify(item.isbns.flatMap((isbn) => isbnKeys(isbn)))))
@@ -286,20 +314,18 @@ export function canonProposal(repository, name) {
     const original = originalKey && originalCount.get(originalKey) === 1 ? originalKey : '';
     const polish = [item.title, ...item.aliases].map((title) => titleKey(title, found.key));
     for (const work of pool) {
-      if (original && work.originals.includes(original))
+      if (original && work.originals.includes(original)) {
         offer(work.id, work.title, item.volume, 'original');
-      else if (
-        polish.some((key) =>
-          work.near
-            ? polishMatch(work.key, key) ||
-              (key.includes(' ') && ` ${work.full} `.includes(` ${key} `))
-            : // A book of the wider universe: the same title, or a title of two words or more in it.
-              work.key === key || (key.includes(' ') && ` ${work.full} `.includes(` ${key} `)),
-        )
-      )
-        offer(work.id, work.title, item.volume, 'title');
+        continue;
+      }
+      const rank = titleRank(work, polish, original);
+      const current = byTitle.get(work.id);
+      if (rank > 0 && (!current || rank > current.rank))
+        byTitle.set(work.id, { volume: item.volume, rank });
     }
   }
+  const titleOf = new Map(pool.map((work) => [work.id, work.title]));
+  for (const [id, match] of byTitle) offer(id, titleOf.get(id) ?? id, match.volume, 'title');
   const volumes = canon.map((item) => ({
     ...item,
     works: [...best]

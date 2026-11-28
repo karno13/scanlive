@@ -14,6 +14,7 @@ import {
   getCanon,
   parseCanon,
   polishMatch,
+  titleRank,
   saveCanon,
   setVolumeStatus,
   titleKey,
@@ -304,9 +305,16 @@ test('a bibliography with headings: sections kept, rules and the title skipped; 
     parseCanon(PRESET_LIST.find((item) => item.id === 'warhammer-fantasy').text).volumes.length,
     78,
   );
+  // The owner's „Warhammer” label holds Warhammer 40,000: the 40k list, not the whole bibliography.
+  assert.deepEqual(
+    presetsFor('warhammer')
+      .filter((item) => item.suggested)
+      .map((item) => item.id),
+    ['warhammer-40k'],
+  );
   assert.equal(
-    presetsFor('warhammer').some((item) => item.suggested),
-    false,
+    parseCanon(PRESET_LIST.find((item) => item.id === 'warhammer-40k').text).volumes.length,
+    46,
   );
 });
 
@@ -356,4 +364,21 @@ test('title matching: whole words inside for longer titles; a shared original ti
   } finally {
     repository.close();
   }
+});
+
+test('a series name before the book title: the later, exact segment decides; the original title as the Polish one counts', () => {
+  const work = (title, near = true) => ({
+    key: titleKey(title),
+    full: title,
+    segments: title.split(': '),
+    near,
+  });
+  const book = work('mroczne imperium: boska sniec');
+  assert.ok(titleRank(book, ['boska sniec'], '') > titleRank(book, ['mroczne imperium'], ''));
+  assert.equal(
+    titleRank(work('eisenhorn omnibus'), ['omnibus eisenhorn'], 'eisenhorn omnibus'),
+    10,
+  );
+  assert.equal(titleRank(work('legion niesmiertelnych', false), ['legion'], ''), 0);
+  assert.equal(titleRank(work('legion niesmiertelnych', true), ['legion'], ''), 1);
 });

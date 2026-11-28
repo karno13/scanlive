@@ -1,7 +1,8 @@
 // @ts-check
 // Ready canons (series-canon.mjs) the app offers in the canon editor of any label, the ones meant
 // for a label of that name first. Only lists the owner gave („porządna masterdata”, not a guess):
-// the Horus Heresy novels and the Polish Warhammer bibliography (2026-11-28). A list for one label
+// the Horus Heresy novels, the Polish Warhammer bibliography and the Polish Warhammer 40,000
+// editions (2026-11-28). A list for one label
 // can be a part of the bibliography, numbered from 1 again.
 
 const HORUS_HERESY = `01. Wywyższenie Horusa (Horus Rising)
@@ -185,6 +186,69 @@ const WARHAMMER = `# WARHAMMER – POLSKA BIBLIOGRAFIA
 ### Pozostałe publikacje
 93. Wizje Herezji (Visions of Heresy)`;
 
+const WARHAMMER_40K = `# WARHAMMER 40,000 – POLSKIE WYDANIA
+## Bez Herezji Horusa i bez cyklu Prymarchowie
+
+### Duchy Gaunta (Gaunt’s Ghosts)
+1. Pierwszy i jedyny z Tanith (First and Only)
+2. Komisarz Gaunt (Ghostmaker)
+3. Nekropolia (Necropolis)
+4. Gwardia Honorowa (Honour Guard)
+5. Karabiny Tanith (The Guns of Tanith)
+6. Czyste srebro (Straight Silver)
+7. Męczeństwo Sabbat (Sabbat Martyr)
+8. Zdradziecki generał (Traitor General)
+9. Ostatni rozkaz (His Last Command)
+10. Pancerz pogardy (The Armour of Contempt)
+11. Tylko śmierć (Only in Death)
+12. Krwawy pakt (Blood Pact)
+13. Stacja „Ocalenie” (Salvation’s Reach)
+14. Mistrz wojny (The Warmaster)
+15. Anarch (Anarch)
+
+### Ognisty Brzask (Dawn of Fire)
+16. Mściwy Syn (Avenging Son)
+17. Brama z kości (The Gate of Bones)
+18. Czas Wilka (Wolftime)
+19. Świetlisty Tron (Throne of Light)
+20. Żelazne Królestwo (The Iron Kingdom)
+21. Grobowiec męczennicy (The Martyr’s Tomb)
+
+### Mroczne Imperium (Dark Imperium)
+22. Mroczne Imperium (Dark Imperium)
+23. Wojna z Zarazą (Plague War)
+24. Boska Śnieć (Godblight)
+
+### Kosmiczny Wilk (Space Wolf)
+25. Kosmiczny Wilk (Space Wolf)
+26. Szpon Ragnara (Ragnar’s Claw)
+27. Szary łowca (Grey Hunter)
+28. Honor wilka (The Sons of Fenris)
+29. Bitwa o Kieł (Battle of the Fang)
+
+### Bitwy Kosmicznych Marines (Space Marine Battles)
+30. Upadek Damnosa (The Fall of Damnos)
+31. Oczyszczenie Kadillusa (The Purging of Kadillus)
+32. Helsreach (Helsreach)
+33. Polowanie na Voldoriusa (Hunt for Voldorius)
+
+### Inkwizycja i Eisenhorn
+34. Xenos (Xenos)
+35. Malleus (Malleus)
+36. Hereticus (Hereticus)
+37. Omnibus Eisenhorn (The Eisenhorn Omnibus)
+
+### Pozostałe powieści Warhammer 40,000
+38. Świat Rynn (Rynn’s World)
+39. Strefa śmierci (Death World)
+40. Zwiastun Nocy (Nightbringer)
+41. Nieskończony i Boski (The Infinite and the Divine)
+42. Krieg (Krieg)
+43. Lewiatan (Leviathan)
+44. Lion – Syn Puszczy (Lion: Son of the Forest)
+45. Piętno wiary (Mark of Faith)
+46. Indomitus (Indomitus)`;
+
 /**
  * The items numbered from..to of a list, with the headings they come under; renumbered from 1
  * when asked. Pure (tested).
@@ -251,6 +315,13 @@ export const PRESET_LIST = [
     source: 'polska bibliografia Warhammera od właściciela, 2026-11-28',
     labels: ['prymarchowie', 'primarchs'],
     text: canonPart(WARHAMMER, 79, 92, { renumber: true }),
+  },
+  {
+    id: 'warhammer-40k',
+    name: 'Warhammer 40,000 – polskie wydania (46 tytułów, bez Herezji i Prymarchów)',
+    source: 'lista od właściciela, 2026-11-28',
+    labels: ['warhammer', 'warhammer 40000', 'warhammer 40 000', 'warhammer 40k'],
+    text: WARHAMMER_40K,
   },
   {
     id: 'warhammer-bibliografia',
