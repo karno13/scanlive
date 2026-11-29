@@ -357,6 +357,7 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 | Plik                                     | Rola                                                                                                                         |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `docs/AGENT-TEAM.md`                     | Architektura lokalnego, ciągłego cyklu pracy agentów, granice autonomii i uruchomienie                                       |
+| `docs/TABLICA-ZESPOLU.md`                | Wspólna tablica zespołu: pytania, przekazania, ostrzeżenia i ustalenia między agentami (czytana przed pracą, uzupełniana po) |
 | `.claude/agents/product-triage.md`       | Triage produktu i priorytetyzacja backlogu                                                                                   |
 | `.claude/agents/scanner-specialist.md`   | Specjalista skanera i źródeł                                                                                                 |
 | `.claude/agents/catalog-specialist.md`   | Specjalista katalogu, ISBN i weryfikacji                                                                                     |

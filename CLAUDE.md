@@ -27,7 +27,7 @@ Since 2026-11-21 the owner wants the agent team to think freely (`docs/AGENT-TEA
 
 ## How to work
 
-- Local continuous agent-team workflow: `docs/AGENT-TEAM.md`; specialist subagents live in `.claude/agents/`. The coordinator remains the main Claude Code session; keep delegation bounded and preserve all safety rules below.
+- Local continuous agent-team workflow: `docs/AGENT-TEAM.md`; specialist subagents live in `.claude/agents/`; they exchange questions, hand-offs and findings through `docs/TABLICA-ZESPOLU.md` (read before work, appended after). The coordinator remains the main Claude Code session; keep delegation bounded and preserve all safety rules below.
 - Work autonomously: choose sensible defaults, implement, verify, report at the end. Do not stop for confirmation between steps of an agreed task.
 - Ask first only before: deleting or overwriting the owner's data, touching the live database, anything outside this repository, removing a feature.
 - Stay on the current branch; commit each finished, verified step (short English message).

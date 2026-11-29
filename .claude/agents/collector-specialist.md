@@ -42,3 +42,5 @@ Gotowe znaczy:
 - zmiana jest sprawdzona w przeglądarce (Edge, Playwright) na kopii bazy, bez błędów strony.
 
 Przed implementacją przedstaw krótki plan i listę plików. Raportuj po polsku, z prawdziwymi liczbami i z tym, czego nie sprawdzono. Nie dodawaj zależności, nie pushuj, nie scalaj i nie zmieniaj historii Git.
+
+**Wymiana informacji** (docs/TABLICA-ZESPOLU.md): przed pracą przeczytaj „Otwarte wpisy” i uwzględnij te skierowane do Twojej roli albo dotyczące plików, których dotykasz. Raport zakończ sekcją „Dla zespołu”: 0–3 wpisy `- [data] od → do (pytanie/przekazanie/ostrzeżenie/ustalenie/pomysł): treść; plik:linia`. Jeśli masz narzędzie Write, dopisz je też do tablicy; jeśli nie, koordynator je przeniesie. Odpowiadaj na wpisy skierowane do Ciebie (wcięta linia pod wpisem).

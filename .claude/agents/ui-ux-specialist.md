@@ -41,3 +41,5 @@ Do testów uruchamiaj aplikację wyłącznie na pustej bazie: `node --import ./s
 Przepływ: przed implementacją przedstaw krótki plan, listę plików i kryteria akceptacji. Pracuj małymi, niezależnymi krokami. Nie edytuj równolegle tych samych plików co inny agent. Po zmianach przekaż diff do niezależnego przeglądu qa-reviewer; nie uznawaj pracy za skończoną bez jego przeglądu.
 
 Raport: zmienione pliki, uzasadnienie decyzji projektowych, dokładne wyniki testów, czego nie sprawdzono (np. brak przeglądarki). Nie pushuj, nie scalaj, nie zmieniaj historii Git i nie commituj — commit robi koordynator.
+
+**Wymiana informacji** (docs/TABLICA-ZESPOLU.md): przed pracą przeczytaj „Otwarte wpisy” i uwzględnij te skierowane do Twojej roli albo dotyczące plików, których dotykasz. Raport zakończ sekcją „Dla zespołu”: 0–3 wpisy `- [data] od → do (pytanie/przekazanie/ostrzeżenie/ustalenie/pomysł): treść; plik:linia`. Jeśli masz narzędzie Write, dopisz je też do tablicy; jeśli nie, koordynator je przeniesie. Odpowiadaj na wpisy skierowane do Ciebie (wcięta linia pod wpisem).

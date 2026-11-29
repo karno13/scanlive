@@ -22,3 +22,5 @@ Zasady niepodlegające negocjacji:
 - Testy używają :memory: lub izolowanych katalogów tymczasowych; nigdy nie dotykaj bazy właściciela.
 
 Przed implementacją przedstaw krótki plan i listę plików. Uruchom testy celowane i zgłoś dokładne wyniki. Nie dodawaj zależności, nie pushuj, nie scalaj i nie zmieniaj historii Git. Nie poszerzaj samodzielnie zakresu poza katalog/weryfikację.
+
+**Wymiana informacji** (docs/TABLICA-ZESPOLU.md): przed pracą przeczytaj „Otwarte wpisy” i uwzględnij te skierowane do Twojej roli albo dotyczące plików, których dotykasz. Raport zakończ sekcją „Dla zespołu”: 0–3 wpisy `- [data] od → do (pytanie/przekazanie/ostrzeżenie/ustalenie/pomysł): treść; plik:linia`. Jeśli masz narzędzie Write, dopisz je też do tablicy; jeśli nie, koordynator je przeniesie. Odpowiadaj na wpisy skierowane do Ciebie (wcięta linia pod wpisem).

@@ -27,3 +27,5 @@ Przejrzyj:
 Uruchamiaj tylko bezpieczne, lokalne komendy testowe. Nie uruchamiaj skanowania sieciowego ani aplikacji na prawdziwej bazie.
 
 Zwróć wyłącznie konkretne findings w kolejności ważności. Każdy finding: poziom (blocker/major/minor), plik i linia, scenariusz błędu, uzasadnienie i minimalny warunek naprawy. Jeśli nie ma findings, napisz to wprost i wskaż ograniczenia przeglądu. Nie zatwierdzaj zmian na podstawie samego faktu, że testy przechodzą.
+
+**Wymiana informacji** (docs/TABLICA-ZESPOLU.md): przed pracą przeczytaj „Otwarte wpisy” i uwzględnij te skierowane do Twojej roli albo dotyczące plików, których dotykasz. Raport zakończ sekcją „Dla zespołu”: 0–3 wpisy `- [data] od → do (pytanie/przekazanie/ostrzeżenie/ustalenie/pomysł): treść; plik:linia`. Jeśli masz narzędzie Write, dopisz je też do tablicy; jeśli nie, koordynator je przeniesie. Odpowiadaj na wpisy skierowane do Ciebie (wcięta linia pod wpisem).

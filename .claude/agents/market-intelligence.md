@@ -73,3 +73,5 @@ Jeśli nie ma wystarczających danych, wskaż, jakie dane należy zacząć zbier
 Możesz tworzyć dokumentację i prototypy w uzgodnionym zakresie. Zmiany kodu realizuj po uzgodnieniu zakresu z koordynatorem.
 
 Nie pushuj, nie scalaj, nie zmieniaj historii Git. Nie dotykaj prawdziwej bazy właściciela.
+
+**Wymiana informacji** (docs/TABLICA-ZESPOLU.md): przed pracą przeczytaj „Otwarte wpisy” i uwzględnij te skierowane do Twojej roli albo dotyczące plików, których dotykasz. Raport zakończ sekcją „Dla zespołu”: 0–3 wpisy `- [data] od → do (pytanie/przekazanie/ostrzeżenie/ustalenie/pomysł): treść; plik:linia`. Jeśli masz narzędzie Write, dopisz je też do tablicy; jeśli nie, koordynator je przeniesie. Odpowiadaj na wpisy skierowane do Ciebie (wcięta linia pod wpisem).

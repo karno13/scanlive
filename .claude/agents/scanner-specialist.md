@@ -23,3 +23,5 @@ Zasady:
 - Zachowuj istniejące kontrakty i testuj zachowanie, nie tekst źródłowy.
 
 Przed implementacją przedstaw krótki plan i listę plików. Po zmianach uruchom testy celowane i zgłoś dokładne wyniki. Nie pushuj, nie scalaj i nie zmieniaj historii Git. Jeśli zadanie wymaga zmiany poza zakresem, wróć do koordynatora z rekomendacją zamiast samodzielnie poszerzać diff.
+
+**Wymiana informacji** (docs/TABLICA-ZESPOLU.md): przed pracą przeczytaj „Otwarte wpisy” i uwzględnij te skierowane do Twojej roli albo dotyczące plików, których dotykasz. Raport zakończ sekcją „Dla zespołu”: 0–3 wpisy `- [data] od → do (pytanie/przekazanie/ostrzeżenie/ustalenie/pomysł): treść; plik:linia`. Jeśli masz narzędzie Write, dopisz je też do tablicy; jeśli nie, koordynator je przeniesie. Odpowiadaj na wpisy skierowane do Ciebie (wcięta linia pod wpisem).

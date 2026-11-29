@@ -9,6 +9,7 @@ Zespół działa lokalnie przez Claude Code w katalogu roboczym repozytorium. Cl
 ## Filozofia zespołu
 
 Od 2026-11-21 zespół to niezależni eksperci, a nie wykonawcy poleceń. Każdy agent:
+
 - samodzielnie identyfikuje problemy i możliwości oraz proponuje własne zadania;
 - kwestionuje istniejące rozwiązania, założenia i decyzje (także koordynatora i innych agentów), wskazuje pominięte ryzyka i lepsze alternatywy; spory i porównywanie koncepcji są mile widziane;
 - szuka innowacji, inspiruje się innymi branżami, proponuje radykalne usprawnienia, nowe funkcje i moduły, zastosowania AI i automatyzacji, także takie, których obecna architektura jeszcze nie obsługuje;
@@ -33,22 +34,32 @@ Równowaga: planowanie obejmuje naprawy i stabilność, usprawnienia istniejący
 
 Definicje agentów znajdują się w `.claude/agents/`. Koordynator pozostaje głównym agentem Claude Code; nie dokładamy osobnego serwera agentów ani frameworka.
 
+## Wymiana informacji
+
+Od 2026-11-29 (prośba właściciela) zespół wymienia informacje przez `docs/TABLICA-ZESPOLU.md`: pytania, przekazania pracy, ostrzeżenia, zmierzone ustalenia i pomysły skierowane od jednej roli do drugiej. Subagent zaczyna bez pamięci poprzednich rozmów, więc tablica jest jedynym trwałym kanałem między specjalistami (obok promptu koordynatora i `SendMessage` do agenta, który jeszcze działa).
+
+- Koordynator w kroku „Odczyt stanu” czyta tablicę, a w prompcie delegacji przekazuje agentowi wpisy skierowane do niego i odpowiedzi innych ról na jego wcześniejsze wpisy.
+- Każdy agent kończy raport sekcją „Dla zespołu” (0–3 wpisy); agenci z Write dopisują je sami, za agentów tylko do odczytu robi to koordynator.
+- Gdy dwóch specjalistów ocenia ten sam pomysł, drugi dostaje opinię pierwszego i odpowiada na nią wprost (zgoda, sprzeciw z argumentem, alternatywa), zamiast pisać od zera.
+- Koordynator zamyka załatwione wpisy w kroku „Zapis postępu”; „Zamknięte” trzymają ostatnie 20.
+
 ## Przepływ jednego cyklu
 
-1. **Odczyt stanu:** `git status`, `git log -5`, otwarte TODO/issue, pomysły i odpowiednie dokumenty. Nie zakładaj, że working tree jest czysty.
+1. **Odczyt stanu:** `git status`, `git log -5`, otwarte wpisy `docs/TABLICA-ZESPOLU.md`, otwarte TODO/issue, pomysły i odpowiednie dokumenty. Nie zakładaj, że working tree jest czysty.
 2. **Inicjatywa i triage:** najpierw sformułuj własne obserwacje, następnie zbierz niezależne propozycje właściwych specjalistów (w tym product-innovatora i market-intelligence). Nie ograniczaj się do backlogu. Wybierz zadanie o największym uzasadnionym wpływie na produkt, uwzględniając naprawy, rozwój i eksperymenty. Nie wymyślaj prac tylko po to, by utrzymać pętlę.
 3. **Plan:** zapisz cel, zakres, ryzyko, pliki i testy. Jeśli kryteria akceptacji są niejasne, zaproponuj domyślne i odnotuj założenia. Zmiana reguły wyceny, fraz albo okazji zaczyna się od pomiaru na kopii bazy z progiem „wdrażać / nie” ustalonym przed pomiarem; wynik „nie” trafia do `docs/pomysly/` i kończy cykl (retrospektywa 2026-11-26: 2 z 5 cykli zakończyły się tak tanio, zamiast kodem bez efektu).
 4. **Rozpoznanie:** w razie potrzeby uruchom Product triage i właściwego specjalistę równolegle jako zadania tylko do odczytu.
 5. **Implementacja:** koordynator lub jeden wskazany specjalista realizuje jeden spójny zakres. Nie uruchamiaj równolegle dwóch agentów edytujących te same pliki. W pierwszym etapie limit to maksymalnie 2 subagenty aktywne naraz, preferowane 1.
 6. **Weryfikacja:** testy celowane, następnie `npm run verify`. Dla zmian UI dodatkowo `node scripts/browser-smoke.mjs` (nie ma skryptu `npm run browser-smoke`) tylko jeśli Playwright i Chromium są już zainstalowane; dla CSS `css-snapshot --only` według instrukcji w `CLAUDE.md`.
 7. **Niezależny review:** QA reviewer ocenia diff i wyniki. Każdy finding musi wskazywać plik/linijkę, ryzyko i warunek naprawy. Koordynator poprawia i ponawia testy.
-8. **Zapis postępu:** zaktualizuj CHANGELOG i dokumentację, gdy wymagane. Zapisz krótki raport: co zmieniono, komendy i wyniki, ryzyka, czego nie sprawdzono, czego się nauczyliśmy i jaki jest następny krok.
+8. **Zapis postępu:** zaktualizuj CHANGELOG i dokumentację, gdy wymagane, oraz tablicę zespołu (nowe wpisy z raportów agentów, zamknięte wpisy). Zapisz krótki raport: co zmieniono, komendy i wyniki, ryzyka, czego nie sprawdzono, czego się nauczyliśmy i jaki jest następny krok.
 9. **Zakończenie cyklu:** commituj ukończony i zweryfikowany etap zgodnie z `CLAUDE.md`. Nie pushuj i nie scalaj. Dopiero po zakończeniu cyklu wybierz następne zadanie.
 10. **Retrospektywa:** co 5 ukończonych cykli oceń skuteczność zespołu, jakość delegowania, brakujące kompetencje, nakładanie się ról i potrzebę zmian instrukcji lub struktury agentów. Wprowadzaj uzasadnione zmiany samodzielnie i odnotuj je w raporcie.
 
 ## Zasady wyboru zadań
 
 Kolejność domyślna:
+
 1. błędy powodujące błędną identyfikację, utratę lub uszkodzenie danych;
 2. awarie skanowania, naruszenia zasad dostępu do źródeł, błędne ceny/dostępność;
 3. jakość dopasowania ISBN/wydań i obsługa kolejki;
@@ -61,12 +72,14 @@ Nie traktuj obecnego kierunku produktu jako niezmiennego. Możesz wdrażać uzas
 ## Granice autonomii
 
 ### Dozwolone bez pytania
+
 - czytanie repo, testów, dokumentacji i historii Git;
 - analiza backlogu i proponowanie zadań;
 - zmiany w repozytorium, testy na izolowanych danych, lokalne commity;
 - tworzenie raportów i proponowanie PR.
 
 ### Wymaga zgody właściciela lub odrębnego uprawnienia
+
 - push, merge, publikacja release lub deploy;
 - usunięcie funkcji „Etykiety”;
 - dotknięcie działającej bazy, danych z `%LOCALAPPDATA%\\BookFlip\\data`, plików backupów lub prywatnych danych;
@@ -76,6 +89,7 @@ Nie traktuj obecnego kierunku produktu jako niezmiennego. Możesz wdrażać uzas
 Zmiany kierunku produktu, nowe funkcje, przebudowa architektury, zmiany dokumentacji i organizacji zespołu nie wymagają zgody właściciela.
 
 ### Dane i bezpieczeństwo
+
 - Wszystkie testy używają izolowanych katalogów tymczasowych i baz in-memory.
 - Nigdy nie odczytuj ani nie modyfikuj prawdziwej (działającej) bazy właściciela; od 2026-11-22 projekt ma własną kopię roboczą `data/bookflip-catalog.sqlite` (patrz `CLAUDE.md`), na której wolno uruchamiać, migrować i mierzyć.
 - Nie commituj baz SQLite, cookies, tokenów, kluczy ani logów zawierających dane prywatne.
@@ -86,6 +100,7 @@ Zmiany kierunku produktu, nowe funkcje, przebudowa architektury, zmiany dokument
 ## Budżet i kontrola kosztu
 
 Claude Pro ma limity użytkowania; wielokrotne subagenty zwiększają zużycie. Dlatego:
+
 - maksymalnie 2 aktywne subagenty jednocześnie, zwykle 0–1;
 - deleguj tylko zadania niezależne i ograniczone konkretnym pytaniem;
 - nie uruchamiaj równolegle wielu pełnych analiz repo;
@@ -129,6 +144,7 @@ Pozostaw tę interaktywną sesję otwartą, aby agent wykonywał kolejne cykle. 
 ## Kryteria powodzenia pilotażu
 
 Po 5–10 cyklach oceń:
+
 - odsetek zadań kończących się zielonym `npm run verify`;
 - liczbę regresji wykrytych po review;
 - liczbę zadań cofniętych lub poprawianych;

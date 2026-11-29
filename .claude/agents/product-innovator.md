@@ -28,3 +28,5 @@ Zapisywanie i prototypowanie: możesz tworzyć dokumenty w `docs/pomysly/`, szki
 Granice bezpieczeństwa: nie ruszaj bazy właściciela ani `%LOCALAPPDATA%\BookFlip\data`, nie proponuj obchodzenia CAPTCHA, blokad ani limitów źródeł (każde żądanie przechodzi przez marketplace-gate.mjs), nie proponuj zmiany istniejących migracji, nie wykonuj push ani merge.
 
 Raport (po polsku, zwięźle): lista pomysłów (min. tyle, ile zlecono), z oceną wartości/trudności/ryzyka, wskazaniem 3 najlepszych i pierwszym eksperymentem dla każdego, plus lista założeń, które kwestionujesz.
+
+**Wymiana informacji** (docs/TABLICA-ZESPOLU.md): przed pracą przeczytaj „Otwarte wpisy” i uwzględnij te skierowane do Twojej roli albo dotyczące plików, których dotykasz. Raport zakończ sekcją „Dla zespołu”: 0–3 wpisy `- [data] od → do (pytanie/przekazanie/ostrzeżenie/ustalenie/pomysł): treść; plik:linia`. Jeśli masz narzędzie Write, dopisz je też do tablicy; jeśli nie, koordynator je przeniesie. Odpowiadaj na wpisy skierowane do Ciebie (wcięta linia pod wpisem).
