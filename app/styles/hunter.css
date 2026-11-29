@@ -722,3 +722,41 @@
     display: none;
   }
 }
+/* „Inwentaryzacja” as a session: what this scan of the shelf added, found twice and left out. */
+.hunter-inventory-summary {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--good);
+  border-radius: var(--radius-sm);
+  background: var(--good-soft);
+}
+.hunter-inventory-summary[hidden] {
+  display: none;
+}
+.hunter-inventory-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.hunter-inventory-head p {
+  margin: 0;
+}
+.hunter-inventory-summary summary {
+  min-height: 36px;
+  padding: 6px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hunter-inventory-summary ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+}
+.hunter-inventory-summary small {
+  color: var(--muted);
+}

@@ -301,3 +301,27 @@ test('a book that fits a collection by its metadata but is no volume: add it wit
   assert.equal(collectorFitsMarkup({ ...result, offline: true }, esc, money), '');
   assert.equal(collectorFitsMarkup({ ...result, collector: [{ volumeId: 'v' }] }, esc, money), '');
 });
+
+import { emptyTally, inventorySummaryMarkup, inventoryTally } from './hunter.js';
+
+test('„Inwentaryzacja” as a session: each ISBN once, added, already there, outside the collections; undo-ready rows', () => {
+  const escape = (text) => String(text).replace(/</g, '&#60;');
+  let tally = emptyTally();
+  const saved = { found: true, edition: { title: 'Nemezis' }, collector: [{ number: 13, title: 'Nemezis', collection: 'Herezja', state: 'owned', savedCopy: 'c1' }] };
+  tally = inventoryTally(tally, saved, '978-83-1');
+  tally = inventoryTally(tally, saved, '978831');
+  tally = inventoryTally(tally, { found: true, edition: { title: 'Legion' }, collector: [{ number: 7, title: 'Legion', collection: 'Herezja', state: 'owned' }] }, '9782');
+  tally = inventoryTally(tally, { found: true, edition: { title: 'Wiedźmin <1>' }, collector: [] }, '9783');
+  tally = inventoryTally(tally, { found: false }, '9784');
+  tally = inventoryTally(tally, { found: true, offline: '2026-11-29', collector: [] }, '9785');
+  assert.deepEqual(tally.isbns, ['978831', '9782', '9783', '9784']);
+  assert.deepEqual(tally.added.map((row) => [row.number, row.copyId]), [[13, 'c1']]);
+  assert.deepEqual(tally.already.map((row) => row.number), [7]);
+  assert.deepEqual(tally.outside.map((row) => row.title), ['Wiedźmin <1>', '9784']);
+  const html = inventorySummaryMarkup(tally, escape);
+  assert.match(html, /4 książki · <b>1<\/b> dodane na półkę · 1 już był · 2 spoza kolekcji/);
+  assert.match(html, /<details open><summary>Już były — może drugi egzemplarz\? <b>1<\/b><\/summary><ul><li>t\. 7 Legion <small>Herezja<\/small>/);
+  assert.match(html, /Wiedźmin &#60;1>/);
+  assert.match(html, /data-inventory-reset/);
+  assert.match(inventorySummaryMarkup(emptyTally(), escape), /skanuj książki z półki/);
+});

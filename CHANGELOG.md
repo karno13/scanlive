@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (348) — Łowca: podsumowanie inwentaryzacji
+
+- Przy włączonej **Inwentaryzacji** nad wynikiem jest licznik sesji: ile książek zeskanowano (każdy ISBN raz), ile tomów **dodano na półkę**, ile **już było** (masz albo w drodze — może drugi egzemplarz?) i ile jest **spoza kolekcji**, z rozwijanymi listami. „Od nowa” zeruje licznik; „Cofnij” przy zapisanym tomie zdejmuje go też z licznika. Licznik trzyma karta przeglądarki (do jej zamknięcia). Odpowiedzi bez sieci nie są liczone (wtedy nic się nie zapisuje).
+- Sprawdzone w Edge (390 px) na kopii danych: 4 skany → 2 dodane, 1 już był (t. 1 Wywyższenie Horusa), 1 spoza kolekcji; 0 błędów strony.
+
 ## 2026-11-29 (347) — Skompletowane: konfetti i złota deska
 
 - Gdy kolekcja właśnie się domknęła (ostatni tom „Mam” albo „Doszła”), nad napisem „Seria skompletowana” spada konfetti i znika; przy kolejnych wizytach jest sam napis (przy „ogranicz ruch” w systemie konfetti się nie pokazuje).

@@ -175,6 +175,40 @@ export function inventoryTargets(result) {
   return (result.collector ?? []).filter((link) => link.state === 'missing' && link.volumeId);
 }
 
+/** An empty „Inwentaryzacja” tally. */
+export function emptyTally() {
+  return { isbns: [], added: [], already: [], outside: [] };
+}
+
+/**
+ * „Inwentaryzacja” as a session: each scanned ISBN counted once, as added to the shelf now (a missing
+ * volume saved as owned), already there (a volume the owner had or has on the way: a second copy?) or
+ * outside the collections. Pure (tested); the tally is a plain object kept in sessionStorage.
+ */
+export function inventoryTally(tally, result, isbn) {
+  const key = String(isbn ?? '').replace(/[^0-9Xx]/g, '').toUpperCase();
+  if (!key || !result || result.found === undefined || result.offline || tally.isbns.includes(key)) return tally;
+  const next = { isbns: [...tally.isbns, key], added: [...tally.added], already: [...tally.already], outside: [...tally.outside] };
+  const links = result.found ? result.collector ?? [] : [];
+  const title = result.edition?.title ?? key;
+  if (!links.length) next.outside.push({ isbn: key, title });
+  for (const link of links) {
+    const row = { isbn: key, number: link.number, title: link.title, collection: link.collection };
+    if (link.savedCopy) next.added.push({ ...row, copyId: link.savedCopy });
+    else if (link.state === 'owned' || link.state === 'ordered') next.already.push(row);
+  }
+  return next;
+}
+
+/** The tally above the result while „Inwentaryzacja” is on. Pure (tested). */
+export function inventorySummaryMarkup(tally, escapeHtml) {
+  const scanned = tally?.isbns?.length ?? 0;
+  if (!scanned) return '<p class="hunter-hint">Inwentaryzacja: skanuj książki z półki — tomy z Twoich kolekcji zapiszą się jako „mam”.</p>';
+  const list = (rows) => rows.map((row) => `<li>${row.number != null ? `t. ${row.number} ` : ''}${escapeHtml(row.title)}${row.collection ? ` <small>${escapeHtml(row.collection)}</small>` : ''}</li>`).join('');
+  const fold = (title, rows, open = false) => (rows.length ? `<details${open ? ' open' : ''}><summary>${title} <b>${rows.length}</b></summary><ul>${list(rows)}</ul></details>` : '');
+  return `<div class="hunter-inventory-head"><p><b>Inwentaryzacja:</b> ${scanned} ${plural(scanned, 'książka', 'książki', 'książek')} · <b>${tally.added.length}</b> dodane na półkę · ${tally.already.length} już ${plural(tally.already.length, 'był', 'były', 'było')} · ${tally.outside.length} spoza kolekcji</p><button type="button" class="button ghost compact" data-inventory-reset>Od nowa</button></div>${fold('Już były — może drugi egzemplarz?', tally.already, true)}${fold('Dodane na półkę', tally.added)}${fold('Spoza kolekcji', tally.outside)}`;
+}
+
 /** HTML of one lookup result; every outside string goes through escapeHtml. */
 export function hunterResultMarkup(result, helpers) {
   const html = resultMarkup(result, helpers);
@@ -655,8 +689,36 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     // No storage (private window): the switch starts off.
   }
   const inventoryFlag = $('#hunterInventoryFlag');
+  // The tally of this inventory session (sessionStorage: a per-tab convenience).
+  const TALLY_KEY = 'bookflip.inventoryTally';
+  const summary = $('#hunterInventorySummary');
+  let tally = emptyTally();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TALLY_KEY) || 'null');
+    if (saved && Array.isArray(saved.isbns)) tally = { ...emptyTally(), ...saved };
+  } catch {
+    // No storage: the tally lives for this page only.
+  }
+  const showTally = () => {
+    if (!summary) return;
+    summary.hidden = !inventory?.checked;
+    summary.innerHTML = inventory?.checked ? inventorySummaryMarkup(tally, escapeHtml) : '';
+  };
+  const setTally = (next) => {
+    tally = next;
+    try {
+      sessionStorage.setItem(TALLY_KEY, JSON.stringify(tally));
+    } catch {
+      // Kept for this page only.
+    }
+    showTally();
+  };
+  summary?.addEventListener('click', (event) => {
+    if (event.target.closest?.('[data-inventory-reset]')) setTally(emptyTally());
+  });
   const showInventoryFlag = () => {
     if (inventoryFlag) inventoryFlag.hidden = !inventory?.checked;
+    showTally();
   };
   showInventoryFlag();
   inventory?.addEventListener('change', () => {
@@ -701,7 +763,10 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
         if (!pack || !isConnectionError(error)) throw error;
         result = packLookup(pack, typed, shelfGrosze(shelf));
       }
-      if (inventory?.checked) await saveInventory(result);
+      if (inventory?.checked) {
+        await saveInventory(result);
+        setTally(inventoryTally(tally, result, typed));
+      }
       const item = sessionItemFromResult(result, typed, shelf);
       if (item) setSession(upsertSessionItem(session, item));
       if (request === serial) out.innerHTML = hunterResultMarkup(result, { escapeHtml, money });
@@ -722,6 +787,8 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
       const box = undo.closest('.hunter-collection');
       box.className = 'hunter-message is-warn hunter-collection';
       box.innerHTML = '<p><b>Cofnięto:</b> tom znowu brakuje.</p>';
+      const copyId = undo.dataset.collectorUndo;
+      if (tally.added.some((row) => row.copyId === copyId)) setTally({ ...tally, added: tally.added.filter((row) => row.copyId !== copyId) });
     } catch (error) {
       undo.disabled = false;
       toast('Nie udało się cofnąć: ' + error.message);
