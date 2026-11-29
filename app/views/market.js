@@ -172,7 +172,10 @@ export function installMarket({ $, json, escapeHtml, openWork }) {
     if (!body || discoveryLoaded) return;
     discoveryLoaded = true;
     try {
-      body.innerHTML = discoveryMarkup(await json('/api/discovery'), { escapeHtml });
+      const data = await json('/api/discovery');
+      body.innerHTML = discoveryMarkup(data, { escapeHtml });
+      // Nothing to show yet: the panel folds instead of taking a screen for one sentence.
+      if (!data?.clusters?.length) $('#discoveryPanel')?.removeAttribute('open');
     } catch {
       discoveryLoaded = false;
       body.innerHTML = discoveryMarkup(null, { escapeHtml });

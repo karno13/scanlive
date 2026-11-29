@@ -241,6 +241,21 @@
   font-size: 11px;
   letter-spacing: 0.04em;
 }
+/* „Ustawienia skanu”: the switches and the offline pack fold under one line. */
+.hunter-settings > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.hunter-settings:has(#hunterInventory:checked) > summary {
+  color: var(--warn-text);
+}
+.hunter-settings:has(#hunterInventory:checked) > summary::after {
+  content: ' · inwentaryzacja włączona';
+}
 .hunter-video-wrap {
   position: relative;
   overflow: hidden;

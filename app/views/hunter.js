@@ -428,6 +428,8 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   const showPack = (state = {}) => {
     if (packStatus) packStatus.textContent = packStatusText(pack, state);
     if (packButton) packButton.textContent = pack ? 'Odśwież dane bez sieci' : 'Pobierz dane do pracy bez sieci';
+    // Folded in „Ustawienia skanu”; an old pack is worth seeing at once.
+    if (pack && packIsStale(pack)) $('#hunterSettings')?.setAttribute('open', '');
   };
   const refreshPack = () =>
     (packRefreshing ??= (async () => {

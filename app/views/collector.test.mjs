@@ -237,7 +237,7 @@ test('the hunt: sections by price, a limit with „Pokaż więcej”, badges, th
   assert.match(html, /data-collector-alerts checked/);
   assert.match(html, /<small>Herezja &#60;Horusa&#62;<\/small><b>t\. 8 Bitwa o Otchłań<\/b>/);
   assert.match(html, /★ najbardziej chcesz.*w Twojej cenie \(do 30,00\s?zł\).*taniej o 15,00\s?zł/);
-  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><span class="collector-hunt-quiet"><button type="button" class="link-button" data-hunt-ordered="v8">Kupiłem — w drodze/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><details class="collector-hunt-quiet"><summary aria-label="Więcej działań dla tomu">Więcej<\/summary><span class="collector-hunt-menu"><button type="button" class="link-button" data-hunt-ordered="v8">Kupiłem — w drodze/);
   assert.match(html, /data-hunt-open="s" data-volume="v8">Pokaż w kolekcji/);
   assert.match(html, /<details class="collector-hunt-section" open><summary><h3 class="collector-section">W Twojej cenie, poniżej wyceny albo rzadkie <small>1<\/small>/);
   assert.doesNotMatch(html, /Pozostałe/);

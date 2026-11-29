@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (336) — Mniej klikania, runda 2
+
+- **Szuflada tomu:** „Więcej: oferty, katalog, notatka” nie jest już folderem w folderze — „Oferty podpięte”, „W katalogu” i „Notatka” są osobnymi, zwijanymi sekcjami jednego poziomu. Jeden wzorzec dodawania egzemplarza: przełącznik Mam / W drodze / Brak oraz „Dodaj ze szczegółami (cena, data, stan)” (przy tomie z egzemplarzem: „Dodaj kolejny egzemplarz”).
+- **Łowca (telefon):** „Skanuj ciągle”, „Inwentaryzacja” i dane bez sieci siedzą w zwijanym „Ustawienia skanu” (otwiera się samo przy starych danych; napis przy włączonej inwentaryzacji widać też po zwinięciu), więc pole „Sprawdź książkę” jest wyżej.
+- **Braki:** w wierszu jedna główna akcja („Kup od …”), „Kupiłem — w drodze” i „Pokaż w kolekcji” w zwijanym „Więcej”; cele dotyku 44 px.
+- **Wyszukiwarka globalna** jest ukryta w „Kolekcji” (ma własne „Szukaj tomu”).
+- **Okazje (telefon):** otwarte „Więcej filtrów” rozwija się jako lista pod paskiem (poprawka uwag przeglądu: otwiera się samo tylko raz, gdy włączony ukryty filtr opróżnił listę); progi okazji (25–35% przy niepewnej wycenie) znów widoczne w linii.
+- **Rynek:** „Na rynku, a nie w katalogu” zwija się, gdy nie ma nic do pokazania. **Ustawienia, kreator kolekcji:** krótsze opisy.
+- Sprawdzone w Edge na kopii prawdziwych danych (390 i 1366 px): 0 błędów strony.
+
 ## 2026-11-29 (335) — Mniej tekstu i mniej klikania
 
 - **Okazje:** siedem przełączników filtrów to teraz dwa na wierzchu („niska wiarygodność”, „prawie okazje”) i zwijane „Więcej filtrów” (z liczbą włączonych; otwiera się samo, gdy filtr ukrył wszystkie okazje). Dwa akapity o progach 20% i 5 zł są jedną linią, reszta w podpowiedzi.

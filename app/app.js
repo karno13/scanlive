@@ -273,6 +273,7 @@ function showView(name, options = {}) {
   const previous = state.activeView;
   if (previous && previous !== name) viewScroll.set(previous, window.scrollY);
   state.activeView = name;
+  document.body.dataset.activeView = name;
   $$('.view').forEach((view) => {
     view.hidden = view.id !== `view-${name}`;
     view.classList.toggle('active', !view.hidden);

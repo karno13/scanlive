@@ -675,6 +675,10 @@
   flex: 0 1 320px;
   min-width: 0;
 }
+/* „Kolekcja” has its own „Szukaj tomu”; the catalogue search would only compete with it. */
+body[data-active-view='mine'] .entity-search {
+  display: none;
+}
 .entity-search input {
   width: 100%;
   min-height: 44px;
