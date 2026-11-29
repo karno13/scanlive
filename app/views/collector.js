@@ -1400,7 +1400,10 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     }
     if (target.dataset.copyArrived) return act(() => send(`/api/collector/copies/${encodeURIComponent(target.dataset.copyArrived)}`, 'PUT', { status: 'owned' }), 'Dotarła — na półce.');
     if (target.dataset.copyPhotoDelete) return act(() => send(`/api/collector/copies/${encodeURIComponent(target.dataset.copyPhotoDelete)}/photo`, 'DELETE'), 'Usunięto zdjęcie.');
-    if (target.dataset.copyDelete) return act(() => json(`/api/collector/copies/${encodeURIComponent(target.dataset.copyDelete)}`, { method: 'DELETE' }), 'Usunięto egzemplarz.');
+    if (target.dataset.copyDelete) {
+      if (!confirm('Usunąć ten egzemplarz? Tego nie można cofnąć.')) return;
+      return act(() => json(`/api/collector/copies/${encodeURIComponent(target.dataset.copyDelete)}`, { method: 'DELETE' }), 'Usunięto egzemplarz.');
+    }
     if (target.dataset.coverOffer) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { coverOfferId: target.dataset.coverOffer }), 'Ustawiono okładkę tomu.');
     if (target.dataset.coverReset !== undefined) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { coverOfferId: null }), 'Przywrócono automatyczną okładkę.');
     if (target.dataset.workExclude) return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}/link`, 'POST', { workId: target.dataset.workExclude, exclude: true }), 'Odpięto. Dopasowanie już jej tu nie przypnie.');

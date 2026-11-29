@@ -890,15 +890,13 @@
   color: var(--surface);
 }
 @media (max-width: 600px) {
-  /* Filters and chips are one line that scrolls sideways, not three lines of the head. */
-  .collector-filter,
-  .collector-chips {
+  /* Filters are one line that scrolls sideways; the head's numbers wrap, so none is hidden off-screen. */
+  .collector-filter {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .collector-filter-button,
-  .collector-chips span {
+  .collector-filter-button {
     flex: none;
     white-space: nowrap;
   }
