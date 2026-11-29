@@ -11,6 +11,20 @@ export function listingId(raw) {
 }
 
 export function requestPath(message, senderUrl) {
+  if (message?.type === 'bookflip:cards') {
+    try {
+      const sender = new URL(senderUrl);
+      if (sender.protocol !== 'https:' || !['vinted.pl', 'www.vinted.pl'].includes(sender.hostname))
+        return null;
+      if (!Array.isArray(message.ids) || !message.ids.length || message.ids.length > 20)
+        return null;
+      if (message.ids.some((id) => typeof id !== 'string' || !/^\d{1,20}$/.test(id)))
+        return null;
+      return '/api/extension/cards?' + new URLSearchParams({ ids: [...new Set(message.ids)].join(',') });
+    } catch {
+      return null;
+    }
+  }
   const id = listingId(senderUrl);
   if (!id || !message || message.id !== id) return null;
   if (message.type === 'bookflip:offer') return '/api/offers/' + encodeURIComponent('Vinted:' + id);
