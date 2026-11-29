@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (325) — Kolekcja: nowe książki same trafiają do tomów
+
+Dotąd kolekcja łączyła się z katalogiem tylko wtedy, gdy coś w niej zmieniłeś (nowa kolekcja, kreator, „Dopasuj do katalogu”). Książka, którą snajper znalazł po tytule brakującego tomu i którą identyfikacja rozpoznała po ISBN, czekała więc na Twoje kliknięcie, a tom dalej był „szukam”.
+
+- Teraz aplikacja sama dopasowuje kolekcje, gdy zmienił się katalog (nowe albo zmienione książki i wydania, ISBN dopisany do znanego wydania, tytuł oryginalny, serie z metadanych, etykiety, usunięte dzieła): po każdej rundzie identyfikacji w tle i przy otwarciu Półki.
+- Dopasowanie w tle idzie przed liczeniem okazji, więc „Kupuję do” nowo przypiętego tomu od razu działa jako alarm (Nowe okazje, telefon).
+- Reguły się nie zmieniły: ISBN, tytuł oryginalny, polski tytuł wśród książek uniwersum; Twoje ręczne przypięcia i odpięcia zawsze wygrywają. Nowe przypięcia widać w „Od ostatniej wizyty → Nowe w katalogu”.
+- Na kopii bazy (6 kolekcji z gotowych list): sprawdzenie, czy katalog się zmienił, trwa 0,3–0,6 ms; ponowne dopasowanie wszystkich kolekcji 93 ms. Bez migracji i bez nowych żądań.
+
 ## 2026-11-29 (324) — Kolekcja: od ostatniej wizyty
 
 Na górze **Półki** jest karta **Od ostatniej wizyty**: co reszta aplikacji (skaner, snajper, katalog, Łowca) przyniosła kolekcjom, odkąd ostatnio kliknąłeś **Przejrzane**. Niczego nie trzeba wpisywać; gdy nic się nie stało, karty nie ma.

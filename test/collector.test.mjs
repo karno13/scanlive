@@ -29,6 +29,7 @@ import {
   volumeOffers,
   workOffers,
   volumeState,
+  refreshCollectorLinks,
 } from '../collector.mjs';
 import { setReading } from '../collector-reading.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
@@ -935,5 +936,79 @@ test('HTTP: PUT /api/collector/volumes/:id/reading sets, reads back in the detai
   } finally {
     await new Promise((resolve) => server.close(resolve));
     catalog.close?.();
+  }
+});
+
+test('a book new to the catalogue joins its missing volume on its own; an unchanged catalogue is not matched again', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const linked = () =>
+      collectionDetail(repository, id, { at: AT })
+        .volumes.filter((volume) => volume.works.length)
+        .map((volume) => volume.number);
+    assert.equal(refreshCollectorLinks(repository), 1); // the first look stamps the catalogue
+    assert.equal(refreshCollectorLinks(repository), 0);
+    assert.deepEqual(linked(), [1, 2, 4, 5]);
+    // The sniper found „Nekropolia” and the identification made its book.
+    repository.createWork({ id: 'necro', title: 'Nekropolia', authors: ['Abnett, Dan'] });
+    repository.createEdition({ id: 'e_necro', workId: 'necro', title: 'Nekropolia' });
+    repository.database
+      .prepare(
+        "INSERT INTO edition_series(edition_id, name, normalized_name, kind, source) VALUES ('e_necro', 'Warhammer 40.000', 'warhammer 40 000', 'universe', 'test')",
+      )
+      .run();
+    assert.equal(refreshCollectorLinks(repository), 1);
+    assert.deepEqual(linked(), [1, 2, 3, 4, 5]);
+    assert.equal(refreshCollectorLinks(repository), 0);
+  } finally {
+    repository.close();
+  }
+});
+
+test('the stamp sees an ISBN added to a known edition and an original title filled in without updated_at', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    // Two books outside any universe: only the ISBN or the original title can link them.
+    repository.createWork({ id: 'a', title: 'Czarna księga', authors: ['X'] });
+    repository.createEdition({ id: 'e_a', workId: 'a', title: 'Czarna księga' });
+    repository.createWork({ id: 'b', title: 'Zupełnie inny tytuł', authors: ['Y'] });
+    repository.createEdition({ id: 'e_b', workId: 'b', title: 'Zupełnie inny tytuł' });
+    const { id } = createCollection(repository, {
+      name: 'Próba',
+      text: '1. Tom pierwszy (Book One)\n2. Tom drugi',
+    });
+    const volumes = collectionDetail(repository, id, { at: AT }).volumes;
+    editVolume(repository, volumes[1].id, { title: 'Tom drugi', isbns: '978-83-7319-603-2' });
+    refreshCollectorLinks(repository);
+    const linked = () =>
+      collectionDetail(repository, id, { at: AT })
+        .volumes.filter((volume) => volume.works.length)
+        .map((volume) => [volume.number, volume.works.map((work) => work.workId)]);
+    assert.deepEqual(linked(), []);
+    repository.attachIdentifier('e_a', 'isbn13', '9788373196032');
+    assert.equal(refreshCollectorLinks(repository), 1);
+    assert.deepEqual(linked(), [[2, ['a']]]);
+    const before = repository.database
+      .prepare("SELECT updated_at FROM editions WHERE id='e_b'")
+      .get();
+    repository.database
+      .prepare("UPDATE editions SET original_title='Book One' WHERE id='e_b'")
+      .run();
+    assert.deepEqual(
+      repository.database.prepare("SELECT updated_at FROM editions WHERE id='e_b'").get(),
+      before,
+    );
+    assert.equal(refreshCollectorLinks(repository), 1);
+    assert.deepEqual(linked(), [
+      [1, ['b']],
+      [2, ['a']],
+    ]);
+  } finally {
+    repository.close();
   }
 });

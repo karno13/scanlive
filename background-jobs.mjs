@@ -20,6 +20,7 @@ import { inferListingSeries } from './edition-series.mjs';
 import { recordProgress } from './app-runtime.mjs';
 import { precheckDealAlerts, recordDealAlerts } from './deal-alerts.mjs';
 import { pushDeals } from './push-notify.mjs';
+import { refreshCollectorLinks } from './collector.mjs';
 
 // Reads detail pages of shops that publish the ISBN in structured data, in small paced batches,
 // before the resolver runs so that new evidence is used in the same pass.
@@ -352,6 +353,17 @@ export function scheduleCatalogResolution(catalogStore) {
         // New offers of a work the operator removed from the catalogue leave at once.
         rejectOffersOfRemovedWorks(catalogStore.repository);
         assignEmpikReferences(catalogStore.repository);
+        // Books this pass identified join the missing volumes of „Kolekcja” before the deals are
+        // counted, so a volume's price alarm hears of them (cheap when the catalogue did not change).
+        try {
+          refreshCollectorLinks(catalogStore.repository);
+        } catch (error) {
+          // Safe to retry: the stamp is saved only after a full match, so the next pass tries again.
+          recordProgress({
+            type: 'collector_match_failed',
+            error: String(/** @type {any} */ (error)?.message ?? error).slice(0, 200),
+          });
+        }
         // Offers identified by this pass that are deals: announced once ("Nowe okazje").
         if (result?.processed) {
           try {

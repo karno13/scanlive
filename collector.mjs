@@ -38,12 +38,49 @@ const STRENGTH = { isbn: 3, original: 2, title: 1 };
 export const MATCH_VERSION = 2;
 const MATCH_KEY = 'collector_match_version';
 
-/** Matches every collection again when the rules changed since the last time. */
-function rematchIfRulesChanged(/** @type {Repo} */ repository, { now = () => new Date() } = {}) {
-  const row = repository.database
-    .prepare('SELECT value_json FROM app_preferences WHERE key=?')
-    .get(MATCH_KEY);
-  if (Number(row?.value_json) === MATCH_VERSION) return 0;
+/**
+ * What the matching reads of the catalogue, in one short text: books, editions (and their original
+ * titles), ISBNs, series metadata, labels and removals. Cheap: a few aggregates. A table the
+ * matching starts to read must join it (test/collector.test.mjs pins the cases).
+ * @param {Repo} repository
+ */
+function catalogueStamp(repository) {
+  const row = /** @type {any} */ (
+    repository.database
+      .prepare(
+        // Sums of row ids catch a row swapped for another (same count); lengths catch a renamed
+        // label and an original title filled in without a new updated_at (a manual edition).
+        `SELECT (SELECT count(*) || '/' || ifnull(max(updated_at), '') FROM works) AS w,
+                (SELECT count(*) || '/' || ifnull(max(updated_at), '') || '/' ||
+                        total(length(original_title)) FROM editions) AS e,
+                (SELECT count(*) || '/' || ifnull(sum(id), 0) FROM edition_identifiers) AS i,
+                (SELECT count(*) || '/' || ifnull(sum(rowid), 0) FROM edition_series) AS s,
+                (SELECT count(*) || '/' || ifnull(sum(rowid), 0) || '/' ||
+                        total(length(normalized_label)) FROM work_labels) AS l,
+                (SELECT count(*) || '/' || ifnull(sum(rowid), 0) FROM removed_works) AS r`,
+      )
+      .get()
+  );
+  return `${MATCH_VERSION}|${row.w}|${row.e}|${row.i}|${row.s}|${row.l}|${row.r}`;
+}
+
+/**
+ * Matches every collection again when the rules or the catalogue changed since the last time: a
+ * book the sniper found and identified by ISBN joins its missing volume without the owner's click.
+ * Called when the shelf is opened and after every identification pass (background-jobs.mjs).
+ * Returns how many collections were matched.
+ * @param {Repo} repository
+ */
+export function refreshCollectorLinks(repository, { now = () => new Date() } = {}) {
+  const stamp = catalogueStamp(repository);
+  const row = /** @type {any} */ (
+    repository.database.prepare('SELECT value_json FROM app_preferences WHERE key=?').get(MATCH_KEY)
+  );
+  let known = null;
+  try {
+    known = row ? JSON.parse(String(row.value_json)) : null;
+  } catch {}
+  if (known === stamp) return 0;
   const ids = repository.database
     .prepare('SELECT id FROM collector_series')
     .all()
@@ -53,7 +90,7 @@ function rematchIfRulesChanged(/** @type {Repo} */ repository, { now = () => new
     .prepare(
       'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
     )
-    .run(MATCH_KEY, String(MATCH_VERSION), nowIso(now));
+    .run(MATCH_KEY, JSON.stringify(stamp), nowIso(now));
   return ids.length;
 }
 
@@ -742,7 +779,7 @@ export function totals(/** @type {any[]} */ rows) {
  * @param {Repo} repository
  */
 export function collectorShelf(repository, { at = Date.now() } = {}) {
-  rematchIfRulesChanged(repository);
+  refreshCollectorLinks(repository);
   const series = repository.database
     .prepare('SELECT * FROM collector_series ORDER BY position, name')
     .all();
