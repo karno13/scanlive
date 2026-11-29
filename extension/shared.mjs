@@ -1,0 +1,71 @@
+// Pure helpers shared by the extension worker and Node tests.
+export function listingId(raw) {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || !['www.vinted.pl', 'vinted.pl'].includes(url.hostname))
+      return null;
+    return url.pathname.match(/^\/items\/(\d{1,20})(?:-|\/|$)/)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function requestPath(message, senderUrl) {
+  const id = listingId(senderUrl);
+  if (!id || !message || message.id !== id) return null;
+  if (message.type === 'bookflip:offer') return '/api/offers/' + encodeURIComponent('Vinted:' + id);
+  if (message.type !== 'bookflip:isbn') return null;
+  const isbn = String(message.isbn ?? '').trim().replace(/[-\s]/g, '').toUpperCase();
+  if (!/^(?:97[89]\d{10}|\d{9}[\dX])$/.test(isbn)) return null;
+  const query = new URLSearchParams({ isbn });
+  if (message.price != null && message.price !== '') {
+    const price = String(message.price).trim().replace(',', '.');
+    if (!/^\d{1,5}(?:\.\d{1,2})?$/.test(price) || Number(price) <= 0) return null;
+    query.set('price', price);
+  }
+  return '/api/hunter?' + query.toString();
+}
+
+export function summarizeOffer(data) {
+  const match = data.matches?.findLast((entry) => entry.status === 'active');
+  return {
+    title: match?.editionTitle ?? data.title ?? null,
+    matched: Boolean(match),
+    isbn: data.observedIsbn ?? null,
+    storedPrice: data.currency === 'PLN' ? data.currentPrice : null,
+    lastSeenAt: data.lastSeenAt ?? null,
+    worth: data.worth
+      ? {
+          estimate: data.worth.worth,
+          low: data.worth.worthLow,
+          high: data.worth.worthHigh,
+          confidenceLabel: data.worth.confidenceLabel,
+          sold: data.worth.sold,
+          live: data.worth.live,
+        }
+      : null,
+  };
+}
+
+export function summarizeHunter(data) {
+  const value = data.value ?? data.market?.value;
+  return {
+    title: data.edition?.title ?? data.market?.title ?? null,
+    found: Boolean(data.found),
+    reason: data.reason ?? null,
+    value: value
+      ? {
+          estimate: value.estimate,
+          low: value.low,
+          high: value.high,
+          confidenceLabel: value.confidenceLabel,
+          sold: value.sold,
+        }
+      : null,
+    price: data.price ?? null,
+    verdict: data.verdict?.label ?? null,
+    target: data.target ?? null,
+    inStock: data.inStock ?? null,
+    chance: data.liquidity?.chance ?? null,
+  };
+}
