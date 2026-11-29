@@ -49,6 +49,7 @@ import {
   priceHint,
   priceHintMarkup,
   budgetMarkup,
+  confettiMarkup,
   tabsMarkup,
   tileMarkup,
   unassignedMarkup,
@@ -795,4 +796,14 @@ test('„Budżet miesiąca”: a quiet form without a budget; the month, what is
   assert.match(html, /name="monthly"[^>]*value="200"/);
   assert.doesNotMatch(html, /style=/);
   assert.match(budgetMarkup({ ...budget, spent: 25000, left: 0, plan: [], total: 0 }, escapeHtml), /is-over.*ponad o 50,00\s?zł.*Budżet tego miesiąca jest wykorzystany/);
+});
+
+test('confetti: SVG attributes only, the same every time; a complete collection shows it', () => {
+  const svg = confettiMarkup();
+  assert.equal(svg, confettiMarkup());
+  assert.equal((svg.match(/<rect /g) ?? []).length, 36);
+  assert.doesNotMatch(svg, /style=/);
+  const detail = { id: 's', name: 'WH', sections: [], volumes: [volume({ id: 'a', number: 1, state: 'owned', cheapest: null })], totals: totals({ complete: true, percent: 100 }), reading: null, unassigned: [] };
+  assert.match(collectionMarkup(detail, 'all', escapeHtml), /<p class="collector-complete" role="status"><svg class="collector-confetti"/);
+  assert.match(collectionCaseMarkup(detail, escapeHtml), /<section class="collector-case is-complete">/);
 });

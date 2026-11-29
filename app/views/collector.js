@@ -818,7 +818,7 @@ export function collectionCaseMarkup(detail, escapeHtml) {
       const owned = group.volumes.filter((volume) => volume.state === 'owned').length;
       const title = group.section ? `<h3 class="collector-section">${escapeHtml(group.section)} <small>${owned} z ${group.volumes.length}${owned === group.volumes.length ? ' ✓' : ''}</small></h3>` : '';
       const spines = group.volumes.map((volume) => spineMarkup(spineOf(volume), detail.id, escapeHtml)).join('');
-      return `<section class="collector-case">${title}<ol class="collector-case-row" aria-label="${escapeHtml(`Tomy: ${group.section ?? detail.name}`)}">${spines}</ol></section>`;
+      return `<section class="collector-case${owned === group.volumes.length ? ' is-complete' : ''}">${title}<ol class="collector-case-row" aria-label="${escapeHtml(`Tomy: ${group.section ?? detail.name}`)}">${spines}</ol></section>`;
     })
     .join('');
 }
@@ -886,6 +886,24 @@ export function nextStepsMarkup(detail, escapeHtml) {
   return `<section class="collector-steps" aria-label="Teraz w tej kolekcji">${cards.join('')}</section>`;
 }
 
+/**
+ * Confetti over „Seria skompletowana”: 36 paper bits in SVG attributes (no inline style), the same
+ * every time; they fall only when the collection has just been completed (.is-new). Pure (tested).
+ */
+export function confettiMarkup() {
+  let seed = 7;
+  const next = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const bits = Array.from({ length: 36 }, (_, index) => {
+    const x = Math.round(next() * 590);
+    const y = Math.round(next() * 40) - 30;
+    const w = 4 + Math.round(next() * 5);
+    const h = 8 + Math.round(next() * 6);
+    const turn = Math.round(next() * 180);
+    return `<rect class="collector-confetti-bit c${index % 5} d${index % 4}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1" transform="rotate(${turn} ${x + w / 2} ${y + h / 2})"></rect>`;
+  }).join('');
+  return `<svg class="collector-confetti" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true">${bits}</svg>`;
+}
+
 /** A collection: head with ring and numbers, filter, the wall grouped by sections. Pure (tested). */
 export function collectionMarkup(detail, filter, escapeHtml, { edit = false, query = '', wall = 'covers' } = {}) {
   const t = detail.totals;
@@ -929,7 +947,7 @@ export function collectionMarkup(detail, filter, escapeHtml, { edit = false, que
       return `<section class="collector-group is-edit" data-group="${index}">${controls}<ul class="collector-wall">${tiles}${add}</ul></section>`;
     })
     .join('');
-  const celebrate = t.complete ? `<p class="collector-complete" role="status">Seria skompletowana — ${t.volumes} z ${t.volumes}!</p>` : '';
+  const celebrate = t.complete ? `<p class="collector-complete" role="status">${confettiMarkup()}<span>Seria skompletowana — ${t.volumes} z ${t.volumes}!</span></p>` : '';
   if (edit) {
     const rename = `<form class="collector-builder-name" data-collection-rename><label class="field"><span>Nazwa kolekcji</span><input name="name" value="${escapeHtml(detail.name)}" maxlength="120" required></label><label class="field"><span>Opis</span><input name="description" value="${escapeHtml(detail.description ?? '')}" maxlength="300"></label><label class="field collector-wide"><span title="Serie i uniwersa katalogu, w których szukać książek tej kolekcji; oddziel „/”.">Gdzie szukać książek (oddziel „/”)</span><input name="universes" value="${escapeHtml((detail.universes ?? []).join(' / '))}" maxlength="600" placeholder="np. Warhammer 40.000 / Herezja Horusa"></label><button type="submit" class="button secondary compact">Zapisz</button></form>`;
     const addSection = `<form class="collector-section-add" data-section-add><label class="field"><span>Nowa podseria</span><input name="name" maxlength="120" placeholder="np. Gotrek i Felix" required></label><button type="submit" class="button primary compact">+ Dodaj podserię</button></form>`;

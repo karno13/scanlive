@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (347) — Skompletowane: konfetti i złota deska
+
+- Gdy kolekcja właśnie się domknęła (ostatni tom „Mam” albo „Doszła”), nad napisem „Seria skompletowana” spada konfetti; potem napis zostaje z kolorowymi paskami, bez ruchu (przy „ogranicz ruch” w systemie konfetti nie spada).
+- Na regale (Półka i widok Regał w kolekcji) skompletowana kolekcja albo podseria stoi na **złotej desce**.
+
 ## 2026-11-29 (346) — Regał: filtry i szukanie podświetlają tomy
 
 - W widoku **Regał** kolekcji są te same „Szukaj tomu” i filtry stanu co przy Okładkach (Brakuje, ★, W drodze, Mam, Do przeczytania, Przeczytane, Rzadkie). Na regale nic nie znika z półki: tomy, które nie pasują, są przygaszone, więc widać, gdzie w serii stoją te pasujące (np. „Brakuje” pokazuje luki na tle posiadanych grzbietów).
