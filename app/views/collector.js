@@ -337,11 +337,12 @@ export function foldedRowsMarkup(rows, shown, listClass) {
 }
 
 /** „Czytanie” in the history: the numbers, the 12 months, the stars and the latest reads. Pure (tested). */
-export function readingHistoryMarkup(reading, escapeHtml) {
+export function readingHistoryMarkup(reading, escapeHtml, { sameAsYear = false } = {}) {
   if (!reading) return '';
   if (!reading.read && !reading.reading)
     return '<section class="collector-panel"><h3 class="collector-section">Czytanie</h3><p class="inline-note">Nie oznaczyłeś jeszcze żadnego tomu jako przeczytanego. Zrobisz to w szufladzie tomu: „Przeczytany”, ocena gwiazdkami i notatka.</p></section>';
-  const stats = `<dl class="collector-stats"><div><dt>Przeczytane razem</dt><dd>${reading.read}</dd></div><div><dt>Średnia ocena</dt><dd>${reading.average != null ? `${decimal(reading.average)} ★` : '—'}</dd></div><div><dt>Do przeczytania</dt><dd>${reading.toRead}</dd></div></dl>`;
+  // Every read of this year: „Rok w książkach” above already says how many and the average.
+  const stats = `<dl class="collector-stats">${sameAsYear ? '' : `<div><dt>Przeczytane razem</dt><dd>${reading.read}</dd></div><div><dt>Średnia ocena</dt><dd>${reading.average != null ? `${decimal(reading.average)} ★` : '—'}</dd></div>`}<div><dt>Do przeczytania</dt><dd>${reading.toRead}</dd></div></dl>`;
   const streak = reading.streak;
   const streakTiles = streak?.longest
     ? `<dl class="collector-stats collector-streak-stats"><div><dt>Najdłuższa seria po kolei</dt><dd>${streak.longest.length} <small>${plural(streak.longest.length, 'tom', 'tomy', 'tomów')} · ${escapeHtml(streak.longest.collection)}</small></dd></div><div><dt>Bieżąca seria</dt><dd>${streak.current ? streak.current.length : 0} <small>${streak.current ? escapeHtml(streak.current.collection) : ''}</small></dd></div></dl>`
@@ -428,7 +429,7 @@ export function readingSectionMarkup(volume, escapeHtml) {
  * `history` the reading part of the history, `year` the „Rok w książkach” data. Pure (tested).
  */
 export function readingTabMarkup({ shelfReading, history, year }, escapeHtml) {
-  return `${readingPanelMarkup(shelfReading, escapeHtml)}${readingYearMarkup(year, escapeHtml)}${readThroughHistoryMarkup(history?.through, escapeHtml)}${readingHistoryMarkup(history, escapeHtml)}`;
+  return `${readingPanelMarkup(shelfReading, escapeHtml)}${readingYearMarkup(year, escapeHtml)}${readThroughHistoryMarkup(history?.through, escapeHtml)}${readingHistoryMarkup(history, escapeHtml, { sameAsYear: Boolean(history && year && history.read === year.read && history.average === year.average) })}`;
 }
 
 /** Półka | Braki | Czytanie | Historia; the count on „Braki” is the missing volumes with an offer now. Pure (tested). */

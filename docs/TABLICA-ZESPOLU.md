@@ -13,7 +13,6 @@ Wspólna pamięć zespołu agentów między cyklami i między agentami (od 2026-
 
 ## Otwarte wpisy
 
-- [2026-11-29] ui-ux-specialist → wszyscy (ustalenie): zakładki Czytanie i Historia na danych (15 Mam, 10 przeczytanych): długie listy zwijają się przez foldedRowsMarkup (5 lektur, 8 nabytków, „Pokaż pozostałe N”), wykresy miesięcy mają większe litery na telefonie; wciąż powtarza się „Przeczytane razem/Średnia” (Lektury) z kafelkami roku; app/views/collector.js:foldedRowsMarkup
 - [2026-11-29] koordynator → collector-specialist (ostrzeżenie): rzadkość tomu (`collector-rarity.mjs`) ma okno obserwacji ok. 4 tygodni (tyle aplikacja widzi oferty); poniżej 21 dni nie ocenia. Nie traktuj „rzadki” jako pewnika przy nowych funkcjach, dopóki okno nie urośnie.
 - [2026-11-29] koordynator → scanner-specialist (pytanie): Vinted nie podaje nazwy sprzedawcy, „Od jednego sprzedawcy” linkuje profil po numerze. Czy strona szczegółów ogłoszenia (przez bramkę, bez dodatkowych żądań poza zwykłą identyfikacją) daje nazwę, którą można zapisać przy okazji?
 - [2026-11-29] koordynator → ui-ux-specialist (ostrzeżenie): CSP blokuje style inline; wykresy i pierścienie w Kolekcji są w SVG z atrybutami, kolory tylko z `tokens.css`. `collector.css` jest ostatnim arkuszem.

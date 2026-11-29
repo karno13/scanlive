@@ -493,6 +493,10 @@ test('the history of reading: the numbers, 12 months, the stars, progress per co
   assert.doesNotMatch(html, /Pusta/);
   assert.match(html, /<span class="collector-timeline-date">2026-11-20<\/span>.*Mocne &#60;i&#62;zakończenie&#60;\/i&#62;.*aria-label="ocena 5 z 5"/);
   assert.doesNotMatch(html, /style=|<i>/);
+  // Every read of this year: the year's tiles say it, only „Do przeczytania” stays.
+  const same = readingHistoryMarkup(reading, escapeHtml, { sameAsYear: true });
+  assert.doesNotMatch(same, /Przeczytane razem|<dt>Średnia ocena/);
+  assert.match(same, /<dt>Do przeczytania<\/dt><dd>7<\/dd>/);
   assert.match(readingHistoryMarkup({ ...reading, read: 0, reading: 0 }, escapeHtml), /Nie oznaczyłeś jeszcze żadnego tomu/);
   assert.equal(readingHistoryMarkup(undefined, escapeHtml), '');
   const full = historyMarkup({ totals: { copies: 0, owned: 0, ordered: 0, spent: 0, average: null, shelfValue: 0 }, months: months.map((m) => ({ ...m, copies: 0, spent: 0 })), complete: [], recent: [], reading }, escapeHtml);

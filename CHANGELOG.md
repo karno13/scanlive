@@ -9,6 +9,7 @@ Przegląd UX z danymi (kopia bazy: 15 tomów „Mam”, 10 przeczytanych z ocena
 - **Lektury** i **Ostatnie nabytki** pokazują pierwsze 5 i 8 pozycji, resztę zwija „Pokaż pozostałe N”.
 - Pasek postępu czytania przy jednej kolekcji jest zwinięty („Postęp w kolekcji”), bo powtarzał pasek z panelu wyżej; przy kilku kolekcjach zostaje otwarty.
 - Na telefonie większe litery na wykresach i 5 okładek w rzędzie na ścianie „Rok w książkach”.
+- Gdy wszystkie lektury są z bieżącego roku, „Lektury” nie powtarzają już kafelków „Przeczytane razem” i „Średnia ocena” (te same liczby są w „Roku w książkach”); zostaje „Do przeczytania”.
 - Wysokość strony: Historia 2 575 → 1 661 px (telefon) i 2 320 → 1 562 px (komputer); Czytanie 3 626 → 2 917 px i 2 623 → 2 368 px. Kliknięte po zmianie: „Zacznij czytać”, „Skończyłem”, cel roku, wybór roku, plakat roku.
 
 ## 2026-11-29 (332) — Łowca: dodaj książkę do kolekcji jednym kliknięciem
