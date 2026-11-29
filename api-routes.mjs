@@ -1,3 +1,4 @@
+import { identificationInput, identifyListing } from './extension-identification.mjs';
 import { extensionCards, extensionIds } from './extension-cards.mjs';
 import { setBudget } from './collector-budget.mjs';
 import { randomUUID } from 'node:crypto';
@@ -586,6 +587,11 @@ export async function dataOverview(repo) {
 // The routes of this module, as a table (router.mjs). local-app.mjs forwards a request here when
 // this table knows its path, so a new route needs no change there.
 export const apiRoutes = createRouter()
+  .add('GET', '/api/extension/identify', ({ repo, query }) => {
+    const input = identificationInput(query);
+    if (!input) fail('INVALID_IDENTIFICATION_INPUT');
+    return identifyListing(repo, input);
+  })
   .add('GET', '/api/extension/cards', ({ repo, query }) => {
     const ids = extensionIds(query?.ids);
     if (!ids) fail('INVALID_EXTENSION_IDS');
