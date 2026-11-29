@@ -1438,6 +1438,11 @@
   color: var(--accent-amber);
   font-weight: 700;
 }
+.collector-drawer-more-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+}
 .collector-fold > summary {
   min-height: 32px;
   font-weight: 600;
@@ -1922,7 +1927,15 @@
     padding: 10px 12px 12px;
   }
   .collector-drawer-head {
-    grid-template-columns: 84px 1fr auto;
+    grid-template-columns: 72px 1fr auto;
+    gap: 10px;
+  }
+  .collector-drawer-head h3 {
+    font-size: 19px;
+  }
+  #collectorDrawerBody {
+    gap: 12px;
+    padding: 14px;
   }
   .collector-head-main {
     align-items: flex-start;
