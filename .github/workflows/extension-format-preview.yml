@@ -1,9 +1,7 @@
 name: Extension formatting preview
 
 on:
-  push:
-    branches:
-      - feature/vinted-enhanced-mvp
+  pull_request:
     paths:
       - .github/workflows/extension-format-preview.yml
 
@@ -12,6 +10,7 @@ permissions:
 
 jobs:
   preview:
+    if: github.head_ref == 'feature/vinted-enhanced-mvp'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
