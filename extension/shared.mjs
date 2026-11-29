@@ -18,15 +18,24 @@ export function requestPath(message, senderUrl) {
         return null;
       if (!Array.isArray(message.ids) || !message.ids.length || message.ids.length > 20)
         return null;
-      if (message.ids.some((id) => typeof id !== 'string' || !/^\d{1,20}$/.test(id)))
-        return null;
+      if (message.ids.some((id) => typeof id !== 'string' || !/^\d{1,20}$/.test(id))) return null;
       const query = new URLSearchParams({ ids: [...new Set(message.ids)].join(',') });
       if (message.titles != null) {
-        if (!Array.isArray(message.titles) || message.titles.length > 8 ||
-            message.titles.some((pair) => !Array.isArray(pair) || pair.length !== 2 ||
-              !message.ids.includes(pair[0]) || typeof pair[1] !== 'string' || pair[1].length > 120))
+        if (
+          !Array.isArray(message.titles) ||
+          message.titles.length > 8 ||
+          message.titles.some(
+            (pair) =>
+              !Array.isArray(pair) ||
+              pair.length !== 2 ||
+              !message.ids.includes(pair[0]) ||
+              typeof pair[1] !== 'string' ||
+              pair[1].length > 120,
+          )
+        )
           return null;
-        if (new Set(message.titles.map((pair) => pair[0])).size !== message.titles.length) return null;
+        if (new Set(message.titles.map((pair) => pair[0])).size !== message.titles.length)
+          return null;
         query.set('titles', JSON.stringify(message.titles));
       }
       return '/api/extension/cards?' + query;
@@ -40,12 +49,20 @@ export function requestPath(message, senderUrl) {
   if (message.type === 'bookflip:identify') {
     const title = message.title ?? '';
     const isbnText = message.isbnText ?? '';
-    if (typeof title !== 'string' || title.length > 250 ||
-        typeof isbnText !== 'string' || isbnText.length > 180) return null;
+    if (
+      typeof title !== 'string' ||
+      title.length > 250 ||
+      typeof isbnText !== 'string' ||
+      isbnText.length > 180
+    )
+      return null;
     return '/api/extension/identify?' + new URLSearchParams({ id, title, isbnText });
   }
   if (message.type !== 'bookflip:isbn') return null;
-  const isbn = String(message.isbn ?? '').trim().replace(/[-\s]/g, '').toUpperCase();
+  const isbn = String(message.isbn ?? '')
+    .trim()
+    .replace(/[-\s]/g, '')
+    .toUpperCase();
   if (!/^(?:97[89]\d{10}|\d{9}[\dX])$/.test(isbn)) return null;
   const query = new URLSearchParams({ isbn });
   if (message.price != null && message.price !== '') {
