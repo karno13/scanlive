@@ -18,7 +18,7 @@ function isLoopback(address) {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-export function validateBookflipRequest(request, access = null) {
+export function validateBookflipRequest(request, access = null, extensionId = process.env.BOOKFLIP_EXTENSION_ID || '') {
   const port = String(request.socket.localPort || 4317);
   const localHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const host = String(request.headers.host || '').toLowerCase();
@@ -43,7 +43,14 @@ export function validateBookflipRequest(request, access = null) {
     const localOrigin =
       local && parsed.protocol === 'http:' && localHosts.has(parsed.host.toLowerCase());
     const remoteOrigin = viaServe && parsed.origin === `https://${access.host}`;
-    if (!localOrigin && !remoteOrigin) return { status: 403, error: 'INVALID_ORIGIN' };
+    const extensionOrigin =
+      local &&
+      Boolean(extensionId) &&
+      parsed.origin === `chrome-extension://${extensionId}` &&
+      request.method === 'POST' &&
+      new URL(request.url || '/', 'http://127.0.0.1').pathname === '/api/extension/valuation';
+    if (!localOrigin && !remoteOrigin && !extensionOrigin)
+      return { status: 403, error: 'INVALID_ORIGIN' };
   }
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
     if (!origin) return { status: 403, error: 'ORIGIN_REQUIRED' };
