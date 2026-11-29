@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (350) — Okazje w „Mój”: jedna karta na książkę
+
+- W trybie **Mój** kilka okazji tej samej książki to jedna karta — najlepsza w wybranej kolejności — z linkiem **„+ jeszcze 2 oferty tej książki”**, który rozwija resztę. Na kopii danych: 2 karty zamiast 5 (Zabójca ludzi ×3, Zabójca bestii ×2). Licznik okazji nadal liczy wszystkie oferty. Piaskownica bez zmian.
+
 ## 2026-11-29 (349) — Okazje w trybie „Mój” bez liczb sprzedawcy
 
 - W trybie **Mój** karty okazji nie pokazują już „schodzi wolno · 4% szans na sprzedaż w 30 dni”, „wartość okazji ~1 zł” ani polubień jako popytu — to miary odsprzedaży, bez znaczenia przy kompletowaniu kolekcji. Kolejność to **największa różnica w zł**; sortowania „Wartość okazji” i „Największy popyt” nie ma w tym trybie na liście.

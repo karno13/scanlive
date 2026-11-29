@@ -57,6 +57,34 @@ export function visibleDeals(items, { includeLow = false, showRated = false, sho
     .sort(SORTS[sort] || SORTS.expected);
 }
 
+/**
+ * „Mój”: one card per book — the first deal of each catalogue book in the list order, carrying how
+ * many more deals the same book has (moreOfBook); a book the owner opened shows all. Pure (tested).
+ */
+export function oneBestPerBook(items, open = new Set()) {
+  const counts = new Map();
+  for (const item of items) if (item.workId) counts.set(item.workId, (counts.get(item.workId) || 0) + 1);
+  const seen = new Set();
+  const out = [];
+  for (const item of items) {
+    if (!item.workId || open.has(item.workId)) {
+      out.push(item);
+      continue;
+    }
+    if (seen.has(item.workId)) continue;
+    seen.add(item.workId);
+    const more = counts.get(item.workId) - 1;
+    out.push(more ? { ...item, moreOfBook: more } : item);
+  }
+  return out;
+}
+
+/** "jeszcze 2 oferty tej książki" under the best deal of a book in „Mój”. Pure. */
+function bookMoreMarkup(item, escapeHtml) {
+  if (!item.moreOfBook) return '';
+  return `<small><button type="button" class="link-button deal-book-more" data-deal-book-more="${escapeHtml(item.workId)}">+ jeszcze ${item.moreOfBook} ${plural(item.moreOfBook, 'oferta', 'oferty', 'ofert')} tej książki</button></small>`;
+}
+
 /** "12 okazji · 94 ukryte (niska wiarygodność wyceny) · 5 ocenionych ukrytych". */
 export function dealsCountLabel(items, shown, { onlyCheapest = false } = {}) {
   const visible = new Set(shown.map((item) => item.offerId));
@@ -237,7 +265,7 @@ export function worthMarkup(item, { escapeHtml }) {
 export function dealMarkup(item, { escapeHtml, money, now = new Date() }) {
   const demand = demandLabel(item);
   const basis = [item.sold ? `${item.sold} ${plural(item.sold, 'sprzedaż', 'sprzedaże', 'sprzedaży')}` : '', item.live ? `${item.live} ${plural(item.live, 'oferta', 'oferty', 'ofert')}` : ''].filter(Boolean).join(', ');
-  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}" tabindex="-1" aria-label="${escapeHtml(`${tidyOfferTitle(item.title)}, za ${money(item.price)}, oszczędność ${zl(item.saving)}`)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" aria-keyshortcuts="D" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)}${item.copies > 1 ? ` · <span title="Sklep ma tyle egzemplarzy tego wydania w tej cenie i stanie: jedna okazja, w wycenie jedna cena">${Number(item.copies)} egz. w tej cenie</span>` : ''} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${item.lastSeenAt ? ` · widziana ${dateMarkup(item.lastSeenAt, now)}` : ''}${item.maybeGone ? ' · <span class="deal-warning" title="Źródło było czytane, a ta oferta nie była odświeżana od ponad 48 godzin — sprawdź, czy jeszcze jest">może nieaktualna</span>' : ''}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''}</small>${workLinkMarkup(item, escapeHtml)}${mySeriesMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${gaugeMarkup(item, { escapeHtml, money })}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni: liczba do porównywania okazji (kolejność listy), nie zysk — bez kosztów i opłat">wartość okazji ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${item.cheapestLive ? '<span class="deal-cheapest" title="Cena niższa niż każda inna żywa oferta tego wydania">najtańsza</span>' : ''}${newCheaperMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${nearMarkup(item, { escapeHtml, money })}${targetBadgeMarkup(item, { escapeHtml, money })}${alarmMarkup(item, { escapeHtml, money })}${worthMarkup(item, { escapeHtml })}<small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div><div class="deal-actions">${openListingMarkup(item, escapeHtml)}${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div></article>`;
+  return `<article class="deal-row${item.suspicious ? ' is-suspicious' : ''}" data-deal-offer="${escapeHtml(item.offerId)}" tabindex="-1" aria-label="${escapeHtml(`${tidyOfferTitle(item.title)}, za ${money(item.price)}, oszczędność ${zl(item.saving)}`)}">${coverMarkup(item.image, item.title, { size: 'sm', escapeHtml })}<div class="deal-copy"><button type="button" class="link-button deal-title" data-deal-open="${escapeHtml(item.offerId)}" aria-keyshortcuts="D" title="${escapeHtml(item.title)}">${escapeHtml(tidyOfferTitle(item.title))}</button><small>${escapeHtml(item.source)}${item.copies > 1 ? ` · <span title="Sklep ma tyle egzemplarzy tego wydania w tej cenie i stanie: jedna okazja, w wycenie jedna cena">${Number(item.copies)} egz. w tej cenie</span>` : ''} · ${escapeHtml(CONDITION_LABELS[item.condition] || item.condition)} · wykryta ${dateMarkup(item.firstSeenAt, now)}${item.lastSeenAt ? ` · widziana ${dateMarkup(item.lastSeenAt, now)}` : ''}${item.maybeGone ? ' · <span class="deal-warning" title="Źródło było czytane, a ta oferta nie była odświeżana od ponad 48 godzin — sprawdź, czy jeszcze jest">może nieaktualna</span>' : ''}${demand ? ` · <span class="deal-demand${item.demand ? ` is-${escapeHtml(item.demand.level)}` : ''}" title="Polubienia tej oferty i mediana polubień pozostałych ofert tego wydania na Vinted — im więcej, tym częściej oferty schodzą">${escapeHtml(demand)}</span>` : ''}</small>${workLinkMarkup(item, escapeHtml)}${bookMoreMarkup(item, escapeHtml)}${mySeriesMarkup(item, escapeHtml)}${item.suspicious ? '<small class="deal-warning">Bardzo daleko od wyceny — sprawdź, czy oferta jest przypisana do właściwej książki i czy to jeden egzemplarz.</small>' : ''}${gaugeMarkup(item, { escapeHtml, money })}${item.liquidity ? `<small class="deal-liquidity is-${escapeHtml(item.liquidity.level)}" title="Z czasu wystawienia i sprzedaży ofert tego wydania na Vinted">${escapeHtml(liquidityLabel(item.liquidity))}</small>` : ''}</div><div class="deal-numbers" title="${escapeHtml((item.reasons || []).join(' '))}"><strong class="deal-saving">−${zl(item.saving)}</strong>${item.expected != null ? `<span class="deal-expected" title="Oszczędność × szansa sprzedaży w 30 dni: liczba do porównywania okazji (kolejność listy), nie zysk — bez kosztów i opłat">wartość okazji ~${zl(item.expected)}</span>` : ''}<span class="deal-price">−${item.discount}% · za <b>${money(item.price)}</b></span>${priceDropMarkup(item, { escapeHtml, money })}${item.cheapestLive ? '<span class="deal-cheapest" title="Cena niższa niż każda inna żywa oferta tego wydania">najtańsza</span>' : ''}${newCheaperMarkup(item, { escapeHtml, money })}${watchMarkup(item, { escapeHtml })}${habitMarkup(item, { escapeHtml })}${nearMarkup(item, { escapeHtml, money })}${targetBadgeMarkup(item, { escapeHtml, money })}${alarmMarkup(item, { escapeHtml, money })}${worthMarkup(item, { escapeHtml })}<small><span class="value-confidence is-${escapeHtml(item.confidence)}">wiarygodność ${escapeHtml(item.confidenceLabel)}</span> ${escapeHtml(basis)}</small></div><div class="deal-actions">${openListingMarkup(item, escapeHtml)}${triageMarkup(item, escapeHtml)}${boughtMarkup(item, escapeHtml)}${verdictMarkup(item, escapeHtml)}</div></article>`;
 }
 
 export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork, toast = () => {}, scope = () => '' }) {
@@ -262,7 +290,9 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     for (const option of select.options) if (option.value === 'expected' || option.value === 'demand') option.hidden = mine;
     if (mine && (select.value === 'expected' || select.value === 'demand')) select.value = 'saving';
   }
-  let restoreKeyFocus = () => {}; // set by installKeys: after every render the keyboard cursor comes back
+  let restoreKeyFocus = () => {};
+  /** Books whose every deal the owner opened in „Mój”. */
+  const openBooks = new Set(); // set by installKeys: after every render the keyboard cursor comes back
   function render() {
     abortSwipe();
     mineSort();
@@ -279,12 +309,20 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     $('#dealsTriage').textContent = triageCountsLabel(triage);
     const nav = $('#dealsNavCount');
     if (nav) nav.textContent = dealsCountLabel(items, visibleDeals(items)).split(' · ')[0];
+    // „Mój”: the best deal of each book, the rest behind „jeszcze N ofert tej książki”.
+    const listed = document.body.dataset.mode === 'mine' ? oneBestPerBook(shown, openBooks) : shown;
     list.innerHTML = shown.length
-      ? shown.map((item) => dealMarkup(item, { escapeHtml, money })).join('')
+      ? listed.map((item) => dealMarkup(item, { escapeHtml, money })).join('')
       : `<p class="inline-note">${nearOn ? 'Brak „prawie okazji”: potrzeba co najmniej 30 zaobserwowanych obniżek cen i ofert wiszących 14 dni lub już obniżanych.' : items.length && $('#dealsOnlyCheapest')?.checked && items.some((item) => !item.cheapestLive) ? 'Pozostałe okazje są ukryte przez „Tylko najtańsze w wydaniu” (inna oferta tego wydania jest tańsza lub tej samej ceny) — wyłącz przełącznik, aby je zobaczyć.' : items.length ? 'Pozostałe okazje są ukryte (niska wiarygodność wyceny, już ocenione albo odłożone) — zaznacz pole powyżej, aby je zobaczyć.' : 'Brak okazji: żadna dostępna oferta nie jest wyraźnie poniżej wyceny swojego wydania. Wycena potrzebuje co najmniej dwóch innych cen tego samego wydania.'}</p>`;
     applyGauges(list);
     list.querySelectorAll('[data-deal-open]').forEach((button) => button.addEventListener('click', () => openOfferDrawer(button.dataset.dealOpen)));
     list.querySelectorAll('[data-deal-target]').forEach((button) => button.addEventListener('click', () => document.dispatchEvent(new CustomEvent('bookflip-open-edition', { detail: { editionId: button.dataset.dealTarget } }))));
+    list.querySelectorAll('[data-deal-book-more]').forEach((button) =>
+      button.addEventListener('click', () => {
+        openBooks.add(button.dataset.dealBookMore);
+        render();
+      }),
+    );
     list.querySelectorAll('[data-deal-work]').forEach((button) => button.addEventListener('click', () => openWork(button.dataset.dealWork)));
     list.querySelectorAll('[data-deal-rate]').forEach((button) => button.addEventListener('click', () => rate(button.dataset.dealRate, button.dataset.verdict)));
     list.querySelectorAll('[data-deal-triage]').forEach((button) => button.addEventListener('click', () => setTriage(button.dataset.dealTriage, button.dataset.state)));

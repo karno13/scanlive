@@ -194,3 +194,23 @@ test('a price alarm of a collection volume is badged „w Twojej cenie”; no al
   assert.match(dealMarkup(deal({ alarm }), { escapeHtml, money }), /deal-alarm/);
   assert.doesNotMatch(dealMarkup(deal(), { escapeHtml, money }), /deal-alarm/);
 });
+
+import { oneBestPerBook } from './deals.js';
+
+test('„Mój”: one card per book, the best first, with how many more; an opened book shows all', () => {
+  const deal = (offerId, workId) => ({ offerId, workId });
+  const items = [deal('a', 'w1'), deal('b', 'w2'), deal('c', 'w1'), deal('d', null), deal('e', 'w1')];
+  assert.deepEqual(
+    oneBestPerBook(items).map((item) => [item.offerId, item.moreOfBook ?? 0]),
+    [
+      ['a', 2],
+      ['b', 0],
+      ['d', 0],
+    ],
+  );
+  assert.deepEqual(
+    oneBestPerBook(items, new Set(['w1'])).map((item) => item.offerId),
+    ['a', 'b', 'c', 'd', 'e'],
+  );
+  assert.equal(items[0].moreOfBook, undefined, 'the list items are not changed');
+});
