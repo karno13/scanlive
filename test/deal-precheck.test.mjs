@@ -203,7 +203,10 @@ test('a refusal is reported as blocked, so the caller can pause the source', asy
 test('a read hanging past the time budget ends the round', async () => {
   const { repository, ids } = world(2);
   try {
-    const signal = AbortSignal.timeout(30);
+    // A ref'd timer, not AbortSignal.timeout: on Node 22 that one does not keep the test alive.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30);
+    const signal = controller.signal;
     let reads = 0;
     const hang = () => {
       reads += 1;
@@ -220,6 +223,7 @@ test('a read hanging past the time budget ends the round', async () => {
     const report = await checkOffersNow(repository, offers, { signal, fetchHtml: hang });
     assert.equal(reads, 1);
     assert.equal(report.checked, 0);
+    clearTimeout(timer);
   } finally {
     repository.close();
   }
