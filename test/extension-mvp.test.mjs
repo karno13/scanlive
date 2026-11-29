@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { validateBookflipRequest } from '../tailscale-access.mjs';
 import { listingId, requestPath, summarizeOffer, summarizeHunter } from '../extension/shared.mjs';
 
 const url = 'https://www.vinted.pl/items/12345-book';
@@ -34,4 +35,32 @@ test('extension does not forward seller data or conflate asking price and valuat
   assert.equal(offer.worth.estimate, 5000);
   assert.equal('sellerName' in offer, false);
   assert.equal(summarizeHunter({ found: false, reason: 'invalid_isbn' }).value, null);
+});
+
+test('extension pairing is scoped to local read-only routes', () => {
+  const previous = process.env.BOOKFLIP_EXTENSION_ID;
+  const id = 'a'.repeat(32);
+  process.env.BOOKFLIP_EXTENSION_ID = id;
+  try {
+    const request = {
+      method: 'GET',
+      url: '/api/offers/Vinted%3A12345',
+      headers: { host: '127.0.0.1:4317', origin: 'chrome-extension://' + id },
+      socket: { localPort: 4317, remoteAddress: '127.0.0.1' },
+    };
+    assert.equal(validateBookflipRequest(request), null);
+    assert.equal(validateBookflipRequest({ ...request, url: '/api/hunter?isbn=123' }), null);
+    assert.equal(validateBookflipRequest({ ...request, url: '/api/stock' }).error, 'INVALID_ORIGIN');
+    assert.equal(validateBookflipRequest({ ...request, method: 'POST' }).error, 'INVALID_ORIGIN');
+    assert.equal(
+      validateBookflipRequest({
+        ...request,
+        headers: { ...request.headers, origin: 'chrome-extension://' + 'b'.repeat(32) },
+      }).error,
+      'INVALID_ORIGIN',
+    );
+  } finally {
+    if (previous == null) delete process.env.BOOKFLIP_EXTENSION_ID;
+    else process.env.BOOKFLIP_EXTENSION_ID = previous;
+  }
 });
