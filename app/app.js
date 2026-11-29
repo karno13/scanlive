@@ -8,6 +8,7 @@ import { installTodayView } from './views/today.js';
 import { connectLive } from './core/live.js';
 import { installQueue, QUEUE_TYPES, QUEUE_VIEWS } from './views/queue.js';
 import { mountRuleSettings } from './views/reject-rule.js';
+import { mountGenreFocus } from './views/genre-focus.js';
 import { installSources } from './views/sources.js';
 import { installDeals } from './views/deals.js';
 import { installCollector } from './views/collector.js';
@@ -324,7 +325,7 @@ function showView(name, options = {}) {
   else hunterView?.stop?.();
   if (name === 'stock') void stockView?.refresh();
   if (name === 'phrases') void phrasesView?.refresh();
-  if (name === 'settings') { renderSettings(); void tradingControls?.refreshSettings(); void ruleSettings?.refresh(); }
+  if (name === 'settings') { renderSettings(); void tradingControls?.refreshSettings(); void ruleSettings?.refresh(); void genreFocusSettings?.refresh(); }
   if (name === 'sets') void setsView.refreshSets().catch(error => toast(error.message));
   return true;
 }
@@ -1210,6 +1211,7 @@ for (const id of ['catalogConflicts', 'catalogDuplicates']) {
 }
 const queue = installQueue({ $, json, escapeHtml, showView, state });
 const ruleSettings = mountRuleSettings({ $, json, toast, escapeHtml });
+const genreFocusSettings = mountGenreFocus({ $, json, toast });
 const sourcesView = installSources({ $, json, escapeHtml, openOffers });
 const openWorkPage = (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); };
 const hunterView = installHunter({ $, json, escapeHtml, money, toast });

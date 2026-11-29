@@ -412,7 +412,10 @@ export function createScanScheduler({
   // The ISBN rotation queue (isbn-rotation.mjs): { due: [{ phrase }], ... }; a failure leaves the slot empty.
   getIsbnRotation = (repository, options) => isbnRotation(repository, options),
   // The trial queue (sniper-trials.mjs): { due: [{ phrase, key }], ... }; a failure leaves the slot empty.
-  getTrials = (repository, options) => trialQueue(repository, options),
+  // Off unless BOOKFLIP_SNIPER_TRIALS=1 (2026-11-29, owner: the trials filled the catalogue with
+  // school books and exam guides; the sniper keeps to the owner's phrases and collections).
+  getTrials = (repository, options) =>
+    process.env.BOOKFLIP_SNIPER_TRIALS === '1' ? trialQueue(repository, options) : { due: [] },
   // The Vinted stream (vinted-stream.mjs sniperStream): resolves { phrases, listings, pages } or
   // null when switched off. A failure leaves the batch as it would be without it.
   // null: no stream tick at all (BOOKFLIP_SNIPER_STREAM=0, tests that do not test it).

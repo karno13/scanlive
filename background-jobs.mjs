@@ -4,6 +4,7 @@
 import { assignEmpikReferences } from './empik-references.mjs';
 import { applyRejectionRules } from './rejection-rules.mjs';
 import { rejectOffersOfRemovedWorks } from './catalog-removal.mjs';
+import { applyGenreFocus } from './genre-focus.mjs';
 import { enrichOffers } from './offer-enrichment.mjs';
 import { DETAIL_SOURCES } from './source-details.mjs';
 import { checkOfferLifecycle } from './offer-lifecycle.mjs';
@@ -350,6 +351,14 @@ export function scheduleCatalogResolution(catalogStore) {
         rejectForeignEditions(catalogStore.repository);
         // "Odrzucaj takie zawsze" rules (rejection-rules.mjs), on the offers this pass left in review.
         applyRejectionRules(catalogStore.repository);
+        // „Fokus: fantastyka i SF” (genre-focus.mjs): works this pass made whose genres are none of
+        // it are removed the reversible way, before their offers reach the deals.
+        if (process.env.BOOKFLIP_GENRE_FOCUS !== '0')
+          try {
+            applyGenreFocus(catalogStore.repository);
+          } catch (error) {
+            console.error('GENRE_FOCUS_FAILED', error?.message ?? error);
+          }
         // New offers of a work the operator removed from the catalogue leave at once.
         rejectOffersOfRemovedWorks(catalogStore.repository);
         assignEmpikReferences(catalogStore.repository);

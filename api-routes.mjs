@@ -1,3 +1,4 @@
+import { genreFocusStatus, restoreGenreFocus } from './genre-focus.mjs';
 import { setBudget } from './collector-budget.mjs';
 import { randomUUID } from 'node:crypto';
 import { createRouter } from './router.mjs';
@@ -705,6 +706,8 @@ export const apiRoutes = createRouter()
   )
   .add('GET', '/api/collector/history', ({ repo }) => collectorHistory(repo))
   .add('GET', '/api/collector/reading-year', ({ repo, query }) => readingYear(repo, query?.year))
+  .add('GET', '/api/genre-focus', ({ repo }) => genreFocusStatus(repo))
+  .add('POST', '/api/genre-focus/restore', ({ repo }) => restoreGenreFocus(repo))
   .add('PUT', '/api/collector/budget', ({ repo, input }) => setBudget(repo, input?.monthly))
   .add('PUT', '/api/collector/reading-goal', ({ repo, input }) =>
     setReadingGoal(repo, input?.year, input?.target),

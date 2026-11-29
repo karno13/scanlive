@@ -3,6 +3,7 @@
 // leave a flag in app_preferences (the pattern of `bibliography_upgrade_v1`); a job whose rules can
 // change later carries a version in its key, so a new rule runs it once more. Only what has to run
 // on every start does so, each with the reason.
+import { applyGenreFocus } from './genre-focus.mjs';
 import { upgradeCatalogBibliography } from './catalog-bibliography.mjs';
 import { mergeWorkGroup } from './api-routes.mjs';
 import { findDuplicateWorkGroups } from './work-grouping.mjs';
@@ -232,5 +233,13 @@ export function runStartupJobs(repository, { now = () => new Date(), env = proce
   }));
   // Not here any more: cycle and volume from listing titles (edition-series.mjs) are recomputed
   // every ten minutes by the server, the first time right after start.
+  // Every start: „Fokus: fantastyka i SF” (genre-focus.mjs) — works outside it are removed the
+  // reversible way; the owner's restores and protected works stay. BOOKFLIP_GENRE_FOCUS=0 skips it.
+  if (env.BOOKFLIP_GENRE_FOCUS !== '0')
+    try {
+      report.genreFocus = applyGenreFocus(repository, { now });
+    } catch (error) {
+      report.genreFocus = { error: String(/** @type {any} */ (error)?.message ?? error) };
+    }
   return report;
 }

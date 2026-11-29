@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (353) — Fokus: fantastyka i SF
+
+- Katalog trzyma się **fantastyki i science fiction**. Dzieła, których gatunki z BN są inne (podręczniki, repetytoria maturalne i ósmoklasisty, zbiory zadań, kryminały, romanse, encyklopedie, poradniki…), oraz dzieła bez gatunku z tytułem szkolnym znikają z Okazji, Rynku, katalogu i snajpera; ich oferty są odrzucone. Nic nie jest kasowane: każde wraca w „Usuniętych”, a **Ustawienia → Fokus: fantastyka i SF → Przywróć wszystkie ukryte** oddaje wszystkie naraz. Raz przywrócone dzieło nie jest już ukrywane.
+- Zostają zawsze: dzieła bez gatunku ze zwykłym tytułem, książki autorów fantastyki, dzieła z Twoich etykiet, kolekcji, z ceną „Kupuję do”, z zapasu i z przypisanym uniwersum. Manga (np. Jujutsu Kaisen) na razie zostaje.
+- Na kopii Twojej bazy z dziś: **1877 → 824 dzieła** (ukryte 1053, ok. 3 s przy pierwszym uruchomieniu, potem ułamek sekundy). Nowe dzieła spoza fokusu są ukrywane same po każdym przebiegu identyfikacji.
+- **Frazy próbne snajpera z Odkrywcy są wyłączone.** To one wciągnęły w dwa dni ok. 1300 dzieł (28.11: 742, 29.11: 570), głównie z fraz „Język polski”, „zbiór zadań”, „Podstawy rachunkowości”, „Nowa teraz matura”. Snajper szuka znów tylko Twoich fraz i kolekcji; Odkrywca zostaje jako podgląd w „Rynku”.
+
 ## 2026-11-29 (352) — Poprawki z przeglądu cykli 346–350
 
 - **Błąd:** licznik inwentaryzacji w Łowcy liczył książkę, której zapis na półkę się nie udał, a ponowny skan jej już nie liczył; to samo po „Cofnij”. Teraz nieudany zapis nie jest liczony, a „Cofnij” zdejmuje książkę z licznika razem z jej ISBN.

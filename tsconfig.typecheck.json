@@ -89,6 +89,7 @@
     "collector-sellers.mjs",
     "collector-value.mjs",
     "collector-budget.mjs",
+    "genre-focus.mjs",
     "collector-alarm.mjs",
     "routes/collector-photo-routes.mjs",
     "collector-reading.mjs",

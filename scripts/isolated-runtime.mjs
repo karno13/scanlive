@@ -22,6 +22,8 @@ process.env.BOOKFLIP_SNIPER_STREAM ??= '0';
 process.env.BOOKFLIP_PUSH ??= '0';
 // The deal pre-check reads one Vinted page per new deal.
 process.env.BOOKFLIP_DEAL_PRECHECK ??= '0';
+// „Fokus: fantastyka i SF” removes works by genre; tests that need it switch it on themselves.
+process.env.BOOKFLIP_GENRE_FOCUS ??= '0';
 process.once('exit', () => {
   rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
 });

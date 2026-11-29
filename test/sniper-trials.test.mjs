@@ -18,6 +18,9 @@ import {
 import { sniperStream } from '../vinted-stream.mjs';
 import { saveStreamListings } from '../vinted-stream.mjs';
 import { createScanScheduler, saveSniper, SNIPER_BATCH } from '../scan-schedule.mjs';
+
+// The trial slot is off by default since 2026-11-29; these tests switch it on.
+process.env.BOOKFLIP_SNIPER_TRIALS = '1';
 import { setPhraseDisabled } from '../phrase-stats.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 
