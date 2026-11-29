@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BookFlip – Vinted Enhanced",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Prywatna nakładka z wycenami lokalnego BookFlip.",
   "host_permissions": [
     "http://127.0.0.1/*"
