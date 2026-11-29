@@ -59,7 +59,7 @@ export function mountCatalogSeeds({ $, json, escapeHtml, toast, loadCatalogData 
     }
   }
 
-  body.innerHTML = `<p class="inline-note">Podaj autora, wydawcę albo tytuł serii. BookFlip pobierze z Biblioteki Narodowej wszystkie książki z ISBN i doda je do katalogu jako wydania wzorcowe (bez ofert), w tempie 1 zapytania na sekundę. Dzięki temu oferty bez ISBN łatwiej dopasować, a w widoku serii widać brakujące tomy.</p>
+  body.innerHTML = `<p class="inline-note">Podaj autora, wydawcę albo serię: książki z ISBN z Biblioteki Narodowej trafią do katalogu jako wydania wzorcowe (bez ofert), 1 zapytanie na sekundę.</p>
   <form class="seed-form filterbar" id="catalogSeedForm"><label class="field"><span>Rodzaj</span><select name="kind"><option value="author">Autor</option><option value="publisher">Wydawca</option><option value="title">Tytuł / seria</option></select></label><label class="field"><span>Fraza</span><input name="query" required minlength="2" maxlength="120" placeholder="np. Abnett, Dan"></label><label class="field"><span>Tylko wydawca (opcjonalnie)</span><input name="publisher" maxlength="120" placeholder="np. Copernicus"></label><label class="toggle-chip"><input type="checkbox" name="polishOnly" checked><span>Tylko po polsku</span></label><button class="button primary" type="submit">Dodaj</button></form>
   <div id="catalogSeedList"></div>`;
   body.querySelector('#catalogSeedForm').addEventListener('submit', async (event) => {

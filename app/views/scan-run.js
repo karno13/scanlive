@@ -25,6 +25,7 @@ export function sourceState(row = {}) {
 export const REJECTION_LABELS = {
   language: 'w obcym języku',
   language_unknown: 'bez podanego języka (Vinted)',
+  price_unknown: 'z nieczytelną ceną',
   topic: 'spoza tematu frazy',
   product: 'to nie książki (gry, figurki…)',
 };

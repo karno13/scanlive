@@ -39,7 +39,14 @@ export function installCommandPalette({ $, json, escapeHtml, money, showView, op
     ['catalog', 'Książki', 'Dzieła, wydania i serie'],
     ['offers', 'Oferty', 'Wszystkie zebrane ogłoszenia'],
     ['deals', 'Okazje', 'Oferty wyraźnie poniżej wyceny wydania'],
-    ['scanner', 'Źródła', 'Stan źródeł i nowy skan'],
+    ['deals', 'Paczki', 'Okazje: sprzedawcy z kilkoma książkami', 'bundles'],
+    ['deals', 'Kupuję do', 'Okazje: moje ceny docelowe', 'targets'],
+    ['deals', 'Indeks rynku', 'Okazje: szansa sprzedaży w 30 dni dla wydań', 'market'],
+    ['deals', 'Snajper', 'Okazje: automatyczny skan najnowszych ogłoszeń', 'sniper'],
+    ['hunter', 'Łowca', 'Sprawdź książkę po ISBN lub tytule w terenie'],
+    ['stock', 'Zapas', 'Łowca: kupione, wystawione, sprzedane (stany i daty)'],
+    ['phrases', 'Frazy', 'Skan: co przynosi fraza; wyłącz szum'],
+    ['scanner', 'Źródła', 'Skan: stan źródeł i nowy skan'],
     ['sets', 'Zestawy', 'Kolejka: oferty z wieloma książkami'],
     ['settings', 'Ustawienia', 'Interfejs, reguły odrzucania, kopie'],
   ];
@@ -52,7 +59,7 @@ export function installCommandPalette({ $, json, escapeHtml, money, showView, op
   function staticItems(query) {
     const needle = fold(query.trim());
     const list = [
-      ...views.map(([view, label, hint]) => ({ group: 'Przejdź', label, hint, run: () => showView(view) })),
+      ...views.map(([view, label, hint, tab]) => ({ group: 'Przejdź', label, hint, run: () => showView(view, tab ? { tab } : {}) })),
       ...actions.map((action) => ({ group: 'Akcja', ...action })),
     ];
     return needle ? list.filter((item) => fold(item.label + ' ' + (item.hint || '')).includes(needle)) : list;

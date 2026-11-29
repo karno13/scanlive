@@ -34,7 +34,7 @@ export function saveShippingCost(repository, offerId, cost, at) {
 /**
  * One-time repair: until 16.11.2026 the promotional price shown to a signed-out visitor (0 zł) was
  * saved as the delivery price, so nearly every Vinted offer looked like free delivery and foreign
- * editions were let in. Each such offer gets the regular price kept in its page snapshot, or goes
+ * editions were let in; until 20.11.2026 the page's isFree flag was saved as 0 zł too (run again). Each such offer gets the regular price kept in its page snapshot, or goes
  * back to the backfill queue. Foreign-language offers lose their automatic assignment and are
  * identified again (they end in „Gry / obce” or are rejected by "Tylko polskie wydania"); manual
  * assignments, sets and offers with a decision stay.
@@ -61,10 +61,10 @@ export function repairPromotionalShippingCosts(repository, { now = () => new Dat
     'UPDATE offers SET shipping_cost=NULL, shipping_checked_at=NULL WHERE id=?',
   );
   const untouchable = db.prepare(
-    `SELECT 1 WHERE EXISTS (SELECT 1 FROM offer_matches WHERE offer_id=?1 AND status='active' AND method NOT IN ('structured_isbn','metadata'))
-        OR EXISTS (SELECT 1 FROM offer_sets WHERE offer_id=?1)
-        OR EXISTS (SELECT 1 FROM review_decisions WHERE offer_id=?1)`,
-  );
+    `SELECT 1 WHERE EXISTS (SELECT 1 FROM offer_matches WHERE offer_id=? AND status='active' AND method NOT IN ('structured_isbn','metadata'))
+        OR EXISTS (SELECT 1 FROM offer_sets WHERE offer_id=?)
+        OR EXISTS (SELECT 1 FROM review_decisions WHERE offer_id=?)`,
+  ); // plain `?` (not a repeated `?1`): the repeated numbered parameter failed on Node 22.16 in CI
   const supersede = db.prepare(
     "UPDATE offer_matches SET status='superseded', valid_to=? WHERE offer_id=? AND status='active'",
   );
@@ -84,7 +84,7 @@ export function repairPromotionalShippingCosts(repository, { now = () => new Dat
       }
       const language = String(offer.language ?? '').trim();
       if (!language || /^(?:pl|pol|polish|polski|język polski)$/i.test(language)) continue;
-      if (untouchable.get(offer.id)) continue;
+      if (untouchable.get(offer.id, offer.id, offer.id)) continue;
       supersede.run(at, offer.id);
       requeue.run(at, offer.id);
       report.foreign += 1;

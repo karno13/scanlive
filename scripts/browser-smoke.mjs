@@ -9,13 +9,59 @@ import { chromium } from 'playwright';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import { gotoSettled, settle } from './page-settle.mjs';
 
-// Review, sets and the catalogue checks are tabs of "Kolejka" (review 11.2026, stage 2): open the
-// queue from the navigation, then its tab. Returns the navigation button that must be current.
+// Navigation groups (2026-11-21): review, sets and the catalogue checks are tabs of "Kolejka"; Oferty
+// is a tab of "Książki", Frazy of "Skan" (sub-view bar above the content). On the phone the groups
+// Książki, Skan and Ustawienia sit behind "Więcej". Returns the navigation button that must be current.
 const QUEUE_TAB = { review: 'review', sets: 'sets', checks: 'conflicts' };
+const GROUP = {
+  review: 'queue',
+  sets: 'queue',
+  checks: 'queue',
+  offers: 'catalog',
+  phrases: 'scanner',
+};
+const SUBTAB = { catalog: 'catalog', offers: 'offers', scanner: 'scanner', phrases: 'phrases' };
+const PHONE_MORE = ['catalog', 'scanner', 'settings'];
 async function goTo(target, view, nav) {
-  const navView = QUEUE_TAB[view] ? 'queue' : view;
-  const button = target.locator(`${nav} [data-view="${navView}"]`);
-  await button.click();
+  const group = GROUP[view] || view;
+  let button;
+  if (nav === '.mobile-bottom-nav' && PHONE_MORE.includes(group)) {
+    button = target.locator('.mobile-bottom-nav [data-more]');
+    await button.click();
+    await target.locator(`#mobileMore [data-view="${group}"]`).click();
+  } else {
+    button = target.locator(`${nav} [data-view="${group}"]`);
+    await button.click();
+  }
+  if (SUBTAB[view]) {
+    try {
+      await target.locator(`#subTabs [data-subtab="${SUBTAB[view]}"]`).click({ timeout: 4000 });
+    } catch (e) {
+      console.log(
+        'DBG',
+        view,
+        JSON.stringify(
+          await target.evaluate((s) => {
+            const t = document.querySelector(`#subTabs [data-subtab="${s}"]`);
+            const r = t.getBoundingClientRect();
+            const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            const hd = at.closest('.view-heading');
+            return {
+              tab: r.toJSON(),
+              at: at.outerHTML.slice(0, 100),
+              headRect: hd?.getBoundingClientRect().toJSON(),
+              headCls: hd?.className,
+              headPos: hd && getComputedStyle(hd).position,
+              w: innerWidth,
+              active: document.querySelector('.view:not([hidden])').id,
+              bar: t.closest('section').id,
+            };
+          }, SUBTAB[view]),
+        ),
+      );
+      throw e;
+    }
+  }
   if (QUEUE_TAB[view])
     await target.locator(`#queueTypes [data-queue-type="${QUEUE_TAB[view]}"]`).click();
   return button;
@@ -160,10 +206,50 @@ try {
     await pause(150);
   }
   assert.ok(online, 'Server did not start: ' + logs);
-  browser = await chromium.launch({ headless: true });
+  // BOOKFLIP_BROWSER_CHANNEL=msedge runs the installed Edge when Chromium cannot be downloaded.
+  const channel = process.env.BOOKFLIP_BROWSER_CHANNEL || undefined;
+  browser = await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
+  // Start screen (2026-11-28): the mode is asked once per session; „Mój” shows only my series.
+  {
+    const fresh = await browser.newPage();
+    const failures = [];
+    fresh.on('pageerror', (error) => failures.push(error.stack || error.message));
+    await fresh.goto(url, { waitUntil: 'domcontentloaded' });
+    await fresh.locator('#modePicker[open]').waitFor({ timeout: 9000 });
+    await fresh.locator('[data-pick-mode="mine"]').click();
+    await fresh.locator('#view-mine:not([hidden])').waitFor({ timeout: 9000 });
+    assert.equal(
+      await fresh.locator('.sidebar [data-view="scanner"]').isHidden(),
+      true,
+      '„Mój” hides Skan',
+    );
+    assert.equal(await fresh.locator('#modeSwitchLabel').textContent(), 'Mój');
+    await fresh.locator('.sidebar [data-view="deals"]').click();
+    assert.equal(
+      await fresh.locator('#subTabs [data-subtab="sniper"]').count(),
+      0,
+      '„Mój” hides Snajper',
+    );
+    await fresh.reload({ waitUntil: 'domcontentloaded' });
+    await fresh.locator('#view-deals:not([hidden])').waitFor({ timeout: 9000 });
+    assert.equal(await fresh.locator('#modePicker[open]').count(), 0, 'asked once per session');
+    await fresh.locator('#modeSwitch').click();
+    await fresh.locator('[data-pick-mode="sandbox"]').click();
+    await fresh.locator('#view-today:not([hidden])').waitFor({ timeout: 9000 });
+    assert.equal(
+      await fresh.locator('.sidebar [data-view="mine"]').isHidden(),
+      true,
+      'sandbox hides Kolekcja',
+    );
+    assert.deepEqual(failures, [], 'Unexpected frontend exceptions on the start screen');
+    await fresh.close();
+  }
   const page = await browser.newPage();
   // The purchase scenario and target price live in trading mode (off by default).
-  await page.addInitScript(() => localStorage.setItem('bookflip.tradingMode', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('bookflip.tradingMode', '1');
+    sessionStorage.setItem('bookflip.modePicked', '1');
+  });
   const errors = [];
   const diagnostics = [];
   page.on('pageerror', (error) => errors.push(error.stack || error.message));
@@ -207,6 +293,8 @@ try {
     'catalog',
     'offers',
     'deals',
+    'hunter',
+    'phrases',
     'settings',
   ]) {
     await goTo(page, view, '.sidebar');
@@ -223,13 +311,38 @@ try {
     false,
     'phone navigation hidden on desktop',
   );
+  // „Przegląd okazji” opens on an empty database, says so, and Escape closes it.
+  await goTo(page, 'deals', '.sidebar');
+  await page.locator('#dealsReviewStart').click();
+  await page.locator('#dealReview').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#dealReviewCounter').textContent(), 'Brak okazji do przeglądu');
+  assert.equal(
+    await page.locator('#dealReviewActions [data-review]').count(),
+    6,
+    'six review actions',
+  );
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#dealReview').isVisible(), false, 'Escape closes the review');
+  // The deal-list keys stay silent while another view is shown: no stock write from stray J/B presses.
+  const stockWrites = [];
+  const onRequest = (request) =>
+    request.method() !== 'GET' &&
+    request.url().includes('/api/stock') &&
+    stockWrites.push(request.url());
+  page.on('request', onRequest);
+  await goTo(page, 'today', '.sidebar');
+  for (const key of ['j', 'b', 'b']) await page.keyboard.press(key);
+  await page.waitForTimeout(300);
+  page.off('request', onRequest);
+  assert.deepEqual(stockWrites, [], 'B in a hidden „Okazje” view writes nothing');
+  await goTo(page, 'deals', '.sidebar');
   // Exercise real P0 flows instead of merely checking that views appear.
   // Edition buttons must work before the slower series editor has finished loading.
   await page.route('**/api/catalog/series', async (route) => {
     await pause(1200);
     await route.continue();
   });
-  await page.locator('.sidebar [data-view="catalog"]').click();
+  await goTo(page, 'catalog', '.sidebar');
   await page.locator('#catalogList [data-catalog-id]').first().click();
   await page.locator('#catalogDetail [data-edition-detail]').first().click();
   try {
@@ -242,11 +355,32 @@ try {
         error.message,
     );
   }
+  // Listing card: the panel opens, a condition can be chosen, and the card shows tiles or the too-few-offers note.
+  await page.locator('[data-listing-open]').click();
+  await page.locator('#listingCondition').selectOption('good');
+  await page.locator('#listingTitle').waitFor({ state: 'visible', timeout: 6000 });
+  assert.match(
+    await page.locator('#listingDescription').inputValue(),
+    /Dobry/,
+    'listing card description carries the chosen condition',
+  );
+  // „Kupuję do”: a price with a comma is saved as grosze and shown back as the state line.
+  await page.locator('.target-panel .target-input').fill('15,5');
+  await page.locator('.target-panel [data-target-save]').click();
+  await page
+    .locator('.target-panel .target-status')
+    .filter({ hasText: /Cel: 15,50.*aktywny/ })
+    .waitFor({ timeout: 6000 });
+  await page.locator('.target-panel [data-target-toggle]').click();
+  await page
+    .locator('.target-panel .target-status')
+    .filter({ hasText: /wyłączony/ })
+    .waitFor({ timeout: 6000 });
   await page.locator('#backToWork').click();
   await page.locator('#catalogDetail [data-edition-detail]').first().waitFor();
   await page.unrouteAll({ behavior: 'wait' });
 
-  await page.locator('.sidebar [data-view="offers"]').click();
+  await goTo(page, 'offers', '.sidebar');
   await page
     .locator('#offersTableBody [data-offer-id]')
     .filter({ hasText: 'Solaris' })
@@ -294,7 +428,7 @@ try {
 
   // P1: scanner profiles must be durable across a browser reload.
   await page.locator('#closeOfferDrawer').click();
-  await page.locator('.sidebar [data-view="scanner"]').click();
+  await goTo(page, 'scanner', '.sidebar');
   await page.locator('#queries').fill('Solaris');
   await page.locator('#sourceGrid input[type="checkbox"]').first().check();
   await page.locator('.scan-profiles > summary').click();
@@ -341,10 +475,27 @@ try {
   );
   assert.deepEqual(await hiddenButVisible(page), [], 'desktop review: hidden elements stay hidden');
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const view of ['today', 'review', 'sets', 'catalog', 'offers', 'deals', 'settings']) {
-    const navView = QUEUE_TAB[view] ? 'queue' : view;
+  for (const view of [
+    'today',
+    'review',
+    'sets',
+    'catalog',
+    'offers',
+    'deals',
+    'hunter',
+    'phrases',
+    'settings',
+  ]) {
+    const navView = GROUP[view] || view;
+    // Five places only: the bar, or "Więcej" and its list; every view is at most two taps away.
     assert.equal(
-      await page.locator(`.mobile-bottom-nav [data-view="${navView}"]`).isVisible(),
+      await page
+        .locator(
+          PHONE_MORE.includes(navView)
+            ? '.mobile-bottom-nav [data-more]'
+            : `.mobile-bottom-nav [data-view="${navView}"]`,
+        )
+        .isVisible(),
       true,
       `mobile destination ${view} should be reachable`,
     );
@@ -422,6 +573,7 @@ try {
 
   // Reduced motion: nothing animates or transitions.
   const calm = await browser.newContext({ reducedMotion: 'reduce' });
+  await calm.addInitScript(() => sessionStorage.setItem('bookflip.modePicked', '1'));
   const still = await calm.newPage();
   await gotoSettled(still, url);
   const moving = await still.evaluate(() =>
@@ -446,6 +598,7 @@ try {
         colorScheme,
         viewport: { width, height: width === 390 ? 844 : 900 },
       });
+      await context.addInitScript(() => sessionStorage.setItem('bookflip.modePicked', '1'));
       const themed = await context.newPage();
       await gotoSettled(themed, url);
       const views = ['today', 'offers', 'review', 'sets', 'checks', 'catalog', 'settings'];

@@ -64,7 +64,7 @@ function roundPrice(grosze) {
 /**
  * @typedef {{ price: number, state: 'live'|'sold'|'gone', kind: string, condition: string,
  *   firstSeenAt?: string|null, soldAt?: string|null, firstPrice?: number|null,
- *   editionId?: string, unknownEdition?: boolean, offerId?: string }} Observation
+ *   editionId?: string, unknownEdition?: boolean, offerId?: string, seller?: string }} Observation
  */
 
 /**
@@ -75,11 +75,13 @@ function roundPrice(grosze) {
  *   "new listings" are reported only once there is a longer history to compare with.
  */
 export function estimateValue(observations, at = Date.now(), { trackedSince = null } = {}) {
-  const priced = observations.filter(
+  const known = observations.filter(
     (item) => item.price > 0 && item.price < MAX_PRICE && item.state !== 'gone',
   );
+  // Prices: a shop's copies at one price are one price. Supply below still counts every copy.
+  const priced = distinctShopCopies(known);
   const reasons = [];
-  const live = priced.filter((item) => item.state === 'live');
+  const live = known.filter((item) => item.state === 'live');
   const sold = priced.filter((item) => item.state === 'sold');
   // Supply is the competing used copies; a shop's new book is not one of them.
   const usedLive = live.filter((item) => item.kind !== 'new_shop');
@@ -246,6 +248,48 @@ export function estimateValue(observations, at = Date.now(), { trackedSince = nu
   };
 }
 
+/** Kinds of seller whose copies of one edition at one price are one price (not private persons). */
+const SHOP_KINDS = new Set(['antiquarian', 'new_shop']);
+/** @param {Observation} item */
+function shopCopyKey(item) {
+  if (item.state !== 'live' || !SHOP_KINDS.has(item.kind) || !item.seller) return null;
+  return [item.seller.trim().toLowerCase(), item.editionId ?? '', item.price, item.condition].join(
+    '|',
+  );
+}
+
+/**
+ * A shop or an antiquarian bookshop lists several copies of one edition at one price (Tezeusz:
+ * 4 × 164,19 zł): that is one price set by one seller, not four market prices, so its live copies
+ * with the same price and condition count once. Private listings and sales stay as they are.
+ * Observations without a seller (older callers) are left alone.
+ * @param {Observation[]} items
+ */
+export function distinctShopCopies(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    const key = shopCopyKey(item);
+    if (key == null) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * The market that values one offer: every other observation, without the offer itself and without
+ * its shop's other copies at the same price (they are the same price as the one being valued).
+ * @param {Observation[]} observations
+ * @param {string} offerId
+ */
+export function marketWithout(observations, offerId) {
+  const target = observations.find((item) => item.offerId === offerId);
+  const key = target ? shopCopyKey(target) : null;
+  return observations.filter(
+    (item) => item.offerId !== offerId && (key == null || shopCopyKey(item) !== key),
+  );
+}
+
 /** One line for a list: "70–95 zł · wiarygodność średnia". */
 export function valuationSummary(valuation) {
   if (!valuation || valuation.estimate == null) return 'brak danych do wyceny';
@@ -290,6 +334,7 @@ export function marketObservations(database, by, ids) {
       `SELECT ${key} AS k, m.edition_id AS editionId, e.is_unknown AS unknownEdition, o.id AS offerId, o.current_price AS price, o.availability AS availability,
          coalesce(o.condition_class,'unknown') AS condition, ${offerKindSql('o')} AS kind,
          o.first_seen_at AS firstSeenAt, o.availability_changed_at AS changedAt,
+         o.source || '|' || coalesce(o.seller_name,'') AS seller,
          (SELECT h.price FROM offer_price_history h WHERE h.offer_id=o.id ORDER BY h.observed_at LIMIT 1) AS firstPrice
        FROM offer_matches m JOIN editions e ON e.id=m.edition_id JOIN offers o ON o.id=m.offer_id
        WHERE m.status='active' AND o.currency='PLN' AND o.current_price>0
@@ -311,6 +356,7 @@ export function marketObservations(database, by, ids) {
             ? 'gone'
             : 'live',
       kind: String(row.kind),
+      seller: String(row.seller),
       condition: String(row.condition),
       firstSeenAt: /** @type {string|null} */ (row.firstSeenAt),
       soldAt: availability === 'sold' ? /** @type {string|null} */ (row.changedAt) : null,

@@ -4,6 +4,7 @@
 import { fold } from './title-proposals.mjs';
 import { proxiedImage } from './offer-images.mjs';
 import { brandOnlyPattern, seriesUniverses } from './universes.mjs';
+import { ownSeriesMap, seriesKey } from './work-series-api.mjs';
 
 // Publisher lines and genre labels: numbered, but not a story cycle.
 export const NOT_A_CYCLE =
@@ -130,6 +131,10 @@ export function catalogSeries(repository) {
     }
 
   const definitions = loadSeriesDefinitions(db);
+  // The owner's own series (work-series-api.mjs): their books sit under the series' group, or the
+  // series is a group of its own; an empty one still shows, ready for books.
+  const own = ownSeriesMap(repository);
+  const ownUsed = new Set();
   const authorNames = new Map();
   const universes = new Map();
   for (const work of works) {
@@ -163,6 +168,8 @@ export function catalogSeries(repository) {
             ? phraseLabel(phrase, authorsOf.get(work.id))
             : NO_UNIVERSE);
     const annotation = manual.get(work.id);
+    const ownSeries = annotation ? own.get(seriesKey(annotation.series)) : null;
+    if (ownSeries) ownUsed.add(seriesKey(ownSeries.name));
     // BN files some publisher lines as series ("Nowa Fantastyka", "… : fantasy adventure"): not cycles.
     const cycles = statements.filter(
       (entry) => entry.kind === 'cycle' && !NOT_A_CYCLE.test(String(entry.name).trim()),
@@ -190,10 +197,12 @@ export function catalogSeries(repository) {
     const years = (editionTitles.get(work.id) || [])
       .map((edition) => edition.publication_year)
       .filter(Boolean);
-    if (!universes.has(universe)) universes.set(universe, []);
-    universes.get(universe).push({
+    const group = ownSeries ? ownSeries.grouping || ownSeries.name : universe;
+    if (!universes.has(group)) universes.set(group, []);
+    universes.get(group).push({
       id: work.id,
       title: work.title,
+      ownSeries: ownSeries?.name ?? null,
       cover: covers.get(work.id) || null,
       cycle,
       volume,
@@ -220,15 +229,31 @@ export function catalogSeries(repository) {
     universes.set(label, [...(universes.get(label) || []), ...list]);
   }
 
+  // Own series without books yet.
+  const emptyOwn = new Map();
+  for (const [key, series] of own)
+    if (!ownUsed.has(key)) {
+      const group = series.grouping || series.name;
+      emptyOwn.set(group, [...(emptyOwn.get(group) ?? []), series.name]);
+      if (!universes.has(group)) universes.set(group, []);
+    }
+
   return [...universes]
     .map(([name, list]) => {
       const cycles = new Map();
       for (const work of list) {
-        const key =
-          work.cycle && cycleKey(work.cycle) !== cycleKey(name) ? cycleKey(work.cycle) : '';
-        if (!cycles.has(key)) cycles.set(key, { name: key ? work.cycle : null, works: [] });
+        // An own series is a cycle even when it is its group's only one and named like it.
+        const key = work.ownSeries
+          ? cycleKey(work.ownSeries) || work.ownSeries
+          : work.cycle && cycleKey(work.cycle) !== cycleKey(name)
+            ? cycleKey(work.cycle)
+            : '';
+        if (!cycles.has(key))
+          cycles.set(key, { name: key ? work.ownSeries || work.cycle : null, works: [] });
         cycles.get(key).works.push(work);
       }
+      for (const seriesName of emptyOwn.get(name) ?? [])
+        cycles.set(cycleKey(seriesName) || seriesName, { name: seriesName, works: [] });
       applyDefinitions(cycles, definitions);
       const cycleList = [...cycles.values()]
         .map((cycle) => {
@@ -255,7 +280,14 @@ export function catalogSeries(repository) {
               .filter((number) => listed.has(number))
               .map((number) => [number, listed.get(number)]),
           );
-          return { ...cycle, volumes, missing, missingTitles, defined: listed.size };
+          return {
+            ...cycle,
+            volumes,
+            missing,
+            missingTitles,
+            defined: listed.size,
+            own: cycle.name ? own.has(seriesKey(cycle.name)) : false,
+          };
         })
         // Named cycles first (by size), the loose works of the universe last.
         .sort(

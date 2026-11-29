@@ -60,7 +60,7 @@
   width: 100%;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   padding: 9px;
   color: var(--text);
@@ -115,7 +115,7 @@
   width: 100%;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   padding: 9px;
   color: var(--text);
@@ -181,7 +181,7 @@
 }
 .desktop-scanner-grid {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 20px;
   background: var(--surface);
   border-color: var(--line);
@@ -512,6 +512,11 @@ input:focus {
 #scanInsightsFold > summary {
   padding: 0;
 }
+@media (max-width: 900px) {
+  #scanInsightsFold > summary {
+    min-height: 44px;
+  }
+}
 /* Z obszaru „Kolejka”, po regułach tego pliku (kaskada). */
 .proposal-list .button {
   flex: none;
@@ -760,7 +765,7 @@ input:focus {
   height: 100%;
   padding: 14px 14px 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface-2);
   color: var(--text);
   text-align: left;
@@ -870,8 +875,6 @@ input:focus {
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 @media (max-width: 600px) {
   .source-quality thead th {
@@ -973,7 +976,7 @@ input:focus {
   margin-top: 10px;
   padding: 10px 12px;
   border: 1px dashed var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 @media (max-width: 600px) {
   .insight-board .photo-backfill {
@@ -1003,30 +1006,7 @@ input:focus {
   display: none;
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-jump small {
-  color: var(--faint);
-  font-weight: 500;
-}
-.series-cycle-head small {
-  color: var(--faint);
-  font-size: 12px;
-}
-.shelf-book small {
-  color: var(--faint);
-  font-size: 11px;
-}
-.series-cycle-head .series-find {
-  margin-left: auto;
-  min-height: 36px;
-  padding: 6px 10px;
-  font-size: 12px;
-}
-@media (max-width: 600px) {
-  .series-cycle-head .series-find {
-    margin-left: 0;
-    min-height: 44px;
-  }
-}
+
 .insight-alert strong {
   font-weight: 650;
 }
@@ -1062,15 +1042,7 @@ input:focus {
   padding: 4px 6px;
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.shelf-book.is-missing b {
-  color: var(--muted);
-  font-weight: 600;
-}
-.series-volume-actions small {
-  color: var(--muted);
-  font-size: 12px;
-  flex: 1 1 220px;
-}
+
 /* Z obszaru „Zestawy”, po regułach tego pliku (kaskada). */
 @media (max-width: 600px) {
   .sets-range .field:first-child,
@@ -1089,7 +1061,7 @@ input:focus {
   align-items: center;
   padding: 0 14px;
   border: 1px solid var(--card-line);
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   font-size: 13px;
   font-weight: 600;
@@ -1171,7 +1143,7 @@ input:focus {
 }
 .scan-run-totals > div {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--head-bg);
 }
 .scan-run-totals strong {
@@ -1207,7 +1179,7 @@ input:focus {
 .scan-run-advice {
   margin-top: 10px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--note-warm);
   border: 1px solid var(--warn-line);
   font-size: 12px;
@@ -1315,7 +1287,7 @@ input:focus {
 #view-scanner .profile-chip {
   border: 1px solid var(--line);
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
@@ -1378,7 +1350,7 @@ input:focus {
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface-2);
 }
 #view-scanner #scanSeriesNote {
@@ -1392,7 +1364,7 @@ input:focus {
   max-height: 260px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface-2);
   font-size: 14px;
   line-height: 1.6;
@@ -1410,7 +1382,7 @@ input:focus {
 #view-scanner .query-freshness {
   margin: 8px 0 0;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--warn-soft);
   color: var(--warn);
 }
@@ -1422,6 +1394,13 @@ input:focus {
   min-height: 28px;
   font-size: 12px;
   padding: 0;
+}
+@media (max-width: 900px) {
+  #view-scanner .source-header .link-button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
 }
 #view-scanner#view-scanner .source-grid {
   display: flex;
@@ -1562,7 +1541,7 @@ input:focus {
   min-width: 150px;
   min-height: 46px;
   padding: 0 24px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-size: 15px;
   font-weight: 700;
   flex: none;
@@ -1660,7 +1639,7 @@ input:focus {
 #view-scanner .scan-profiles select,
 #view-scanner .scan-profiles input {
   margin: 0 0 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 #view-scanner .scan-profile-actions {
   gap: 6px;
@@ -1691,7 +1670,7 @@ input:focus {
   gap: 0;
   margin: 16px 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   overflow: hidden;
 }
 @media (max-width: 720px) {
@@ -1724,7 +1703,7 @@ input:focus {
 }
 #view-scanner#view-scanner .scan-run-advice {
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--warn-soft);
   color: var(--text);
   padding: 12px 14px;
@@ -1749,7 +1728,7 @@ input:focus {
 }
 #view-scanner .scan-run-next .button {
   min-height: 40px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 /* Zwinięty stan katalogu: taki sam cienki wiersz. */
 #view-scanner#view-scanner .insight-fold {
@@ -1759,7 +1738,7 @@ input:focus {
   min-height: 48px;
   padding: 0 18px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font-weight: 600;
@@ -2095,7 +2074,7 @@ input:focus {
   display: inline-block;
   justify-self: start;
   padding: 1px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--diff);
   color: var(--diff-text) !important;
   font-weight: 700;
@@ -2160,14 +2139,14 @@ input:focus {
   gap: 16px;
 }
 .today-tile strong {
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 650;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 900px) {
   .today-tile strong {
-    font-size: 22px;
+    font-size: 18px;
   }
 }
 .today-tile small {
@@ -2177,7 +2156,7 @@ input:focus {
 }
 @media (max-width: 900px) {
   #view-today > .today-heading .button {
-    flex: 1;
+    flex: 0 1 auto;
   }
 }
 /* Z obszaru „Kolejka”, po regułach tego pliku (kaskada). */
@@ -2212,7 +2191,7 @@ input:focus {
   overflow-wrap: anywhere;
 }
 /* Z obszaru „Powłoka”, po regułach tego pliku (kaskada). */
-@media (min-width: 901px) and (max-width: 1440px) {
+@media (min-width: 901px) and (max-width: 1180px) {
   .sidebar .nav-item {
     justify-content: center;
     gap: 0;
@@ -2233,10 +2212,15 @@ input:focus {
   margin-bottom: 6px;
 }
 /* Wide screens: the state of the sources stands beside the scan form instead of above it. */
-@media (min-width: 1100px) {
+@media (min-width: 901px) {
+  /* It spans the two rows of the form column (tabs, form): one row would take the height of the whole list and push the form below it; the second row absorbs the difference. */
+  #view-scanner {
+    grid-template-rows: min-content minmax(0, 1fr);
+  }
   #view-scanner > .sources-status {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
   }
 }
 /* The dot says the same as on "Dziś" (the id rule above paints every dot green). */

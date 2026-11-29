@@ -11,6 +11,13 @@ const DECISION_TO_JOB_STATUS = Object.freeze({
   retry_pending: 'retry_wait',
 });
 
+const AUTO_DECISION_BY = 'auto_isbn_v1';
+const AUTO_ASSIGN_DECISIONS = new Set([
+  'matched_existing',
+  'created_edition',
+  'created_work_and_edition',
+]);
+
 function iso(value) {
   return value instanceof Date ? value.toISOString() : String(value);
 }
@@ -71,6 +78,42 @@ export class IdentificationWorker {
     return claimIdentificationJob(this.repository, { now: this.now(), leaseMs: this.leaseMs });
   }
 
+  /** A visible, reversible trace of a new automatic ISBN assignment (shown in „Ostatnie decyzje”). */
+  #recordAutomaticDecision(job, result, now) {
+    if (!AUTO_ASSIGN_DECISIONS.has(result.decision) || result.assigned !== true) return;
+    const offerMatchId = result.offerMatchId,
+      editionId = result.editionId;
+    if (!offerMatchId || !editionId) return;
+    const observations = result.evidence?.isbn?.observations ?? [];
+    if (observations.some((row) => String(row.source ?? '').startsWith('review:'))) return;
+    const db = this.repository.database;
+    const match = db
+      .prepare(
+        "SELECT method,created_by,edition_id FROM offer_matches WHERE id=? AND offer_id=? AND status='active'",
+      )
+      .get(offerMatchId, job.offer_id);
+    if (
+      !match ||
+      match.created_by !== 'catalog_resolver' ||
+      match.edition_id !== editionId ||
+      ['manual', 'legacy_manual'].includes(match.method)
+    )
+      return;
+    if (db.prepare('SELECT 1 FROM offer_sets WHERE offer_id=?').get(job.offer_id)) return;
+    db.prepare(
+      `INSERT OR IGNORE INTO review_decisions(id,job_id,offer_id,edition_id,action,reason,created_by,created_at)
+       VALUES(?,?,?,?,'approved',?,?,?)`,
+    ).run(
+      `${AUTO_DECISION_BY}_${job.id}_${offerMatchId}`,
+      job.id,
+      job.offer_id,
+      editionId,
+      'Automat: ISBN i kontekst oferty zgodne z katalogiem.',
+      AUTO_DECISION_BY,
+      now.toISOString(),
+    );
+  }
+
   async processJob(job) {
     if (!job) return null;
     if (job.status !== 'running') {
@@ -91,22 +134,27 @@ export class IdentificationWorker {
       );
       const runAfter =
         status === 'retry_wait' ? new Date(now.getTime() + delay).toISOString() : null;
-      const saved = this.repository.database
-        .prepare(
-          `UPDATE identification_jobs
+      // The automatic decision row is written in the same transaction as the job result, so a lost
+      // lease leaves neither behind.
+      this.repository.transaction(() => {
+        const saved = this.repository.database
+          .prepare(
+            `UPDATE identification_jobs
         SET status=?,run_after=?,lease_token=NULL,lease_expires_at=NULL,last_error=?,result_json=?,updated_at=?
         WHERE id=? AND status='running' AND lease_token=?`,
-        )
-        .run(
-          status,
-          runAfter,
-          status === 'retry_wait' ? 'METADATA_TEMPORARY_ERROR' : null,
-          JSON.stringify(result),
-          now.toISOString(),
-          job.id,
-          job.lease_token,
-        );
-      if (Number(saved.changes) !== 1) throw new Error('JOB_LEASE_LOST');
+          )
+          .run(
+            status,
+            runAfter,
+            status === 'retry_wait' ? 'METADATA_TEMPORARY_ERROR' : null,
+            JSON.stringify(result),
+            now.toISOString(),
+            job.id,
+            job.lease_token,
+          );
+        if (Number(saved.changes) !== 1) throw new Error('JOB_LEASE_LOST');
+        this.#recordAutomaticDecision(job, result, now);
+      });
       if (['found', 'not_found'].includes(result.evidence?.bnStatus))
         // BN answered: jobs that were waiting out its outage can run now.
         this.repository.database
@@ -123,6 +171,34 @@ export class IdentificationWorker {
       };
     } catch (error) {
       if (error.message === 'JOB_LEASE_LOST') throw error;
+      if (error.message === 'MANUAL_ASSIGNMENT_CONFLICT') {
+        // A manual assignment appeared between the check and the write. That is a human decision,
+        // not a failure: park the job for review, write no automatic decision and do not retry.
+        const now = this.now();
+        const result = {
+          decision: 'review_required',
+          reason: ['manual_assignment_conflicts_with_candidate'],
+          evidence: {},
+          workId: null,
+          editionId: null,
+          offerMatchId: null,
+        };
+        const saved = this.repository.database
+          .prepare(
+            `UPDATE identification_jobs
+        SET status='review_required',run_after=NULL,lease_token=NULL,lease_expires_at=NULL,last_error=NULL,result_json=?,updated_at=?
+        WHERE id=? AND status='running' AND lease_token=?`,
+          )
+          .run(JSON.stringify(result), now.toISOString(), job.id, job.lease_token);
+        if (Number(saved.changes) !== 1) throw new Error('JOB_LEASE_LOST');
+        return {
+          job: this.repository.database
+            .prepare('SELECT * FROM identification_jobs WHERE id=?')
+            .get(job.id),
+          result,
+          reused: false,
+        };
+      }
       const retryable =
         error.retryable === true ||
         [408, 425, 429].includes(Number(error.status)) ||

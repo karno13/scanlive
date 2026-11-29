@@ -10,6 +10,18 @@ import { installQueue, QUEUE_TYPES, QUEUE_VIEWS } from './views/queue.js';
 import { mountRuleSettings } from './views/reject-rule.js';
 import { installSources } from './views/sources.js';
 import { installDeals } from './views/deals.js';
+import { installCollector } from './views/collector.js';
+import { MODES, modeOf, groupAllowed, viewAllowed, tabAllowed, readMode, writeMode, shouldAskMode, markModeAsked } from './core/app-mode.js';
+import { installHunter } from './views/hunter.js';
+import { installStock } from './views/stock.js';
+import { installTargetsList } from './views/price-targets.js';
+import { installBundles } from './views/bundles.js';
+import { installPhrases } from './views/phrases.js';
+import { installSniper } from './views/sniper.js';
+import { installPushPanel } from './views/push-panel.js';
+import { installDataTools } from './views/data-tools.js';
+import { installMarket } from './views/market.js';
+import { installLabelFilter } from './views/labels.js';
 import { createScanRun } from './views/scan-run.js';
 import { installScanProfiles } from './views/scan-profiles.js';
 import { installScanSeries } from './views/scan-series.js';
@@ -19,7 +31,7 @@ import { createSetsView } from './views/sets.js';
 import { createReviewView } from './views/review.js';
 import { createCatalogView } from './views/catalog.js';
 import { mountDuplicates } from './views/duplicates.js';
-import { mountRemovedWorks } from './views/removed-works.js';
+import { mountJunkWorks, mountRemovedWorks } from './views/removed-works.js';
 import { mountCatalogNames } from './views/catalog-names.js';
 import { mountCatalogSeeds } from './views/catalog-seeds.js';
 import { mountTitleConflicts } from './views/title-conflicts.js';
@@ -34,6 +46,9 @@ import { readSavedSearch, validateCatalogPage } from './frontend-utils.js';
 import { installCoverFallback, coverMarkup, tidyOfferTitle } from './core/bibliography.js';
 import { installPreferences } from './core/preferences.js';
 import { installCommandPalette } from './views/palette.js';
+import { installEntitySearch } from './views/entity-search.js';
+import { installSubtabs } from './views/subtabs.js';
+import { NAV_VIEWS, MOBILE_MORE, groupOf, tabById, tabsOf, tabForView, defaultTab, rememberTab } from './core/nav-groups.js';
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -158,6 +173,83 @@ async function restoreItem(view, id) {
   } catch (error) { toast(error.message); }
 }
 
+// The last tab of each group is kept in localStorage; a missing or refusing storage only loses that memory.
+function navStorage() {
+  try { return window.localStorage; } catch { return null; }
+}
+// Sidebar and bottom bar: a group opens the tab used last; Kolejka keeps its own memory (queue type).
+function openGroup(group) {
+  // "Książki" again while a book page is open goes back to the list of books.
+  if (group === 'catalog' && state.activeView === 'catalog') catalogView.closeBookPage();
+  if (group === 'queue') return showView('queue');
+  const tab = defaultTab(group, navStorage());
+  return showView(tab?.view || group, { tab: tab?.id });
+}
+// Tryb „Mój” or „Piaskownica” (core/app-mode.js), remembered per browser; asked on the start screen.
+let appMode = readMode(navStorage()) || 'sandbox';
+const subtabs = installSubtabs({ $, escapeHtml, allowed: (id) => tabAllowed(appMode, id), onSelect: (id) => { const tab = tabById(id); if (tab) showView(tab.view, { tab: id }); } });
+// Phone: "Więcej" opens a short list of the groups that have no place on the bottom bar.
+function closeMoreSheet() {
+  const sheet = $('#mobileMore');
+  if (!sheet || sheet.hidden) return;
+  sheet.hidden = true;
+  $('[data-more]')?.setAttribute('aria-expanded', 'false');
+}
+function toggleMoreSheet(button) {
+  const sheet = $('#mobileMore');
+  sheet.hidden = !sheet.hidden;
+  button.setAttribute('aria-expanded', String(!sheet.hidden));
+  if (!sheet.hidden) sheet.querySelector('button')?.focus();
+}
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('#mobileMore, [data-more]')) closeMoreSheet();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || $('#mobileMore')?.hidden !== false) return;
+  closeMoreSheet();
+  $('[data-more]')?.focus();
+});
+
+// Shows the menu entries of the mode and its name on the switch.
+function applyAppMode() {
+  document.body.dataset.mode = appMode;
+  $$('.nav-item[data-view], .mobile-nav-item[data-view], .mobile-more-item[data-view]').forEach((button) => {
+    button.hidden = !groupAllowed(appMode, button.dataset.view);
+  });
+  const label = $('#modeSwitchLabel');
+  if (label) label.textContent = modeOf(appMode).label;
+}
+function setAppMode(id) {
+  const next = modeOf(id).id;
+  writeMode(next, navStorage());
+  if (next === appMode) return;
+  appMode = next;
+  applyAppMode();
+  // „Okazje” of the other mode are another list (all deals or only my series).
+  void dealsView?.refresh();
+}
+function sessionStorageOrNull() {
+  try { return window.sessionStorage; } catch { return null; }
+}
+function openModePicker() {
+  closeMoreSheet();
+  const dialog = $('#modePicker');
+  if (!dialog) return;
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector('[data-pick-mode="' + appMode + '"]')?.focus();
+}
+$('#modeSwitch')?.addEventListener('click', openModePicker);
+$$('[data-mode-switch]').forEach((button) => button.addEventListener('click', openModePicker));
+$('#modePicker')?.addEventListener('click', (event) => {
+  const id = event.target.closest('[data-pick-mode]')?.dataset.pickMode;
+  if (!id || !MODES[id]) return;
+  $('#modePicker').close();
+  setAppMode(id);
+  showView(modeOf(id).home);
+});
+// Closing (a choice or Esc, which keeps the mode the app has) counts as asked for this session.
+$('#modePicker')?.addEventListener('close', () => markModeAsked(sessionStorageOrNull()));
+
 let firstViewRender = true;
 // Returns true when the view was switched, false when the user kept unsaved changes.
 // options.fromHistory: called by popstate, the URL is already correct and must not be touched.
@@ -165,7 +257,7 @@ const viewScroll = new Map();
 function showView(name, options = {}) {
   // "Kolejka" opens the queue type used last (review, sets or one of the catalogue checks).
   if (name === 'queue') name = QUEUE_TYPES.find((type) => type.id === state.queueType)?.view || 'review';
-  if (!['today', 'scanner', 'review', 'checks', 'catalog', 'sets', 'offers', 'deals', 'settings'].includes(name)) name = 'today';
+  if (!NAV_VIEWS.includes(name)) name = modeOf(appMode).home;
   if (hasUnsavedChanges()) {
     // Ask without blocking the page; the switch continues only after the user agrees.
     void confirmDiscard().then((ok) => { if (ok) showView(name, options); });
@@ -173,17 +265,29 @@ function showView(name, options = {}) {
   }
   // Each tab keeps its own scroll position: a new tab opens at its top, not halfway down the
   // previous tab's list; coming back to a tab returns to where it was left.
+  // A view outside „Mój” (palette, a link, a button of another view) opens the sandbox.
+  if (!viewAllowed(appMode, name, groupOf(name))) {
+    setAppMode('sandbox');
+    toast('Ten widok jest w trybie Piaskownica — przełączono tryb.');
+  }
   const previous = state.activeView;
   if (previous && previous !== name) viewScroll.set(previous, window.scrollY);
   state.activeView = name;
+  document.body.dataset.activeView = name;
   $$('.view').forEach((view) => {
     view.hidden = view.id !== `view-${name}`;
     view.classList.toggle('active', !view.hidden);
   });
   if (previous !== name) window.scrollTo({ top: viewScroll.get(name) || 0, behavior: 'instant' });
-  const navName = QUEUE_VIEWS.includes(name) ? 'queue' : name;
+  const navName = groupOf(name);
+  // A view with several tabs opens the one asked for (palette, tab bar) or the one used last.
+  let tab = options.tab && tabById(options.tab)?.view === name ? tabById(options.tab) : tabForView(name, navStorage());
+  // A tab the mode hides (Paczki, Indeks rynku, Snajper in „Mój”) gives way to the first one it shows.
+  if (tab && !tabAllowed(appMode, tab.id)) tab = tabsOf(navName).find((item) => item.view === name && tabAllowed(appMode, item.id)) ?? tab;
+  if (tab) rememberTab(tab.id, navStorage());
   $$('.nav-item, .mobile-nav-item').forEach((button) => {
-    const active = button.dataset.view === navName;
+    // "Więcej" (no data-view) is lit while one of the views behind it is shown.
+    const active = button.dataset.view ? button.dataset.view === navName : MOBILE_MORE.includes(navName);
     button.classList.toggle('active', active);
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
@@ -204,6 +308,8 @@ function showView(name, options = {}) {
   firstViewRender = false;
   void ensureViewData(name);
   queue?.attach(name);
+  subtabs.attach(name, tab?.id);
+  closeMoreSheet();
   if (name === 'today') {
     void todayView?.refresh();
     refreshWorkflowDashboard?.();
@@ -212,7 +318,12 @@ function showView(name, options = {}) {
   if (name === 'review') { renderReview(); void tradingControls?.refreshDecisions(); }
   if (name === 'catalog') renderCatalog();
   if (name === 'offers') renderOffers();
-  if (name === 'deals') void dealsView?.refresh();
+  if (name === 'deals') showDealsTab(tab);
+  if (name === 'mine') void collectorView?.refresh();
+  if (name === 'hunter') hunterView?.focus();
+  else hunterView?.stop?.();
+  if (name === 'stock') void stockView?.refresh();
+  if (name === 'phrases') void phrasesView?.refresh();
   if (name === 'settings') { renderSettings(); void tradingControls?.refreshSettings(); void ruleSettings?.refresh(); }
   if (name === 'sets') void setsView.refreshSets().catch(error => toast(error.message));
   return true;
@@ -468,9 +579,14 @@ const catalogSearchInputs = {
 function catalogQuery(kind) {
   return $(catalogSearchInputs[kind])?.value?.trim() || '';
 }
+// Covers view with a label filter: the owner's own order of that label (volumes), unless a sort was picked by hand.
+function catalogSortFor(selected, label) {
+  if (selected === 'title' && label && !state.catalogSortTouched && document.body.dataset.catalogView === 'grid') return 'label';
+  return selected;
+}
 function catalogFilters(kind) {
   const query = catalogQuery(kind);
-  if (kind === 'works') return { query, sort: $('#catalogSort').value, language:$('#catalogLanguage').value.trim(),publisher:$('#catalogPublisher').value.trim(),year:$('#catalogYear').value,binding:$('#catalogBinding').value.trim(),gap:state.catalogGap||'' };
+  if (kind === 'works') return { query, sort: catalogSortFor($('#catalogSort').value, $('#catalogLabel').value.trim()), author:$('#catalogAuthor').value.trim(), label:$('#catalogLabel').value.trim(), language:$('#catalogLanguage').value.trim(),publisher:$('#catalogPublisher').value.trim(),year:$('#catalogYear').value,binding:$('#catalogBinding').value.trim(),gap:state.catalogGap||'' };
   if (kind === 'jobs')
     return {
       query,
@@ -525,8 +641,10 @@ async function loadCatalogPage(kind, { reset = false, pageNumber = null } = {}) 
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
     const response = await fetch(`${source.endpoint}?${params}`, { signal: controller.signal });
-    let data = await response.json();
-    if (!response.ok) throw Error(data.error || `HTTP_${response.status}`);
+    let parsed = true;
+    let data = await response.json().catch(() => ((parsed = false), null));
+    if (!response.ok) throw Error(data?.error || `HTTP_${response.status}`);
+    if (!parsed) throw Error('INVALID_RESPONSE');
     if (controller.signal.aborted) return false;
     if (kind === 'offers' && offset >= data.total && offset > 0) {
       offset = Math.max(0,Math.ceil(data.total/limit)-1)*limit;
@@ -923,11 +1041,12 @@ $('#catalogIsbn').addEventListener('input', () => {
   $('#catalogFormMessage').hidden = true;
 });
 
+$$('#mobileMore [data-view]').forEach((button) => button.addEventListener('click', () => openGroup(button.dataset.view)));
 $$('.nav-item, .mobile-nav-item').forEach((button) =>
   button.addEventListener('click', () => {
-    // "Książki" again while a book page is open goes back to the list of books.
-    if (button.dataset.view === 'catalog' && state.activeView === 'catalog') catalogView.closeBookPage();
-    showView(button.dataset.view);
+    // "Więcej" has no view of its own; the others open their group (openGroup).
+    if (!button.dataset.view) return toggleMoreSheet(button);
+    openGroup(button.dataset.view);
   }),
 );
 $('#retryIdentification').addEventListener('click', async () => {
@@ -958,7 +1077,7 @@ $('#toggleSources').addEventListener('click', () => {
 $('#startSearch').addEventListener('click', startSearch);
 $('#cancelSearch').addEventListener('click', () => requestScanCancellation({ $, toast }));
 $('#queries').addEventListener('input', updateScanPlan);
-installScanSeries({ $, toast });
+installScanSeries({ $, toast, json });
 $('#sourceGrid').addEventListener('change', updateScanPlan);
 document.addEventListener('bookflip-scan-complete', () => {
   void scanRun.refresh().then(updateScanPlan);
@@ -967,7 +1086,12 @@ document.addEventListener('bookflip-scan-complete', () => {
 for (const selector of ['#reviewSource', '#reviewIsbn', '#reviewSort'])
   $(selector).addEventListener('change', () => scheduleGlobalCatalogSearch('jobs'));
 $('#reviewSearch').addEventListener('input', () => scheduleGlobalCatalogSearch('jobs'));
-$('#catalogSort').addEventListener('change', () => scheduleGlobalCatalogSearch('works'));
+$('#catalogSort').addEventListener('change', (event) => {
+  if (event.isTrusted) state.catalogSortTouched = true;
+  scheduleGlobalCatalogSearch('works');
+});
+// A newly chosen label starts again from its own order; the sort picked by hand applies to the previous filter.
+$('#catalogLabel').addEventListener('input', () => { state.catalogSortTouched = false; });
 $('#catalogSearch').addEventListener('input', () => scheduleGlobalCatalogSearch('works'));
 for (const selector of ['#offerSource', '#offerStatus', '#offerAvailability', '#offerShipping', '#offerSort'])
   $(selector).addEventListener('change', () => scheduleGlobalCatalogSearch('offers'));
@@ -1077,7 +1201,9 @@ $('#reviewList').addEventListener('scroll', async (event) => {
 const loadAllReviewRows = () => loadAllCatalogPages('jobs');
 const reloadReview = () => scheduleGlobalCatalogSearch('jobs');
 const reviewView = createReviewView({ state, $, $$, json, toast, money, date, escapeHtml, reviewOffers, loadCatalogData, renderCatalog, openCatalogForReview, loadAllReviewRows, reloadReview, loadCatalogPage });
-const catalogView = createCatalogView({ state, $, $$, json, money, escapeHtml, visibleCatalogRows, openOfferDrawer, loadCatalogData, toast, showView });
+const catalogView = createCatalogView({ state, $, $$, json, money, escapeHtml, visibleCatalogRows, openOfferDrawer, loadCatalogData, toast, showView, arrangeCovers, reloadWorks });
+function reloadWorks() { scheduleGlobalCatalogSearch('works'); }
+installLabelFilter({ $, json, toast, escapeHtml });
 for (const id of ['catalogConflicts', 'catalogDuplicates']) {
   const panel = document.getElementById(id);
   if (panel) $('#checksBody').append(panel);
@@ -1085,7 +1211,39 @@ for (const id of ['catalogConflicts', 'catalogDuplicates']) {
 const queue = installQueue({ $, json, escapeHtml, showView, state });
 const ruleSettings = mountRuleSettings({ $, json, toast, escapeHtml });
 const sourcesView = installSources({ $, json, escapeHtml, openOffers });
-const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); } });
+const openWorkPage = (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); };
+const hunterView = installHunter({ $, json, escapeHtml, money, toast });
+// The service worker keeps a copy of the app's files so the page (and Łowca's offline pack) opens
+// without a connection; only on a secure page (HTTPS through Tailscale, or this computer).
+if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+const stockView = installStock({ $, json, escapeHtml, toast });
+const phrasesView = installPhrases({ $, json, escapeHtml, dateText: dateMarkup, toast });
+const dealsView = installDeals({ $, json, escapeHtml, money, openOfferDrawer, openWork: openWorkPage, toast, scope: () => (appMode === 'mine' ? 'mine' : '') });
+const collectorView = installCollector({ $, json, toast, escapeHtml });
+document.addEventListener('bookflip-my-series-changed', () => void dealsView.refresh());
+const targetsView = installTargetsList({ $, json, escapeHtml, money, toast, onChange: () => void dealsView.refresh() });
+const bundlesView = installBundles({ $, json, escapeHtml, money, toast });
+const sniperView = installSniper({ $, json, escapeHtml, money, toast, openOfferDrawer, isVisible: () => !$('#view-deals').hidden && !$('#sniperPanel').hidden });
+const pushPanel = installPushPanel({ $, json, toast });
+const marketView = installMarket({ $, json, escapeHtml, openWork: openWorkPage });
+// „Okazje” is one section with five panes (deals, bundles, targets, market, sniper); entering a
+// pane reads only that pane's data. The market index is read when first shown.
+let marketLoaded = false;
+function showDealsTab(tab) {
+  const pane = tab?.pane || 'deals';
+  $$('#view-deals [data-pane]').forEach((element) => { element.hidden = element.dataset.pane !== pane; });
+  if (pane === 'deals') void dealsView?.refresh();
+  else if (pane === 'bundles') void bundlesView?.refresh();
+  else if (pane === 'targets') void targetsView?.refresh();
+  else if (pane === 'sniper') {
+    void sniperView?.refresh();
+    void pushPanel?.refresh();
+  }
+  else if (!marketLoaded) {
+    marketLoaded = true;
+    void marketView.refresh();
+  }
+}
 // The catalogue tools read their data when Katalog is first opened.
 let catalogToolsMounted = false;
 function mountCatalogTools() {
@@ -1093,6 +1251,7 @@ function mountCatalogTools() {
   catalogToolsMounted = true;
   mountDuplicates({ $, json, escapeHtml, toast, loadCatalogData });
   mountRemovedWorks({ $, json, escapeHtml, toast, loadCatalogData });
+  mountJunkWorks({ $, json, escapeHtml, toast, loadCatalogData });
   // Removing or restoring a book changes the counts above the list and in the menu.
   document.addEventListener('bookflip-catalog-removed', () => void loadCatalogStatus());
   mountCatalogNames({ $, json, escapeHtml, toast, loadCatalogData });
@@ -1110,11 +1269,18 @@ async function changeOfferPage(page) {
 }
 const tradingControls = installTradingControls({state,$,json,toast,showView,loadCatalogData,loadCatalogStatus,openOfferDrawer,
   onOfferFilters:()=>scheduleGlobalCatalogSearch('offers'),onCatalogFilters:()=>scheduleGlobalCatalogSearch('works')});
+installDataTools({ $, json });
 const refreshWorkflowDashboard = installDashboard({ state, showView });
 const todayView = installTodayView({ $, json, escapeHtml, showView, openOffers });
-const startupView = viewFromSearch(location.search);
+// Start screen: the mode is asked once per browser session; an address that names a view opens it
+// (in „Piaskownica” when the view is not part of „Mój”).
+const namedView = new URLSearchParams(location.search).get('view') ? viewFromSearch(location.search) : null;
+if (namedView && !viewAllowed(appMode, namedView, groupOf(namedView))) appMode = 'sandbox';
+applyAppMode();
+const startupView = namedView || modeOf(appMode).home;
 const startupItem = idFromSearch(location.search);
 showView(startupView);
+if (shouldAskMode(location.search, sessionStorageOrNull())) openModePicker();
 Promise.all([loadSources().then(() => installScanProfiles({ queriesInput: $('#queries'), sourceGrid: $('#sourceGrid'), panel: $('.scanner-form-panel'), toast, json, deadSources: () => state.deadSources, startScan: () => startSearch() }).then((profiles) => mountScanSchedule({ panel: $('.scanner-form-panel'), json, toast, escapeHtml, profiles }))), loadCatalogStatus(), ensureViewData(startupView), restoreLastScanStatus()]).catch(
   (error) => {
     $('#connectionLabel').textContent = 'Błąd połączenia';
@@ -1159,7 +1325,7 @@ function setConnection(online) {
   $('#connectionLabel').textContent = online ? 'Aplikacja online' : 'Łączenie ponownie…';
 }
 connectLive({
-  onEvent: (kind) => (kind === 'queue' ? onQueueChange() : kind === 'scan' ? onScanChange() : onSourceChange()),
+  onEvent: (kind, data) => (kind === 'queue' ? onQueueChange() : kind === 'scan' ? onScanChange() : kind === 'deals' ? void sniperView.onLive(data) : onSourceChange()),
   onState: (value) => setConnection(value === 'online'),
   // Back after a break (server restart, sleep, network): read everything again.
   onReconnect: () => {
@@ -1174,12 +1340,37 @@ connectLive({
 
 installDetailNavigation();
 installCoverFallback();
-installPreferences({
+const preferences = installPreferences({
   $, $$,
   onTradingChange: () => { renderOffers(); void tradingControls?.refreshSettings(); },
-  onCatalogViewChange: () => renderCatalog(),
+  onCatalogViewChange: () => {
+    renderCatalog();
+    // The covers view with a label asks for the label's own order (catalogSortFor), the list does not: a switch reloads the books.
+    if (JSON.stringify(catalogFilters('works')) !== JSON.stringify(state.catalogPages.works.filters || null)) scheduleGlobalCatalogSearch('works');
+  },
 });
+// „Układaj okładki” in Katalog → Etykiety: the catalogue in the covers view, only this label, its own order.
+function arrangeCovers(name) {
+  preferences.setCatalogView('grid');
+  const filter = $('#catalogLabel');
+  if (![...filter.options].some((option) => option.value === name)) {
+    const added = document.createElement('option');
+    added.value = added.textContent = name;
+    filter.append(added);
+  }
+  filter.value = name;
+  for (const selector of ['#catalogSearch', '#catalogAuthor', '#catalogLanguage', '#catalogPublisher', '#catalogYear', '#catalogBinding']) $(selector).value = '';
+  $('#catalogSort').value = 'title';
+  $('#catalogIncompleteOnly').checked = false;
+  state.catalogGap = '';
+  state.catalogSortTouched = false;
+  renderCatalog();
+  loadCatalogPage('works', { reset: true })
+    .then((changed) => { if (changed) renderCatalog(); })
+    .catch((error) => { if (error.name !== 'AbortError') toast('Nie wczytano okładek: ' + error.message); });
+}
 $('#catalogIncompleteOnly')?.addEventListener('change', () => renderCatalog());
+const entitySearch = installEntitySearch({ $, json, escapeHtml, money });
 installCommandPalette({
   $, json, escapeHtml, money, showView, openOfferDrawer,
   openWork: (id) => { if (showView('catalog')) void catalogView.openCatalogDetail(id); },
@@ -1204,6 +1395,7 @@ installCommandPalette({
     }
   },
   actions: [
+    { label: 'Szukaj sprzedawcy, autora, serii', hint: 'Pole „Szukaj” u góry (klawisz /)', run: () => entitySearch.focus() },
     { label: 'Rozpocznij skan', hint: 'Frazy i źródła z formularza skanera', run: () => { showView('scanner'); $('#startSearch')?.click(); } },
     { label: 'Następna oferta do weryfikacji', hint: 'Otwiera kolejkę na pierwszej pozycji', run: () => { showView('review'); document.querySelector('#reviewList [data-review-id]')?.click(); } },
     { label: 'Dodaj książkę do katalogu', hint: 'Przez ISBN albo ręcznie', run: () => $('#openCatalogForm')?.click() },

@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { estimateValue, marketValuations, valuationSummary } from '../market-valuation.mjs';
+import {
+  estimateValue,
+  marketValuations,
+  marketWithout,
+  valuationSummary,
+} from '../market-valuation.mjs';
 import { listCatalogWorks, listCatalogOfferGroups } from '../catalog-api.mjs';
 import { workPriceOverview } from '../edition-variants.mjs';
 
@@ -217,4 +222,100 @@ test('a book whose editions are priced apart gets the range of its editions', ()
   } finally {
     repository.close();
   }
+});
+
+test('a shop listing several copies at one price counts as one price', () => {
+  const shop = (price, offerId) =>
+    copy(price, { kind: 'antiquarian', seller: 'Tezeusz.pl|', editionId: 'e1', offerId });
+  const others = [copy(5000), copy(5200)];
+  const repeated = estimateValue(
+    [...others, ...['a', 'b', 'c', 'd'].map((id) => shop(16419, id))],
+    AT,
+  );
+  const once = estimateValue([...others, shop(16419, 'a')], AT);
+  assert.equal(repeated.live, once.live);
+  assert.equal(repeated.estimate, once.estimate);
+  // A different price, condition or seller is another observation; private copies never merge.
+  assert.equal(estimateValue([shop(16419, 'a'), shop(15000, 'b')], AT).live, 2);
+  assert.equal(
+    estimateValue([shop(16419, 'a'), { ...shop(16419, 'b'), condition: 'very_good' }], AT).live,
+    2,
+  );
+  assert.equal(
+    estimateValue([shop(16419, 'a'), { ...shop(16419, 'b'), seller: 'Empik|Antykwariat X' }], AT)
+      .live,
+    2,
+  );
+  assert.equal(
+    estimateValue([copy(3000, { seller: 'Vinted|' }), copy(3000, { seller: 'Vinted|' })], AT).live,
+    2,
+  );
+  // Sold copies are separate sales.
+  assert.equal(
+    estimateValue(
+      [
+        { ...shop(16419, 'a'), state: 'sold' },
+        { ...shop(16419, 'b'), state: 'sold' },
+      ],
+      AT,
+    ).sold,
+    2,
+  );
+});
+
+test('marketValuations counts repeated shop copies of an edition once', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    repository.createWork({ id: 'w', title: 'Indomitus', authors: [] });
+    repository.createEdition({ id: 'e', workId: 'w', title: 'Indomitus' });
+    const add = (id, source, price) => {
+      repository.upsertOffer({
+        id,
+        source,
+        normalizedUrl: `https://example.test/${id}`,
+        originalTitle: 'Indomitus',
+        currentPrice: price,
+        conditionClass: 'good',
+      });
+      repository.assignOfferToEdition(id, 'e', {
+        id: 'm_' + id,
+        method: 'manual',
+        status: 'active',
+      });
+    };
+    for (const id of ['t1', 't2', 't3', 't4']) add(id, 'Tezeusz.pl', 7000);
+    add('v1', 'Vinted', 6000);
+    add('v2', 'Vinted', 6000);
+    const value = marketValuations(repository.database, 'edition', ['e'], AT).get('e');
+    assert.equal(value.live, 3); // one Tezeusz price + two private copies
+  } finally {
+    repository.close();
+  }
+});
+
+test("an offer's market leaves out its shop's other copies at the same price", () => {
+  const shop = (price, offerId) =>
+    copy(price, { kind: 'antiquarian', seller: 'Tezeusz.pl|', editionId: 'e1', offerId });
+  const all = [
+    shop(16419, 'a'),
+    shop(16419, 'b'),
+    shop(16419, 'c'),
+    shop(12000, 'd'),
+    copy(5000, { offerId: 'v' }),
+  ];
+  assert.deepEqual(
+    marketWithout(all, 'a').map((item) => item.offerId),
+    ['d', 'v'],
+  );
+  // A private offer leaves out only itself.
+  assert.equal(marketWithout(all, 'v').length, 4);
+});
+
+test("supply counts every copy even when a shop's copies are one price", () => {
+  const shop = (offerId) =>
+    copy(4000, { kind: 'antiquarian', seller: 'Tezeusz.pl|', editionId: 'e1', offerId });
+  const value = estimateValue([shop('a'), shop('b'), shop('c'), shop('d')], AT);
+  assert.equal(value.live, 1);
+  assert.equal(value.supply, 'normal');
+  assert.ok(!value.reasons.some((reason) => /Rzadko dostępna/.test(reason)));
 });

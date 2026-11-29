@@ -249,3 +249,305 @@ test('only complete category reads of recent scans count as fresh', () => {
   const fresh = freshCategoryTasks(repository, new Date('2026-11-14T20:00:00.000Z'));
   assert.deepEqual([...fresh], [JSON.stringify(['Antykwariat Conroy', 'Warhammer'])]);
 });
+
+test('Lagano and Vanaheim: ISBN, availability and the pager of their Warhammer categories', () => {
+  const lagano = fixture('lagano-category-captured.json');
+  const [alpharius, angron, ...rest] = parseMarketplace(lagano.html, task('Lagano'));
+  // The ISBN is the cover photo's file name; the sold-out omnibus („Niedostępny”) is no offer.
+  assert.equal(alpharius.title, 'Alpharius: Głowa Hydry');
+  assert.equal(alpharius.isbn, '9788382323634');
+  assert.equal(alpharius.binding, 'oprawa miękka');
+  assert.equal(angron.price, 4399, 'the shop price, not the publisher price');
+  assert.deepEqual(rest, []);
+  assert.match(lagano.html, /product-card--outofstock/);
+  const vanaheim = fixture('vanaheim-category-captured.json');
+  const [horus, galaxy, ...unorderable] = parseMarketplace(vanaheim.html, task('Vanaheim'));
+  // Gross price shown to the buyer; the schema.org price is net.
+  assert.equal(horus.price, 4590);
+  assert.equal(horus.isbn, '9788382321357');
+  assert.equal(horus.publisher, 'Copernicus Corporation');
+  assert.equal(galaxy.isbn, '9788382321371');
+  // schema.org says InStock, the disabled basket button says otherwise.
+  assert.deepEqual(unorderable, []);
+  assert.match(vanaheim.html, /Niedostępny do zamówienia/);
+  for (const [source, next] of [
+    ['Lagano', 'https://lagano.pl/ksiazki/warhammer/page/2/'],
+    ['Vanaheim', 'https://vanaheim.pl/pl/1125-black-library-pl?page=2'],
+  ]) {
+    const info = categoryPageInfo(
+      fixture(`${source.toLowerCase()}-category-captured.json`).html,
+      task(source),
+      [],
+    );
+    assert.equal(info.nextUrl, next, source);
+    assert.equal(categoryPageUrl(task(source, { page: 2 })), next, source);
+  }
+  assert.equal(offerKind({ source: 'Vanaheim' }), 'new_shop');
+});
+
+test('a Warhammer category matches the phrase "Warhammer" although titles do not name it', async () => {
+  const card = (slug, title) =>
+    `<div class="product-card"><h3 class="product-card__title"><a href="https://lagano.pl/ksiazki/warhammer/${slug}/">${title}</a></h3><span class="product-card__price-current">43,99&nbsp;zł</span></div>`;
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(
+          card('anarch', 'Duchy Gaunta - Anarch') + card('corax', 'Corax: Władca Cieni'),
+          {
+            headers: { 'content-type': 'text/html' },
+          },
+        ),
+    });
+  const result = await searchOffers(
+    { queries: ['Warhammer', 'Duchy Gaunta', 'Terry Pratchett'], sources: ['Lagano'] },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warhammer: 2, 'Duchy Gaunta': 1, 'Terry Pratchett': 0 });
+});
+
+test('Gelber: a blog post per book — ISBN, state and price from its lines, unavailable copies kept off', async () => {
+  const gelber = fixture('antykwariat-gelber-category-captured.json');
+  const rows = parseMarketplace(gelber.html, task('Antykwariat Gelber'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  const duncan = byTitle('Zaklęta wnęka');
+  assert.equal(duncan.price, 1900);
+  assert.equal(duncan.isbn, '83-7001-872-6');
+  assert.equal(duncan.publisher, 'Wydawnictwo ALFA');
+  assert.equal(duncan.binding, 'miękka');
+  assert.equal(duncan.conditionClass, 'good');
+  assert.match(duncan.listingDescription, /Człowiek ze słowem/);
+  // The price paragraph is nested differently in other posts.
+  assert.equal(byTitle('Fatalne jaja').price, 1200);
+  assert.equal(byTitle('Żołnierz z mgły').price, 600);
+  // Out of stock: "cena" without an amount and „Pozycja tymczasowo niedostępna”.
+  assert.match(gelber.html, /Pozycja tymczasowo niedostępna/);
+  assert.equal(byTitle('Obława na'), undefined);
+  // The note „Powieść ze świata Warhammera” puts the universe into the title the phrases see.
+  assert.equal(byTitle('Piętno chaosu').title, 'Anthony Reynolds : Piętno chaosu (Warhammer)');
+  assert.equal(byTitle('Piętno chaosu').conditionClass, 'very_good');
+  assert.equal(offerKind({ source: 'Antykwariat Gelber' }), 'antiquarian');
+  // Pager of the category: page 2 is "page/2/".
+  const info = categoryPageInfo(gelber.html, task('Antykwariat Gelber'), []);
+  assert.equal(info.state, 'more');
+  assert.equal(
+    info.nextUrl,
+    'https://antykwariatgelber.pl/category/fantastyka-i-horror-zagraniczna/page/2/',
+  );
+  assert.equal(
+    categoryPageUrl(
+      task('Antykwariat Gelber', { categoryUrl: '/category/fantastyka-i-horror-polska/', page: 3 }),
+    ),
+    'https://antykwariatgelber.pl/category/fantastyka-i-horror-polska/page/3/',
+  );
+  // Through the scan: the phrase "Warhammer" finds the novel, the author's name finds the other.
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      // Without the pager: the one page is the whole category.
+      fetcher: async () =>
+        new Response(gelber.html.replace(/<div class="pagination[\s\S]*?<\/div>/, ''), {
+          headers: { 'content-type': 'text/html' },
+        }),
+    });
+  const result = await searchOffers(
+    { queries: ['Warhammer', 'Dave Duncan', 'Terry Pratchett'], sources: ['Antykwariat Gelber'] },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warhammer: 1, 'Dave Duncan': 1, 'Terry Pratchett': 0 });
+});
+
+test('Insignis: publisher shop tiles — price, author from the cover text, ISBN from the address, out of stock left out', async () => {
+  const insignis = fixture('insignis-category-captured.json');
+  const rows = parseMarketplace(insignis.html, task('Insignis'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  const blood = byTitle('Więzy krwi');
+  assert.equal(blood.title, 'World of Warcraft: Więzy krwi - Christie Golden');
+  // The current price, not the regular one (49,99 zł).
+  assert.equal(blood.price, 2749);
+  // A newer book has no ISBN in its address; an older one has.
+  assert.equal(blood.isbn, undefined);
+  assert.equal(byTitle('Dzień smoka').isbn, '9788367323000');
+  assert.equal(byTitle('Dzień smoka').publisher, 'Insignis Media');
+  // Out of stock ("Obecnie brak na stanie"): on the list, but not an offer.
+  assert.match(insignis.html, /Obecnie brak na stanie/);
+  assert.equal(byTitle('Brudne pranie'), undefined);
+  assert.equal(offerKind({ source: 'Insignis' }), 'new_shop');
+  // The page size is part of the category address; there is no pager on a short list.
+  assert.equal(
+    categoryPageUrl(task('Insignis')),
+    'https://sklep.insignis.pl/30-world-of-warcraft?resultsPerPage=80',
+  );
+  assert.equal(categoryPageInfo(insignis.html, task('Insignis'), []).state, 'end');
+  const second = categoryPageInfo(
+    `${insignis.html}<a href="https://sklep.insignis.pl/30-world-of-warcraft?resultsPerPage=80&amp;page=2">2</a>`,
+    task('Insignis'),
+    [],
+  );
+  assert.equal(second.state, 'more');
+  assert.equal(
+    second.nextUrl,
+    'https://sklep.insignis.pl/30-world-of-warcraft?resultsPerPage=80&page=2',
+  );
+  // Through the scan: the phrase "Warcraft" finds all three novels, an author finds his own.
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(insignis.html, { headers: { 'content-type': 'text/html' } }),
+    });
+  const result = await searchOffers(
+    { queries: ['Warcraft', 'Richard A. Knaak', 'Terry Pratchett'], sources: ['Insignis'] },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warcraft: 3, 'Richard A. Knaak': 1, 'Terry Pratchett': 0 });
+});
+
+test('Copernicus Corporation: WooCommerce list without author or ISBN, sale price, out of stock left out', async () => {
+  const cop = fixture('copernicus-corporation-category-captured.json');
+  const rows = parseMarketplace(cop.html, task('Copernicus Corporation'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  assert.equal(rows.length, 3);
+  // The title alone: no catalogue number to strip, no author, no ISBN (the product page has it).
+  assert.equal(byTitle('Wizje Herezji').price, 22000);
+  assert.equal(byTitle('Wizje Herezji').isbn, undefined);
+  // A sale shows the old price in <del>: the current one counts.
+  assert.equal(byTitle('Wywyższenie Horusa').price, 4190);
+  assert.match(byTitle('Wizje Herezji').image, /^https:\/\/copcorp\.pl\/wp-content\/uploads\//);
+  // Out of stock is on the list but is not an offer.
+  assert.match(cop.html, /outofstock/);
+  assert.equal(byTitle('Eisenhorn'), undefined);
+  assert.equal(offerKind({ source: 'Copernicus Corporation' }), 'new_shop');
+  const info = categoryPageInfo(cop.html, task('Copernicus Corporation'), []);
+  assert.equal(info.state, 'more');
+  assert.equal(
+    info.nextUrl,
+    'https://copcorp.pl/kategoria-produktu/ksiazki/ksiazki-warhammer-40-000/page/2/',
+  );
+  assert.equal(
+    categoryPageUrl(
+      task('Copernicus Corporation', {
+        page: 3,
+        categoryUrl: ANTIQUARIAN_SOURCES['Copernicus Corporation'].categories[1],
+      }),
+    ),
+    'https://copcorp.pl/kategoria-produktu/ksiazki/ksiazki-warhammer/page/3/',
+  );
+  // Through the scan: titles do not name the universe, the shop's topic does.
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(cop.html.replace(/<nav class="woocommerce-pagination"[\s\S]*?<\/nav>/, ''), {
+          headers: { 'content-type': 'text/html' },
+        }),
+    });
+  const result = await searchOffers(
+    {
+      queries: ['Warhammer', 'Komisarz Gaunt', 'Terry Pratchett'],
+      sources: ['Copernicus Corporation'],
+    },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  // The same three books come from each of the three categories (the fetcher answers alike).
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warhammer: 3, 'Komisarz Gaunt': 1, 'Terry Pratchett': 0 });
+});
+
+test('Królicza Jama: a gone copy stays on the list with its price but is not an offer', async () => {
+  const jama = fixture('kroliczajama-category-captured.json');
+  const rows = parseMarketplace(jama.html, task('Antykwariat Królicza Jama'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  assert.equal(rows.length, 2);
+  assert.equal(byTitle('Eryk Promiennooki').title, 'H. Rider Haggard • Eryk Promiennooki');
+  assert.equal(byTitle('Eryk Promiennooki').price, 1600);
+  assert.equal(byTitle('Eryk Promiennooki').externalOfferId, '85456');
+  assert.equal(byTitle('Powrót z gwiazd').price, 4500);
+  // „Produkt niedostępny”: 45,00 zł on the list, no offer.
+  assert.match(jama.html, /view_stock_info_text_not/);
+  assert.equal(byTitle('Gemina'), undefined);
+  assert.equal(offerKind({ source: 'Antykwariat Królicza Jama' }), 'antiquarian');
+  // Page 2 is ",1.html" (RedCart counts from zero).
+  const info = categoryPageInfo(jama.html, task('Antykwariat Królicza Jama'), []);
+  assert.equal(info.state, 'more');
+  assert.equal(info.nextUrl, 'https://kroliczajama.pl/52-fantasy,1.html');
+  assert.equal(
+    categoryPageUrl(task('Antykwariat Królicza Jama', { categoryUrl: '/54-horror', page: 3 })),
+    'https://kroliczajama.pl/54-horror,2.html',
+  );
+  // Through the scan: an author's name finds the available book only.
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(jama.html.replace(/<div class="pagination"[\s\S]*?<\/div>/, ''), {
+          headers: { 'content-type': 'text/html' },
+        }),
+    });
+  const result = await searchOffers(
+    {
+      queries: ['Stanisław Lem', 'Kristoff', 'Warhammer'],
+      sources: ['Antykwariat Królicza Jama'],
+    },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { 'Stanisław Lem': 1, Kristoff: 0, Warhammer: 0 });
+});
+
+test('Exlibris: Flatsome tiles — title with author, price without a currency space, pager of 15 pages', async () => {
+  const exlibris = fixture('antykwariat-exlibris-category-captured.json');
+  const rows = parseMarketplace(exlibris.html, task('Antykwariat Exlibris'));
+  const byTitle = (part) => rows.find((row) => row.title.includes(part));
+  assert.equal(rows.length, 3);
+  assert.equal(byTitle('Bunt').title, '01 Starship – Bunt – Mike Resnick');
+  assert.equal(byTitle('Bunt').price, 1000);
+  assert.equal(byTitle('Bunt').externalOfferId, '18927');
+  assert.equal(byTitle('Wichry wojny').price, 1500);
+  assert.match(
+    byTitle('Bunt').image,
+    /^https:\/\/antykwariat-exlibris\.com\/wp-content\/uploads\//,
+  );
+  assert.equal(offerKind({ source: 'Antykwariat Exlibris' }), 'antiquarian');
+  // The pager prints ellipsis and a "next" arrow: page 2 is the first link to follow.
+  const info = categoryPageInfo(exlibris.html, task('Antykwariat Exlibris'), []);
+  assert.equal(info.state, 'more');
+  assert.equal(
+    info.nextUrl,
+    'https://antykwariat-exlibris.com/sklep/kategoria/fantastyka-fantasy/page/2/',
+  );
+  assert.equal(
+    categoryPageUrl(task('Antykwariat Exlibris', { page: 15 })),
+    'https://antykwariat-exlibris.com/sklep/kategoria/fantastyka-fantasy/page/15/',
+  );
+  const scanner = (current, options) =>
+    scanMarketplace(current, {
+      ...options,
+      gate: createMarketplaceGate({ intervalMs: 0 }),
+      pause: async () => {},
+      fetcher: async () =>
+        new Response(
+          exlibris.html.replace(/<nav class="woocommerce-pagination"[\s\S]*?<\/nav>/, ''),
+          { headers: { 'content-type': 'text/html' } },
+        ),
+    });
+  const result = await searchOffers(
+    { queries: ['Warcraft', 'Mike Resnick', 'Terry Pratchett'], sources: ['Antykwariat Exlibris'] },
+    { scanner, onProgress: () => {}, freshTasks: new Set() },
+  );
+  const count = Object.fromEntries(result.results.map((row) => [row.query, row.count]));
+  assert.deepEqual(count, { Warcraft: 1, 'Mike Resnick': 1, 'Terry Pratchett': 0 });
+});

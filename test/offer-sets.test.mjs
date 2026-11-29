@@ -98,3 +98,52 @@ test('a pasted description names the books of a set; volumes of a cycle come by 
     repo.close();
   }
 });
+
+test('unmarking a set gives back a manual assignment and an earlier exclusion', () => {
+  const repo = new SqliteCatalogRepository(':memory:');
+  try {
+    const work = repo.createWork({ title: 'Test work' });
+    const edition = repo.createEdition({ workId: work.id, title: 'Volume One' });
+    const make = (name) =>
+      repo.upsertOffer({
+        source: 'test',
+        normalizedUrl: `https://example.test/${name}`,
+        originalTitle: name,
+        currentPrice: 1000,
+      });
+    const job = (offerId) =>
+      repo.database
+        .prepare('SELECT status, result_json FROM identification_jobs WHERE offer_id=?')
+        .get(offerId);
+    const active = (offerId) =>
+      repo.database
+        .prepare(
+          "SELECT edition_id, method FROM offer_matches WHERE offer_id=? AND status='active'",
+        )
+        .get(offerId);
+
+    const manual = make('manual');
+    repo.assignOfferToEdition(manual.id, edition.id, { method: 'manual', createdBy: 'local_user' });
+    markOfferAsSet(repo, manual.id);
+    markOfferAsSet(repo, manual.id); // marking twice must not lose the first snapshot
+    assert.equal(active(manual.id), undefined);
+    unmarkOfferSet(repo, manual.id);
+    assert.equal(active(manual.id)?.edition_id, edition.id);
+    assert.equal(active(manual.id)?.method, 'manual');
+    // The finished job of the manual assignment comes back with it, not a queued one.
+    assert.equal(job(manual.id).status, 'completed');
+
+    const excluded = make('excluded');
+    repo.database
+      .prepare(
+        "INSERT INTO identification_jobs(id, offer_id, job_type, status, attempt_count, created_at, updated_at, result_json) VALUES('jx', ?, 'identify_edition', 'completed', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', ?)",
+      )
+      .run(excluded.id, JSON.stringify({ decision: 'excluded', manualDecision: 'excluded' }));
+    markOfferAsSet(repo, excluded.id);
+    unmarkOfferSet(repo, excluded.id);
+    assert.equal(job(excluded.id).status, 'completed');
+    assert.equal(JSON.parse(job(excluded.id).result_json).manualDecision, 'excluded');
+  } finally {
+    repo.close();
+  }
+});

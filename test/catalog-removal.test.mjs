@@ -139,3 +139,32 @@ test('a manual assignment made after the removal wins over the block', () => {
     c.close();
   }
 });
+
+test('an offer with an active match but no identification job is restored with its work', () => {
+  const c = catalog();
+  try {
+    const repo = c.repository;
+    scan(c, [offer(7)], '2026-11-01T00:00:00Z');
+    const work = repo.createWork({ title: 'Poradnik ogrodnika', authors: ['Jan Kowalski'] });
+    const edition = repo.createEditionForISBN({ workId: work.id, isbn: ISBN, title: 'Poradnik' });
+    const offerId = jobOf(c, 7).offer_id;
+    // The job is gone (e.g. an old import): only the active assignment remains.
+    repo.database.prepare('DELETE FROM identification_jobs WHERE offer_id=?').run(offerId);
+    repo.assignOfferToEdition(offerId, edition.id, { method: 'structured_isbn' });
+    assert.equal(jobOf(c, 7), undefined);
+
+    removeCatalogWork(repo, work.id, { confirm: true });
+    assert.equal(activeMatch(c, 7), undefined);
+    assert.equal(
+      recentReviewDecisions(repo).filter((d) => d.offerId === offerId).length,
+      1,
+      'the removal leaves a decision that can be undone',
+    );
+
+    const restored = restoreCatalogWork(repo, work.id);
+    assert.equal(restored.offers, 1);
+    assert.equal(activeMatch(c, 7)?.edition_id, edition.id);
+  } finally {
+    c.close();
+  }
+});

@@ -10,9 +10,18 @@ test('mobile bottom navigation reaches every BookFlip view', async () => {
   const nav = html.match(/<nav class="mobile-bottom-nav"[\s\S]*?<\/nav>/)?.[0];
   assert.ok(nav);
   // Stage 2: one "Kolejka" entry; sets are a tab inside it.
-  // „Okazje” took the place of „Źródła” (2026-11-15): source state and the scan are on Dziś.
-  for (const view of ['today', 'queue', 'catalog', 'offers', 'deals', 'settings'])
+  // Five places (2026-11-21): Dziś, Okazje, Łowca, Kolejka and "Więcej", which opens Książki, Skan
+  // and Ustawienia; Oferty and Frazy are tabs of Książki and Skan.
+  for (const view of ['today', 'deals', 'hunter', 'queue'])
     assert.match(nav, new RegExp('data-view="' + view + '"'));
+  // Tryb „Mój” (2026-11-28): „Moje serie” sits on the bar too; each mode shows at most five places.
+  assert.equal(nav.match(/<button/g).length, 6);
+  assert.match(nav, /data-view="mine" type="button" hidden/);
+  assert.match(nav, /data-more[^>]*aria-controls="mobileMore"/);
+  const more = html.match(/<div class="mobile-more" id="mobileMore"[\s\S]*?<\/div>/)?.[0];
+  assert.ok(more);
+  for (const view of ['catalog', 'scanner', 'settings'])
+    assert.match(more, new RegExp('data-view="' + view + '"'));
   assert.match(html, /id="todayScan">Nowy skan</);
   assert.match(nav, /class="mobile-nav-item active" data-view="today"/);
   assert.match(app, /\.nav-item, \.mobile-nav-item/);

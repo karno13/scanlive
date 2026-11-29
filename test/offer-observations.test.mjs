@@ -265,10 +265,19 @@ test('Vinted delivery price comes from the selected item price block only', () =
   const url = 'https://www.vinted.pl/items/9000000002-faust-erik-terry-pratchett';
   // A 100% discount shown to a signed-out visitor (finalPrice 0, isFree false) is not free delivery.
   assert.equal(parseVintedDetail(detailPage, url).shippingCost, 705);
-  const free = parseVintedDetail(
+  // isFree true is not free delivery for the signed-in owner either: the regular price counts.
+  const flagged = parseVintedDetail(
     detailPage.replace(
       '\\"isFree\\":false,\\"areMultipleShippingOptionsAvailable',
       '\\"isFree\\":true,\\"areMultipleShippingOptionsAvailable',
+    ),
+    url,
+  );
+  assert.equal(flagged.shippingCost, 705);
+  const free = parseVintedDetail(
+    detailPage.replace(
+      '\\"originalPrice\\":{\\"amount\\":\\"7.05\\"',
+      '\\"originalPrice\\":{\\"amount\\":\\"0\\"',
     ),
     url,
   );
@@ -318,4 +327,12 @@ test('a foreign Vinted book with free delivery is kept; with paid delivery it is
     false,
   );
   assert.equal(paid.summary.rejected.language, 1);
+});
+
+test('Vinted favourite count is read when a nested object stands before it in the item', () => {
+  const id = '9000000777';
+  const url = `https://www.vinted.pl/items/${id}-ksiazka`;
+  const item = `{"item":{"item_id":"${id}","id":"${id}","photo":{"id":1,"url":"https://x.test/1.jpg"},"favourite_count":7}}`;
+  const html = `<script>self.__next_f.push(${JSON.stringify([1, item])})</script>`;
+  assert.equal(parseVintedDetail(html, url).favouriteCount, 7);
 });

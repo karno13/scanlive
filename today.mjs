@@ -8,6 +8,10 @@ import { getScanSchedule, nextQuickRunAt, nextRunAt } from './scan-schedule.mjs'
 import { sourceStatus } from './source-status.mjs';
 import { hasNoLegalAccess } from './source-blocks.mjs';
 import { todayMeasures } from './catalog-measures.mjs';
+import { dataHealth } from './data-health.mjs';
+import { reviewUnlockPlan } from './review-unlock.mjs';
+import { dayPlan } from './day-plan.mjs';
+import { reactionMedianMinutes } from './deal-triage.mjs';
 
 /**
  * @param {{ database: any }} repository
@@ -15,9 +19,19 @@ import { todayMeasures } from './catalog-measures.mjs';
  */
 export function todaySummary(repository, { since = null, sources }) {
   const db = repository.database;
-  const last = db
-    .prepare('SELECT scanned_at, summary_json FROM scan_runs ORDER BY scanned_at DESC LIMIT 1')
-    .get();
+  // The sniper and the quick scan write a scan_runs row of their own (mode "newest", a few phrases):
+  // the last FULL scan is what "Dziś" describes; the quick runs only when there is no other.
+  const last =
+    db
+      .prepare(
+        `SELECT scanned_at, summary_json FROM scan_runs
+         WHERE coalesce(json_extract(summary_json,'$.context.mode'),'') <> 'newest'
+         ORDER BY scanned_at DESC LIMIT 1`,
+      )
+      .get() ??
+    db
+      .prepare('SELECT scanned_at, summary_json FROM scan_runs ORDER BY scanned_at DESC LIMIT 1')
+      .get();
   /** @type {any} */
   let summary = {};
   try {
@@ -50,7 +64,15 @@ export function todaySummary(repository, { since = null, sources }) {
     priceChanges: priceFilters
       ? { count: countCatalogOffers(repository, priceFilters), filters: priceFilters }
       : null,
-    queue: reviewQueueSummary(repository),
+    queue: { ...reviewQueueSummary(repository), unlock: reviewUnlockPlan(repository) },
+    // The day in the order of work: deals, the decisions that clear most of the queue, empty fast markets.
+    plan: dayPlan(repository),
+    // Median minutes from a deal alert to the first look at it (null until one was looked at).
+    reactionMedianMinutes: reactionMedianMinutes(repository),
+    // Sources whose new offers fell far below the week before: a hint that a page changed silently.
+    quietSources: dataHealth(repository)
+      .sources.filter((row) => row.suspectedDrop && !hasNoLegalAccess(row.source))
+      .map((row) => row.source),
     measures: todayMeasures(repository),
     sources: sourceStatus(repository, sources),
     lastScan: last

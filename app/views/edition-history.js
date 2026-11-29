@@ -1,3 +1,5 @@
+import { priceChartSvg } from './price-chart.js';
+
 // Read existing observations only. No synthetic points or changes to storage.
 export function historyRows(offers) {
   return offers.flatMap(offer => (offer.priceHistory || []).map(point => ({
@@ -30,6 +32,8 @@ export function mountEditionHistory({ row, target, json, money, openOfferDrawer 
   const status = document.createElement('p');
   status.className = 'history-status';
   status.setAttribute('role', 'status');
+  const chart = document.createElement('div');
+  chart.className = 'price-chart';
   const list = document.createElement('div');
   list.className = 'observation-list';
   const load = document.createElement('button');
@@ -47,6 +51,11 @@ export function mountEditionHistory({ row, target, json, money, openOfferDrawer 
   function render() {
     const rows = historyRows([...loaded.values()]);
     status.textContent = `Historia ${loaded.size}/${offers.length} ofert · ${rows.length} zapisanych obserwacji`;
+    chart.innerHTML = priceChartSvg(rows, {
+      money,
+      escapeHtml: (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
+      formatDate: (at) => new Date(at).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }),
+    });
     list.replaceChildren();
     for (const point of rows.slice(0, visible)) {
       const button = document.createElement('button');
@@ -83,7 +92,7 @@ export function mountEditionHistory({ row, target, json, money, openOfferDrawer 
     if (failures) status.textContent += ` · Nie odczytano ${failures} ofert. Spróbuj ponownie.`;
     load.disabled = false;
   });
-  root.append(heading, note, status, list, load, more);
+  root.append(heading, note, status, chart, list, load, more);
   target.append(root);
   if (!offers.length) render();
   return root;

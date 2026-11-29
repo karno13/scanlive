@@ -22,7 +22,7 @@
 }
 .scenario-result {
   display: block;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   padding: 12px;
   margin: 12px 0;
   font-size: 13px;
@@ -54,7 +54,7 @@
   width: 100%;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   padding: 9px;
   color: var(--text);
@@ -69,7 +69,7 @@
   font-size: 12px;
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -106,7 +106,7 @@
   width: 100%;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   padding: 9px;
   color: var(--text);
@@ -135,9 +135,7 @@
 /* Z obszaru „Komponenty”, po regułach tego pliku (kaskada). */
 @media (min-width: 901px) {
   .detail-section h4 {
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-size: 13px;
     color: var(--muted);
     margin-bottom: 12px;
   }
@@ -220,8 +218,6 @@ body.trading-mode section.trading-only {
   color: var(--muted);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 /* Z obszaru „Kolejka”, po regułach tego pliku (kaskada). */
 .rv-section-title h4 {
@@ -233,7 +229,7 @@ body.trading-mode section.trading-only {
   min-height: 42px;
   padding: 8px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font-size: 15px;
@@ -242,7 +238,7 @@ body.trading-mode section.trading-only {
   min-height: 42px;
   padding: 8px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font-size: 15px;
@@ -254,7 +250,7 @@ body.trading-mode section.trading-only {
   min-width: 140px;
   min-height: 38px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   color: var(--text);
 }
@@ -265,16 +261,7 @@ body.trading-mode section.trading-only {
   }
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-cycle-head h4 {
-  margin: 0;
-  font-size: 14px;
-}
-@media (max-width: 600px) {
-  .shelf-book .cover,
-  .shelf-ghost {
-    width: 88px;
-  }
-}
+
 /* Z obszaru „Komponenty”, po regułach tego pliku (kaskada). */
 .bibliography-grid small .link-button {
   padding: 0;
@@ -296,11 +283,7 @@ body.trading-mode section.trading-only {
   }
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-volume-editor textarea {
-  font-family: inherit;
-  font-size: 13px;
-  margin-top: 6px;
-}
+
 /* Z obszaru „Źródła”, po regułach tego pliku (kaskada). */
 .scan-run-table .source-dot {
   margin-right: 6px;
@@ -430,9 +413,8 @@ body.trading-mode section.trading-only {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  min-height: 112px;
-  padding: 14px 16px;
+  gap: 2px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -443,8 +425,7 @@ body.trading-mode section.trading-only {
 }
 @media (max-width: 900px) {
   .today-tile {
-    min-height: 96px;
-    padding: 12px;
+    padding: 10px 12px;
   }
 }
 .today-sources {
@@ -473,8 +454,10 @@ body.trading-mode section.trading-only {
   white-space: nowrap;
 }
 /* Z obszaru „Kolejka”, po regułach tego pliku (kaskada). */
-/* Review 11.2026, stage 2: "Kolejka" — type tabs above review, sets and the catalogue checks. */
-.queue-types {
+/* Review 11.2026, stage 2: "Kolejka" — type tabs above review, sets and the catalogue checks;
+   the same bar (.subtabs) shows the tabs of Okazje, Książki and Skan. */
+.queue-types,
+.subtabs {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -483,12 +466,19 @@ body.trading-mode section.trading-only {
   margin: 0 0 8px;
 }
 @media (min-width: 901px) {
-  .queue-types {
+  .queue-types,
+  .subtabs {
     margin-bottom: 6px;
   }
 }
+@media (max-width: 600px) {
+  /* Five tabs of "Okazje" do not fit one row: wrap instead of hiding the last one off-screen. */
+  .subtabs {
+    flex-wrap: wrap;
+  }
+}
 /* Z obszaru „Powłoka”, po regułach tego pliku (kaskada). */
-@media (min-width: 901px) and (max-width: 1440px) {
+@media (min-width: 901px) and (max-width: 1180px) {
   .sidebar {
     padding: 18px 10px 14px;
   }
@@ -516,7 +506,5 @@ body.trading-mode section.trading-only {
   flex-direction: column;
   gap: 2px;
   padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
   background: var(--surface);
 }

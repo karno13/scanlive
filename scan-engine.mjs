@@ -64,9 +64,14 @@ export function validateSearchInput(input) {
         ]),
       ).values(),
     ];
-    return { queries, sources, tasks, ...newestMode(input, sources) };
+    return { queries, sources, tasks, ...newestMode(input, sources), ...scanTrigger(input) };
   }
-  return { queries, sources, ...newestMode(input, sources) };
+  return { queries, sources, ...newestMode(input, sources), ...scanTrigger(input) };
+}
+// Who started the scan, recorded in scan_runs.summary_json.context.trigger (for measurements).
+export const SCAN_TRIGGERS = new Set(['manual', 'schedule', 'quick', 'sniper']);
+function scanTrigger(input) {
+  return SCAN_TRIGGERS.has(input?.trigger) ? { trigger: input.trigger } : {};
 }
 // Quick scan: the first page of the newest listings per phrase, only where a source can sort by
 // date. It never concludes that an offer disappeared (see persistSqliteScan).
@@ -146,12 +151,37 @@ export async function searchOffers(
     onOffers = null,
     // Antiquarian source+phrase pairs read completely in the last hours (freshCategoryTasks).
     freshTasks = new Set(),
+    // Vinted phrases known to hit the depth cap -> time they last got their price bands (0: never). Read to
+    // give the band budget to the phrase that waited longest; updated here, saved by the caller.
+    bandTurns = new Map(),
   } = {},
 ) {
   const { queries, sources, tasks, mode } = validateSearchInput(input),
     newest = mode === 'newest',
     results = [],
-    languageCache = detailCache;
+    languageCache = detailCache,
+    bandBudget = { left: VINTED_BAND_PAGES_PER_SCAN };
+  // A source that answers 403 twice in a row within one scan is treated as blocking it: no more
+  // retries and no more requests to it in this scan. A single 403 may still be retried once.
+  const forbidden = new Map(),
+    rawScanner = scanner;
+  scanner = async (task, options) => {
+    const key = task.source;
+    if ((forbidden.get(key) || 0) >= 2)
+      throw Object.assign(Error('SOURCE_HTTP_403'), { status: 403, blocked: true });
+    try {
+      const value = await rawScanner(task, options);
+      forbidden.delete(key);
+      return value;
+    } catch (error) {
+      if (error?.status === 403 && error?.blocked !== true) {
+        const count = (forbidden.get(key) || 0) + 1;
+        forbidden.set(key, count);
+        if (count >= 2) throw Object.assign(error, { blocked: true, retryable: false });
+      } else if (error?.status !== 403) forbidden.delete(key);
+      throw error;
+    }
+  };
   await Promise.all(
     sources.map(async (source) => {
       if (isCategorySource(source)) {
@@ -176,7 +206,17 @@ export async function searchOffers(
       // A source that blocked automated requests (CAPTCHA, 403) blocks the rest of this scan too:
       // its remaining phrases are reported at once instead of being asked and retried one by one.
       let blockedBy = null;
-      for (const query of queries) {
+      // Known capped Vinted phrases go first, longest-waiting first, so the scan's band budget reaches them in turn.
+      const order =
+        source === 'Vinted' && !newest
+          ? [
+              ...queries
+                .filter((query) => bandTurns.has(query))
+                .sort((a, b) => bandTurns.get(a) - bandTurns.get(b)),
+              ...queries.filter((query) => !bandTurns.has(query)),
+            ]
+          : queries;
+      for (const query of order) {
         if (tasks && !tasks.some((task) => task.source === source && task.query === query))
           continue;
         if (newest && !NEWEST_ORDER_SOURCES.has(source)) continue;
@@ -226,6 +266,29 @@ export async function searchOffers(
           let offers = scan.offers,
             diagnostic = scan.diagnostic;
           const rejected = { ...scan.rejected };
+          let pagination = scan.pagination,
+            pages = scan.pages;
+          if (source === 'Vinted' && !newest && !scan.diagnostic && !isDepthCapped(scan))
+            bandTurns.delete(query);
+          if (source === 'Vinted' && !newest && isDepthCapped(scan)) {
+            if (!bandTurns.has(query)) bandTurns.set(query, 0);
+            const budgetBefore = bandBudget.left;
+            const wider = await readPriceBands(task, scan, {
+              scanner,
+              onProgress: (event) => onProgress({ ...event, source, query }),
+              retryWait,
+              signal,
+              budget: bandBudget,
+            });
+            if (bandBudget.left < budgetBefore)
+              bandTurns.set(query, Math.max(0, ...bandTurns.values()) + 1);
+            offers = wider.offers;
+            pages = wider.pages;
+            pagination = wider.pagination;
+            diagnostic = diagnostic || wider.diagnostic;
+            for (const [reason, count] of Object.entries(wider.rejected))
+              rejected[reason] = (rejected[reason] || 0) + count;
+          }
           if (source === 'Vinted' && task.language === 'pl' && offers.length) {
             onProgress({ type: 'language-start', source, query, count: offers.length });
             const filtered = await filterVintedPolishOffers(
@@ -257,8 +320,8 @@ export async function searchOffers(
             query,
             status,
             offers,
-            pagination: scan.pagination,
-            pages: scan.pages,
+            pagination,
+            pages,
             ...(Object.keys(rejected).length ? { rejected } : {}),
             ...(diagnostic ? { diagnostic } : {}),
           });
@@ -275,7 +338,7 @@ export async function searchOffers(
             source,
             query,
             offers: offers.length,
-            pages: scan.pages.length,
+            pages: pages.length,
             status,
           });
         } catch (error) {
@@ -334,6 +397,73 @@ export async function searchOffers(
     results: results.map(({ offers, ...row }) => ({ ...row, count: offers.length })),
   };
 }
+// What a page held: the adapter's digest, else the offer addresses. A page with no accepted offers has no
+// signature (null): most adapters digest the offers left after filtering, so two pages that were filtered
+// down to nothing would look identical and cut the scan short.
+function pageSignature(scan) {
+  if (!(scan.offers || []).length) return null;
+  if (typeof scan.pagination?.digest === 'string' && scan.pagination.digest)
+    return `d:${scan.pagination.digest}`;
+  const urls = (scan.offers || []).map((offer) => offer?.url).filter(Boolean);
+  return urls.length ? `u:${[...new Set(urls)].sort().join('\n')}` : null;
+}
+// Vinted answers at most 10 pages (960 listings) of one query, whatever the phrase matches. A phrase that
+// reached that depth is read again in price bands (price_from/price_to, measured 2026-11-22: Warcraft 960
+// shown, 484 up to 30 zł + 648 from 30 zł), within a page budget shared by the whole scan.
+export const VINTED_DEPTH_CAP_PAGES = 10;
+export const VINTED_BAND_PAGES_PER_SCAN = 40;
+// price_from and price_to are both inclusive (measured 2026-11-22: 15,00 zł is in 'to 15' and 'from 15'), so the
+// bands touch without a gap and overlap only on the boundary price.
+const VINTED_PRICE_BANDS = [
+  { priceTo: 15 },
+  { priceFrom: 15, priceTo: 30 },
+  { priceFrom: 30, priceTo: 60 },
+  { priceFrom: 60 },
+];
+const isDepthCapped = (scan) =>
+  !scan.diagnostic && (scan.pagination?.totalPages ?? 0) >= VINTED_DEPTH_CAP_PAGES;
+async function readPriceBands(task, first, { scanner, onProgress, retryWait, signal, budget }) {
+  const offers = new Map(first.offers.map((offer) => [offer.url, offer])),
+    pages = [...first.pages],
+    rejected = {};
+  let diagnostic = null,
+    complete = true;
+  for (const band of VINTED_PRICE_BANDS) {
+    scanCancelled(signal);
+    if (budget.left <= 0) {
+      complete = false;
+      break;
+    }
+    const scan = await scanAllPages(
+      { ...task, ...band, page: 1 },
+      scanner,
+      onProgress,
+      retryWait,
+      signal,
+      Math.min(VINTED_DEPTH_CAP_PAGES, budget.left),
+    );
+    budget.left -= scan.pages.length;
+    for (const offer of scan.offers) if (!offers.has(offer.url)) offers.set(offer.url, offer);
+    pages.push(...scan.pages);
+    for (const [reason, count] of Object.entries(scan.rejected))
+      rejected[reason] = (rejected[reason] || 0) + count;
+    // A band that is itself capped, or stopped early, leaves listings unseen.
+    if (scan.diagnostic || scan.pagination?.state !== 'end' || isDepthCapped(scan))
+      complete = false;
+    if (scan.diagnostic) {
+      diagnostic ||= scan.diagnostic;
+      if (scan.diagnostic.blocked) break;
+    }
+  }
+  return {
+    offers: [...offers.values()],
+    pages,
+    rejected,
+    diagnostic,
+    // Never "end" unless every band was read whole: a phrase left partly unseen must not mark offers gone.
+    pagination: complete ? { state: 'end', nextPage: null } : { state: 'limit', nextPage: null },
+  };
+}
 async function scanAllPages(
   task,
   scanner,
@@ -347,7 +477,8 @@ async function scanAllPages(
     pages = [],
     rejected = {};
   let current = { ...task },
-    diagnostic = null;
+    diagnostic = null,
+    previousSignature = null;
   for (let pageIndex = 0; pageIndex < maxPages; pageIndex++) {
     scanCancelled(signal);
     if (seenPages.has(current.page)) {
@@ -367,6 +498,19 @@ async function scanAllPages(
       break;
     }
     const scan = read.value;
+    // A source that ignores the page parameter returns the same listings while still announcing a
+    // next page. Same page signature as the previous one: stop, keep nothing twice, and report it
+    // as an incomplete read (never "end"), so no offer is concluded to be gone.
+    const signature = pageSignature(scan);
+    if (
+      scan.pagination?.state === 'more' &&
+      signature !== null &&
+      signature === previousSignature
+    ) {
+      diagnostic = errorDiagnostic(Error('PAGINATION_LOOP'));
+      break;
+    }
+    previousSignature = signature;
     offers.push(...scan.offers);
     for (const [reason, count] of Object.entries(scan.rejected || {}))
       rejected[reason] = (rejected[reason] || 0) + count;
@@ -374,6 +518,9 @@ async function scanAllPages(
       page: current.page,
       count: scan.offers.length,
       state: scan.pagination?.state || 'unknown',
+      ...(Number.isInteger(scan.pagination?.totalPages)
+        ? { totalPages: scan.pagination.totalPages }
+        : {}),
     });
     onProgress({
       type: 'page-done',
@@ -405,10 +552,35 @@ async function scanAllPages(
 }
 // Antiquarian bookshops: a whole category is read once per scan (a few hundred listings, page by
 // page through the gate) and matched against each phrase afterwards. A phrase whose category read
-// finished within CATEGORY_READ_HOURS is not read again: small shops, ~500 pages for all nine.
+// finished within CATEGORY_READ_HOURS is not read again: small shops, ~510 pages for all eleven.
 export const CATEGORY_READ_HOURS = 20;
 const CATEGORY_LABEL = 'cała kategoria';
 const categoryTaskKey = (source, query) => JSON.stringify([source, query]);
+
+const BAND_TURNS_KEY = 'vinted_band_turns_v1';
+/** Capped Vinted phrases -> turn of their last price-band read (0: never), kept in app_preferences. */
+export function loadBandTurns(repository) {
+  try {
+    const row = repository?.database
+      ?.prepare('SELECT value_json FROM app_preferences WHERE key=?')
+      .get(BAND_TURNS_KEY);
+    const data = row ? JSON.parse(String(row.value_json)) : {};
+    return new Map(Object.entries(data).filter(([, turn]) => Number.isFinite(turn) && turn >= 0));
+  } catch {
+    return new Map();
+  }
+}
+export function saveBandTurns(repository, turns, at = new Date()) {
+  try {
+    repository?.database
+      ?.prepare(
+        'INSERT INTO app_preferences(key,value_json,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
+      )
+      .run(BAND_TURNS_KEY, JSON.stringify(Object.fromEntries(turns)), at.toISOString());
+  } catch {
+    // The rotation is a convenience: a failed save only repeats the same order next time.
+  }
+}
 
 /** Source+phrase pairs of antiquarian bookshops read to the end in the last `hours`. */
 export function freshCategoryTasks(repository, now = new Date(), hours = CATEGORY_READ_HOURS) {
@@ -476,9 +648,13 @@ async function readCategorySource(
   const listed = [...offers.values()],
     matched = new Set(),
     results = [];
+  // A shop's Warhammer category: its titles rarely name the universe (antiquarian-sources.mjs).
+  const universe = ANTIQUARIAN_SOURCES[source].topic;
   for (const query of due) {
     const topic = { mode: 'discovery', title: query, category: query, searchQuery: query };
-    const found = listed.filter((offer) => matchesTopic(topic, offer.title));
+    const found = listed.filter((offer) =>
+      matchesTopic(topic, universe ? `${offer.title} ${universe}` : offer.title),
+    );
     for (const offer of found) matched.add(offer.url);
     const status = diagnostic ? (found.length ? 'partial' : 'unavailable') : 'ok';
     results.push({
@@ -698,6 +874,7 @@ export async function searchAndStore(
       scheduleCatalogResolution(catalog);
   };
   let result;
+  const bandTurns = loadBandTurns(catalog.repository);
   try {
     result = await awaitScan(
       search(input, {
@@ -709,11 +886,14 @@ export async function searchAndStore(
         freshTasks: catalog.repository?.database
           ? freshCategoryTasks(catalog.repository, scanAt)
           : new Set(),
+        bandTurns,
       }),
       signal,
     );
+    saveBandTurns(catalog.repository, bandTurns, scanAt);
     scanCancelled(signal);
   } catch (error) {
+    saveBandTurns(catalog.repository, bandTurns, scanAt);
     // Cancelled after some tasks finished: their offers are already saved; record the run too, so
     // that "review this scan" and the new-offer filters see them. Nothing is marked unseen, because
     // the scan did not finish.
@@ -759,7 +939,9 @@ export async function searchAndStore(
         results: result.results,
         // How long the whole scan took: the cost of a phrase or a source, shown on „Dziś”.
         durationMs: Date.now() - startedMs,
-        ...(result.mode ? { mode: result.mode } : {}),
+        // batch = full scan of every phrase; newest = first page of the newest listings.
+        mode: result.mode || 'batch',
+        trigger: SCAN_TRIGGERS.has(input?.trigger) ? input.trigger : 'manual',
       },
     });
   });

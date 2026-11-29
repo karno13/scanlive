@@ -11,12 +11,15 @@ import {
 } from '../scan-schedule.mjs';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import {
+  DRAGONLANCE_PROFILE,
   MEASURE_PROFILE,
   STARTER_PROFILES,
   STARTER_SOURCES,
   ensureStarterProfiles,
+  settleMeasurePhrases,
   upgradeStarterProfiles,
 } from '../starter-profiles.mjs';
+import { disabledPhrases } from '../phrase-stats.mjs';
 
 test('first run creates the niche profiles without blocked sources and a rotating schedule, once', () => {
   const repository = new SqliteCatalogRepository(':memory:');
@@ -25,9 +28,10 @@ test('first run creates the niche profiles without blocked sources and a rotatin
       'Uniwersa',
       'Autorzy i cykle',
       'Pomiar: szeroki rynek',
+      'Dragonlance po polsku',
     ]);
     const profiles = listScanProfiles(repository);
-    assert.equal(profiles.length, 3);
+    assert.equal(profiles.length, 4);
     assert.ok(
       profiles.every(
         (profile) => !profile.sources.includes('Allegro') && !profile.sources.includes('OLX'),
@@ -151,7 +155,7 @@ test('the broad-market measurement profile is added once to an existing install,
     // Deleted by the operator: not created again.
     repository.database.prepare('DELETE FROM scan_profiles WHERE name=?').run(MEASURE_PROFILE.name);
     assert.equal(ensureStarterProfiles(repository).measure.skipped, true);
-    assert.equal(listScanProfiles(repository).length, 1);
+    assert.equal(listScanProfiles(repository).length, 2); // Uniwersa + the Dragonlance profile
   } finally {
     repository.close();
   }
@@ -163,10 +167,83 @@ test('an operator with own profiles on first run gets no measurement profile eit
     putScanProfile(repository, 'Mój', { queries: ['Wiedźmin'], sources: ['Vinted'] });
     ensureStarterProfiles(repository);
     ensureStarterProfiles(repository);
+    const key = repository.database
+      .prepare("SELECT value_json FROM app_preferences WHERE key='starter_dragonlance_profile_v1'")
+      .get();
+    assert.equal(key.value_json, '{"created":false}');
     assert.deepEqual(
       listScanProfiles(repository).map((p) => p.name),
       ['Mój'],
     );
+  } finally {
+    repository.close();
+  }
+});
+
+test('the Polish Dragonlance profile is added once to an existing install, not again after deletion', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    putScanProfile(repository, 'Uniwersa', { queries: ['Warhammer'], sources: ['Vinted'] });
+    repository.database
+      .prepare(
+        "INSERT INTO app_preferences(key,value_json,updated_at) VALUES('starter_profiles_v1','{}','x')",
+      )
+      .run();
+    assert.equal(ensureStarterProfiles(repository).dragonlance.created, true);
+    const profile = listScanProfiles(repository).find((p) => p.name === DRAGONLANCE_PROFILE.name);
+    assert.ok(profile.queries.includes('Smoki jesiennego zmierzchu'));
+    assert.ok(!profile.sources.includes('Allegro') && !profile.sources.includes('OLX'));
+    repository.database
+      .prepare('DELETE FROM scan_profiles WHERE name=?')
+      .run(DRAGONLANCE_PROFILE.name);
+    assert.equal(ensureStarterProfiles(repository).dragonlance.skipped, true);
+    assert.equal(
+      listScanProfiles(repository).some((p) => p.name === DRAGONLANCE_PROFILE.name),
+      false,
+    );
+  } finally {
+    repository.close();
+  }
+});
+
+test('a measured broad-market phrase whose works the owner removes is switched off, the kept ones stay', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    let n = 0;
+    // phrase, works brought, of them removed
+    const seed = (phrase, works, removed) => {
+      for (let i = 0; i < works; i++) {
+        const id = `${phrase}-${i}`;
+        repository.createWork({ id: 'w-' + id, title: 'T ' + id, authors: [] });
+        repository.createEdition({ id: 'e-' + id, workId: 'w-' + id, title: 'T ' + id });
+        repository.upsertOffer({
+          id: 'o-' + id,
+          source: 'Vinted',
+          normalizedUrl: `https://example.test/${n++}`,
+          originalTitle: 'T ' + id,
+          currentPrice: 2000,
+          matchedQueries: [phrase],
+        });
+        repository.assignOfferToEdition('o-' + id, 'e-' + id, {
+          id: 'm-' + id,
+          method: 'structured_isbn',
+          status: 'active',
+        });
+        if (i < removed)
+          repository.database
+            .prepare('INSERT INTO removed_works(work_id, title, removed_at) VALUES(?,?,?)')
+            .run('w-' + id, 'T ' + id, new Date().toISOString());
+      }
+    };
+    seed('Sarah J. Maas', 12, 12);
+    seed('Fourth Wing', 10, 2);
+    seed('Onyx Storm', 3, 3); // too few to judge
+    const result = settleMeasurePhrases(repository);
+    assert.deepEqual(
+      result.settled.map((item) => item.phrase),
+      ['Sarah J. Maas'],
+    );
+    assert.deepEqual(disabledPhrases(repository), ['Sarah J. Maas']);
   } finally {
     repository.close();
   }

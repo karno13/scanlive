@@ -73,6 +73,13 @@ export function rejectionReason(task, title, metadata) {
   if (excludesProduct(title)) return 'product';
   // A category read keeps every book: the scan matches the phrases afterwards (readCategorySource).
   if (task.mode === 'category') return null;
+  // A search by ISBN: the shop matched the number in the description or ISBN field, which the
+  // title rarely carries. The ISBN read from the listing page stays the only evidence.
+  if (
+    task.source === 'Vinted' &&
+    /^97[89]\d{10}$/.test(String(task.searchQuery ?? '').replace(/[\s-]/g, ''))
+  )
+    return null;
   // Empik searches series and descriptions inside its book category: a Black Library novel
   // ("Kosmiczny Wilk. Tom 1") found for "warhammer" rarely names the universe in its title.
   // Its own fantasy / SF genre is trusted; other genres must still name the topic.
@@ -143,6 +150,16 @@ export function searchUrl(task) {
     u.searchParams.set('search_text', query);
     // Quick scan: only the newest listings (one page), see scan mode 'newest'.
     if (task.order === 'newest') u.searchParams.set('order', 'newest_first');
+    // Vinted serves at most 10 pages (960 listings) per query; a price band lets a capped phrase be read in parts.
+    for (const [key, param] of [
+      ['priceFrom', 'price_from'],
+      ['priceTo', 'price_to'],
+    ])
+      if (task[key] !== undefined && task[key] !== null) {
+        if (!Number.isInteger(task[key]) || task[key] < 0 || task[key] > 100000)
+          throw Error('INVALID_VINTED_PRICE');
+        u.searchParams.set(param, String(task[key]));
+      }
     if (task.paginationVersion === 1) {
       if (!Number.isInteger(task.page) || task.page < 1 || task.page > 10000)
         throw Error('INVALID_VINTED_PAGE');
@@ -669,8 +686,18 @@ function parseBookstore(html, book, source) {
       currency !== 'PLN'
     )
       return;
-    const amount = Number(String(price).replace(/\s/g, '').replace(',', '.'));
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) return;
+    // "1.234,56": dots are thousands separators when a decimal comma follows.
+    const text = String(price).replace(/\s/g, '');
+    // The last separator before exactly two digits is the decimal one: "1.234,56" and "1,234.56".
+    const decimal = text.match(/^(.*?)[,.](\d{2})$/);
+    const amount = decimal
+      ? Number(decimal[1].replace(/[,.]/g, '') + '.' + decimal[2])
+      : Number(text.replace(',', '.'));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
+      // Still listed, only the price is unreadable: the scan must not read its absence as a sale.
+      book.reject('price_unknown');
+      return;
+    }
     url.search = '';
     url.hash = '';
     if (seen.has(url.href)) return;
@@ -816,7 +843,7 @@ function parseBookstore(html, book, source) {
     if (micro) price = micro[1];
     if (price == null) {
       const match = textOnly(segment).match(
-        /(?:^|\s)(\d{1,5}(?:[\s\u00a0]\d{3})*(?:[,.]\d{2})?)\s*(?:zł|PLN)(?:\s|$)/i,
+        /(?:^|\s)(\d{1,3}(?:[\s\u00a0]\d{3})+(?:[,.]\d{2})?|\d{1,6}(?:[,.]\d{2})?)\s*(?:zł|PLN)(?:\s|$)/i,
       );
       if (match) price = match[1];
     }
@@ -846,6 +873,9 @@ export function vintedPageInfo(html, task) {
     if (!p) continue;
     const current = p.currentPage ?? p.current_page,
       total = p.totalPages ?? p.total_pages;
+    // A search without results: page 1 of 0 and no listing is the end, not an unknown state.
+    if (Number.isInteger(current) && total === 0 && current === page && !ids.length)
+      return { page, digest, state: 'end', nextPage: null, totalPages: 0 };
     if (Number.isInteger(current) && Number.isInteger(total) && current > 0 && total >= current) {
       if (current !== page) throw Error('VINTED_PAGE_NOT_MATCHED');
       return {

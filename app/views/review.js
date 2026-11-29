@@ -102,6 +102,7 @@ const titleMismatch = (job) => [].concat(job.result?.reason ?? []).includes('isb
 function proposalChip(job) {
   if (titleMismatch(job)) return ' · <span class="proposal-chip is-mismatch">ISBN innej książki?</span>';
   const reason = [].concat(job.result?.reason ?? [])[0];
+  if (reason === 'broad_phrase_new_work') return ' · <span class="proposal-chip is-medium">szeroka fraza</span>';
   if (reason === 'multiple_metadata_records') return ' · <span class="proposal-chip is-medium">kilka opisów w BN</span>';
   if (reason === 'game_rulebook') return ' · <span class="proposal-chip is-stale">podręcznik do gry</span>';
   if (reason === 'foreign_edition') return ' · <span class="proposal-chip is-stale">wydanie obcojęzyczne</span>';
@@ -134,13 +135,14 @@ const REVIEW_TABS = [
   ['bundle', 'Zestawy?', 'Ogłoszenie wygląda na kilka książek'],
   ['games', 'Gry / obce', 'Podręczniki do gier (Codex, Battletome…) i wydania obcojęzyczne — zwykle do odrzucenia hurtem'],
   ['other', 'Inne', 'Pozostałe: ISBN innej książki, sprzeczne dane…'],
+  ['universe', 'Uniwersa', 'Dostępne oferty z tytułem Twojego uniwersum, od najdroższych (widok pokrywa się z innymi kartami; wpisz ISBN z okładki)'],
 ];
 function renderTabs() {
   const nav = $('#reviewTabs');
   if (!nav) return;
   const counts = state.reviewBuckets;
   const active = state.reviewBucket || '';
-  const all = counts ? Object.entries(counts).reduce((sum, [key, value]) => sum + (key === 'reference' ? 0 : value), 0) : null;
+  const all = counts ? Object.entries(counts).reduce((sum, [key, value]) => sum + (key === 'reference' || key === 'universe' ? 0 : value), 0) : null;
   const tabs = REVIEW_TABS.map(([key, label, hint]) => {
     const count = key ? counts?.[key] : all;
     if (key && counts && !count && key !== active) return '';
@@ -150,7 +152,17 @@ function renderTabs() {
   }).join('');
   nav.innerHTML = tabs;
   nav.querySelectorAll('[data-review-tab]').forEach((button) => button.addEventListener('click', () => {
+    const leaving = state.reviewBucket;
     state.reviewBucket = button.dataset.reviewTab;
+    // „Uniwersa” opens by price; leaving it gives back the owner's own sort.
+    const sort = $('#reviewSort');
+    if (sort && state.reviewBucket === 'universe' && leaving !== 'universe') {
+      state.reviewSortBeforeUniverse = sort.value;
+      sort.value = 'price-desc';
+    } else if (sort && leaving === 'universe' && state.reviewBucket !== 'universe' && state.reviewSortBeforeUniverse != null) {
+      sort.value = state.reviewSortBeforeUniverse;
+      state.reviewSortBeforeUniverse = null;
+    }
     batch.reset(state.reviewBucket);
     state.selectedReviewId = null;
     state.reviewDetail = null;
@@ -341,6 +353,7 @@ function renderReviewDetail() {
       <div class="lean-review-body rv-body">
         ${reviewPhotoMarkup({ photoMarkup: coverMarkup(photo, offerTitle, { size: 'xl', escapeHtml }), caption: 'Zdjęcie z ogłoszenia · widziana ' + date(offer.lastSeenAt), escapeHtml })}
         <div class="rv-work">
+          ${[].concat(job.result?.reason ?? []).includes('broad_phrase_new_work') ? `<p class="rv-mismatch" role="note">Nowa książka spoza katalogu znaleziona szeroką frazą „${escapeHtml(String(job.result?.phrase || ''))}” — dodaj ją, jeśli jej chcesz („Sprawdź ISBN” i zatwierdź).</p>` : ''}
           ${titleMismatch(job) ? `<p class="rv-mismatch" role="note">ISBN z ogłoszenia prowadzi do <b>${escapeHtml(String(suggested?.edition.title || result.candidate?.title || 'innej książki').split(' / ')[0])}</b>, a tytuł ogłoszenia nie ma z nią nic wspólnego. Sprawdź zdjęcie: jeśli to ta książka, kliknij „Sprawdź ISBN” i zatwierdź; jeśli nie — wybierz właściwe wydanie.</p>` : ''}
           <section class="lean-review-proposals rv-proposals" id="reviewProposals" aria-live="polite" hidden></section>
           <section class="lean-review-isbn rv-isbn">
@@ -512,6 +525,8 @@ function renderReviewDetail() {
         manual_unassigned: 'Przypisanie odłączono ręcznie w katalogu. Wybierz właściwe wydanie albo oznacz ofertę.',
         operator_rejected_edition: 'ISBN wskazuje wydanie, które ręcznie odłączono od tej oferty. Wybierz inne wydanie albo potwierdź ISBN ręcznie.',
         possible_bundle: 'Ogłoszenie wygląda na zestaw kilku książek, a ISBN dotyczy jednej. Oznacz jako zestaw (Z) albo potwierdź ISBN ręcznie.',
+        broad_phrase_new_work: 'Nowa książka spoza katalogu, znaleziona szeroką, jednowyrazową frazą skanu. Dodaj ją, jeśli jej chcesz (Zatwierdź).',
+        manual_assignment_conflicts_with_candidate: 'Oferta ma już ręczne przypisanie do innego wydania. Zostawiono je bez zmian.',
       };
       output.textContent = response.reason?.map((code) => reasons[code] || code).join(' · ')
         || 'Nie można bezpiecznie dopasować. Wybierz wydanie ręcznie.';

@@ -119,6 +119,74 @@ test('fair order: a cheap never-checked offer goes before an expensive already-c
   }
 });
 
+test('offers of editions that lack sale evidence go first among the due ones, same budget', async () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    repository.createWork({ id: 'w', title: 'Mort', authors: [] });
+    const edition = repository.createEditionForISBN({
+      workId: 'w',
+      isbn: '9788373196032',
+      title: 'Mort',
+    });
+    for (const [id, price] of [
+      ['dear-new', 20000],
+      ['cheap-deal-edition', 500],
+      ['checked-deal-edition', 500],
+      ['live-deal-edition', 500],
+      ['live-other', 20000],
+    ])
+      repository.upsertOffer({
+        id,
+        source: 'Vinted',
+        normalizedUrl: `https://www.vinted.pl/items/${id.length}${price}-x`,
+        originalTitle: id,
+        currentPrice: price,
+      });
+    for (const id of ['cheap-deal-edition', 'checked-deal-edition', 'live-deal-edition'])
+      repository.assignOfferToEdition(id, edition.id, {
+        id: 'm-' + id,
+        method: 'manual',
+        status: 'active',
+      });
+    repository.database
+      .prepare(
+        "UPDATE offers SET last_seen_at='2026-10-01T00:00:00.000Z' WHERE id NOT LIKE 'live-%'",
+      )
+      .run();
+    repository.database
+      .prepare("UPDATE offers SET last_seen_at='2026-11-06T23:00:00.000Z' WHERE id LIKE 'live-%'")
+      .run();
+    repository.database
+      .prepare("UPDATE offers SET availability_checked_at='2026-10-05T00:00:00.000Z' WHERE id=?")
+      .run('checked-deal-edition');
+    const now = () => new Date('2026-11-07T00:00:00.000Z');
+    const priorityEditions = [edition.id];
+    assert.deepEqual(
+      pendingLifecycleChecks(repository, { now, priorityEditions }).map((row) => row.id),
+      ['cheap-deal-edition', 'checked-deal-edition', 'dear-new'],
+      'the edition first (fair order inside it); offers not due yet are still not due',
+    );
+    // Without the list the fair order is unchanged.
+    assert.deepEqual(
+      pendingLifecycleChecks(repository, { now }).map((row) => row.id),
+      ['dear-new', 'cheap-deal-edition', 'checked-deal-edition'],
+    );
+    // Never-checked listed offers: the edition's cheap one before the expensive other one.
+    const pages = [];
+    await checkOfferLifecycle(repository, {
+      now,
+      limit: 4,
+      priorityEditions,
+      fetchHtml: async (url) => (pages.push(url), '<html></html>'),
+    });
+    // One slot left after the three due ones: the edition's listed offer gets it, not the dear one.
+    assert.ok(pages.includes('https://www.vinted.pl/items/17500-x'));
+    assert.ok(!pages.includes('https://www.vinted.pl/items/1020000-x'));
+  } finally {
+    repository.close();
+  }
+});
+
 test('report.backlog is set only when due offers remain after the round', async () => {
   const repository = new SqliteCatalogRepository(':memory:');
   try {

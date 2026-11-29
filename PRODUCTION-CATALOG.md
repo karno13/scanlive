@@ -23,33 +23,39 @@ Identyfikacja sprawdza najpierw lokalny katalog ISBN, następnie Bibliotekę Nar
 
 Jedyna pełna lista zmiennych środowiskowych (README tylko tu odsyła). Wartość `0` wyłącza daną funkcję; brak zmiennej oznacza ustawienie domyślne.
 
-| Zmienna | Działanie |
-| --- | --- |
-| `BOOKFLIP_CATALOG_DB` | Jawna ścieżka bazy |
-| `BOOKFLIP_CATALOG_ENABLED=0` | Wyłączenie katalogu |
-| `BOOKFLIP_CATALOG_AUTO_RESOLVE=0` | Wyłączenie automatycznej identyfikacji |
-| `BOOKFLIP_CATALOG_BATCH` | Liczba zadań w partii (domyślnie 25, maksymalnie 1000) |
-| `BOOKFLIP_IDENTIFICATION_POLL_MS` | Odstęp sprawdzania bezczynnej kolejki (domyślnie 5000 ms); gotowe partie są przetwarzane bez tej przerwy |
-| `BOOKFLIP_OPEN_LIBRARY_CONTACT` | Kontakt podawany przy żądaniach do Open Library |
-| `BOOKFLIP_METADATA_TIMEOUT_MS` | Timeout zewnętrznych metadanych |
-| `BOOKFLIP_CATALOG_LEASE_MS`, `BOOKFLIP_CATALOG_RETRY_MS` | Lease i opóźnienie ponowień |
-| `BOOKFLIP_LOCAL_PORT` | Port lokalnego serwera (domyślnie 4317) |
-| `BOOKFLIP_DETAIL_ENRICHMENT=0` | Wyłączenie pracy w tle czytającej strony serwisów: szczegóły ofert, propozycje po tytule, opisy zestawów, ISBN z lubimyczytac.pl, koszt dostawy zapisanych ofert Vinted |
-| `BOOKFLIP_SCHEDULED_SCANS=0` | Wyłączenie harmonogramu automatycznych skanów |
-| `BOOKFLIP_OFFER_LIFECYCLE=0` | Bez sprawdzania, czy znikające oferty są sprzedane/usunięte |
-| `BOOKFLIP_E_ISBN=0` | Wyłączenie źródła e-ISBN |
-| `BOOKFLIP_EDITION_GAPS=0` | Bez uzupełniania wydawcy i roku wydań ze źródeł metadanych (`edition-gaps.mjs`, co 10 minut po 6 wydań) |
-| `BOOKFLIP_GOOGLE_BOOKS_KEY` | Klucz Google Books (bez klucza źródło jest pomijane) |
-| `BOOKFLIP_AUTO_BACKUP=0`, `BOOKFLIP_BACKUP_DIR` | Wyłączenie codziennej kopii; drugi katalog kopii |
-| `BOOKFLIP_CATALOG_SEEDS=0` | Bez zasilania katalogu z BN w tle |
-| `BOOKFLIP_STARTER_PROFILES=0` | Bez profili startowych skanera |
-| `BOOKFLIP_BUYBACK_AUTO=0` | Bez automatycznego pobierania cen skupu |
-| `BOOKFLIP_STORAGE` | Tryb magazynu; jedyna dopuszczalna wartość to `sqlite` (domyślna) — inna przerywa start serwera błędem `SQLITE_ONLY_STORAGE_MODE` |
-| `BOOKFLIP_TAILSCALE_HOST`, `BOOKFLIP_TAILSCALE_USER` | Ustawiane przez skrypt Tailscale (`docs/TAILSCALE.md`) |
+| Zmienna                                                  | Działanie                                                                                                                                                               |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOOKFLIP_CATALOG_DB`                                    | Jawna ścieżka bazy                                                                                                                                                      |
+| `BOOKFLIP_CATALOG_ENABLED=0`                             | Wyłączenie katalogu                                                                                                                                                     |
+| `BOOKFLIP_CATALOG_AUTO_RESOLVE=0`                        | Wyłączenie automatycznej identyfikacji                                                                                                                                  |
+| `BOOKFLIP_CATALOG_BATCH`                                 | Liczba zadań w partii (domyślnie 25, maksymalnie 1000)                                                                                                                  |
+| `BOOKFLIP_IDENTIFICATION_POLL_MS`                        | Odstęp sprawdzania bezczynnej kolejki (domyślnie 5000 ms); gotowe partie są przetwarzane bez tej przerwy                                                                |
+| `BOOKFLIP_OPEN_LIBRARY_CONTACT`                          | Kontakt podawany przy żądaniach do Open Library                                                                                                                         |
+| `BOOKFLIP_METADATA_TIMEOUT_MS`                           | Timeout zewnętrznych metadanych                                                                                                                                         |
+| `BOOKFLIP_CATALOG_LEASE_MS`, `BOOKFLIP_CATALOG_RETRY_MS` | Lease i opóźnienie ponowień                                                                                                                                             |
+| `BOOKFLIP_LOCAL_PORT`                                    | Port lokalnego serwera (domyślnie 4317)                                                                                                                                 |
+| `BOOKFLIP_DETAIL_ENRICHMENT=0`                           | Wyłączenie pracy w tle czytającej strony serwisów: szczegóły ofert, propozycje po tytule, opisy zestawów, ISBN z lubimyczytac.pl, koszt dostawy zapisanych ofert Vinted |
+| `BOOKFLIP_SCHEDULED_SCANS=0`                             | Wyłączenie harmonogramu automatycznych skanów                                                                                                                           |
+| `BOOKFLIP_SNIPER_STREAM=0`                               | Snajper bez „strumienia” (najnowsze ogłoszenia całej kategorii książek Vinted wybierające frazy partii); bez niego partia jak dawniej                                   |
+| `BOOKFLIP_OFFER_LIFECYCLE=0`                             | Bez sprawdzania, czy znikające oferty są sprzedane/usunięte                                                                                                             |
+| `BOOKFLIP_LISTING_AGE=0`                                 | Bez uzupełniania daty wystawienia ofert Vinted (kilka stron ogłoszeń co 4 min, przez bramkę)                                                                            |
+| `BOOKFLIP_E_ISBN=0`                                      | Wyłączenie źródła e-ISBN                                                                                                                                                |
+| `BOOKFLIP_EDITION_GAPS=0`                                | Bez uzupełniania wydawcy i roku wydań ze źródeł metadanych (`edition-gaps.mjs`, co 10 minut po 6 wydań)                                                                 |
+| `BOOKFLIP_GOOGLE_BOOKS_KEY`                              | Klucz Google Books (bez klucza źródło jest pomijane)                                                                                                                    |
+| `BOOKFLIP_AUTO_BACKUP=0`, `BOOKFLIP_BACKUP_DIR`          | Wyłączenie codziennej kopii (i kopii przed automatycznym scaleniem duplikatów przy starcie); drugi katalog kopii                                                        |
+| `BOOKFLIP_CATALOG_SEEDS=0`                               | Bez zasilania katalogu z BN w tle                                                                                                                                       |
+| `BOOKFLIP_STARTER_PROFILES=0`                            | Bez profili startowych skanera                                                                                                                                          |
+| `BOOKFLIP_PUSH=0`                                        | Bez wysyłania powiadomień o nowych okazjach na telefony, które je włączyły (`push-notify.mjs`)                                                                          |
+| `BOOKFLIP_DEAL_PRECHECK=0`                               | Bez sprawdzenia strony Vinted tuż przed ogłoszeniem nowej okazji (do 3 stron na przebieg identyfikacji, przez bramkę; `deal-alerts.mjs`)                                |
+| `BOOKFLIP_BUYBACK_AUTO=0`                                | Bez automatycznego pobierania cen skupu                                                                                                                                 |
+| `BOOKFLIP_STORAGE`                                       | Tryb magazynu; jedyna dopuszczalna wartość to `sqlite` (domyślna) — inna przerywa start serwera błędem `SQLITE_ONLY_STORAGE_MODE`                                       |
+| `BOOKFLIP_TAILSCALE_HOST`, `BOOKFLIP_TAILSCALE_USER`     | Ustawiane przez skrypt Tailscale (`docs/TAILSCALE.md`)                                                                                                                  |
 
 ## Zasady integralności
 
 - Identyfikacja nie przypisuje oferty automatycznie na podstawie samego podobieństwa tytułu.
+  - Jedyny wyjątek to ceny odniesienia Empiku (`empik-references.mjs`): oferta Empiku bez ISBN, której tytuł pasuje z wynikiem ≥ 0,9 do dokładnie jednego dzieła katalogu, trafia do „wydania nieustalonego” tego dzieła, nigdy do konkretnego wydania. Pomijane są oferty z ISBN, pakiety, oferty z jakąkolwiek decyzją, przypisaniem lub zestawem. Wiersz decyzji ma znacznik `auto_empik_work_v1`, jest widoczny w „Ostatnich decyzjach” i odwracalny; cofnięcie blokuje ponowne przypisanie. Nie rozszerzać na inne źródła bez decyzji właściciela.
+  - Decyzja człowieka w „Szybkie” (zatwierdzenie propozycji po tytule) nie jest automatem: zapisuje się jako ręczna.
 - Po obsłużeniu partii automat od razu przechodzi do następnej, jeśli istnieją gotowe zadania. Pauza i zatrzymanie są respektowane pomiędzy partiami, a obsługa HTTP otrzymuje czas procesora.
 - Równoczesne zapytania o ten sam ISBN (także odpowiednik ISBN-10/13) współdzielą pobranie. Dane dzieł i autorów Open Library są dodatkowo przechowywane do godziny w ograniczonej pamięci procesu. Błędy nie są utrwalane w tym cache.
 - Limity zapytań do każdego dostawcy pozostają zachowane i są wspólne dla wyszukiwania po ISBN i po tytule. Nie przyspieszamy identyfikacji przez pomijanie kontroli konfliktów.

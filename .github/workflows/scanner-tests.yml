@@ -29,6 +29,7 @@ permissions:
 jobs:
   tests:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: ['22.16.0', '24']
@@ -45,6 +46,8 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
       - name: ESLint correctness rules
         run: npm run lint
+      - name: Type check (files with // @ts-check)
+        run: npm run typecheck
       - name: Check tooling formatting
         run: npm run format:check
       - name: Offline tests (no marketplace scanning or external API calls)

@@ -1,0 +1,197 @@
+diff --git a/market-discovery.mjs b/market-discovery.mjs
+index 515b50a..5fd8b2c 100644
+--- a/market-discovery.mjs
++++ b/market-discovery.mjs
+@@ -3,8 +3,10 @@
+ // catalogue work, grouped into clusters so the owner sees what the market trades that the catalogue
+ // does not know. Titles only choose a phrase; nothing here is ISBN evidence or an assignment.
+ //
+-// Cluster = the first two significant words (any order) of the main title (before a dash, colon or
+-// bracket), volume numbers, stop words and seller noise dropped: „Harry Potter i Kamień Filozoficzny”
++// Cluster = the first two significant words (any order, a crude stem: komiks = komiksy) of the main
++// title (before a dash, colon or bracket), volume numbers, stop words, seller noise and words like
++// „oficjalna” dropped; a leading author name (a pair of words of a catalogue author) is skipped, so
++// the cluster is the title after it, never the bare name: „Harry Potter i Kamień Filozoficzny”
+ // and „Harry Potter tom 3” are one cluster, „Wiedźmin: Ostatnie życzenie” and „Wiedźmin Krew elfów”
+ // too. The key is worked out once, when the stream saves a listing (vinted-stream.mjs
+ // saveStreamListings), and only listings that match no catalogue phrase and no removed work's phrase
+@@ -46,23 +48,103 @@ function mainSegment(title) {
+   return title.split(/\s[-–—|]\s|:|\(|\[|,|\.\s/)[0] || title;
+ }
+ 
++// Words that describe an edition, not the title („Oficjalna księga kucharska”, „Kompletna saga”).
++const DESCRIPTIVE = new Set([
++  'oficjalna',
++  'oficjalny',
++  'oficjalne',
++  'kompletna',
++  'kompletny',
++  'kompletne',
++  'edycja',
++  'kolekcjonerska',
++  'kolekcjonerskie',
++  'saga',
++  'seria',
++  'cykl',
++]);
++
++/**
++ * A crude Polish stem: the first six letters of a longer word, so „komiks” and „komiksy”, „Wiedźmin”
++ * and „Wiedźminie” meet. Keys and phrases are compared in this form.
++ * @param {string} word folded
++ */
++export const stem = (word) => (word.length > 6 ? word.slice(0, 6) : word);
++
++/** Significant words of a text, folded, no numbers and no descriptive words. @param {string} text */
++function significant(text) {
++  return titleTokens(text).filter((token) => !/^[0-9]+$/.test(token) && !DESCRIPTIVE.has(token));
++}
++
+ /**
+- * The cluster of a title: { key, words (folded), surface } or null when it has fewer than two
+- * significant words or reads as a bundle.
++ * Every pair of words of every author name in the catalogue (folded, order ignored): a cluster
++ * that is only a name („Andrzej Sapkowski”) is no title, the title words after it are.
++ * @param {{ database: import('node:sqlite').DatabaseSync }} repository
++ * @returns {Set<string>}
++ */
++export function authorPairs(repository) {
++  /** @type {Set<string>} */
++  const pairs = new Set();
++  for (const row of repository.database
++    .prepare('SELECT authors_json AS authors FROM works')
++    .all()) {
++    let names = [];
++    try {
++      names = JSON.parse(String(row.authors || '[]'));
++    } catch {}
++    for (const name of names) {
++      const words = [
++        ...new Set(
++          fold(String(name))
++            .split(' ')
++            .filter((word) => word.length > 1 && !/^[0-9]+$/.test(word)),
++        ),
++      ];
++      for (let i = 0; i < words.length; i++)
++        for (let j = i + 1; j < words.length; j++) pairs.add([words[i], words[j]].sort().join(' '));
++    }
++  }
++  return pairs;
++}
++
++/**
++ * The words of a title without a leading author name: the title words after the name; one word is
++ * joined with the surname („Rapsodia Sapkowski”), a bare name gives nothing.
++ * @param {string[]} tokens @param {Set<string>} authors
++ */
++function withoutAuthor(tokens, authors) {
++  for (let i = 0; i + 1 < tokens.length && i < 3; i++) {
++    if (!authors.has([tokens[i], tokens[i + 1]].sort().join(' '))) continue;
++    const rest = [...tokens.slice(0, i), ...tokens.slice(i + 2)];
++    return rest.length >= 2 ? rest : rest.length === 1 ? [rest[0], tokens[i + 1]] : [];
++  }
++  return tokens;
++}
++
++/**
++ * The cluster of a title: { key, words (stems), surface } or null when it has fewer than two
++ * significant words or reads as a bundle. With `authors` (authorPairs) a leading author name is
++ * skipped; when the main title is only a name, the part after the dash is used.
+  * @param {string} title
++ * @param {Set<string> | null} [authors]
+  */
+-export function clusterOf(title) {
++export function clusterOf(title, authors = null) {
+   if (NOISE.test(fold(title))) return null;
+-  const segment = mainSegment(title);
+-  const tokens = titleTokens(segment).filter((token) => !/^\d+$/.test(token));
++  let tokens = significant(mainSegment(title));
++  if (authors) {
++    tokens = withoutAuthor(tokens, authors);
++    if (tokens.length < 2) tokens = withoutAuthor(significant(title), authors);
++  }
+   if (tokens.length < 2) return null;
+-  const words = tokens.slice(0, 2);
++  const words = tokens.slice(0, 2).map(stem);
++  if (words[0] === words[1]) return null;
+   // The seller's own spelling of those words, in title order (diacritics, capitals).
+   /** @type {string[]} */
+   const surface = [];
+-  for (const raw of segment.split(/\s+/)) {
++  for (const raw of title.split(/\s+/)) {
+     const clean = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+-    if (clean && words.includes(fold(clean)) && !surface.some((x) => fold(x) === fold(clean)))
++    const mine = stem(fold(clean));
++    if (clean && words.includes(mine) && !surface.some((x) => stem(fold(x)) === mine))
+       surface.push(clean);
+     if (surface.length === 2) break;
+   }
+@@ -245,7 +327,7 @@ export function removedBlocker(repository) {
+     try {
+       authors = JSON.parse(String(row.authors || '[]'));
+     } catch {}
+-    const set = new Set(titleTokens(`${row.title ?? ''} ${authors.join(' ')}`));
++    const set = new Set(titleTokens(`${row.title ?? ''} ${authors.join(' ')}`).map(stem));
+     for (const word of set) {
+       const list = byWord.get(word) ?? [];
+       list.push(set);
+diff --git a/sniper-trials.mjs b/sniper-trials.mjs
+index 3cdb2a6..f4cb88e 100644
+--- a/sniper-trials.mjs
++++ b/sniper-trials.mjs
+@@ -16,7 +16,7 @@
+ // identification a couple of hours to finish) drop the phrase for 30 days; one with an assignment
+ // stays a candidate until its cluster leaves the discoverer (the catalogue now covers it).
+ import { fold } from './title-proposals.mjs';
+-import { marketDiscovery, removedBlocker } from './market-discovery.mjs';
++import { marketDiscovery, removedBlocker, stem } from './market-discovery.mjs';
+ import { titleTokens } from './title-proposals.mjs';
+ 
+ const DAY = 86_400_000;
+@@ -164,7 +164,7 @@ export function trialQueue(repository, { at = Date.now(), allow, clusters } = {}
+   const candidates = found.filter(
+     (cluster) =>
+       !blocked(String(cluster.key).split(' ')) &&
+-      !blocked(titleTokens(cluster.phrase)) &&
++      !blocked(titleTokens(cluster.phrase).map(stem)) &&
+       cluster.count >= TRIAL_MIN_COUNT &&
+       cluster.medianPrice >= TRIAL_MIN_MEDIAN &&
+       fold(cluster.phrase)
+diff --git a/vinted-stream.mjs b/vinted-stream.mjs
+index eb46413..3f5d999 100644
+--- a/vinted-stream.mjs
++++ b/vinted-stream.mjs
+@@ -14,6 +14,7 @@
+ // each run): a sample of the freshest listings, not full coverage.
+ import { readSourceHtml } from './marketplaces.mjs';
+ import {
++  authorPairs,
+   catalogPhrases,
+   clusterOf,
+   coverIndex,
+@@ -170,6 +171,7 @@ export function saveStreamListings(
+   at = new Date(),
+   {
+     phrases = /** @type {{ words: string[] }[]} */ ([]),
++    authors = /** @type {Set<string> | null} */ (null),
+     blocked = /** @type {((words: string[]) => boolean) | undefined} */ (undefined),
+     maxRows = STREAM_MAX_ROWS,
+   } = {},
+@@ -183,7 +185,7 @@ export function saveStreamListings(
+     const work = () => {
+       let added = 0;
+       for (const row of listings) {
+-        const cluster = row.title.trim() ? clusterOf(row.title) : null;
++        const cluster = row.title.trim() ? clusterOf(row.title, authors) : null;
+         if (!cluster || covered(row.title) || blocked?.(cluster.words)) continue;
+         added += Number(
+           insert.run(
+@@ -256,6 +258,7 @@ export async function sniperStream(
+   saveStreamListings(repository, read.listings, now(), {
+     phrases: [...catalogue, ...removedPhrases(repository)],
+     blocked: removedBlocker(repository),
++    authors: authorPairs(repository),
+   });
+   // The owner's universe phrases („Warhammer”) count too; a work's own phrase is longer, so it wins.
+   const candidates = [...catalogue];

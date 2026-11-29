@@ -36,7 +36,7 @@ export function mountDuplicates({ $, json, escapeHtml, toast, loadCatalogData })
         return;
       }
       body.innerHTML =
-        '<p class="inline-note">Te dzieła mają ten sam tytuł i pierwszego autora (albo jedno z nich nie ma autora, a tytuł jest ten sam), więc to najpewniej jedna książka. Połączenie przenosi wszystkie wydania pod dzieło oznaczone „zostaje”.</p>' +
+        '<p class="inline-note">Ten sam tytuł i autor: to najpewniej jedna książka. Połączenie przenosi wydania pod dzieło „zostaje”.</p>' +
         groups.map(groupMarkup).join('');
       body.querySelectorAll('[data-open-work]').forEach((link) =>
         link.addEventListener('click', () =>

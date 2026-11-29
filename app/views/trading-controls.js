@@ -7,7 +7,7 @@ export function installTradingControls({state,$,json,toast,showView,loadCatalogD
   const write=(path,body,method='PUT')=>json(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   let settingsLoaded=false;
   let savedDefaults=()=>{};
-  for(const input of ['#catalogLanguage','#catalogPublisher','#catalogYear','#catalogBinding']) $(input).addEventListener('input',onCatalogFilters);
+  for(const input of ['#catalogAuthor','#catalogLabel','#catalogLanguage','#catalogPublisher','#catalogYear','#catalogBinding']) $(input).addEventListener('input',onCatalogFilters);
   for(const input of ['#offerScan','#offerScanChange']) $(input).addEventListener('change',onOfferFilters);
   for(const input of ['#offerMinPrice','#offerMaxPrice']) $(input).addEventListener('input',onOfferFilters);
   $('#offerQuickViews').querySelectorAll('[data-purchase-view]').forEach(button=>button.addEventListener('click',()=>{
@@ -187,7 +187,7 @@ export function installTradingControls({state,$,json,toast,showView,loadCatalogD
       }
       for(const row of response.items) {
         const item=document.createElement('div');item.className='decision-history-row';
-        const label=document.createElement('span');label.textContent=row.title+' · '+statusLabel(row.action)+' · '+new Date(row.createdAt).toLocaleString('pl-PL');
+        const label=document.createElement('span');label.textContent=row.title+' · '+(String(row.createdBy||'').startsWith('auto_isbn')?'Automat (ISBN)':statusLabel(row.action))+' · '+new Date(row.createdAt).toLocaleString('pl-PL');
         const reopen=document.createElement('button');reopen.type='button';reopen.className='button secondary';reopen.textContent=row.revisionId?'Otwarto ponownie':'Popraw decyzję';reopen.disabled=Boolean(row.revisionId);
         // An automatic relist link: undone by separating the two listings.
         if(String(row.action).startsWith('relist_')) {

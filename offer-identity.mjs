@@ -1,3 +1,4 @@
+// @ts-check
 const trackingParameters = new Set([
   'fbclid',
   'gclid',
@@ -34,6 +35,13 @@ const allowedMarketplaces = new Map([
   ['Kultura Wraca', ['kulturawraca.pl']],
   ['Bookway', ['bookway.pl']],
   ['Antykwariat Gryf', ['antykwariatgryf.pl']],
+  ['Antykwariat Gelber', ['antykwariatgelber.pl']],
+  ['Lagano', ['lagano.pl']],
+  ['Vanaheim', ['vanaheim.pl']],
+  ['Antykwariat Exlibris', ['antykwariat-exlibris.com']],
+  ['Antykwariat Królicza Jama', ['kroliczajama.pl']],
+  ['Copernicus Corporation', ['copcorp.pl']],
+  ['Insignis', ['sklep.insignis.pl']],
 ]);
 export function trustedOfferUrl(source, raw) {
   const normalized = normalizeOfferUrl(raw);

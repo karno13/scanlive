@@ -5,6 +5,7 @@
 // that of an offer the operator rejected is rejected too, with a decision that names the original
 // (and can be reopened in "Ostatnie decyzje i poprawianie pomyłek" like any other).
 
+import { randomUUID } from 'node:crypto';
 import { normalizeISBN } from './isbn-normalization.mjs';
 import { universeWords } from './universes.mjs';
 
@@ -38,11 +39,15 @@ function isbnKey(value) {
   }
 }
 
-/** Offers whose latest decision is a rejection that still stands (the job was not reopened). */
+/**
+ * Offers whose latest decision is a rejection that still stands (the job was not reopened). A
+ * rejection from Oferty (fromOffers) is about the ISBN, not the title: it is matched by ISBN only.
+ */
 function rejectedOffers(db) {
   return db
     .prepare(
-      `SELECT o.id, o.source, o.original_title, o.observed_isbn FROM offers o
+      `SELECT o.id, o.source, o.original_title, o.observed_isbn,
+         coalesce(json_extract(j.result_json,'$.fromOffers'),0) AS from_offers FROM offers o
        JOIN identification_jobs j ON j.offer_id=o.id AND j.job_type='identify_edition'
        WHERE j.status='completed' AND json_valid(j.result_json)
          AND json_extract(j.result_json,'$.manualDecision') IN ${REJECTED}
@@ -57,7 +62,7 @@ export function createRejectionIndex(repository) {
   const byIsbn = new Map();
   for (const row of rejectedOffers(repository.database)) {
     // By title only within one source: the same title elsewhere may be another edition.
-    const title = rejectionTitleKey(row.original_title);
+    const title = Number(row.from_offers) ? null : rejectionTitleKey(row.original_title);
     if (title && !byTitle.has(row.source + '|' + title)) byTitle.set(row.source + '|' + title, row);
     const isbn = isbnKey(row.observed_isbn);
     if (isbn && !byIsbn.has(isbn)) byIsbn.set(isbn, row);
@@ -75,12 +80,20 @@ export function createRejectionIndex(repository) {
 }
 
 /** Closes the offer's open job as rejected, naming the rejected offer it repeats. */
-export function rejectAsRepeat(repository, offerId, original, at) {
+export function rejectAsRepeat(repository, offerId, original, at, { assigned = false } = {}) {
   const db = repository.database;
   const job = db
     .prepare("SELECT * FROM identification_jobs WHERE offer_id=? AND job_type='identify_edition'")
     .get(offerId);
-  if (!job || job.status === 'completed' || job.status === 'running') return false;
+  if (!job || job.status === 'running') return false;
+  // A closed job is taken only with `assigned` (same ISBN as a rejection from Oferty), and only when
+  // an automatic assignment closed it: a rejected or unassigned closed offer stays as it is.
+  const automatic = db
+    .prepare(
+      "SELECT id FROM offer_matches WHERE offer_id=? AND status='active' AND method NOT IN ('manual','legacy_manual')",
+    )
+    .get(offerId);
+  if (job.status === 'completed' && !(assigned && automatic)) return false;
   // A manual assignment or a set always wins over an automatic rejection.
   if (
     db
@@ -91,12 +104,25 @@ export function rejectAsRepeat(repository, offerId, original, at) {
   )
     return false;
   if (db.prepare('SELECT 1 FROM offer_sets WHERE offer_id=?').get(offerId)) return false;
+  if (automatic)
+    db.prepare("UPDATE offer_matches SET status='superseded', valid_to=? WHERE id=?").run(
+      at,
+      automatic.id,
+    );
   const reason =
-    'Jak wcześniej odrzucona oferta: ' + String(original.original_title || '').slice(0, 160);
+    (assigned ? 'To samo ISBN co odrzucona oferta: ' : 'Jak wcześniej odrzucona oferta: ') +
+    String(original.original_title || '').slice(0, 160);
   db.prepare(
     `INSERT INTO review_decisions(id,job_id,offer_id,edition_id,action,reason,created_by,created_at)
      VALUES(?,?,?,NULL,'excluded',?,?,?)`,
-  ).run(`auto_reject_${job.id}_${at}`, job.id, offerId, reason, AUTO_REJECT_AUTHOR, at);
+  ).run(
+    `auto_reject_${job.id}_${at}_${randomUUID()}`,
+    job.id,
+    offerId,
+    reason,
+    AUTO_REJECT_AUTHOR,
+    at,
+  );
   db.prepare(
     `UPDATE identification_jobs SET status='completed', run_after=NULL, lease_token=NULL, lease_expires_at=NULL,
        last_error=NULL, result_json=?, updated_at=? WHERE id=?`,
@@ -112,6 +138,32 @@ export function rejectAsRepeat(repository, offerId, original, at) {
     job.id,
   );
   return true;
+}
+
+/**
+ * A rejection from Oferty: every other offer with the same ISBN is rejected too, also one an
+ * automatic assignment put in the catalogue; a manual assignment and a set always stay. Each is its
+ * own decision in "Ostatnie decyzje" (reopenable). Later listings of the ISBN follow by the index.
+ * @returns {number} how many were rejected
+ */
+export function rejectSameIsbnOffers(repository, offerId, { now = () => new Date() } = {}) {
+  const db = repository.database;
+  const original = db
+    .prepare('SELECT id, source, original_title, observed_isbn FROM offers WHERE id=?')
+    .get(offerId);
+  const isbn = isbnKey(original?.observed_isbn);
+  if (!isbn) return 0;
+  const at = now().toISOString();
+  let rejected = 0;
+  for (const row of db
+    .prepare('SELECT id, observed_isbn FROM offers WHERE id<>? AND observed_isbn IS NOT NULL')
+    .all(offerId))
+    if (
+      isbnKey(row.observed_isbn) === isbn &&
+      rejectAsRepeat(repository, String(row.id), original, at, { assigned: true })
+    )
+      rejected++;
+  return rejected;
 }
 
 /**
@@ -163,16 +215,18 @@ export function undoUnconfirmedRepeatRejections(repository, { now = () => new Da
     .all();
   if (!rows.length) return { reopened: 0 };
   const index = createRejectionIndex(repository);
+  // Several standing rejections can share an ISBN: the index keeps one, any of them confirms.
+  const standing = new Set(rejectedOffers(db).map((row) => String(row.id)));
   const at = now().toISOString();
   let reopened = 0;
   repository.transaction(() => {
     for (const row of rows) {
       const original = index.find(row);
-      if (original && original.id === row.same_as) continue;
+      if (original && (original.id === row.same_as || standing.has(String(row.same_as)))) continue;
       db.prepare(
         `INSERT INTO review_decisions(id,job_id,offer_id,edition_id,action,reason,created_by,created_at) VALUES(?,?,?,NULL,'requeued',?,?,?)`,
       ).run(
-        `auto_reject_undo_${row.job_id}_${at}`,
+        `auto_reject_undo_${row.job_id}_${at}_${randomUUID()}`,
         row.job_id,
         row.id,
         'Cofnięto automatyczne odrzucenie: poprawiona reguła powtórek go nie potwierdza.',

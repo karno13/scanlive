@@ -25,7 +25,13 @@ import {
 } from '../review-queue.mjs';
 import { offerEditionDraft, createEditionFromOffer } from '../offer-editions.mjs';
 import { storageMode, createSqliteBook, linkSqliteOffer } from '../sqlite-single-store.mjs';
-import { readJson, send, catalogHistorySnapshot, withHistoryWriteLock } from '../app-runtime.mjs';
+import {
+  BATCH_BODY_LIMIT,
+  readJson,
+  send,
+  catalogHistorySnapshot,
+  withHistoryWriteLock,
+} from '../app-runtime.mjs';
 
 export function addReviewRoutes(routes, { getProductionCatalog, identificationControl }) {
   routes
@@ -34,7 +40,7 @@ export function addReviewRoutes(routes, { getProductionCatalog, identificationCo
       'POST',
       '/api/review-batches/:kind/plan',
       async ({ catalog, request, response, url, params }) => {
-        const input = await readJson(request);
+        const input = await readJson(request, { limit: BATCH_BODY_LIMIT });
         const jobIds = Array.isArray(input.jobIds) ? input.jobIds.map(String).slice(0, 500) : null;
         if (!['quick', 'add'].includes(params.kind))
           return send(response, 404, JSON.stringify({ error: 'UNKNOWN_BATCH' }));
@@ -49,7 +55,7 @@ export function addReviewRoutes(routes, { getProductionCatalog, identificationCo
       'POST',
       '/api/review-batches/:kind/apply',
       async ({ catalog, request, response, url, params }) => {
-        const input = await readJson(request);
+        const input = await readJson(request, { limit: BATCH_BODY_LIMIT });
         if (params.kind === 'quick')
           return send(
             response,
@@ -157,7 +163,7 @@ export function addReviewRoutes(routes, { getProductionCatalog, identificationCo
       'POST',
       '/api/identification-jobs/sure-plan',
       async ({ catalog, request, response, url, params }) => {
-        const input = await readJson(request);
+        const input = await readJson(request, { limit: BATCH_BODY_LIMIT });
         const jobIds = Array.isArray(input?.jobIds)
           ? input.jobIds.map(String).slice(0, 2000)
           : null;
@@ -168,7 +174,7 @@ export function addReviewRoutes(routes, { getProductionCatalog, identificationCo
       'POST',
       '/api/identification-jobs/sure-apply',
       async ({ catalog, request, response, url, params }) => {
-        const input = await readJson(request);
+        const input = await readJson(request, { limit: BATCH_BODY_LIMIT });
         const result = await applySureReviewPlan(
           catalog,
           Array.isArray(input?.items) ? input.items : [],

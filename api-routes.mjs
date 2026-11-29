@@ -1,18 +1,114 @@
+import { setBudget } from './collector-budget.mjs';
 import { randomUUID } from 'node:crypto';
 import { createRouter } from './router.mjs';
 import { deleteUniverse, listUniverses, saveUniverse } from './universes.mjs';
 import { recentRelistDecisions, undoRelist } from './offer-status.mjs';
 import { listScanProfiles } from './scan-profiles-api.mjs';
 import { groupedPriceStats } from './price-stats.mjs';
-import { listDeals, removeDealVerdict, saveDealVerdict } from './deals.mjs';
+import { listDealsCached, removeDealVerdict, saveDealVerdict } from './deals.mjs';
+import {
+  dealsForWorks,
+  getMySeries,
+  mySeriesOverview,
+  mySeriesWantedIds,
+  mySeriesWorks,
+  setMissingTarget,
+  setPriority,
+  priorityWorkIds,
+  addSeriesCandidates,
+  markOrderedOnPurchase,
+  saveMySeries,
+  mySeriesPhrases,
+} from './my-series.mjs';
+import { setCollectionStatus } from './collection.mjs';
+import { collectionFromLabel, labelsForCollections } from './collector-import.mjs';
+import { collectorUpgrades, setUpgradeWish, upgradeWishes } from './collector-upgrade.mjs';
+import {
+  addCopy,
+  addVolume,
+  collectionDetail,
+  collectorHistory,
+  collectorFairList,
+  collectorHunt,
+  markVolumesOrdered,
+  adoptWork,
+  collectorMarkOrdered,
+  collectorWantedWorkIds,
+  collectorWorkSeries,
+  collectorShelf,
+  createCollection,
+  deleteCollection,
+  deleteCopy,
+  deleteVolume,
+  editSection,
+  editVolume,
+  ignoreWork,
+  linkWork,
+  matchCollection,
+  renameCollection,
+  searchWorks,
+  updateCopy,
+  updateVolume,
+  volumeOffers,
+  workOffers,
+} from './collector.mjs';
+import { setReading } from './collector-reading.mjs';
+import { collectorDigest, markDigestSeen } from './collector-digest.mjs';
+import { readingYear, setReadingGoal } from './collector-reading-year.mjs';
+import {
+  applyCanon,
+  assignVolume,
+  canonEditor,
+  saveCanon,
+  setVolumeStatus,
+} from './series-canon.mjs';
+import { clearDealTriage, setDealTriage } from './deal-triage.mjs';
+import { listDealAlerts, markDealAlertsSeen } from './deal-alerts.mjs';
+import { sniperTargets } from './market-index.mjs';
+import { readIsbnRotationStatus } from './isbn-rotation.mjs';
+import { valuationBacktest } from './valuation-backtest.mjs';
+import { dataHealth } from './data-health.mjs';
+import { dealForecasts } from './deal-forecasts.mjs';
+import { phraseStats, setPhraseDisabled } from './phrase-stats.mjs';
+import { stockAttribution } from './stock-attribution.mjs';
+import { agingReport, keepPrice, markRepriced } from './stock-aging.mjs';
+import {
+  addStock,
+  addStockByIsbn,
+  listEdition,
+  listStock,
+  moveStock,
+  undoStock,
+} from './stock.mjs';
+import { activitySeries } from './activity.mjs';
+import { dealLifetime } from './deal-lifetime.mjs';
+import { listWatched, unwatchSeller, watchSeller } from './watched-sellers.mjs';
+import { sellerBundles } from './seller-bundles.mjs';
+import { searchEntities } from './entity-search.mjs';
+import { weekReport } from './week-report.mjs';
+import { listPriceTargets, setPriceTarget, setPriceTargetActive } from './price-targets.mjs';
+import { hunterPack } from './hunter-pack.mjs';
+import {
+  pushStatus,
+  pushTest,
+  removePushSubscription,
+  savePushSubscription,
+} from './push-notify.mjs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { backupCatalog } from './scripts/backup-catalog.mjs';
+import { verifyBackupInFolder } from './backup-verify.mjs';
 
 import { findDuplicateWorkGroups } from './work-grouping.mjs';
 import { catalogGaps } from './catalog-insights.mjs';
 import { listGapFillBatches, undoGapFills } from './edition-gaps.mjs';
-import { listDistinctDecisions, markDistinct, undoDistinct } from './distinct-works.mjs';
+import {
+  distinctPairs,
+  listDistinctDecisions,
+  markDistinct,
+  pairKey,
+  undoDistinct,
+} from './distinct-works.mjs';
 import { findTitleConflicts, resolveTitleConflict } from './title-consistency.mjs';
 import {
   applyRejectionRules,
@@ -22,9 +118,44 @@ import {
 } from './rejection-rules.mjs';
 import { dismissOfferSet } from './offer-sets.mjs';
 import { reviewQueueSummary } from './review-queue.mjs';
-import { getScanSchedule, saveScanSchedule, nextRunAt, nextQuickRunAt } from './scan-schedule.mjs';
+import {
+  getScanSchedule,
+  SNIPER_MINE_SLOTS,
+  saveScanSchedule,
+  saveSniper,
+  nextRunAt,
+  nextQuickRunAt,
+  nextSniperRunAt,
+  SNIPER_BATCH,
+} from './scan-schedule.mjs';
 import { getPolishOnly, setPolishOnly } from './language-policy.mjs';
 import { listNames, mergeNames, removeNameAlias } from './name-aliases.mjs';
+import { catalogAuthors } from './catalog-authors.mjs';
+import { listLabels, setWorkLabels, workLabels } from './catalog-labels.mjs';
+import {
+  addToLabel,
+  createLabel,
+  deleteLabel,
+  labelBooks,
+  removeFromLabel,
+  renameLabel,
+  reorderLabel,
+  setLabelPriceTarget,
+  setLabelVolume,
+} from './label-collections.mjs';
+import { labelMarket } from './label-market.mjs';
+import { marketDiscovery } from './market-discovery.mjs';
+import { readTrialStatus, withTrials } from './sniper-trials.mjs';
+import { assignToGroup, createGroup, deleteGroup, renameGroup } from './label-groups.mjs';
+import {
+  addToSeries,
+  createOwnSeries,
+  deleteOwnSeries,
+  listOwnSeries,
+  removeFromSeries,
+  updateOwnSeries,
+} from './work-series-api.mjs';
+import { junkWorkCandidates, removeJunkWorks } from './junk-works.mjs';
 import { listRemovedWorks, removeCatalogWork, restoreCatalogWork } from './catalog-removal.mjs';
 function fail(code, statusCode = 400) {
   throw Object.assign(Error(code), { statusCode });
@@ -99,17 +230,24 @@ export function listScanRuns(repo) {
     });
 }
 export function recentReviewDecisions(repo) {
-  const decisions = repo.database
-    .prepare(
-      `SELECT d.id,d.action,d.reason,d.created_at AS createdAt,d.offer_id AS offerId,o.original_title AS title,
-    d.edition_id AS editionId,r.id AS revisionId FROM review_decisions d JOIN offers o ON o.id=d.offer_id
-    LEFT JOIN review_revisions r ON r.decision_id=d.id ORDER BY d.created_at DESC,d.id DESC LIMIT 30`,
-    )
-    .all();
+  // Three separate streams with their own limits (own and other decisions 30, automatic ISBN 10, relists 10),
+  // so a burst of automatic decisions or relists never pushes the owner's own decisions off the list.
+  const select = (condition, limit) =>
+    repo.database
+      .prepare(
+        `SELECT d.id,d.action,d.reason,d.created_at AS createdAt,d.offer_id AS offerId,o.original_title AS title,
+    d.edition_id AS editionId,d.created_by AS createdBy,r.id AS revisionId FROM review_decisions d JOIN offers o ON o.id=d.offer_id
+    LEFT JOIN review_revisions r ON r.decision_id=d.id WHERE ${condition} ORDER BY d.created_at DESC,d.id DESC LIMIT ${limit}`,
+      )
+      .all();
+  const decisions = [
+    ...select("d.created_by NOT LIKE 'auto\\_isbn%' ESCAPE '\\'", 30),
+    ...select("d.created_by LIKE 'auto\\_isbn%' ESCAPE '\\'", 10),
+  ];
   // Automatic relist links are decisions too (offer_relists, created_by 'relist_detection').
-  return [...decisions, ...recentRelistDecisions(repo.database, 30)]
-    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-    .slice(0, 30);
+  return [...decisions, ...recentRelistDecisions(repo.database, 10)].sort((a, b) =>
+    String(b.createdAt).localeCompare(String(a.createdAt)),
+  );
 }
 export function reopenReviewDecision(repo, id) {
   return repo.transaction(() => {
@@ -138,6 +276,22 @@ export function reopenReviewDecision(repo, id) {
         now,
         active.id,
       );
+    // An undone automatic assignment is not repeated: record the edition as rejected for this offer
+    // (the row operatorRejectedEditions reads). Only decisions made by automation (created_by other than
+    // 'local_user', e.g. a batch the owner undoes to review) and never manual assignments, which stay as is.
+    if (
+      active &&
+      decision.created_by !== 'local_user' &&
+      !['manual', 'legacy_manual'].includes(active.method)
+    )
+      repo.assignOfferToEdition(decision.offer_id, active.edition_id, {
+        id: `reopen_rejected_${id}`,
+        method: 'metadata',
+        status: 'rejected',
+        reason: 'Cofnięta decyzja automatyczna.',
+        createdBy: 'local_user',
+        at: now,
+      });
     db.prepare('INSERT INTO review_revisions VALUES(?,?,?)').run(randomUUID(), id, now);
     db.prepare(
       "UPDATE identification_jobs SET status='review_required',result_json=?,lease_token=NULL,lease_expires_at=NULL,run_after=NULL,updated_at=? WHERE id=?",
@@ -244,6 +398,11 @@ export function mergeCatalogWorks(repo, sourceId, targetId, confirm = false) {
       'INSERT OR IGNORE INTO work_universe_overrides(work_id,universe,updated_at) SELECT ?,universe,updated_at FROM work_universe_overrides WHERE work_id=?',
     ).run(targetId, sourceId);
     db.prepare('DELETE FROM work_universe_overrides WHERE work_id=?').run(sourceId);
+    // Labels follow the book: those the target lacks are copied (a label it has keeps its own row).
+    db.prepare(
+      'INSERT OR IGNORE INTO work_labels(work_id,label,normalized_label,created_at,group_id) SELECT ?,label,normalized_label,created_at,group_id FROM work_labels WHERE work_id=?',
+    ).run(targetId, sourceId);
+    db.prepare('DELETE FROM work_labels WHERE work_id=?').run(sourceId);
     db.prepare('UPDATE editions SET work_id=?,updated_at=? WHERE work_id=?').run(
       targetId,
       new Date().toISOString(),
@@ -391,6 +550,12 @@ export function mergeWorkGroup(repo, targetId, sourceIds) {
   const allowed = new Set(group?.works.map((work) => work.id) ?? []);
   if (!allowed.has(targetId) || sourceIds.some((id) => !allowed.has(id) || id === targetId))
     fail('NOT_A_DUPLICATE_GROUP', 409);
+  // A merge cannot be undone: never join works the operator marked as different books.
+  const distinct = distinctPairs(repo);
+  const ids = [targetId, ...sourceIds];
+  for (let i = 0; i < ids.length; i += 1)
+    for (let j = i + 1; j < ids.length; j += 1)
+      if (distinct.has(pairKey(ids[i], ids[j]))) fail('MARKED_DISTINCT', 409);
   return repo.transaction(() => ({
     merged: sourceIds.map((id) => mergeCatalogWorks(repo, id, targetId, true)),
   }));
@@ -502,13 +667,232 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/trading-defaults', ({ repo }) => getTradingDefaults(repo))
   .add('PUT', '/api/trading-defaults', ({ repo, input }) => saveTradingDefaults(repo, input))
   .add('GET', '/api/scan-runs', ({ repo }) => ({ items: listScanRuns(repo) }))
-  .add('GET', '/api/deals', ({ repo }) => listDeals(repo))
+  // ?scope=mine: only the missing books of „my series” (tryb „Mój”, my-series.mjs, collection.mjs).
+  .add('GET', '/api/deals', ({ repo, query }) => {
+    const deals = listDealsCached(repo, { includeWatched: true, includeNear: true });
+    if (query?.scope !== 'mine') return deals;
+    // „Mój”: the missing volumes of the collections („Kolekcja”) and of the labels picked as my series.
+    const series = mySeriesWorks(repo);
+    const priority = new Set(priorityWorkIds(repo));
+    for (const [workId, entry] of collectorWorkSeries(repo)) {
+      const own = series.get(workId);
+      series.set(workId, {
+        series: [...entry.series, ...(own?.series ?? [])],
+        status: own?.status ?? null,
+      });
+      if (entry.priority) priority.add(workId);
+    }
+    const wanted = new Set([...mySeriesWantedIds(repo), ...collectorWantedWorkIds(repo)]);
+    return dealsForWorks(deals, wanted, series, priority);
+  })
+  // „Kolekcja” (collector.mjs): the collector module of the „Mój” mode.
+  .add('GET', '/api/collector', ({ repo }) => ({
+    ...collectorShelf(repo),
+    digest: collectorDigest(repo),
+  }))
+  .add('PUT', '/api/collector/digest/seen', ({ repo }) => markDigestSeen(repo))
+  .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
+  .add('POST', '/api/collector/series/:id/adopt', ({ repo, input, params }) =>
+    adoptWork(repo, params.id, input ?? {}),
+  )
+  .add('POST', '/api/collector/ordered', ({ repo, input }) =>
+    markVolumesOrdered(repo, input?.volumeIds),
+  )
+  .add('GET', '/api/collector/upgrades', ({ repo }) => collectorUpgrades(repo))
+  .add('GET', '/api/collector/upgrade-wishes', ({ repo }) => upgradeWishes(repo))
+  .add('PUT', '/api/collector/volumes/:id/upgrade', ({ repo, input, params }) =>
+    setUpgradeWish(repo, params.id, input ?? {}),
+  )
+  .add('GET', '/api/collector/history', ({ repo }) => collectorHistory(repo))
+  .add('GET', '/api/collector/reading-year', ({ repo, query }) => readingYear(repo, query?.year))
+  .add('PUT', '/api/collector/budget', ({ repo, input }) => setBudget(repo, input?.monthly))
+  .add('PUT', '/api/collector/reading-goal', ({ repo, input }) =>
+    setReadingGoal(repo, input?.year, input?.target),
+  )
+  .add('GET', '/api/collector/fair', ({ repo }) => collectorFairList(repo))
+  .add('GET', '/api/collector/labels', ({ repo }) => ({ items: labelsForCollections(repo) }))
+  .add('POST', '/api/collector/from-label', ({ repo, input }) =>
+    collectionFromLabel(repo, String(input?.label ?? '')),
+  )
+  .add('POST', '/api/collector', ({ repo, input }) => createCollection(repo, input ?? {}))
+  .add('GET', '/api/collector/works', ({ repo, query }) => ({
+    items: searchWorks(repo, String(query?.q ?? '')),
+  }))
+  .add('GET', '/api/collector/series/:id', ({ repo, params }) => collectionDetail(repo, params.id))
+  .add('DELETE', '/api/collector/series/:id', ({ repo, params }) =>
+    deleteCollection(repo, params.id),
+  )
+  .add('POST', '/api/collector/series/:id/match', ({ repo, params }) => ({
+    matched: matchCollection(repo, params.id),
+  }))
+  .add('PUT', '/api/collector/volumes/:id', ({ repo, input, params }) =>
+    updateVolume(repo, params.id, input ?? {}),
+  )
+  .add('PUT', '/api/collector/volumes/:id/reading', ({ repo, input, params }) => ({
+    reading: setReading(repo, params.id, input ?? {}),
+  }))
+  .add('POST', '/api/collector/volumes/:id/copies', ({ repo, input, params }) =>
+    addCopy(repo, params.id, input ?? {}),
+  )
+  .add('POST', '/api/collector/volumes/:id/link', ({ repo, input, params }) =>
+    linkWork(repo, params.id, input ?? {}),
+  )
+  .add('GET', '/api/collector/works/:id/offers', ({ repo, params }) => workOffers(repo, params.id))
+  // „Układaj kolekcję”: the builder of a collection.
+  .add('PUT', '/api/collector/series/:id', ({ repo, input, params }) =>
+    renameCollection(repo, params.id, input ?? {}),
+  )
+  .add('POST', '/api/collector/series/:id/sections', ({ repo, input, params }) =>
+    editSection(repo, params.id, input ?? {}),
+  )
+  .add('POST', '/api/collector/series/:id/volumes', ({ repo, input, params }) =>
+    addVolume(repo, params.id, input ?? {}),
+  )
+  .add('PUT', '/api/collector/volumes/:id/data', ({ repo, input, params }) =>
+    editVolume(repo, params.id, input ?? {}),
+  )
+  .add('DELETE', '/api/collector/volumes/:id', ({ repo, params }) => deleteVolume(repo, params.id))
+  .add('GET', '/api/collector/volumes/:id/offers', ({ repo, params }) =>
+    volumeOffers(repo, params.id),
+  )
+  .add('POST', '/api/collector/series/:id/ignore', ({ repo, input, params }) =>
+    ignoreWork(repo, params.id, input ?? {}),
+  )
+  .add('PUT', '/api/collector/copies/:id', ({ repo, input, params }) =>
+    updateCopy(repo, params.id, input ?? {}),
+  )
+  .add('DELETE', '/api/collector/copies/:id', ({ repo, params }) => deleteCopy(repo, params.id))
+  .add('GET', '/api/my-series', ({ repo }) => getMySeries(repo))
+  .add('PUT', '/api/collection', ({ repo, input }) => setCollectionStatus(repo, input ?? {}))
+  .add('PUT', '/api/my-series/target', ({ repo, input }) => setMissingTarget(repo, input ?? {}))
+  .add('PUT', '/api/my-series/priority', ({ repo, input }) => setPriority(repo, input ?? {}))
+  // „Kanon serii” (series-canon.mjs): the master list of volumes of a label and its matching.
+  .add('GET', '/api/my-series/canon', ({ repo, query }) => canonEditor(repo, query?.label ?? ''))
+  .add('PUT', '/api/my-series/canon', ({ repo, input }) => {
+    const saved = saveCanon(repo, String(input?.label ?? ''), { text: input?.text });
+    return { ...canonEditor(repo, saved.label), skipped: saved.skipped };
+  })
+  .add('POST', '/api/my-series/canon/apply', ({ repo, input }) => {
+    const skip = Array.isArray(input?.skip) ? input.skip.map(String) : [];
+    const result = applyCanon(repo, String(input?.label ?? ''), { skip });
+    return { ...result, editor: canonEditor(repo, result.label) };
+  })
+  .add('PUT', '/api/my-series/volume', ({ repo, input }) => setVolumeStatus(repo, input ?? {}))
+  .add('PUT', '/api/my-series/canon/assign', ({ repo, input }) => {
+    const result = assignVolume(repo, input ?? {});
+    return { ...result, editor: canonEditor(repo, result.label) };
+  })
+  .add('POST', '/api/my-series/candidates', ({ repo, input }) =>
+    addSeriesCandidates(repo, input ?? {}),
+  )
+  .add('PUT', '/api/my-series', ({ repo, input }) => saveMySeries(repo, input ?? {}))
+  // watch: how the sniper and the alerts follow „my series” (scan-schedule.mjs SNIPER_MINE_SLOTS).
+  .add('GET', '/api/my-series/overview', ({ repo }) => ({
+    ...mySeriesOverview(repo),
+    watch: {
+      phrases: mySeriesPhrases(repo).length,
+      slots: SNIPER_MINE_SLOTS,
+      sniper: getScanSchedule(repo).sniper.enabled,
+    },
+  }))
   .add('PUT', '/api/deals/:offerId/verdict', ({ repo, input, params }) =>
     saveDealVerdict(repo, params.offerId, input?.verdict),
   )
   .add('DELETE', '/api/deals/:offerId/verdict', ({ repo, params }) =>
     removeDealVerdict(repo, params.offerId),
   )
+  // "Nowe okazje" (deal-alerts.mjs) and the sniper that looks for them (scan-schedule.mjs).
+  // „Skrzynka okazji”: seen / snoozed (until an ISO time, default a day) / dismissed; only visibility.
+  .add('PUT', '/api/deals/:offerId/triage', ({ repo, input, params }) =>
+    setDealTriage(repo, params.offerId, String(input?.state ?? ''), {
+      until: input?.until ?? null,
+    }),
+  )
+  .add('DELETE', '/api/deals/:offerId/triage', ({ repo, params }) =>
+    clearDealTriage(repo, params.offerId),
+  )
+  .add('GET', '/api/deals/alerts', ({ repo }) => listDealAlerts(repo))
+  .add('POST', '/api/deals/alerts/seen', ({ repo }) => markDealAlertsSeen(repo))
+  // „Frazy”: what each scan phrase brings, and the owner's switch for the scheduled scans.
+  .add('GET', '/api/phrases', ({ repo }) => phraseStats(repo))
+  .add('PUT', '/api/phrases/disabled', ({ repo, input }) =>
+    setPhraseDisabled(repo, String(input?.phrase ?? ''), input?.disabled !== false),
+  )
+  // „Kupuję do … zł”: the owner's price for an edition or a work (grosze in, grosze out).
+  .add('GET', '/api/price-targets', ({ repo }) => ({ items: listPriceTargets(repo) }))
+  // „Łowca bez sieci”: every ISBN Łowca can judge, for the phone to keep (hunter-pack.mjs).
+  .add('GET', '/api/hunter/pack', ({ repo }) => hunterPack(repo))
+  // „Powiadomienia na telefonie” about new deals (push-notify.mjs).
+  .add('GET', '/api/push', ({ repo }) => pushStatus(repo))
+  .add('POST', '/api/push/subscribe', ({ repo, input }) => savePushSubscription(repo, input))
+  .add('POST', '/api/push/unsubscribe', ({ repo, input }) => removePushSubscription(repo, input))
+  .add('POST', '/api/push/test', ({ repo }) => pushTest(repo))
+  .add('PUT', '/api/price-targets', ({ repo, input }) =>
+    setPriceTarget(repo, {
+      editionId: input?.editionId,
+      workId: input?.workId,
+      maxPrice: Number(input?.maxPrice),
+      active: typeof input?.active === 'boolean' ? input.active : undefined,
+    }),
+  )
+  .add('PUT', '/api/price-targets/:id/active', ({ repo, input, params }) =>
+    setPriceTargetActive(repo, params.id, input?.active !== false),
+  )
+  // „Zapas”: copies as states and dates only (stock.mjs); a disallowed move is a 400.
+  .add('GET', '/api/stock', ({ repo }) => listStock(repo))
+  // A bought book of „my series” that was missing becomes „w drodze” (collection: books changed).
+  .add('POST', '/api/stock', ({ repo, input }) => {
+    const copy = addStock(repo, {
+      offerId: input?.offerId,
+      editionId: input?.editionId,
+      note: input?.note,
+    });
+    return {
+      ...copy,
+      collection:
+        markOrderedOnPurchase(repo, [copy.editionId]) +
+        collectorMarkOrdered(repo, [copy.editionId]),
+    };
+  })
+  .add('POST', '/api/stock/batch', ({ repo, input }) => {
+    const result = addStockByIsbn(repo, input?.items);
+    const editions = result.created.map((item) => item.editionId);
+    return {
+      ...result,
+      collection: markOrderedOnPurchase(repo, editions) + collectorMarkOrdered(repo, editions),
+    };
+  })
+  .add('POST', '/api/stock/listed', ({ repo, input }) => listEdition(repo, input?.editionId))
+  .add('POST', '/api/stock/:id/move', ({ repo, input, params }) =>
+    moveStock(repo, params.id, String(input?.to ?? '')),
+  )
+  .add('GET', '/api/stock/attribution', ({ repo }) => stockAttribution(repo))
+  .add('GET', '/api/stock/aging', ({ repo }) => agingReport(repo))
+  .add('POST', '/api/stock/:id/repriced', ({ repo, params }) => markRepriced(repo, params.id))
+  .add('POST', '/api/stock/:id/keep', ({ repo, params }) => keepPrice(repo, params.id))
+  .add('POST', '/api/stock/:id/undo', ({ repo, input, params }) =>
+    undoStock(repo, params.id, { expectedEventId: input?.expectedEventId ?? null }),
+  )
+  // „Paczki sprzedawców”: sellers with several valued books, total price against total worth.
+  .add('GET', '/api/watched-sellers', ({ repo }) => listWatched(repo))
+  .add('POST', '/api/watched-sellers', ({ repo, input }) => watchSeller(repo, input))
+  .add('DELETE', '/api/watched-sellers/:source/:sellerId', ({ repo, params }) =>
+    unwatchSeller(repo, params.source, params.sellerId),
+  )
+  .add('GET', '/api/seller-bundles', ({ repo }) => sellerBundles(repo))
+  .add('GET', '/api/search/entities', ({ repo, query }) => searchEntities(repo, query?.q ?? ''))
+  .add('GET', '/api/data-health', ({ repo }) => dataHealth(repo))
+  .add('GET', '/api/deal-forecasts', ({ repo }) => dealForecasts(repo))
+  // „Ostatnie 7 dni” in „Dziś”: read-only report of seven full Warsaw days ending at `to` (default: yesterday).
+  .add('GET', '/api/report/week', ({ repo, query }) => weekReport(repo, { to: query?.to }))
+  .add('GET', '/api/activity', ({ repo, query }) =>
+    activitySeries(repo, { days: Number(query?.days) || undefined }),
+  )
+  .add('GET', '/api/sniper', ({ repo }) => sniperStatus(repo))
+  .add('PUT', '/api/sniper', ({ repo, input }) => {
+    saveSniper(repo, input);
+    return sniperStatus(repo);
+  })
   // offers_seen: listings this source returned in its last checked scan, so a source whose
   // health row predates per-phrase success tracking is not shown as dead while it delivers offers.
   .add('GET', '/api/source-health', ({ repo }) => ({
@@ -540,6 +924,70 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/scan-queries/stats', ({ repo }) => scanQueryStats(repo))
   .add('GET', '/api/scan-queries/freshness', ({ repo }) => scanQueryFreshness(repo))
   .add('GET', '/api/catalog/names', ({ repo }) => listNames(repo))
+  .add('GET', '/api/catalog/authors', ({ repo }) => catalogAuthors(repo))
+  // Etykiety (catalog-labels.mjs) and the owner's own series (work-series-api.mjs).
+  .add('GET', '/api/catalog/labels', ({ repo }) => listLabels(repo))
+  .add('GET', '/api/catalog/works/:id/labels', ({ repo, params }) => ({
+    labels: workLabels(repo, params.id),
+  }))
+  .add('PUT', '/api/catalog/works/:id/labels', ({ repo, input, params }) =>
+    setWorkLabels(repo, params.id, input?.labels),
+  )
+  // Etykiety as collections (label-collections.mjs).
+  .add('POST', '/api/catalog/labels', ({ repo, input }) => createLabel(repo, input ?? {}))
+  .add('PUT', '/api/catalog/labels/:name', ({ repo, input, params }) =>
+    renameLabel(repo, params.name, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/labels/:name', ({ repo, params }) => deleteLabel(repo, params.name))
+  .add('GET', '/api/catalog/labels/:name/works', ({ repo, params }) =>
+    labelBooks(repo, params.name),
+  )
+  .add('POST', '/api/catalog/labels/:name/works', ({ repo, input, params }) =>
+    addToLabel(repo, params.name, input ?? {}),
+  )
+  .add('PUT', '/api/catalog/labels/:name/order', ({ repo, input, params }) =>
+    reorderLabel(repo, params.name, input ?? {}),
+  )
+  .add('PUT', '/api/catalog/labels/:name/works/:workId', ({ repo, input, params }) =>
+    setLabelVolume(repo, params.name, params.workId, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/labels/:name/works/:workId', ({ repo, params }) =>
+    removeFromLabel(repo, params.name, params.workId),
+  )
+  // Sub-labels inside a label (label-groups.mjs).
+  .add('POST', '/api/catalog/labels/:name/groups', ({ repo, input, params }) =>
+    createGroup(repo, params.name, input ?? {}),
+  )
+  .add('PUT', '/api/catalog/labels/:name/groups/:id', ({ repo, input, params }) =>
+    renameGroup(repo, params.name, params.id, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/labels/:name/groups/:id', ({ repo, params }) =>
+    deleteGroup(repo, params.name, params.id),
+  )
+  .add('PUT', '/api/catalog/labels/:name/assign', ({ repo, input, params }) =>
+    assignToGroup(repo, params.name, input ?? {}),
+  )
+  // „Rynek” of a label (label-market.mjs) and one „Kupuję do” price for all its books.
+  .add('GET', '/api/catalog/labels/:name/market', ({ repo, params }) =>
+    labelMarket(repo, params.name),
+  )
+  .add('PUT', '/api/catalog/labels/:name/target', ({ repo, input, params }) =>
+    setLabelPriceTarget(repo, params.name, input ?? {}),
+  )
+  .add('GET', '/api/catalog/my-series', ({ repo }) => listOwnSeries(repo))
+  .add('POST', '/api/catalog/my-series', ({ repo, input }) => createOwnSeries(repo, input ?? {}))
+  .add('PUT', '/api/catalog/my-series/:name', ({ repo, input, params }) =>
+    updateOwnSeries(repo, params.name, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/my-series/:name', ({ repo, params }) =>
+    deleteOwnSeries(repo, params.name),
+  )
+  .add('POST', '/api/catalog/my-series/:name/works', ({ repo, input, params }) =>
+    addToSeries(repo, params.name, input ?? {}),
+  )
+  .add('DELETE', '/api/catalog/my-series/:name/works/:workId', ({ repo, params }) =>
+    removeFromSeries(repo, params.name, params.workId),
+  )
   .add('POST', '/api/catalog/names/merge', ({ repo, input }) => mergeNames(repo, input))
   .add('POST', '/api/catalog/names/unalias', ({ repo, input }) => removeNameAlias(repo, input))
   .add('GET', '/api/catalog/universes', ({ repo }) => listUniverses(repo))
@@ -582,6 +1030,11 @@ export const apiRoutes = createRouter()
   .add('POST', '/api/catalog/works/:id/removal', ({ repo, params }) =>
     removeCatalogWork(repo, params.id, { confirm: true }),
   )
+  // Works made only by broad one-word scan phrases (junk-works.mjs): listed, removed in one go.
+  .add('GET', '/api/catalog/junk-works', ({ repo }) => ({ items: junkWorkCandidates(repo) }))
+  .add('POST', '/api/catalog/junk-works/remove', ({ repo, input }) =>
+    removeJunkWorks(repo, input?.workIds),
+  )
   .add('GET', '/api/catalog/removed-works', ({ repo }) => ({ items: listRemovedWorks(repo) }))
   .add('POST', '/api/catalog/removed-works/:id/restore', ({ repo, params }) =>
     restoreCatalogWork(repo, params.id),
@@ -614,6 +1067,13 @@ export const apiRoutes = createRouter()
     mergeCatalogWorks(repo, input?.sourceId, input?.targetId, input?.confirm === true),
   )
   .add('GET', '/api/data/overview', ({ repo }) => dataOverview(repo))
+  .add('GET', '/api/discovery', ({ repo }) => withTrials(repo, marketDiscovery(repo)))
+  .add('GET', '/api/deals/lifetime', ({ repo }) => dealLifetime(repo))
+  .add('GET', '/api/valuation/backtest', ({ repo }) => valuationBacktest(repo))
+  .add('POST', '/api/data/backup/verify', async ({ repo, input }) => {
+    if (repo.path === ':memory:') fail('BACKUP_REQUIRES_FILE', 409);
+    return verifyBackupInFolder(repo.path, input?.name);
+  })
   .add('POST', '/api/data/backup', async ({ repo }) => {
     if (repo.path === ':memory:') fail('BACKUP_REQUIRES_FILE', 409);
     const destination = join(
@@ -665,8 +1125,27 @@ export function queueSummary(repo) {
   };
 }
 
-export async function apiRoute({ repo, method, path, input }) {
+/** The sniper's state for „Okazje”: on/off, interval, last and next run, what it watches. */
+function sniperStatus(repo) {
+  const schedule = getScanSchedule(repo);
+  const targets = sniperTargets(repo);
+  return {
+    ...schedule.sniper,
+    nextRunAt: nextSniperRunAt(schedule),
+    batch: SNIPER_BATCH,
+    targets: targets.length,
+    phrases: targets.map((target) => target.phrase),
+    // As the last sniper run counted it (null before the first run).
+    isbn: readIsbnRotationStatus(repo),
+    // Trial phrases of „Odkrywca” as the last sniper run counted them (null before the first run).
+    trials: readTrialStatus(repo),
+    // Scheduled scans are switched off for this process (BOOKFLIP_SCHEDULED_SCANS=0).
+    schedulerOff: String(process.env.BOOKFLIP_SCHEDULED_SCANS ?? '1') === '0',
+  };
+}
+
+export async function apiRoute({ repo, method, path, input, query = {} }) {
   const found = apiRoutes.match(method, path);
   if (!found?.handler) return undefined;
-  return found.handler({ repo, method, input, params: found.params });
+  return found.handler({ repo, method, input, query, params: found.params });
 }

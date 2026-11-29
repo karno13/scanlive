@@ -26,7 +26,7 @@ export function applyPreferences(root = document.documentElement, body = documen
   if (theme) root.dataset.theme = theme;
   else delete root.dataset.theme;
   body.classList.toggle('density-compact', read(KEYS.density) === 'compact');
-  body.dataset.catalogView = read(KEYS.catalogView) || 'list';
+  body.dataset.catalogView = { series: 'labels' }[read(KEYS.catalogView)] || read(KEYS.catalogView) || 'list';
 }
 
 /** Wires the Settings → Interfejs controls and catalog view switch. */
@@ -58,16 +58,22 @@ export function installPreferences({ $, $$, onTradingChange, onCatalogViewChange
     });
   }
   const syncViewButtons = () =>
-    $$('[data-catalog-view]').forEach((button) =>
+    $$('button[data-catalog-view]').forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.catalogView === document.body.dataset.catalogView)),
     );
-  $$('[data-catalog-view]').forEach((button) =>
+  const setCatalogView = (view) => {
+    write(KEYS.catalogView, ['grid', 'labels'].includes(view) ? view : '');
+    applyPreferences();
+    syncViewButtons();
+  };
+  // Only the buttons: <body> carries data-catalog-view too, and a listener on it redrew the catalogue
+  // on every click anywhere (an open sub-label list on a cover closed at once).
+  $$('button[data-catalog-view]').forEach((button) =>
     button.addEventListener('click', () => {
-      write(KEYS.catalogView, ['grid', 'series'].includes(button.dataset.catalogView) ? button.dataset.catalogView : '');
-      applyPreferences();
-      syncViewButtons();
+      setCatalogView(button.dataset.catalogView);
       onCatalogViewChange?.();
     }),
   );
   syncViewButtons();
+  return { setCatalogView };
 }

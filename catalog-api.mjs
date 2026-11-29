@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 import { proxiedImage } from './offer-images.mjs';
 import { marketValuations } from './market-valuation.mjs';
 import { variantsOfWork } from './edition-variants.mjs';
+import { authorWorkIds } from './catalog-authors.mjs';
+import { NO_LABEL, clean, labelKey, labelWorkIds, labelsOfWorks } from './catalog-labels.mjs';
 
 export const json = (value, fallback = null) => {
   try {
@@ -181,6 +183,18 @@ export function listCatalogWorks(repository, options = {}) {
     params.push(String(options.person));
   }
   if (options.gap && WORK_GAP_SQL[options.gap]) conditions.push(WORK_GAP_SQL[options.gap]);
+  // Any spelling of the name ("Rowling, J. K." = "J. K. Rowling"), see catalog-authors.mjs.
+  if (String(options.author ?? '').trim()) {
+    conditions.push('w.id IN (SELECT value FROM json_each(?))');
+    params.push(JSON.stringify(authorWorkIds(repository, String(options.author))));
+  }
+  // The owner's own label (catalog-labels.mjs), any spelling; or books without any label.
+  if (options.label === NO_LABEL) {
+    conditions.push('NOT EXISTS (SELECT 1 FROM work_labels l WHERE l.work_id = w.id)');
+  } else if (String(options.label ?? '').trim()) {
+    conditions.push('w.id IN (SELECT value FROM json_each(?))');
+    params.push(JSON.stringify(labelWorkIds(repository, String(options.label))));
+  }
   const editionFilters = [];
   for (const [key, column] of [
     ['language', 'language'],
@@ -203,6 +217,11 @@ export function listCatalogWorks(repository, options = {}) {
         ')',
     );
   const where = 'WHERE ' + conditions.join(' AND ');
+  // sort=label with a label filter: the owner's own order of that label (volumes), see label-collections.mjs.
+  const labelOrder =
+    options.sort === 'label' && options.label !== NO_LABEL && String(options.label ?? '').trim()
+      ? labelKey(clean(options.label))
+      : null;
   const total = Number(
     database.prepare(`SELECT count(*) AS count FROM works w ${where}`).get(...params).count,
   );
@@ -210,10 +229,10 @@ export function listCatalogWorks(repository, options = {}) {
     .prepare(
       `SELECT w.*,
     (SELECT count(*) FROM editions e WHERE e.work_id=w.id AND e.is_unknown=0) AS edition_count,
-    (SELECT count(*) FROM offer_matches m JOIN editions e ON e.id=m.edition_id WHERE e.work_id=w.id AND m.status='active') AS offer_count
-    FROM works w ${where} ORDER BY ${options.sort === 'offers' ? 'offer_count DESC,bookflip_fold(w.title),w.id' : options.sort === 'recent' ? 'w.updated_at DESC,w.id' : 'bookflip_fold(w.title),w.id'} LIMIT ? OFFSET ?`,
+    (SELECT count(*) FROM offer_matches m JOIN editions e ON e.id=m.edition_id WHERE e.work_id=w.id AND m.status='active') AS offer_count${labelOrder ? ', (SELECT l.position FROM work_labels l WHERE l.normalized_label=? AND l.work_id=w.id) AS labelpos' : ''}
+    FROM works w ${where} ORDER BY ${options.sort === 'offers' ? 'offer_count DESC,bookflip_fold(w.title),w.id' : labelOrder ? 'labelpos,bookflip_fold(w.title),w.id' : options.sort === 'recent' ? 'w.updated_at DESC,w.id' : 'bookflip_fold(w.title),w.id'} LIMIT ? OFFSET ?`,
     )
-    .all(...params, limit, offset);
+    .all(...(labelOrder ? [labelOrder, ...params] : params), limit, offset);
   const editionRows = works.length
     ? database
         .prepare(
@@ -234,6 +253,10 @@ export function listCatalogWorks(repository, options = {}) {
       database,
       'work',
       works.map((row) => row.id),
+    ),
+    labels = labelsOfWorks(
+      database,
+      works.map((row) => String(row.id)),
     );
   for (const row of editionRows) {
     if (!byWork.has(row.work_id)) byWork.set(row.work_id, []);
@@ -265,6 +288,7 @@ export function listCatalogWorks(repository, options = {}) {
       editions: byWork.get(row.id) ?? [],
       cover: (byWork.get(row.id) ?? []).find((edition) => edition.cover)?.cover ?? null,
       valuation: valuations.get(row.id) ?? null,
+      labels: labels.get(String(row.id)) ?? [],
     })),
   };
 }

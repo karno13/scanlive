@@ -11,6 +11,7 @@ import { operatorRejectedEditions } from './offer-assignment.mjs';
 import { titleConflict } from './title-consistency.mjs';
 import { notCatalogueMaterial } from './game-material.mjs';
 import { storeSeriesStatements } from './edition-series.mjs';
+import { broadPhraseOnly } from './broad-phrase.mjs';
 const TRUSTED = new Set(['structured', 'labelled_description']);
 const REVIEW_ONLY = new Set(['unlabelled_description', 'ocr', 'uncertain', 'legacy']);
 
@@ -464,6 +465,7 @@ export class CatalogResolver {
         });
     }
     const matchId = offerId ? stableId('resolver_match', offerId, edition.id) : null;
+    let assigned = false;
     if (!dryRun && offerId)
       this.repository.transaction(() => {
         const afterLock = activeMatch(this.repository, offerId);
@@ -473,7 +475,8 @@ export class CatalogResolver {
           afterLock.edition_id !== edition.id
         )
           throw new Error('MANUAL_ASSIGNMENT_CONFLICT');
-        if (!afterLock || afterLock.edition_id !== edition.id)
+        if (!afterLock || afterLock.edition_id !== edition.id) {
+          assigned = true;
           this.repository.assignOfferToEdition(offerId, edition.id, {
             id: matchId,
             method: isbnEvidence.classification === 'structured' ? 'structured_isbn' : 'metadata',
@@ -482,13 +485,14 @@ export class CatalogResolver {
             createdBy: 'catalog_resolver',
             at: this.now(),
           });
+        }
       });
     return decision(
       'matched_existing',
       ['isbn_exists_and_context_matches'],
       proof,
       { workId: edition.work_id, editionId: edition.id, offerMatchId: matchId },
-      { context, dryRun },
+      { context, dryRun, ...(assigned ? { assigned: true } : {}) },
     );
   }
 
@@ -540,6 +544,29 @@ export class CatalogResolver {
           selected.record.originalTitle,
         );
     const reuseWork = existingWork ?? sameBook;
+    // Only a NEW work is held back: a broad one-word scan phrase finds any book with that word.
+    // The operator's own ISBN (review) and joining a known work are not affected.
+    if (!reuseWork && offerId && !operatorEvidence(isbnEvidence)) {
+      const broad = broadPhraseOnly(this.repository, offerId, selected.record.authors ?? []);
+      if (broad)
+        return decision(
+          'review_required',
+          ['broad_phrase_new_work'],
+          proof,
+          {},
+          {
+            phrase: broad,
+            candidate: {
+              title: selected.record.title,
+              authors: selected.record.authors,
+              publisher: selected.record.publisher,
+              publicationYear: selected.record.publicationYear,
+              language: selected.record.language,
+              isbn,
+            },
+          },
+        );
+    }
     const workId =
       reuseWork?.id ?? stableId('resolver_work', selected.record.workExternalId ?? isbn);
     const editionId = stableId(
@@ -675,7 +702,7 @@ export class CatalogResolver {
         [workReason ?? 'new_external_work', 'metadata_and_offer_context_match'],
         proof,
         { workId: work.id, editionId: edition.id, offerMatchId: matchId },
-        { context, dryRun: false },
+        { context, dryRun: false, ...(offerId ? { assigned: true } : {}) },
       );
     });
   }

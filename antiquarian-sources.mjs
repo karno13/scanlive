@@ -6,6 +6,7 @@
 // one request per phrase. Requests go through readSourceHtml and the marketplace gate like any other.
 import { createHash } from 'node:crypto';
 import { attribute, decodeHtml, textOnly } from './html-text.mjs';
+import { isbnValid } from './isbn-normalization.mjs';
 import { conditionClass } from './offer-observations.mjs';
 
 /**
@@ -36,6 +37,8 @@ import { conditionClass } from './offer-observations.mjs';
  * @property {(url: URL, category: string) => number | null} pageNumber   Page of `url` within `category`, null if not one.
  * @property {RegExp} card                Marks each listing on a page (counted for the "full page" rule).
  * @property {(html: string, book: BookFilter, origin: string) => AntiquarianRow[]} parse
+ * @property {string} [topic]             The universe every listing belongs to ("Warhammer"): the
+ *   phrases are matched against the title followed by it, since titles rarely name it.
  */
 
 const escapeRegExp = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -150,10 +153,10 @@ function parseConroy(html, book, origin) {
   return rows;
 }
 
-// Szarlatan (Wrocław, WooCommerce): "Author Title  catalogue-number." and a price; the stock state
-// is a class of the list item.
-/** @type {CategorySource['parse']} */
-function parseSzarlatan(html, book, origin) {
+// WooCommerce category list (Szarlatan, Copernicus Corporation): the title, the price (a sale shows
+// the old one in <del>) and the stock state as a class of the list item.
+/** @param {string} html @param {BookFilter} book @param {string} origin @param {boolean} catalogueNumber  The title ends with the shop's catalogue number ("Title 1234."). */
+function parseWooCommerce(html, book, origin, catalogueNumber) {
   const cards = segments(html, /<li\b[^>]*\bclass="[^"]*\btype-product\b/);
   if (!cards.length) throw unrecognized();
   /** @type {AntiquarianRow[]} */
@@ -164,18 +167,21 @@ function parseSzarlatan(html, book, origin) {
       card.match(/<a\b([^>]*woocommerce-LoopProduct-link[^>]*)>/i)?.[1],
       'href',
     );
-    const title = textOnly(
+    const heading = textOnly(
       card.match(/<h2\b[^>]*woocommerce-loop-product__title[^>]*>([\s\S]*?)<\/h2>/i)?.[1],
-    ).replace(/\s+\d{3,}\.?$/, '');
+    );
+    const title = catalogueNumber ? heading.replace(/\s+\d{3,}\.?$/, '') : heading;
     // A sale shows the old price in <del> and the current one in <ins>.
     const priceBox = card.match(/<span class="price">([\s\S]*?)<\/span>\s*<\/a>/i)?.[1] || '';
     const price = priceText(priceBox.match(/<ins\b[^>]*>([\s\S]*?)<\/ins>/i)?.[1] || priceBox);
     if (!href || !title || !price || !book.accept(title)) continue;
     const img = card.match(/<img\b([^>]*)>/i)?.[1];
-    // Lazy images: a .svg placeholder in src, the photo in data-tf-src.
-    const image = [attribute(img, 'data-tf-src'), attribute(img, 'src')].find(
-      (src) => /^https:\/\//.test(src) && !/\.svg$/i.test(src),
-    );
+    // Lazy images: a placeholder (.svg or a data: address) in src, the photo in data-tf-src / data-src.
+    const image = [
+      attribute(img, 'data-tf-src'),
+      attribute(img, 'data-src'),
+      attribute(img, 'src'),
+    ].find((src) => /^https:\/\//.test(src) && !/\.svg$/i.test(src));
     const inStock = classes.includes('instock'),
       outOfStock = classes.includes('outofstock');
     rows.push({
@@ -189,6 +195,19 @@ function parseSzarlatan(html, book, origin) {
     });
   }
   return rows;
+}
+
+// Szarlatan (Wrocław): "Author Title  catalogue-number." and a price.
+/** @type {CategorySource['parse']} */
+function parseSzarlatan(html, book, origin) {
+  return parseWooCommerce(html, book, origin, true);
+}
+
+// Copernicus Corporation (Black Library in Polish, new books): the title alone, without author. The
+// ISBN is a row of the product page's attribute table only; the list does not carry it.
+/** @type {CategorySource['parse']} */
+function parseCopernicus(html, book, origin) {
+  return parseWooCommerce(html, book, origin, false);
 }
 
 // Stara Dobra Książka (Gdynia, RedCart): "TITLE - Author", price and stock; a sold copy stays on
@@ -237,6 +256,89 @@ function parseStaraDobraKsiazka(html, book, origin) {
   return rows;
 }
 
+// Antykwariat Królicza Jama (RedCart, like Stara Dobra Książka): "Author • Title", price and a stock
+// line. A copy that is gone stays on the list with its old price and „Produkt niedostępny” (most of
+// the list), so only a listing with „Produkt dostępny!” is an offer.
+/** @type {CategorySource['parse']} */
+function parseKroliczaJama(html, book, origin) {
+  const cards = segments(html, /<article\b[^>]*\bproduct-inside\b/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const url = attribute(card.match(/^<article\b([^>]*)>/i)?.[1], 'data-url');
+    const title = attribute(
+      card.match(/<h2\b[^>]*product-name[^>]*>\s*<a\b([^>]*)>/i)?.[1],
+      'title',
+    );
+    if (!url || !title || !book.accept(title)) continue;
+    const stock = card.match(/view_stock_info_text_(ok|not)\b/)?.[1];
+    const price = attribute(card.match(/<span\b([^>]*itemprop="price"[^>]*)>/i)?.[1], 'content');
+    if (stock !== 'ok' || !(Number(price) > 0)) {
+      rows.push({
+        title,
+        url,
+        price: 0,
+        available: false,
+        ...(stock ? { availabilityKnown: true } : {}),
+        sellerBusiness: true,
+      });
+      continue;
+    }
+    const image = card.match(/<img\b[^>]*\bsrc="(https:[^"]+)"/i)?.[1];
+    const id = url.match(/\/(\d+)-/)?.[1];
+    rows.push({
+      title,
+      url: new URL(url, origin).href,
+      price,
+      available: true,
+      availabilityKnown: true,
+      sourceAvailability: 'InStock',
+      sellerBusiness: true,
+      ...(image ? { image: decodeHtml(image) } : {}),
+      ...(id ? { externalOfferId: id } : {}),
+    });
+  }
+  return rows;
+}
+
+// Antykwariat Exlibris (WooCommerce, Flatsome theme): "Series Title – Author" and a price, no ISBN
+// and no condition on the list; the stock state is a class of the tile.
+/** @type {CategorySource['parse']} */
+function parseExlibris(html, book, origin) {
+  const cards = segments(html, /<div\b[^>]*\bclass="product-small col\b[^"]*\btype-product\b/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const classes = attribute(card.match(/^<div\b([^>]*)>/i)?.[1], 'class').split(/\s+/);
+    const link = card.match(
+      /<p\b[^>]*woocommerce-loop-product__title[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i,
+    );
+    const title = textOnly(link?.[2]);
+    // A sale shows the old price in <del> and the current one in <ins>.
+    const priceBox = card.match(/<span class="price">([\s\S]*?)<\/div>/i)?.[1] || '';
+    const price = priceText(priceBox.match(/<ins\b[^>]*>([\s\S]*?)<\/ins>/i)?.[1] || priceBox);
+    if (!link || !title || !price || !book.accept(title)) continue;
+    const image = attribute(card.match(/<img\b([^>]*)>/i)?.[1], 'src');
+    const inStock = classes.includes('instock'),
+      outOfStock = classes.includes('outofstock');
+    rows.push({
+      title,
+      url: new URL(decodeHtml(attribute(link[1], 'href')), origin).href,
+      price,
+      available: !outOfStock,
+      ...(inStock || outOfStock ? { availabilityKnown: true } : {}),
+      sellerBusiness: true,
+      ...(/^https:\/\//.test(image) ? { image } : {}),
+      ...(card.match(/\bpost-(\d+)\b/)?.[1]
+        ? { externalOfferId: card.match(/\bpost-(\d+)\b/)?.[1] }
+        : {}),
+    });
+  }
+  return rows;
+}
+
 // Antykwariat NWS (Kraków, own shop, ISO-8859-2 pages): "TITLE - Author, First", edition with year,
 // price. No ISBN on the list.
 /** @type {CategorySource['parse']} */
@@ -245,11 +347,21 @@ function parseNws(html, book, origin) {
   if (!cards.length) throw unrecognized();
   /** @type {AntiquarianRow[]} */
   const rows = [];
+  let structured = 0;
   for (const card of cards) {
-    const photo = card.match(/<a href="(oferta-\d+-(\d+)-[^"]*)"[^>]*>\s*<img\b([^>]*)>/i);
+    // Since 19.11.2026 the photo sits in <picture> (a webp <source> before the <img>).
+    const photo = card.match(
+      /<a href="(oferta-\d+-(\d+)-[^"]*)"[^>]*>\s*(?:<picture>\s*<source\b[^>]*>\s*)?<img\b([^>]*)>/i,
+    );
     const title = attribute(photo?.[3], 'alt').replace(/\s+/g, ' ').trim();
     const price = priceText(card.match(/class="newprice_box">([\s\S]*?)<br/i)?.[1] || '');
-    if (!photo || !title || !price || !book.accept(title)) continue;
+    // A sold item may have no price or photo: a title or product link is enough to know the layout.
+    const link = photo?.[1] || card.match(/<a href="(oferta-\d+-\d+-[^"]*)"/i)?.[1];
+    const name =
+      title || textOnly(card.match(/<a href="oferta-\d+-[^"]*"[^>]*title="([^"]*)"/i)?.[1]);
+    if (link || name) structured++;
+    if (!photo || !title || !price) continue;
+    if (!book.accept(title)) continue;
     const edition = textOnly(card.match(/<span class="subtitle">([\s\S]*?)<\/span>/i)?.[1]);
     const image = attribute(photo[3], 'src');
     rows.push({
@@ -263,6 +375,9 @@ function parseNws(html, book, origin) {
       ...(edition ? { listingDescription: edition } : {}),
     });
   }
+  // Cards but not one with a title or product link: the layout changed and the page says nothing
+  // (an empty read must never pass for "every offer is gone").
+  if (!structured) throw unrecognized();
   return rows;
 }
 
@@ -415,6 +530,231 @@ function parseGryf(html, book, origin) {
   return rows;
 }
 
+/** A valid ISBN-13 in `text` (an EAN field, a file name), else ''. */
+function isbn13(/** @type {string} */ text) {
+  const found = String(text || '').match(/(?<!\d)97[89]\d{10}(?!\d)/)?.[0];
+  return found && isbnValid(found) ? found : '';
+}
+
+// Lagano (WooCommerce, new books): title, price, binding; the shop names each cover photo after the
+// book's ISBN ("alpharius-glowa-hydry-9788382323634-….jpg"), checked against Vanaheim's EAN fields
+// on 2026-11-20. A sold-out book stays on the list as "product-card--outofstock" („Niedostępny”).
+/** @type {CategorySource['parse']} */
+function parseLagano(html, book, origin) {
+  const cards = segments(html, /<div class="product-card[\s"]/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const link = card.match(/<h3 class="product-card__title">\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+    const title = textOnly(link?.[2]);
+    const price = priceText(
+      card.match(/<span class="product-card__price-current">([\s\S]*?)<\/span>/i)?.[1] || '',
+    );
+    if (!link || !title || !price || !book.accept(title)) continue;
+    const soldOut = /^<div class="product-card[^"]*\bproduct-card--outofstock\b/.test(card);
+    const image = card.match(/<img\b[^>]*?\bsrc="([^"]+)"/i)?.[1];
+    const isbn = isbn13(image?.split('/').pop() || '');
+    const binding = textOnly(
+      card.match(/<span class="product-card__oprawa">([\s\S]*?)<\/span>/i)?.[1],
+    );
+    const id = card.match(/\bdata-product_id="(\d+)"/)?.[1];
+    rows.push({
+      title,
+      url: new URL(decodeHtml(attribute(link[1], 'href')), origin).href,
+      price,
+      available: !soldOut,
+      availabilityKnown: true,
+      sellerBusiness: true,
+      ...(image ? { image: new URL(decodeHtml(image), origin).href } : {}),
+      ...(isbn ? { isbn } : {}),
+      ...(binding ? { binding: binding.slice(0, 100) } : {}),
+      ...(id ? { externalOfferId: id } : {}),
+    });
+  }
+  return rows;
+}
+
+// Vanaheim (PrestaShop, new books): title, gross price, EAN and publisher in schema.org fields. The
+// schema.org availability says InStock even for books that cannot be ordered; the basket button
+// tells the truth (data-status="0", „Niedostępny do zamówienia”). The price in itemprop is net.
+/** @type {CategorySource['parse']} */
+function parseVanaheim(html, book, origin) {
+  const cards = segments(html, /<article\b[^>]*\bjs-product-miniature\b/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const link = card.match(/<h3\b[^>]*product-title[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+    const title = textOnly(link?.[2]);
+    const price = priceText(card.match(/<span class="money"[^>]*>([\s\S]*?)<\/span>/i)?.[1] || '');
+    if (!link || !title || !price || !book.accept(title)) continue;
+    const status = card.match(/data-button-action="add-to-cart"[^>]*\bdata-status="(\d)"/)?.[1];
+    const isbn = isbn13(attribute(card.match(/<meta itemprop="gtin13"([^>]*)>/i)?.[1], 'content'));
+    const publisher = decodeHtml(
+      attribute(
+        card.match(/itemprop="brand"[\s\S]*?<meta itemprop="name"([^>]*)>/i)?.[1],
+        'content',
+      ),
+    ).trim();
+    const image = attribute(card.match(/<img\b([^>]*\bdata-src=[^>]*)>/i)?.[1], 'data-src').trim();
+    rows.push({
+      title,
+      url: new URL(decodeHtml(attribute(link[1], 'href')), origin).href,
+      price,
+      available: status !== '0',
+      ...(status ? { availabilityKnown: true } : {}),
+      sellerBusiness: true,
+      ...(/^https:\/\//.test(image) ? { image } : {}),
+      ...(isbn ? { isbn } : {}),
+      ...(publisher ? { publisher: publisher.slice(0, 500) } : {}),
+      ...(attribute(card, 'data-id-product')
+        ? { externalOfferId: attribute(card, 'data-id-product') }
+        : {}),
+    });
+  }
+  return rows;
+}
+
+// Antykwariat Gelber (Warszawa, WordPress): each book is a blog post — "Author : Title", a line
+// "Publisher, Place Year, binding, stan db, ISBN …", the price ("cena 9,00 pln") and „Pozycja
+// dostępna”. A copy that is out stays on the list as „Pozycja obecnie niedostępna” without a price.
+// Orders go by e-mail or phone, so this is a place to buy and a price reference, not a basket. The
+// shop's note under the photo names the universe of a novel ("Powieść ze świata Warhammera"): the
+// universes the owner hunts for are added to the title, because phrases are matched against it.
+const GELBER_STATE = /** @type {Record<string, string>} */ ({
+  bdb: 'bardzo dobry',
+  db: 'dobry',
+  dst: 'dostateczny',
+  ndb: 'niedostateczny',
+});
+const GELBER_UNIVERSE = /warhammer|dragonlance|warcraft|smoczej\s+lancy/i;
+
+/** @type {CategorySource['parse']} */
+function parseGelber(html, book, origin) {
+  const cards = segments(html, /<article\b[^>]*\bid="post-\d+"/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const link = card.match(/<h\d\b[^>]*entry-title[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+    const name = textOnly(link?.[2]);
+    if (!link || !name) continue;
+    const paragraphs = [...card.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => textOnly(m[1]));
+    const details =
+      paragraphs.find((line) => /\bstan\s+\S/.test(line) && /\bISBN\b/.test(line)) || '';
+    const note = textOnly(card.match(/<\/figure>\s*<p>([\s\S]*?)<\/p>/i)?.[1]);
+    const universe = note.match(GELBER_UNIVERSE)?.[0] || '';
+    const label = /^smoczej/i.test(universe) ? 'Smocza Lanca' : universe.toLowerCase();
+    const title =
+      label && !new RegExp(label, 'i').test(name)
+        ? `${name} (${label.charAt(0).toUpperCase()}${label.slice(1)})`
+        : name;
+    if (!book.accept(title)) continue;
+    const url = new URL(attribute(link[1], 'href'), origin).href;
+    // The price paragraph starts with „cena” (also „cena kpl.”); its markup differs between posts.
+    const price = priceText(paragraphs.find((line) => /^cena\b/i.test(line)) || '');
+    const text = textOnly(card);
+    if (/Pozycja\s+(?:obecnie|tymczasowo|ibecnie)\s+niedostępna/i.test(text) || !price) {
+      rows.push({
+        title,
+        url,
+        price: 0,
+        available: false,
+        availabilityKnown: true,
+        sellerBusiness: true,
+      });
+      continue;
+    }
+    const state = details.match(/\bstan\s+([a-ząćęłńóśźż]+)/i)?.[1]?.toLowerCase() || '';
+    const stateText = GELBER_STATE[state] || '';
+    const isbn =
+      details.match(/\bISBN\s*:?\s*([\dXx][\dXx -]{8,19}[\dXx])/)?.[1]?.replace(/\s+/g, '') || '';
+    const binding = details.match(/\boprawa\s+([^,.;]+)/i)?.[1]?.trim() || '';
+    const publisher = details.split(',')[0]?.trim() || '';
+    const image = card.match(
+      /<img\b[^>]*\bsrc="(https:\/\/[^"/]*antykwariatgelber\.pl\/wp-content\/[^"]+)"/i,
+    )?.[1];
+    const id = card.match(/^<article\b[^>]*\bid="post-(\d+)"/i)?.[1];
+    const defects = details.match(/\(([^)]{3,80})\)/)?.[1];
+    const condition = [stateText || state, defects].filter(Boolean).join('; ');
+    rows.push({
+      title,
+      url,
+      price,
+      available: true,
+      ...(/Pozycja\s+dostępna/i.test(text) ? { availabilityKnown: true } : {}),
+      sellerBusiness: true,
+      ...(image ? { image: decodeHtml(image) } : {}),
+      ...(isbn ? { isbn } : {}),
+      ...(publisher && !/\bstan\b|ISBN/.test(publisher)
+        ? { publisher: publisher.slice(0, 200) }
+        : {}),
+      ...(binding ? { binding: binding.slice(0, 100) } : {}),
+      ...(condition
+        ? { conditionText: condition.slice(0, 200), conditionClass: conditionClass(stateText) }
+        : {}),
+      ...(details
+        ? { listingDescription: [details, note].filter(Boolean).join('\n').slice(0, 8000) }
+        : {}),
+      ...(id ? { externalOfferId: id } : {}),
+    });
+  }
+  return rows;
+}
+
+// Insignis (publisher's own shop, PrestaShop, new books): "Title |Author" in the cover's alt text,
+// the current price in <span class="price" content="27.49"> (the regular price of a sale sits next
+// to it and is not used), the ISBN at the end of the product address for most books. A book
+// that is out is marked by a class of the tile and „Obecnie brak na stanie”.
+/** @type {CategorySource['parse']} */
+function parseInsignis(html, book, origin) {
+  const cards = segments(html, /<article\b[^>]*\bjs-product-miniature\b/);
+  if (!cards.length) throw unrecognized();
+  /** @type {AntiquarianRow[]} */
+  const rows = [];
+  for (const card of cards) {
+    const link = card.match(/<h2\b[^>]*product-title[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+    const name = textOnly(link?.[2]);
+    const alt = decodeHtml(attribute(card.match(/<img\b([^>]*)>/i)?.[1], 'alt'));
+    const author = alt.includes('|') ? alt.slice(alt.lastIndexOf('|') + 1).trim() : '';
+    const title = [name, author].filter(Boolean).join(' - ');
+    if (!link || !name || !book.accept(title)) continue;
+    const url = new URL(decodeHtml(attribute(link[1], 'href')), origin).href;
+    const price = attribute(card.match(/<span class="price"([^>]*)>/i)?.[1], 'content');
+    const outOfStock =
+      /^<article\b[^>]*\bclass="[^"]*\bout-of-stock\b/.test(card) ||
+      /product-flag out_of_stock/.test(card);
+    if (outOfStock || !(Number(price) > 0)) {
+      rows.push({
+        title,
+        url,
+        price: 0,
+        available: false,
+        availabilityKnown: true,
+        sellerBusiness: true,
+      });
+      continue;
+    }
+    const image = attribute(card.match(/<img\b([^>]*)>/i)?.[1], 'src');
+    const isbn = isbn13(url.split('/').pop() || '');
+    const id = attribute(card.match(/^<article\b([^>]*)>/i)?.[1], 'data-id-product');
+    rows.push({
+      title,
+      url,
+      price,
+      available: true,
+      availabilityKnown: true,
+      sellerBusiness: true,
+      ...(/^https:\/\//.test(image) ? { image } : {}),
+      ...(isbn ? { isbn } : {}),
+      publisher: 'Insignis Media',
+      ...(id ? { externalOfferId: id } : {}),
+    });
+  }
+  return rows;
+}
+
 /** @type {Record<string, CategorySource>} */
 export const ANTIQUARIAN_SOURCES = {
   'Antykwariat Toruń': {
@@ -503,6 +843,39 @@ export const ANTIQUARIAN_SOURCES = {
     card: /<article\b[^>]*\bproduct-inside\b/gi,
     parse: parseStaraDobraKsiazka,
   },
+  'Antykwariat Królicza Jama': {
+    host: 'kroliczajama.pl',
+    // Fantasy (about 1,250 listings), science fiction and horror; most listed copies are gone
+    // ("Produkt niedostępny"). robots.txt: Crawl-delay 1, everything else allowed.
+    categories: ['/52-fantasy', '/53-science-fiction', '/54-horror'],
+    perPage: 24,
+    // Page 2 is ",1.html", page 3 ",2.html"…
+    pageUrl: (category, page) => (page > 1 ? category + ',' + (page - 1) + '.html' : category),
+    pageNumber: (url, category) => {
+      if (url.pathname === category) return 1;
+      const match = url.pathname.match(
+        new RegExp('^' + escapeRegExp(category) + ',(\\d+)\\.html$'),
+      );
+      return match ? Number(match[1]) + 1 : null;
+    },
+    card: /<article\b[^>]*\bproduct-inside\b/gi,
+    parse: parseKroliczaJama,
+  },
+  'Antykwariat Exlibris': {
+    host: 'antykwariat-exlibris.com',
+    // Fantasy and science fiction together (about 360 listings, 15 pages). robots.txt forbids only
+    // "?add-to-cart=" and the shop's admin, REST API and upload logs.
+    categories: ['/sklep/kategoria/fantastyka-fantasy/'],
+    perPage: 24,
+    pageUrl: (category, page) => (page > 1 ? category + 'page/' + page + '/' : category),
+    pageNumber: (url, category) => {
+      if (url.pathname === category) return 1;
+      const match = url.pathname.match(new RegExp('^' + escapeRegExp(category) + 'page/(\\d+)/?$'));
+      return match ? Number(match[1]) : null;
+    },
+    card: /<div\b[^>]*\bclass="product-small col\b[^"]*\btype-product\b/gi,
+    parse: parseExlibris,
+  },
   'Antykwariat NWS': {
     host: 'www.antykwariatnws.pl',
     // Fantasy (27) and science fiction (28); page N is "antykwariat-27---(N-1)-<name>.html".
@@ -518,6 +891,87 @@ export const ANTIQUARIAN_SOURCES = {
     },
     card: /<div class="product_boxnew"/gi,
     parse: parseNws,
+  },
+  'Antykwariat Gelber': {
+    host: 'antykwariatgelber.pl',
+    // Foreign (about 430 posts) and Polish (about 200) fantasy, science fiction and horror;
+    // WordPress pager "page/N/", 10 posts a page. robots.txt allows everything.
+    categories: [
+      '/category/fantastyka-i-horror-zagraniczna/',
+      '/category/fantastyka-i-horror-polska/',
+    ],
+    perPage: 10,
+    pageUrl: (category, page) => (page > 1 ? `${category}page/${page}/` : category),
+    pageNumber: (url, category) => {
+      if (!url.pathname.startsWith(category)) return null;
+      const rest = url.pathname.slice(category.length);
+      if (!rest) return 1;
+      const match = rest.match(/^page\/(\d+)\/?$/);
+      return match ? Number(match[1]) : null;
+    },
+    card: /<article\b[^>]*\bid="post-\d+"/gi,
+    parse: parseGelber,
+  },
+  // Bookshops with new books, read by their Warhammer category (docs/SOURCES-ACCESS-2026-11.md).
+  Lagano: {
+    host: 'lagano.pl',
+    // "?gatunek=warhammer" is a filter forbidden by robots.txt; the category path is allowed.
+    categories: ['/ksiazki/warhammer/'],
+    perPage: 24,
+    pageUrl: (category, page) => (page > 1 ? `${category}page/${page}/` : category),
+    pageNumber: (url, category) => {
+      if (url.pathname === category) return 1;
+      const match = url.pathname.match(new RegExp(`^${escapeRegExp(category)}page/(\\d+)/?$`));
+      return match ? Number(match[1]) : null;
+    },
+    card: /<div class="product-card[\s"]/gi,
+    parse: parseLagano,
+    topic: 'Warhammer',
+  },
+  Vanaheim: {
+    host: 'vanaheim.pl',
+    categories: ['/pl/1125-black-library-pl'],
+    perPage: 30,
+    ...queryPaging,
+    card: /<article\b[^>]*\bjs-product-miniature\b/gi,
+    parse: parseVanaheim,
+    topic: 'Warhammer',
+  },
+  'Copernicus Corporation': {
+    host: 'copcorp.pl',
+    // Black Library books: Warhammer 40,000 (96 titles, 4 pages), Warhammer (35, 2 pages) and Age of
+    // Sigmar (13); a title can sit in two of them (read once, by address). robots.txt forbids only
+    // "?add-to-cart=" and the shop's admin and upload logs.
+    categories: [
+      '/kategoria-produktu/ksiazki/ksiazki-warhammer-40-000/',
+      '/kategoria-produktu/ksiazki/ksiazki-warhammer/',
+      '/kategoria-produktu/ksiazki/ksiazki-warhammer-age-of-sigmar/',
+    ],
+    perPage: 24,
+    pageUrl: (category, page) => (page > 1 ? `${category}page/${page}/` : category),
+    pageNumber: (url, category) => {
+      if (url.pathname === category) return 1;
+      const match = url.pathname.match(new RegExp(`^${escapeRegExp(category)}page/(\\d+)/?$`));
+      return match ? Number(match[1]) : null;
+    },
+    card: /<li\b[^>]*\bclass="[^"]*\btype-product\b/gi,
+    parse: parseCopernicus,
+    topic: 'Warhammer',
+  },
+  Insignis: {
+    host: 'sklep.insignis.pl',
+    // The publisher's shop: World of Warcraft novels (about 10 titles) and the outlet (18). The page
+    // size is the shop's own link; "?n=", "?order=" and the search are forbidden by robots.txt. Titles
+    // name the universe ("World of Warcraft: …"), so no `topic` is needed.
+    categories: ['/30-world-of-warcraft?resultsPerPage=80', '/22-outlet?resultsPerPage=80'],
+    perPage: 80,
+    pageUrl: (category, page) => (page > 1 ? `${category}&page=${page}` : category),
+    pageNumber: (url, category) =>
+      url.pathname === category.split('?')[0]
+        ? Number(url.searchParams.get('page') || 1) || null
+        : null,
+    card: /<article\b[^>]*\bjs-product-miniature\b/gi,
+    parse: parseInsignis,
   },
 };
 

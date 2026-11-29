@@ -4,7 +4,7 @@ import test from 'node:test';
 import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
 import { apiRoute } from '../api-routes.mjs';
-import { listDeals, removeDealVerdict, saveDealVerdict } from '../deals.mjs';
+import { editionDemand, listDeals, removeDealVerdict, saveDealVerdict } from '../deals.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');
@@ -59,6 +59,29 @@ test('an offer clearly below the value of its edition is a deal; the rest is not
   }
 });
 
+test('a deal carries its own favourites and the demand of the other Vinted listings of its edition', () => {
+  const { repository, add } = catalogue();
+  try {
+    add('s1', 4000, { availability: 'sold', favouriteCount: 9 });
+    add('a', 4400, { favouriteCount: 12 });
+    add('b', 4500, { favouriteCount: 3 });
+    add('cheap', 2000, { favouriteCount: 40 });
+    const [deal] = listDeals(repository).items;
+    assert.equal(deal.offerId, 'cheap');
+    assert.equal(deal.favourites, 40);
+    // Its own 40 favourites are left out of the edition's demand: median of 3, 9, 12.
+    assert.deepEqual(deal.demand, { median: 9, offers: 3, level: 'high' });
+  } finally {
+    repository.close();
+  }
+});
+
+test('edition demand needs two listings and is graded by the median', () => {
+  assert.equal(editionDemand([5]), null);
+  assert.deepEqual(editionDemand([1, 2]), { median: 1, offers: 2, level: 'low' });
+  assert.deepEqual(editionDemand([4, 5, 0]), { median: 4, offers: 3, level: 'medium' });
+});
+
 test('no deal without two other prices, and a far too cheap offer is flagged', () => {
   const { repository, add } = catalogue();
   try {
@@ -80,7 +103,7 @@ test('GET /api/deals returns the list', async () => {
   add('a', 4000);
   add('b', 4200);
   add('c', 4400);
-  add('cheap', 2500);
+  add('cheap', 2400);
   const server = createLocalAppServer({ catalogProvider: () => ({ repository }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
   try {
@@ -158,6 +181,67 @@ test('PUT and DELETE /api/deals/:offerId/verdict', async () => {
     );
     const removed = await apiRoute({ repo: repository, method: 'DELETE', path });
     assert.equal(removed.verdicts.total, 0);
+  } finally {
+    repository.close();
+  }
+});
+
+test('an offer not seen for two weeks is no deal; a fresh one is', () => {
+  const { repository, add } = catalogue();
+  add('s1', 4000, { availability: 'sold' });
+  add('s2', 4200, { availability: 'sold' });
+  add('a', 4400);
+  add('fresh', 2000);
+  add('stale', 2000);
+  repository.database
+    .prepare('UPDATE offers SET last_seen_at=? WHERE id=?')
+    .run(new Date(Date.now() - 20 * 86_400_000).toISOString(), 'stale');
+  assert.deepEqual(
+    listDeals(repository).items.map((item) => item.offerId),
+    ['fresh'],
+  );
+});
+
+test("a shop's copies of one edition at one price are one deal, with the number of copies", () => {
+  const { repository, add } = catalogue();
+  try {
+    for (const [n, price] of [4000, 4200, 4100, 4300, 4000].entries())
+      add('s' + n, price, { availability: 'sold' });
+    add('a', 4400);
+    add('b', 4500);
+    for (const id of ['t1', 't2', 't3']) add(id, 2000, { source: 'Tezeusz.pl' });
+    add('t4', 2100, { source: 'Tezeusz.pl' });
+    add('v1', 1900);
+    add('v2', 1900);
+    const { items } = listDeals(repository);
+    const byId = new Map(items.map((item) => [item.offerId, item]));
+    assert.equal(byId.get('t1')?.copies, 3);
+    assert.ok(!byId.has('t2') && !byId.has('t3'));
+    assert.equal(byId.get('t4')?.copies, 1);
+    // Private copies stay separate deals.
+    assert.equal(byId.get('v1')?.copies, 1);
+    assert.equal(byId.get('v2')?.copies, 1);
+  } finally {
+    repository.close();
+  }
+});
+
+test("the copy standing for a shop's copies stays the one already rated, and is seen when any is", () => {
+  const { repository, add } = catalogue();
+  try {
+    for (const [n, price] of [4000, 4200, 4100, 4300, 4000].entries())
+      add('s' + n, price, { availability: 'sold' });
+    add('a', 4400);
+    add('b', 4500);
+    const shop = { source: 'Tezeusz.pl' };
+    add('t1', 2000, { ...shop, firstSeenAt: '2026-11-01T10:00:00Z' });
+    add('t2', 2000, { ...shop, firstSeenAt: '2026-11-05T10:00:00Z' });
+    const first = listDeals(repository).items.find((item) => item.copies === 2);
+    assert.equal(first?.offerId, 't1', 'the copy seen first stands for the group');
+    saveDealVerdict(repository, 't2', 'good');
+    const rated = listDeals(repository).items.find((item) => item.copies === 2);
+    assert.equal(rated?.offerId, 't2', 'a rated copy stands for the group, so its verdict holds');
+    assert.equal(rated?.verdict, 'good');
   } finally {
     repository.close();
   }

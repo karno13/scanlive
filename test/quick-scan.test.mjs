@@ -108,12 +108,17 @@ test('the quick scan has its own interval, is off by default and gives way to th
     await scheduler.tick();
     assert.deepEqual(
       calls.at(-1),
-      { queries: ['Warcraft'], sources: ['Vinted', 'Empik'] },
+      { queries: ['Warcraft'], sources: ['Vinted', 'Empik'], trigger: 'schedule' },
       'the full scan first',
     );
     clock += 3 * 3_600_000;
     await scheduler.tick();
-    assert.deepEqual(calls.at(-1), { queries: ['Warcraft'], sources: ['Vinted'], mode: 'newest' });
+    assert.deepEqual(calls.at(-1), {
+      queries: ['Warcraft'],
+      sources: ['Vinted'],
+      mode: 'newest',
+      trigger: 'quick',
+    });
     assert.equal(getScanSchedule(repo).quick.lastResult, 'ok');
     clock += 3_600_000;
     assert.deepEqual(await scheduler.tick(), { skipped: 'not-due' });

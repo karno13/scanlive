@@ -2,8 +2,10 @@
 // "sure" plan and its application, ISBN matching and decisions, local candidates for a job.
 // Read models for the catalogue lists stay in catalog-api.mjs.
 import { normalizeISBN } from './isbn-normalization.mjs';
-import { rejectRepeatsOfRejectedOffers } from './rejected-offers.mjs';
+import { rejectRepeatsOfRejectedOffers, rejectSameIsbnOffers } from './rejected-offers.mjs';
 import { randomUUID } from 'node:crypto';
+import { foldName, seriesUniverses } from './universes.mjs';
+import { excludesProduct } from './search-policy.mjs';
 import { proxiedImage } from './offer-images.mjs';
 import { authorTokens, scoreCandidate, titleTokens } from './title-proposals.mjs';
 import { createCatalogBundleDetector, looksLikeBundle } from './bundle-detection.mjs';
@@ -24,15 +26,32 @@ import {
 export const REVIEW_BUCKETS = ['quick', 'add', 'noisbn', 'bundle', 'games', 'other', 'reference'];
 export const GAME_REASONS = ['game_rulebook', 'foreign_edition'];
 export const ADD_REASONS = ['isbn_not_found_in_metadata_sources', 'multiple_metadata_records'];
-const REASON_SQL =
+export const REASON_SQL =
   "json_extract(CASE WHEN json_valid(j.result_json) THEN j.result_json ELSE '{}' END,'$.reason[0]')";
 // Review reasons that are about the ISBN itself: every offer with that ISBN follows one decision.
 export const FOLLOWS_SAME_ISBN = [
+  'broad_phrase_new_work',
   'isbn_not_found_in_metadata_sources',
   'multiple_metadata_records',
   'metadata_invalid_or_incomplete',
   'metadata_isbn_mismatch',
 ];
+
+// One decision: offers with the same ISBN whose reason is about that ISBN follow one decision.
+const DECISION_KEY_SQL = `(CASE WHEN coalesce(o.observed_isbn,'')<>'' AND ${REASON_SQL} IN (${FOLLOWS_SAME_ISBN.map((reason) => `'${reason}'`).join(',')})
+  THEN 'isbn:'||replace(replace(upper(o.observed_isbn),'-',''),' ','') ELSE 'job:'||j.id END)`;
+
+/** Offers under each decision of the queue, as { decisionKey: offers } (Empik is not in the queue). */
+export function decisionSizes(repository) {
+  const rows = repository.database
+    .prepare(
+      `SELECT ${DECISION_KEY_SQL} AS k, count(*) AS n
+       FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
+       WHERE j.status='review_required' AND o.source<>'Empik' GROUP BY k`,
+    )
+    .all();
+  return Object.fromEntries(rows.map((row) => [String(row.k), Number(row.n)]));
+}
 
 // The global manual queue counts decisions, including temporarily skipped offers.
 // Empik jobs belong to reference enrichment, not to the operator's queue.
@@ -97,6 +116,33 @@ const BUCKET_SQL = `(CASE WHEN o.source='Empik' THEN 'reference' WHEN ${REASON_S
     (CASE WHEN j.id IN (SELECT value FROM json_each(?)) THEN 'quick' ELSE 'noisbn' END)
   WHEN ${REASON_SQL} IN (${ADD_REASONS.map((reason) => `'${reason}'`).join(',')}) THEN 'add'
   WHEN ${REASON_SQL}='possible_bundle' THEN 'bundle' ELSE 'other' END)`;
+
+const BUYABLE_AVAILABILITY = ['available', 'unconfirmed']; // as in deals.mjs
+
+/**
+ * Review jobs of buyable offers whose title names one of the owner's universes (the same
+ * definition as the catalogue labels: universes.mjs). Reading only: no foreign-language or
+ * non-book listings, no Empik reference jobs. The owner resolves them by typing the cover ISBN.
+ */
+export function universeJobIds(repository) {
+  const patterns = seriesUniverses().map(([pattern]) => pattern);
+  if (!patterns.length) return [];
+  return repository.database
+    .prepare(
+      `SELECT j.id, o.original_title FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
+       WHERE j.status='review_required' AND o.source<>'Empik'
+         AND o.availability IN (${BUYABLE_AVAILABILITY.map((value) => `'${value}'`).join(',')})
+         AND coalesce(${REASON_SQL},'') NOT IN ('game_rulebook','foreign_edition')`,
+    )
+    .all()
+    .filter((row) => {
+      const title = foldName(row.original_title);
+      return (
+        patterns.some((pattern) => pattern.test(title)) && !excludesProduct(row.original_title)
+      );
+    })
+    .map((row) => row.id);
+}
 
 /**
  * Review jobs without ISBN that match the catalogue by title, those with a sure proposal, and
@@ -339,7 +385,20 @@ export function listIdentificationJobs(repository, options = {}) {
       )
       .all(JSON.stringify(groups.bundle), JSON.stringify(groups.quick), ...params))
       buckets[row.bucket] = Number(row.count);
-    if (REVIEW_BUCKETS.includes(String(options.bucket || ''))) {
+    // "Uniwersa": an overlapping view (not a disjoint tab), counted under the same filters.
+    const universeIds = JSON.stringify(universeJobIds(repository));
+    buckets.universe = Number(
+      database
+        .prepare(
+          `SELECT count(*) AS count FROM identification_jobs j JOIN offers o ON o.id=j.offer_id WHERE ${conditions.join(' AND ')} AND j.id IN (SELECT value FROM json_each(?))`,
+        )
+        .get(...params, universeIds).count,
+    );
+    if (options.bucket === 'universe') {
+      conditions.push('j.id IN (SELECT value FROM json_each(?))');
+      params.push(universeIds);
+      options = { ...options, sort: options.sort || 'price-desc' };
+    } else if (REVIEW_BUCKETS.includes(String(options.bucket || ''))) {
       conditions.push(`${BUCKET_SQL}=?`);
       params.push(
         JSON.stringify(groups.bundle),
@@ -377,12 +436,18 @@ export function listIdentificationJobs(repository, options = {}) {
             ]
           : options.sort === 'proposal'
             ? [`${rank},p.best_score DESC,j.id`, rankParams]
-            : options.sort === 'newest'
-              ? ['coalesce(o.first_seen_at,o.last_seen_at) DESC,j.id', []]
-              : [
-                  "CASE j.status WHEN 'review_required' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,j.updated_at DESC,j.id",
-                  [],
-                ];
+            : options.sort === 'unlock'
+              ? [
+                  // The decisions with the most offers under them first (sizes passed as one JSON object).
+                  `coalesce(json_extract(?, '$."' || ${DECISION_KEY_SQL} || '"'),1) DESC,o.current_price IS NULL,o.current_price DESC,j.id`,
+                  [JSON.stringify(decisionSizes(repository))],
+                ]
+              : options.sort === 'newest'
+                ? ['coalesce(o.first_seen_at,o.last_seen_at) DESC,j.id', []]
+                : [
+                    "CASE j.status WHEN 'review_required' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,j.updated_at DESC,j.id",
+                    [],
+                  ];
   const columns = `j.*,o.source,o.original_title,o.current_price,o.currency,o.normalized_url,o.observed_isbn,o.last_seen_at,o.availability,o.image_url,o.matched_queries_json,o.first_seen_at,
       p.confidence AS proposal_confidence,p.best_isbn AS proposal_isbn,p.best_score AS proposal_score`;
   const from =
@@ -616,8 +681,36 @@ export function decideIdentificationJob(
     const active = repository.database
       .prepare("SELECT * FROM offer_matches WHERE offer_id=? AND status='active'")
       .get(job.offer_id);
+    // A manual assignment is protected, except from the owner's own explicit rejection of one offer
+    // in Oferty ("Odrzuć ofertę", fromOffers): that is a manual decision too. Such a rejection is about
+    // this listing (price, copy), so it is never spread to other offers of the same title or ISBN.
+    const fromOffers = input.fromOffers === true && action === 'excluded';
+    if (fromOffers) {
+      if (
+        repository.database.prepare('SELECT 1 FROM offer_sets WHERE offer_id=?').get(job.offer_id)
+      )
+        throw Object.assign(Error('OFFER_IS_SET'), { statusCode: 409 });
+      if (job.status === 'running')
+        throw Object.assign(Error('IDENTIFICATION_IN_PROGRESS'), { statusCode: 409 });
+      const last = repository.database
+        .prepare(
+          'SELECT action FROM review_decisions WHERE offer_id=? ORDER BY created_at DESC, id DESC LIMIT 1',
+        )
+        .get(job.offer_id);
+      const assigned = repository.database
+        .prepare("SELECT 1 FROM offer_matches WHERE offer_id=? AND status='active'")
+        .get(job.offer_id);
+      if (
+        !assigned &&
+        job.status === 'completed' &&
+        ['excluded', 'not_book'].includes(String(last?.action))
+      )
+        throw Object.assign(Error('ALREADY_REJECTED'), { statusCode: 409 });
+    }
+    const ownRejection = fromOffers;
     if (
       active &&
+      !ownRejection &&
       ['manual', 'legacy_manual'].includes(active.method) &&
       (action !== 'approved' || active.edition_id !== editionId)
     )
@@ -682,6 +775,7 @@ export function decideIdentificationJob(
       editionId,
       reason: input.reason ?? null,
       decidedAt: at,
+      ...(fromOffers ? { fromOffers: true } : {}),
     };
     repository.database
       .prepare(
@@ -690,7 +784,11 @@ export function decideIdentificationJob(
       .run(status, action === 'requeued' ? 1 : 0, JSON.stringify(result), at, job.id);
     // Copies of a just-rejected offer already waiting in review are rejected now (reversibly, see
     // rejected-offers.mjs) instead of at the next start of the app.
-    if (['not_book', 'excluded'].includes(action))
+    // From Oferty: the other offers of the same ISBN go too (not by title); from review: repeats.
+    const sameIsbnRejected = fromOffers
+      ? rejectSameIsbnOffers(repository, job.offer_id, { now })
+      : 0;
+    if (['not_book', 'excluded'].includes(action) && !fromOffers)
       rejectRepeatsOfRejectedOffers(repository, { now });
     return {
       decision: {
@@ -698,6 +796,7 @@ export function decideIdentificationJob(
         action,
         editionId,
         createdAt: at,
+        ...(fromOffers ? { sameIsbnRejected } : {}),
         ...(editionChoice
           ? { editionReason: editionChoice.reason, unknownEdition: Boolean(editionChoice.unknown) }
           : {}),

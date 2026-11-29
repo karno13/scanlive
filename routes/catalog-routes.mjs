@@ -16,7 +16,17 @@ import {
   saveSeriesDefinition,
 } from '../catalog-series.mjs';
 import { catalogPersons, personWorks } from '../catalog-bibliography.mjs';
-import { buyback, getBuyback, readJson, send, catalogHistorySnapshot } from '../app-runtime.mjs';
+import { marketIndex } from '../market-index.mjs';
+import { hunterLookup } from '../hunter.mjs';
+import { listingCard } from '../listing-card.mjs';
+import {
+  buyback,
+  getBuyback,
+  publicErrorCode,
+  readJson,
+  send,
+  catalogHistorySnapshot,
+} from '../app-runtime.mjs';
 
 export function addCatalogRoutes(routes, { getProductionCatalog, identificationControl }) {
   routes
@@ -50,7 +60,11 @@ export function addCatalogRoutes(routes, { getProductionCatalog, identificationC
             JSON.stringify(await buyback.check(input?.isbn, { force: input?.force === true })),
           );
         } catch (error) {
-          return send(response, error.status || 502, JSON.stringify({ error: error.message }));
+          return send(
+            response,
+            error.status || 502,
+            JSON.stringify({ error: publicErrorCode(error, 'BUYBACK_CHECK_FAILED') }),
+          );
         }
       }
       return send(response, 405, JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }));
@@ -86,6 +100,46 @@ export function addCatalogRoutes(routes, { getProductionCatalog, identificationC
         response,
         200,
         JSON.stringify(catalog.seeds.setStatus(params.id, (await readJson(request))?.status)),
+      );
+    })
+    // „Okazje” → „Rynek”: every edition's resale value, sale chance in 30 days and turnover.
+    .add('GET', '/api/market/index', async ({ catalog, response, url }) =>
+      send(
+        response,
+        200,
+        JSON.stringify(
+          marketIndex(catalog.repository, {
+            sort: url.searchParams.get('sort') ?? undefined,
+            limit: url.searchParams.get('limit') ?? undefined,
+            offset: url.searchParams.get('offset') ?? undefined,
+            query: url.searchParams.get('q') ?? undefined,
+            confidence: url.searchParams.get('confidence') ?? undefined,
+          }),
+        ),
+      ),
+    )
+    // „Wystaw”: three prices with the sale chance, the competition and a listing text for one edition.
+    .add('GET', '/api/editions/:id/listing-card', async ({ catalog, response, url, params }) =>
+      send(
+        response,
+        200,
+        JSON.stringify(
+          listingCard(catalog.repository, params.id, {
+            condition: url.searchParams.get('condition'),
+          }),
+        ),
+      ),
+    )
+    // „Łowca”: an ISBN (and the shelf price in zł) against the catalogue; no network request.
+    .add('GET', '/api/hunter', async ({ catalog, response, url }) => {
+      const zloty = Number(String(url.searchParams.get('price') ?? '').replace(',', '.'));
+      const price = Number.isFinite(zloty) && zloty > 0 ? Math.round(zloty * 100) : null;
+      return send(
+        response,
+        200,
+        JSON.stringify(
+          hunterLookup(catalog.repository, url.searchParams.get('isbn') ?? '', { price }),
+        ),
       );
     })
     .add('GET', '/api/catalog/persons', async ({ catalog, request, response, url, params }) => {

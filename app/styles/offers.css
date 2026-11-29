@@ -191,7 +191,7 @@
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text);
   text-align: left;
@@ -202,7 +202,7 @@
   min-height: 34px;
   padding: 4px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--muted);
   font-size: 13px;
@@ -248,15 +248,7 @@ body.density-compact .work-row .cover-md {
   background: var(--zebra);
 }
 /* Z obszaru „Książki”, po regułach tego pliku (kaskada). */
-.series-jump a {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
+
 .offer-assignment {
   display: grid;
   gap: 8px;
@@ -475,12 +467,376 @@ body.density-compact .work-row .cover-md {
   text-underline-offset: 3px;
 }
 /* „Okazje” (deals.mjs): offers clearly below the value of their edition */
+.sniper-panel {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.sniper-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+.sniper-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.sniper-head .sniper-every {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.sniper-panel > .inline-note {
+  margin: 6px 0 0;
+}
+.inflow-scroll {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+.inflow-grid {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.inflow-grid th {
+  padding: 2px 4px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+.inflow-grid td {
+  min-width: 26px;
+  padding: 4px 2px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  color: var(--muted);
+  text-align: center;
+}
+.inflow-grid td.inflow-fast {
+  background: var(--brand-soft);
+  color: var(--good);
+  font-weight: 700;
+}
+.inflow-grid td.inflow-slow {
+  background: var(--surface-3);
+}
+.targets-panel > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.targets-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.target-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.target-item.is-off {
+  color: var(--muted);
+}
+.target-item span {
+  display: grid;
+  min-width: 0;
+}
+.target-item small {
+  color: var(--muted);
+}
+.target-item .button {
+  min-height: 44px;
+}
+.bundle-card {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.bundle-card h4,
+.bundle-card p {
+  margin: 0;
+}
+.bundle-summary {
+  color: var(--muted);
+}
+.bundle-offers {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bundle-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 44px;
+}
+.bundle-offer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.bundle-offer small {
+  color: var(--muted);
+}
+.bundle-card .button {
+  justify-self: start;
+  min-height: 44px;
+}
+.sniper-alerts {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sniper-alert {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'badge title numbers' 'badge meta numbers';
+  align-items: baseline;
+  column-gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+}
+.sniper-alert.is-new {
+  background: var(--brand-soft);
+}
+.sniper-alert.is-gone {
+  opacity: 0.6;
+}
+.sniper-alert > .sniper-new {
+  grid-area: badge;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--brand-fill);
+  color: var(--on-brand);
+  font-size: 12px;
+  font-weight: 650;
+}
+.sniper-alert > .link-button {
+  min-height: 0;
+  padding: 0;
+  grid-area: title;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-weight: 600;
+}
+.sniper-alert > small {
+  grid-area: meta;
+  color: var(--muted);
+}
+.sniper-alert-numbers {
+  grid-area: numbers;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.sniper-alert-numbers strong {
+  color: var(--good);
+  font-size: 1.1rem;
+}
+.sniper-gone {
+  color: var(--warn);
+}
+.market-search {
+  flex: 1 1 260px;
+}
+.backtest-panel > div {
+  overflow-x: auto;
+}
+.backtest-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+.backtest-table th,
+.backtest-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.market-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.market-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.market-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.market-copy small {
+  color: var(--muted);
+}
+.market-title {
+  font-family: var(--font-book);
+  font-weight: 600;
+}
+.market-numbers {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+  white-space: nowrap;
+}
+.market-numbers strong {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+.market-numbers small {
+  color: var(--muted);
+}
+.market-turnover {
+  color: var(--good);
+  font-weight: 650;
+}
+.market-more {
+  margin: 12px auto;
+  display: block;
+}
+/* Something new for the owner in „Okazje”: a dot on its navigation icon. */
+.has-news .nav-glyph,
+.has-news .mobile-nav-icon {
+  position: relative;
+}
+.has-news .nav-glyph::after,
+.has-news .mobile-nav-icon::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--side-bg);
+  border-radius: 50%;
+  background: var(--pulse);
+}
 .deals-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
+  gap: 8px;
   margin-bottom: 12px;
+}
+/* The rarely used filters fold into one „Więcej filtrów” row; its summary counts the ones that are on. */
+.deals-more-filters > summary {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.deals-more-filters[open] .check-row {
+  display: flex;
+  width: 100%;
+  margin-top: 6px;
+}
+/* Keyboard hint of the deal list: a computer only, a phone has no use for it. */
+.deals-keys {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+}
+.deals-keys-help {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--muted);
+  line-height: 1.9;
+}
+.deals-keys-help p {
+  margin: 0;
+}
+@media (hover: none) and (pointer: coarse) {
+  .deals-keys {
+    display: none;
+  }
+}
+.deals-note,
+.deals-verdicts {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+.deals-verdicts:empty {
+  display: none;
+}
+/* Phone: the filter chips are one row that scrolls sideways instead of a tall column. */
+@media (max-width: 900px) {
+  .deals-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .deals-toolbar > * {
+    flex: none;
+    white-space: nowrap;
+  }
+  /* The opened fold turns the bar into a wrapped block, so no filter is off-screen. */
+  .deals-toolbar:has(.deals-more-filters[open]) {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .deals-toolbar > .deals-more-filters[open] {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .deals-toolbar .deals-more-filters[open] .check-row {
+    white-space: normal;
+  }
+  .deals-toolbar > .search-field {
+    flex: 1 0 220px;
+  }
+}
+/* Indeks rynku has a select and a long chip: they wrap instead of running off the right edge. */
+@media (max-width: 900px) {
+  #marketPane > .deals-toolbar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  #marketPane > .deals-toolbar > .search-field {
+    flex: 1 1 100%;
+  }
+  #marketPane > .deals-toolbar .check-row {
+    white-space: normal;
+  }
 }
 .deals-toolbar .deals-sort {
   flex-direction: row;
@@ -499,10 +855,42 @@ body.density-compact .work-row .cover-md {
 .deal-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 10px 14px;
+  gap: 8px 16px;
+  align-items: start;
+  padding: 16px 18px;
   border-bottom: 1px solid var(--line);
+  transition: background-color 0.15s;
+}
+.deal-row:hover {
+  background: var(--hover);
+}
+/* Actions under the deal: „Otwórz ogłoszenie” first (design.css), then „Kupiłem”, the rest quiet, the rating at the far end. */
+.deal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.deal-actions > * {
+  margin: 0;
+}
+.deal-actions .deal-bought {
+  order: -1;
+}
+.deal-actions .deal-bought .deal-triage-button {
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
+  color: var(--on-brand);
+  font-weight: 650;
+}
+.deal-actions .deal-bought .deal-triage-button:hover {
+  background: var(--brand-fill-hover);
+}
+.deal-actions .deal-verdict {
+  margin-left: auto;
 }
 .deal-row:last-child {
   border-bottom: 0;
@@ -515,17 +903,40 @@ body.density-compact .work-row .cover-md {
 .deal-copy small {
   color: var(--muted);
 }
+.deal-copy small .link-button {
+  font-weight: 400;
+}
+@media (max-width: 900px) {
+  .deal-copy small a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+.deal-demand.is-high {
+  color: var(--good);
+  font-weight: 600;
+}
 .deal-title {
   justify-self: start;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
   text-align: left;
-  font-weight: 600;
+  font-weight: 650;
+  font-size: 15px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .deal-copy .deal-warning {
   color: var(--warn);
+}
+.deal-copy .deal-series {
+  color: var(--good);
+  font-weight: 600;
 }
 .deal-numbers {
   display: grid;
@@ -535,35 +946,183 @@ body.density-compact .work-row .cover-md {
   white-space: nowrap;
 }
 .deal-numbers b {
-  font-size: 1.15em;
+  color: var(--text);
 }
 .deal-numbers span,
 .deal-numbers small {
   color: var(--muted);
 }
+/* The saving is what the row is about: the largest figure, the price follows it. */
 .deal-saving {
   color: var(--good);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.deal-numbers .deal-expected {
+  color: var(--text);
+  font-weight: 600;
+}
+.deal-numbers .deal-price-drop {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.deal-copy .deal-liquidity.is-fast {
+  color: var(--good);
+  font-weight: 600;
+}
+.deal-copy .deal-liquidity.is-slow {
+  color: var(--warn);
+}
+/* „Mój” (collector mode): no chance to sell, no „deal value” built on it, no likes as demand. */
+body[data-mode='mine'] .deal-numbers .deal-expected,
+body[data-mode='mine'] .deal-copy .deal-liquidity,
+body[data-mode='mine'] .deal-demand {
+  display: none;
 }
 .deal-row.is-suspicious .deal-saving {
   color: var(--warn);
 }
-.deals-note,
-.deals-verdicts {
-  margin: 0 0 12px;
-}
-.deal-verdict {
+.deal-verdict,
+.deal-triage {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 4px;
+  margin-top: 4px;
+}
+/* Rating is secondary to the deal itself: quiet chips, full contrast on hover and focus. */
+.deal-verdict-chip,
+.deal-triage-button {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.deal-verdict-chip:hover,
+.deal-verdict-chip:focus-visible,
+.deal-triage-button:hover,
+.deal-triage-button:focus-visible {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.deal-triage-flag {
+  margin-top: 4px;
+}
+.deal-returned {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 650;
 }
 .deals-list > .inline-note {
   margin: 14px;
 }
+.deal-review {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.deal-review:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.deal-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.deal-review-head .state-badge {
+  margin-left: auto;
+}
+.deal-review-head .review-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.review-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.review-copy {
+  display: grid;
+  gap: 4px;
+}
+.review-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.review-copy p {
+  margin: 0;
+}
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.review-action {
+  min-height: 36px;
+  padding: 0 12px;
+}
+.review-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.review-action kbd {
+  font-weight: 650;
+}
+.review-hint {
+  margin: 0;
+}
 @media (max-width: 900px) {
+  /* On a phone the deals come first; the rule of the list is a static note the desktop shows. */
+  .deals-note {
+    display: none;
+  }
+  .deal-verdict-chip,
+  .deal-triage-button {
+    min-height: 44px;
+    padding: 0 12px;
+  }
   .deal-row {
     grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sniper-alert {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'badge title' 'badge meta' 'badge numbers';
+  }
+  .sniper-alert-numbers {
+    white-space: normal;
+  }
+  .market-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .backtest-table th,
+  .backtest-table td {
+    padding: 6px 5px;
+  }
+  .market-numbers {
+    justify-items: start;
   }
   .deal-numbers {
     grid-column: 1 / -1;

@@ -1,3 +1,4 @@
+// @ts-check
 // One per-source request-start gate shared by listing pages, detail pages, lifecycle checks and
 // set descriptions: every request to a marketplace goes through readSourceHtml and this gate.
 // - Each source has a base gap between requests (2 s; longer for sources known to throttle).
@@ -33,6 +34,7 @@ export function createMarketplaceGate({
     return states.get(source);
   };
   return {
+    /** @param {string} source @param {{ now?: () => number, pause?: Function, signal?: AbortSignal }} [options] */
     async acquire(source, { now = Date.now, pause, signal } = {}) {
       if (typeof pause !== 'function') throw TypeError('MARKETPLACE_PAUSE_REQUIRED');
       const state = get(source);

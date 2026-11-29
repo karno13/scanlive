@@ -3,12 +3,15 @@ import { apiRoutes } from './api-routes.mjs';
 import { createRouter } from './router.mjs';
 import { publicAssetPath } from './static-asset-path.mjs';
 import { sendStaticFile } from './static-files.mjs';
+import { appShell, withShellLinks } from './app-shell.mjs';
 import { createLiveEvents } from './live-events.mjs';
+import { unseenDealAlerts } from './deal-alerts.mjs';
 import { todaySummary } from './today.mjs';
 import { sourceStatus } from './source-status.mjs';
 import { getPolishOnly } from './language-policy.mjs';
 import { createAutoBackupScheduler } from './auto-backup.mjs';
-import { createScanScheduler, localScanRunner } from './scan-schedule.mjs';
+import { createScanScheduler, localScanRunner, SNIPER_PRIORITY_PHRASES } from './scan-schedule.mjs';
+import { sniperStream, vintedStreamPage } from './vinted-stream.mjs';
 import { rescoreStoredProposals } from './title-proposals.mjs';
 import { repairCatalogTitles } from './title-repair.mjs';
 import {
@@ -48,12 +51,15 @@ import { addReviewRoutes } from './routes/review-routes.mjs';
 import { addCatalogRoutes } from './routes/catalog-routes.mjs';
 import { addOfferRoutes } from './routes/offer-routes.mjs';
 import { addSourceRoutes } from './routes/source-routes.mjs';
+import { addExportRoutes } from './routes/export-routes.mjs';
+import { addCollectorPhotoRoutes } from './routes/collector-photo-routes.mjs';
 
 const appDirectory = fileURLToPath(new URL('./app/', import.meta.url));
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
 };
 
@@ -92,6 +98,16 @@ export function createLocalAppServer({
           active: scheduler.active === true,
           paused: scheduler.paused === true,
         };
+      },
+      // New deals announced (deal-alerts.mjs): the page shows them and notifies.
+      deals: () => {
+        const catalog = getProductionCatalog();
+        if (!catalog) return null;
+        try {
+          return { unseen: unseenDealAlerts(catalog.repository) };
+        } catch {
+          return null;
+        }
       },
       source: () => {
         const catalog = getProductionCatalog();
@@ -165,10 +181,16 @@ export function createLocalAppServer({
     .add('POST', '/api/search', async ({ request, response, url, params }) => {
       if (scanInFlight)
         return send(response, 409, JSON.stringify({ error: 'SCAN_ALREADY_RUNNING' }));
+      // The body is read before the scan is claimed: a client that sends headers and no body must
+      // not keep every later scan at "already running". Checked again after the await (no await
+      // between that check and the claim, so two requests cannot both start).
+      const body = await readJson(request);
+      if (scanInFlight)
+        return send(response, 409, JSON.stringify({ error: 'SCAN_ALREADY_RUNNING' }));
       scanInFlight = true;
       let scanStarted = false;
       try {
-        const scanInput = validateSearchInput(await readJson(request));
+        const scanInput = validateSearchInput(body);
         // "Tylko polskie wydania" (scanner form, saved in the database; scheduled scans use it too).
         try {
           const store = getProductionCatalog();
@@ -270,6 +292,8 @@ export function createLocalAppServer({
   addCatalogRoutes(localRoutes, routeContext);
   addOfferRoutes(localRoutes);
   addSourceRoutes(localRoutes, routeContext);
+  addExportRoutes(localRoutes);
+  addCollectorPhotoRoutes(localRoutes);
   const server = createServer(async (request, response) => {
     try {
       const rejected = validateBookflipRequest(request, tailscaleAccess);
@@ -286,6 +310,7 @@ export function createLocalAppServer({
           repo: catalog.repository,
           method: request.method,
           input,
+          query: Object.fromEntries(url.searchParams),
           params: apiMatch.params,
         });
         return send(response, 200, JSON.stringify(data ?? null));
@@ -321,9 +346,18 @@ export function createLocalAppServer({
       }
       if (!requested.startsWith(root + sep))
         return send(response, 404, 'Nie znaleziono', 'text/plain; charset=utf-8');
+      // The start page carries preload links for every module and the build id (app-shell.mjs).
+      const shell = file === 'index.html' ? await appShell(root) : null;
       await sendStaticFile(request, response, requested, {
         type: contentTypes[extname(file)] || 'application/octet-stream',
         headers: securityHeaders,
+        ...(shell
+          ? {
+              transform: (/** @type {Buffer} */ body) =>
+                Buffer.from(withShellLinks(body.toString('utf8'), shell)),
+              variant: shell.build,
+            }
+          : {}),
       });
       return;
     } catch (error) {
@@ -381,6 +415,14 @@ async function main() {
   const scanScheduler = createScanScheduler({
     getRepository: () => getProductionCatalog()?.repository ?? null,
     runScan: localScanRunner(port),
+    // „Strumień”: the newest Vinted book listings pick the sniper's phrases (BOOKFLIP_SNIPER_STREAM=0 off).
+    readStream:
+      String(process.env.BOOKFLIP_SNIPER_STREAM ?? '1') === '0'
+        ? null
+        : (repository, { signal } = {}) =>
+            sniperStream(repository, (page) => vintedStreamPage(page, { signal }), {
+              extra: SNIPER_PRIORITY_PHRASES,
+            }),
     onEvent: (event) => recordProgress(event),
   });
   // Daily integrity-checked copy of the catalogue (newest seven kept; BOOKFLIP_BACKUP_DIR for a second disk).

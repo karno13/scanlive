@@ -1,3 +1,4 @@
+// @ts-check
 // What kind of offer a listing is, from where it is sold: a new book in a shop, a second-hand copy
 // from an antiquarian bookshop, or a private person's copy. Prices of these three do not compare:
 // a new Empik book, an antiquarian copy and a Vinted copy of the same edition differ by design.
@@ -26,15 +27,22 @@ const RULES = [
       'Kultura Wraca',
       'Bookway',
       'Antykwariat Gryf',
+      'Antykwariat Gelber',
+      'Antykwariat Exlibris',
+      'Antykwariat Królicza Jama',
     ],
     kind: 'antiquarian',
   },
   { sources: ['Empik'], seller: 'antykw', kind: 'antiquarian' },
-  { sources: ['Empik', 'Dedalus.pl'], kind: 'new_shop' },
+  {
+    sources: ['Empik', 'Dedalus.pl', 'Lagano', 'Vanaheim', 'Copernicus Corporation', 'Insignis'],
+    kind: 'new_shop',
+  },
   { sources: ['Vinted', 'OLX', 'Allegro Lokalnie', 'Allegro'], kind: 'private' },
 ];
 
 /** Kind of one offer; unknown sources count as private copies (marketplaces are added more often). */
+/** @param {{ source?: string, sellerName?: string | null }} [offer] */
 export function offerKind({ source, sellerName = null } = {}) {
   const seller = String(sellerName ?? '').toLowerCase();
   for (const rule of RULES)

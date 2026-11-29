@@ -14,6 +14,8 @@ const ignored = new Set([
   'coverage',
   'scratch',
   'artifacts',
+  // Git worktrees of agents: another checkout with its own list.
+  'worktrees',
 ]);
 
 function sources(dir) {

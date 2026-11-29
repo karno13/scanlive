@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { isbnKeys } from './isbn-normalization.mjs';
-import { markUnseenOffers } from './offer-availability.mjs';
+import {
+  dropProblems,
+  findSuspiciousDrops,
+  markUnseenOffers,
+  withoutDrops,
+} from './offer-availability.mjs';
 import { normalizedIsbn } from './offer-history.mjs';
+import { integerPrice } from './offer-ingest.mjs';
 import { sourceOfferId, offerExternalId } from './offer-identity.mjs';
 import { sqliteHistoryModel } from './sqlite-history-read.mjs';
 import { detectRelists } from './offer-status.mjs';
@@ -161,12 +167,15 @@ export function persistSqliteScanBatch(catalog, { offers, scanAt, state }) {
   const prepared = prepareScanOffers(db, valid, state);
   const report = catalog.ingestOffers(prepared, String(scanAt));
   let newOffers = 0;
+  // The same new offer found by two phrases (two batches) is new once.
+  const counted = state ? (state.countedNew ??= new Set()) : new Set();
   for (const offer of prepared) {
     try {
-      if (
-        state?.baseline.get(sourceOfferId(offer.source, offer.url, offerExternalId(offer))) === null
-      )
+      const id = sourceOfferId(offer.source, offer.url, offerExternalId(offer));
+      if (state?.baseline.get(id) === null && !counted.has(id)) {
+        counted.add(id);
         newOffers++;
+      }
     } catch {}
   }
   return { saved: report.offers, newOffers };
@@ -207,15 +216,24 @@ export function persistSqliteScan(
       seen.add(id);
       ids.push(id);
       const old = previous.get(id);
-      outcomes.push({
-        id,
-        isNew: !old,
-        changed: Boolean(old && old.current_price !== offer.price),
-      });
+      // Compare the price as it will be saved: an implausible price is stored as unknown and the
+      // offer keeps its last known price, so that is not a change.
+      const savedPrice = integerPrice(offer.price);
+      // A price that was unknown before (null) is filled in, not changed.
+      const changed = Boolean(
+        old && savedPrice != null && old.current_price != null && old.current_price !== savedPrice,
+      );
+      outcomes.push({ id, isNew: !old, changed });
       if (!old) newOffers++;
-      else if (old.current_price !== offer.price) priceChanges++;
+      else if (changed) priceChanges++;
     } catch {}
   }
+  // A complete read whose card count collapsed (a changed page layout) concludes no disappearance.
+  const drops =
+    scanContext && scanContext.mode !== 'newest'
+      ? findSuspiciousDrops(db, scanContext.results || [], at)
+      : [];
+  if (drops.length) errors = [...errors, ...dropProblems(drops)];
   // rejected: listings left out before saving, by reason ({language, language_unknown, topic, product}).
   const lastScan = {
     at,
@@ -235,7 +253,7 @@ export function persistSqliteScan(
     // Offers absent from a complete scan of their phrase are most likely sold or withdrawn.
     // A quick scan of the newest listings sees one page: it never concludes an offer is gone.
     if (scanContext && scanContext.mode !== 'newest')
-      markUnseenOffers(db, scanContext.results || [], at);
+      markUnseenOffers(db, withoutDrops(scanContext.results || [], drops), at);
     // A listing that left the results while the same seller's copy appeared is a relist, not a sale.
     if (scanContext) detectRelists(catalog.repository, { now: () => new Date(at) });
     if (scanContext) {

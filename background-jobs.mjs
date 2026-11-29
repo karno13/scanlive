@@ -7,8 +7,10 @@ import { rejectOffersOfRemovedWorks } from './catalog-removal.mjs';
 import { enrichOffers } from './offer-enrichment.mjs';
 import { DETAIL_SOURCES } from './source-details.mjs';
 import { checkOfferLifecycle } from './offer-lifecycle.mjs';
+import { listDeals } from './deals.mjs';
 import { fillSetsFromDescriptions } from './set-descriptions.mjs';
 import { fillShippingCosts } from './shipping-backfill.mjs';
+import { fillListingAges } from './listing-age-backfill.mjs';
 import { lookupUnknownIsbns } from './isbn-lookups.mjs';
 import { rejectForeignEditions } from './language-policy.mjs';
 import { refreshProposals } from './title-proposals.mjs';
@@ -16,6 +18,9 @@ import { offerEditionDraft, recheckOfferEditions } from './offer-editions.mjs';
 import { fillEditionGaps } from './edition-gaps.mjs';
 import { inferListingSeries } from './edition-series.mjs';
 import { recordProgress } from './app-runtime.mjs';
+import { precheckDealAlerts, recordDealAlerts } from './deal-alerts.mjs';
+import { pushDeals } from './push-notify.mjs';
+import { refreshCollectorLinks } from './collector.mjs';
 
 // Reads detail pages of shops that publish the ISBN in structured data, in small paced batches,
 // before the resolver runs so that new evidence is used in the same pass.
@@ -171,6 +176,60 @@ function scheduleShippingBackfill(catalogStore) {
     });
 }
 
+// Vinted offers without a listing date: a few listing pages every four minutes, oldest sighting
+// first (the market index and deal freshness need the date). BOOKFLIP_LISTING_AGE=0 switches it off.
+let runningListingAges = null;
+let listingAgesNextAt = 0;
+function scheduleListingAgeBackfill(catalogStore) {
+  if (
+    runningListingAges ||
+    Date.now() < listingAgesNextAt ||
+    String(process.env.BOOKFLIP_LISTING_AGE ?? '1') === '0' ||
+    String(process.env.BOOKFLIP_DETAIL_ENRICHMENT ?? '1') === '0' ||
+    !catalogStore.repository?.database
+  )
+    return;
+  listingAgesNextAt = Date.now() + 4 * 60_000;
+  runningListingAges = fillListingAges(catalogStore.repository, { limit: 5 })
+    .then((report) => {
+      if (report.paused) listingAgesNextAt = Date.now() + 30 * 60_000;
+      if (report.checked) recordProgress({ type: 'listing_age_backfill', ...report });
+    })
+    .catch((error) =>
+      recordProgress({
+        type: 'listing_age_backfill_error',
+        code: /^[A-Z0-9_]+$/.test(error?.message) ? error.message : 'LISTING_AGE_ERROR',
+      }),
+    )
+    .finally(() => {
+      runningListingAges = null;
+    });
+}
+
+// Editions of deals whose valuation is not sure yet (low or medium): a sale checked there is the
+// evidence they lack (≥ 8 observations make a valuation about twice as accurate). Worked out at
+// most once an hour (listDeals ~0.4 s on the catalogue copy); a failure only drops the priority.
+let evidenceCache = { at: -Infinity, repository: null, editions: /** @type {string[]} */ ([]) };
+function evidenceEditions(repository) {
+  if (evidenceCache.repository === repository && Date.now() - evidenceCache.at < 3_600_000)
+    return evidenceCache.editions;
+  let editions = [];
+  try {
+    editions = [
+      ...new Set(
+        listDeals(repository)
+          .items.filter((item) => !item.hidden && item.confidence !== 'high')
+          .map((item) => String(item.editionId)),
+      ),
+    ];
+  } catch {
+    // A failure is tried again at the next round, not kept for an hour.
+    return [];
+  }
+  evidenceCache = { at: Date.now(), repository, editions };
+  return editions;
+}
+
 function scheduleLifecycleCheck(catalogStore) {
   if (
     runningLifecycle ||
@@ -182,6 +241,7 @@ function scheduleLifecycleCheck(catalogStore) {
   lifecycleNextAt = Date.now() + 10 * 60_000;
   runningLifecycle = checkOfferLifecycle(catalogStore.repository, {
     limit: 20,
+    priorityEditions: evidenceEditions(catalogStore.repository),
     skipSources: [...lifecyclePausedUntil]
       .filter(([, until]) => until > Date.now())
       .map(([source]) => source),
@@ -284,7 +344,7 @@ export function scheduleCatalogResolution(catalogStore) {
   runningCatalogResolution = new Promise((resolve) => setImmediate(resolve))
     .then(() => enrichPendingOffers(catalogStore))
     .then(() => catalogStore.processQueued())
-    .then((result) => {
+    .then(async (result) => {
       // Foreign editions found by this pass leave review at once while "Tylko polskie wydania" is on.
       if (catalogStore.repository?.database) {
         rejectForeignEditions(catalogStore.repository);
@@ -293,6 +353,34 @@ export function scheduleCatalogResolution(catalogStore) {
         // New offers of a work the operator removed from the catalogue leave at once.
         rejectOffersOfRemovedWorks(catalogStore.repository);
         assignEmpikReferences(catalogStore.repository);
+        // Books this pass identified join the missing volumes of „Kolekcja” before the deals are
+        // counted, so a volume's price alarm hears of them (cheap when the catalogue did not change).
+        try {
+          refreshCollectorLinks(catalogStore.repository);
+        } catch (error) {
+          // Safe to retry: the stamp is saved only after a full match, so the next pass tries again.
+          recordProgress({
+            type: 'collector_match_failed',
+            error: String(/** @type {any} */ (error)?.message ?? error).slice(0, 200),
+          });
+        }
+        // Offers identified by this pass that are deals: announced once ("Nowe okazje").
+        if (result?.processed) {
+          try {
+            // A few Vinted deals get one page read first: sold or reserved ones are not announced.
+            // The same half-hour pause as the page checks after a refusal; at most ~25 s.
+            const precheck = await precheckDealAlerts(catalogStore.repository, {
+              paused: (lifecyclePausedUntil.get('Vinted') ?? 0) > Date.now(),
+            }).catch(() => null);
+            if (precheck?.blocked) lifecyclePausedUntil.set('Vinted', Date.now() + 30 * 60_000);
+            const fresh = recordDealAlerts(catalogStore.repository);
+            if (fresh.length) {
+              recordProgress({ type: 'deal_alerts', count: fresh.length });
+              // Phones that asked for it hear of the new deals at once (never blocks the pass).
+              void pushDeals(catalogStore.repository, fresh).catch(() => {});
+            }
+          } catch {}
+        }
       }
       return result;
     })
@@ -320,6 +408,7 @@ export function scheduleCatalogResolution(catalogStore) {
       scheduleLifecycleCheck(catalogStore);
       scheduleSetDescriptions(catalogStore);
       scheduleShippingBackfill(catalogStore);
+      scheduleListingAgeBackfill(catalogStore);
       scheduleIsbnLookups(catalogStore);
       scheduleOfferEditionRecheck(catalogStore);
       scheduleListingSeries(catalogStore);

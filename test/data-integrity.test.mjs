@@ -73,3 +73,31 @@ test('migration checksum accepts equivalent CRLF but rejects different content',
     catalog.close();
   }
 });
+
+test('a draft of migration 152 (stream cache) is rebuilt with the committed one, not a stop', () => {
+  const catalog = createProductionCatalog({ databasePath: ':memory:' });
+  try {
+    const db = catalog.repository.database;
+    // The draft shape (with favourites, no cluster_key) and its checksum, as kept by a database
+    // opened before the migration was committed.
+    db.exec(
+      'DROP TABLE stream_listings; CREATE TABLE stream_listings (item_id INTEGER PRIMARY KEY, title TEXT NOT NULL, price INTEGER, favourites INTEGER, seen_at TEXT NOT NULL) STRICT',
+    );
+    db.prepare("INSERT INTO stream_listings VALUES (1, 'x', 100, 2, '2026-11-27T10:00:00Z')").run();
+    db.prepare('UPDATE schema_migrations SET checksum=? WHERE version=152').run('draft');
+    assert.deepEqual(applyCatalogMigrations(db), [152]);
+    const columns = db
+      .prepare('PRAGMA table_info(stream_listings)')
+      .all()
+      .map((row) => row.name);
+    assert.ok(columns.includes('cluster_key') && !columns.includes('favourites'));
+    const committed = availableCatalogMigrations().find((row) => row.version === 152);
+    assert.equal(
+      db.prepare('SELECT checksum FROM schema_migrations WHERE version=152').get().checksum,
+      committed.checksum,
+    );
+    assert.deepEqual(applyCatalogMigrations(db), []);
+  } finally {
+    catalog.close();
+  }
+});

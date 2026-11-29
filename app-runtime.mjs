@@ -3,6 +3,7 @@
 // response helpers.
 import { defaultCatalogPath } from './catalog-data-location.mjs';
 import { randomUUID } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { readFile, appendFile, writeFile, mkdir, rename, stat, rm } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { createProductionCatalog, productionCatalogEnabled } from './catalog-production.mjs';
@@ -19,20 +20,29 @@ export function getBuyback() {
   buyback ||= createBuybackService(catalog.repository, createSkupksiazekClient());
   return buyback;
 }
-export async function readJson(request) {
+/** Plans and bulk approvals carry up to 500 {jobId, editionId} pairs (about 120 bytes each). */
+export const BATCH_BODY_LIMIT = 512 * 1024;
+/** @param {any} request @param {{ limit?: number }} [options] */
+export async function readJson(request, { limit = 32768 } = {}) {
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > 32768) throw Object.assign(Error('REQUEST_TOO_LARGE'), { statusCode: 413 });
+    if (size > limit) throw Object.assign(Error('REQUEST_TOO_LARGE'), { statusCode: 413 });
     chunks.push(buffer);
   }
+  let value;
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    value = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
   } catch {
     throw Object.assign(Error('INVALID_JSON'), { statusCode: 400 });
   }
+  // Every route reads fields of the body: null, an array or a number is a client error (400), not
+  // a TypeError that surfaces as a server error (500).
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    throw Object.assign(Error('JSON_OBJECT_REQUIRED'), { statusCode: 400 });
+  return value;
 }
 export const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
@@ -40,13 +50,35 @@ export const securityHeaders = {
   'Content-Security-Policy':
     "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https://covers.openlibrary.org; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
+// Bodies below this size are not worth the time of compressing them.
+const MIN_COMPRESS_BYTES = 1024;
+/**
+ * Sends a whole answer. A text body of 1 KB or more is gzipped when the browser accepts it: the
+ * phone reaches the app over a mobile connection, where the 145 KB deals list or the 277 KB hunter
+ * pack would otherwise travel as they are. Level 4: the saving is nearly the same as at 9 and it
+ * costs a few milliseconds on the one thread of the server.
+ */
 export function send(response, status, body, type = 'application/json; charset=utf-8') {
-  response.writeHead(status, {
-    'Content-Type': type,
-    'Cache-Control': 'no-store',
-    ...securityHeaders,
-  });
+  const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', ...securityHeaders };
+  const accepted = String(response.req?.headers?.['accept-encoding'] ?? '');
+  if (typeof body === 'string' && body.length >= MIN_COMPRESS_BYTES) {
+    headers.Vary = 'Accept-Encoding';
+    if (/\bgzip\b/i.test(accepted)) {
+      const packed = gzipSync(body, { level: 4 });
+      response.writeHead(status, {
+        ...headers,
+        'Content-Encoding': 'gzip',
+        'Content-Length': packed.length,
+      });
+      return response.end(packed);
+    }
+  }
+  response.writeHead(status, headers);
   response.end(body);
+}
+/** Error text that is safe to send to the client: an UPPER_CASE code, else the fallback. */
+export function publicErrorCode(error, fallback) {
+  return /^[A-Z0-9_]+$/.test(String(error?.message)) ? error.message : fallback;
 }
 export const runtimeDataDirectory = dirname(defaultCatalogPath());
 const logPath = join(runtimeDataDirectory, 'local-app.log');

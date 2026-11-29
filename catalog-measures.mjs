@@ -22,7 +22,10 @@ export function measureValues(repository, at = new Date()) {
          sum(CASE WHEN EXISTS (SELECT 1 FROM offer_matches m WHERE m.offer_id=o.id AND m.status='active'
                AND m.created_by<>'local_user' AND m.method NOT IN ('manual','legacy_manual')) THEN 1 ELSE 0 END) AS auto
        FROM offers o
-       WHERE NOT EXISTS (SELECT 1 FROM review_decisions d WHERE d.offer_id=o.id AND d.action IN ('not_book','excluded'))`,
+       WHERE NOT EXISTS (SELECT 1 FROM review_decisions d WHERE d.offer_id=o.id AND d.action IN ('not_book','excluded')
+         AND NOT EXISTS (SELECT 1 FROM review_revisions r WHERE r.decision_id=d.id)
+         AND NOT EXISTS (SELECT 1 FROM review_decisions q WHERE q.offer_id=o.id AND q.action='requeued'
+           AND q.created_at > d.created_at))`,
     )
     .get();
   // The operator's queue: what the review list counts (Empik jobs are reference enrichment).

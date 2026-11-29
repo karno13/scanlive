@@ -18,6 +18,13 @@ const allowedSources = new Set([
   'Kultura Wraca',
   'Bookway',
   'Antykwariat Gryf',
+  'Antykwariat Gelber',
+  'Lagano',
+  'Vanaheim',
+  'Antykwariat Exlibris',
+  'Antykwariat Królicza Jama',
+  'Copernicus Corporation',
+  'Insignis',
 ]);
 function fail(code, statusCode = 400) {
   throw Object.assign(Error(code), { statusCode });

@@ -23,3 +23,6 @@ Thumbs.db
 # Local scratch output and generated artifacts.
 scratch/
 artifacts/
+
+# Git worktrees of agents (Claude Code isolation).
+.claude/worktrees/

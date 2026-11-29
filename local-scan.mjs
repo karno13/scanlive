@@ -1,3 +1,4 @@
+// @ts-check
 import { pathToFileURL } from 'node:url';
 import { scanMarketplace } from './marketplaces.mjs';
 import { ANTIQUARIAN_SOURCES } from './antiquarian-sources.mjs';
@@ -109,6 +110,7 @@ export async function runLocalScan(
 }
 
 async function main() {
+  /** @type {any} */
   const config = parseLocalArgs(process.argv.slice(2));
   if (config.help) {
     console.log(

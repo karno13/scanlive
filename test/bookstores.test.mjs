@@ -230,3 +230,37 @@ test('Empik searches the Polish books category and pages on full result pages', 
   const last = await scan(page(12));
   assert.notEqual(last.pagination.state, 'more');
 });
+
+test('a year or volume number before the price is not part of the price', () => {
+  const card = (href, title, priceText) =>
+    `<div><a href="${href}" title="${title}"><img src="https://tezeusz.pl/i.jpg" alt="${title}"></a><span>${priceText}</span></div>`;
+  const html =
+    '<html><body>' +
+    card('/ksiazka/warhammer-a', 'Warhammer Wichry wojny', 'Wydanie 2019 159,00 zł') +
+    card('/ksiazka/warhammer-b', 'Warhammer Czarna Biblioteka', '1 299,00 zł') +
+    card(
+      '/ksiazka/warhammer-c',
+      'Warhammer Kroniki',
+      '<meta itemprop="price" content="1.234,56">',
+    ) +
+    card('/ksiazka/warhammer-d', 'Warhammer Legion', '<meta itemprop="price" content="1,234.56">') +
+    '</body></html>';
+  const rows = parseMarketplace(html, task('Tezeusz.pl'));
+  const prices = Object.fromEntries(rows.map((row) => [row.url.split('/').pop(), row.price]));
+  assert.equal(prices['warhammer-a'], 15900);
+  assert.equal(prices['warhammer-b'], 129900);
+  assert.equal(prices['warhammer-c'], 123456);
+  assert.equal(prices['warhammer-d'], 123456);
+});
+
+test('a card whose price cannot be read is counted as price_unknown, not dropped silently', () => {
+  const html =
+    '<html><body><div><a href="/ksiazka/warhammer-z" title="Warhammer Zero"><img src="https://tezeusz.pl/i.jpg" alt="Warhammer Zero"></a><span>0,00 zł</span></div><div><a href="/ksiazka/warhammer-ok" title="Warhammer Dobra"><img src="https://tezeusz.pl/j.jpg" alt="Warhammer Dobra"></a><span>29,90 zł</span></div></body></html>';
+  const rejected = {};
+  const rows = parseMarketplace(html, task('Tezeusz.pl'), undefined, undefined, rejected);
+  assert.deepEqual(
+    rows.map((row) => row.price),
+    [2990],
+  );
+  assert.equal(rejected.price_unknown, 1);
+});

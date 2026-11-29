@@ -384,6 +384,7 @@ test('queue tabs cover the whole queue and the sure plan only takes unambiguous 
       games: 0,
       other: 0,
       reference: 2,
+      universe: 0,
     });
     const tab = listIdentificationJobs(repo, { status: 'review_required', bucket: 'quick' });
     assert.deepEqual(

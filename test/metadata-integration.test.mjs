@@ -360,3 +360,24 @@ test('SQLite persistence is transactional and idempotent without creating catalo
     repository.close();
   }
 });
+
+test('a timeout while the body is read is retried and ends as temporary_error, not invalid_json', async () => {
+  let calls = 0;
+  const requester = createJsonRequester({
+    fetcher: async () => ({
+      status: 200,
+      url: 'https://example.test',
+      headers: {},
+      async json() {
+        calls += 1;
+        throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+      },
+    }),
+    limiter: { async acquire() {} },
+    retries: 2,
+    wait: async () => {},
+  });
+  const result = await requester('https://example.test');
+  assert.equal(result.status, 'temporary_error');
+  assert.equal(calls, 3);
+});

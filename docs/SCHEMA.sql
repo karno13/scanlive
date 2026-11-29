@@ -1,5 +1,5 @@
 -- BookFlip: current SQLite schema (generated, do not edit).
--- All migrations up to 137_deal_verdicts.sql applied to an empty database.
+-- All migrations up to 161_collector_photos.sql applied to an empty database.
 -- Regenerate after adding a migration: node scripts/dump-schema.mjs
 
 -- app_preferences
@@ -55,6 +55,137 @@ CREATE TABLE catalog_work_merges (
   target_id TEXT NOT NULL REFERENCES works(id),
   created_at TEXT NOT NULL,
   CHECK(source_id<>target_id)
+) STRICT;
+
+-- collection_items
+CREATE TABLE collection_items (
+  work_id TEXT PRIMARY KEY REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('owned', 'ordered', 'skipped')),
+  note TEXT CHECK (note IS NULL OR length(note) <= 200),
+  updated_at TEXT NOT NULL
+) STRICT;
+
+-- collector_copies
+CREATE TABLE collector_copies (
+  id TEXT PRIMARY KEY,
+  volume_id TEXT NOT NULL REFERENCES collector_volumes(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('owned', 'ordered')),
+  edition_id TEXT REFERENCES editions(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  condition TEXT CHECK (condition IS NULL OR condition IN ('new', 'very_good', 'good', 'satisfactory', 'poor')),
+  price_paid INTEGER CHECK (price_paid IS NULL OR price_paid BETWEEN 0 AND 9999999),
+  acquired_on TEXT CHECK (acquired_on IS NULL OR length(acquired_on) = 10),
+  source TEXT CHECK (source IS NULL OR length(source) <= 120),
+  note TEXT CHECK (note IS NULL OR length(note) <= 500),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX idx_collector_copies_volume ON collector_copies(volume_id);
+
+-- collector_ignored
+CREATE TABLE collector_ignored (
+  series_id TEXT NOT NULL REFERENCES collector_series(id) ON DELETE CASCADE,
+  work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (series_id, work_id)
+) STRICT;
+
+-- collector_photos
+CREATE TABLE collector_photos (
+  copy_id TEXT PRIMARY KEY REFERENCES collector_copies(id) ON DELETE CASCADE,
+  content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
+  body BLOB NOT NULL CHECK (length(body) BETWEEN 100 AND 2000000),
+  width INTEGER CHECK (width IS NULL OR width BETWEEN 1 AND 10000),
+  height INTEGER CHECK (height IS NULL OR height BETWEEN 1 AND 10000),
+  created_at TEXT NOT NULL
+) STRICT;
+
+-- collector_reading
+CREATE TABLE collector_reading (
+  volume_id TEXT PRIMARY KEY REFERENCES collector_volumes(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('reading', 'read')),
+  started_on TEXT CHECK (started_on IS NULL OR length(started_on) = 10),
+  finished_on TEXT CHECK (finished_on IS NULL OR (status = 'read' AND length(finished_on) = 10)),
+  rating INTEGER CHECK (rating IS NULL OR (status = 'read' AND rating BETWEEN 1 AND 5)),
+  note TEXT CHECK (note IS NULL OR length(note) <= 1000),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX idx_collector_reading_finished ON collector_reading(finished_on);
+
+-- collector_sections
+CREATE TABLE collector_sections (
+  series_id TEXT NOT NULL REFERENCES collector_series(id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (series_id, name)
+) STRICT;
+
+-- collector_series
+CREATE TABLE collector_series (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+  normalized_name TEXT NOT NULL UNIQUE CHECK (length(normalized_name) BETWEEN 1 AND 120),
+  description TEXT CHECK (description IS NULL OR length(description) <= 300),
+  -- Series / universe names of the catalogue's edition metadata whose books may be its volumes.
+  universes_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(universes_json)),
+  source TEXT CHECK (source IS NULL OR length(source) <= 120),
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
+
+-- collector_volume_works
+CREATE TABLE collector_volume_works (
+  volume_id TEXT NOT NULL REFERENCES collector_volumes(id) ON DELETE CASCADE,
+  work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  match_by TEXT NOT NULL CHECK (match_by IN ('manual', 'isbn', 'original', 'title', 'excluded')),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (volume_id, work_id)
+) STRICT;
+CREATE INDEX idx_collector_volume_works_work ON collector_volume_works(work_id);
+
+-- collector_volumes
+CREATE TABLE collector_volumes (
+  id TEXT PRIMARY KEY,
+  series_id TEXT NOT NULL REFERENCES collector_series(id) ON DELETE CASCADE,
+  number INTEGER NOT NULL CHECK (number BETWEEN 1 AND 10000),
+  title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 300),
+  original_title TEXT CHECK (original_title IS NULL OR length(original_title) <= 300),
+  aliases_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(aliases_json)),
+  isbns_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(isbns_json)),
+  section TEXT CHECK (section IS NULL OR length(section) <= 120),
+  -- Not collected (does not count as missing), wanted most, the highest price the owner pays.
+  skipped INTEGER NOT NULL DEFAULT 0 CHECK (skipped IN (0, 1)),
+  priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1)),
+  max_price INTEGER CHECK (max_price IS NULL OR max_price BETWEEN 1 AND 999999),
+  note TEXT CHECK (note IS NULL OR length(note) <= 500),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL, cover_offer_id TEXT REFERENCES offers(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  UNIQUE (series_id, number)
+) STRICT;
+CREATE INDEX idx_collector_volumes_series ON collector_volumes(series_id);
+
+-- deal_alerts
+CREATE TABLE deal_alerts (
+  offer_id TEXT PRIMARY KEY REFERENCES offers(id) ON DELETE CASCADE,
+  price INTEGER NOT NULL CHECK (price > 0),
+  worth INTEGER NOT NULL CHECK (worth > 0),
+  saving INTEGER NOT NULL,
+  chance REAL CHECK (chance IS NULL OR chance BETWEEN 0 AND 1),
+  alerted_at TEXT NOT NULL,
+  seen_at TEXT
+, seen_availability TEXT) STRICT;
+CREATE INDEX idx_deal_alerts_unseen ON deal_alerts(alerted_at) WHERE seen_at IS NULL;
+
+-- deal_triage
+CREATE TABLE deal_triage (
+  offer_id TEXT PRIMARY KEY REFERENCES offers(id) ON DELETE CASCADE,
+  state TEXT NOT NULL CHECK (state IN ('seen','snoozed','dismissed')),
+  until TEXT,
+  price_at INTEGER NOT NULL CHECK (price_at > 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 ) STRICT;
 
 -- deal_verdicts
@@ -254,6 +385,24 @@ CREATE TABLE identification_jobs (
 ) STRICT;
 CREATE INDEX idx_identification_jobs_claim
   ON identification_jobs(status, run_after, lease_expires_at, created_at);
+
+-- label_groups
+CREATE TABLE label_groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+  normalized_name TEXT NOT NULL CHECK (length(normalized_name) BETWEEN 1 AND 60),
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE (normalized_label, normalized_name)
+) STRICT;
+
+-- labels
+CREATE TABLE labels (
+  normalized_label TEXT PRIMARY KEY CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  label TEXT NOT NULL CHECK (length(trim(label)) BETWEEN 1 AND 60),
+  created_at TEXT NOT NULL
+) STRICT;
 
 -- metadata_evidence
 CREATE TABLE metadata_evidence (
@@ -490,10 +639,11 @@ CREATE TABLE offers (
   seen_count INTEGER NOT NULL DEFAULT 0 CHECK (seen_count >= 0),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
-, image_url TEXT CHECK (image_url IS NULL OR (length(image_url) <= 1000 AND image_url LIKE 'https://%')), availability_checked_at TEXT, availability_changed_at TEXT, condition_text TEXT CHECK (condition_text IS NULL OR length(condition_text) <= 200), condition_class TEXT CHECK (condition_class IS NULL OR condition_class IN ('new','very_good','good','satisfactory','unknown')), buyer_fee INTEGER CHECK (buyer_fee IS NULL OR buyer_fee >= 0), shipping_cost INTEGER CHECK (shipping_cost IS NULL OR shipping_cost >= 0), seller_id TEXT CHECK (seller_id IS NULL OR length(seller_id) <= 100), seller_name TEXT CHECK (seller_name IS NULL OR length(seller_name) <= 200), seller_business INTEGER CHECK (seller_business IS NULL OR seller_business IN (0,1)), photo_count INTEGER CHECK (photo_count IS NULL OR photo_count >= 0), listed_at TEXT, listed_at_text TEXT CHECK (listed_at_text IS NULL OR length(listed_at_text) <= 60), favourite_count INTEGER CHECK (favourite_count IS NULL OR favourite_count >= 0), view_count INTEGER CHECK (view_count IS NULL OR view_count >= 0), source_availability TEXT CHECK (source_availability IS NULL OR length(source_availability) <= 100), shipping_checked_at TEXT) STRICT;
+, image_url TEXT CHECK (image_url IS NULL OR (length(image_url) <= 1000 AND image_url LIKE 'https://%')), availability_checked_at TEXT, availability_changed_at TEXT, condition_text TEXT CHECK (condition_text IS NULL OR length(condition_text) <= 200), condition_class TEXT CHECK (condition_class IS NULL OR condition_class IN ('new','very_good','good','satisfactory','unknown')), buyer_fee INTEGER CHECK (buyer_fee IS NULL OR buyer_fee >= 0), shipping_cost INTEGER CHECK (shipping_cost IS NULL OR shipping_cost >= 0), seller_id TEXT CHECK (seller_id IS NULL OR length(seller_id) <= 100), seller_name TEXT CHECK (seller_name IS NULL OR length(seller_name) <= 200), seller_business INTEGER CHECK (seller_business IS NULL OR seller_business IN (0,1)), photo_count INTEGER CHECK (photo_count IS NULL OR photo_count >= 0), listed_at TEXT, listed_at_text TEXT CHECK (listed_at_text IS NULL OR length(listed_at_text) <= 60), favourite_count INTEGER CHECK (favourite_count IS NULL OR favourite_count >= 0), view_count INTEGER CHECK (view_count IS NULL OR view_count >= 0), source_availability TEXT CHECK (source_availability IS NULL OR length(source_availability) <= 100), shipping_checked_at TEXT, listing_age_checked_at TEXT) STRICT;
 CREATE INDEX idx_offers_first_seen ON offers(first_seen_at);
 CREATE INDEX idx_offers_lifecycle ON offers(availability, availability_checked_at, last_seen_at);
 CREATE INDEX idx_offers_seller ON offers(source, seller_id) WHERE seller_id IS NOT NULL;
+CREATE INDEX idx_offers_seller_name ON offers(source, seller_id, seller_name) WHERE seller_id IS NOT NULL;
 CREATE UNIQUE INDEX uq_offers_source_external
   ON offers(source, external_offer_id) WHERE external_offer_id IS NOT NULL;
 CREATE UNIQUE INDEX uq_offers_source_url
@@ -515,6 +665,15 @@ BEGIN
     WHERE q.type = 'text';
 END;
 
+-- own_series
+CREATE TABLE own_series (
+  normalized_name TEXT PRIMARY KEY CHECK (length(normalized_name) BETWEEN 1 AND 120),
+  name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+  grouping TEXT CHECK (grouping IS NULL OR length(trim(grouping)) BETWEEN 1 AND 100),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
+
 -- persons
 CREATE TABLE persons (
   id TEXT PRIMARY KEY,
@@ -522,6 +681,33 @@ CREATE TABLE persons (
   sort_name TEXT,
   normalized_name TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL
+) STRICT;
+
+-- price_targets
+CREATE TABLE price_targets (
+  id TEXT PRIMARY KEY,
+  scope TEXT NOT NULL CHECK (scope IN ('edition','work')),
+  edition_id TEXT REFERENCES editions(id) ON DELETE CASCADE,
+  work_id TEXT REFERENCES works(id) ON DELETE CASCADE,
+  max_price INTEGER NOT NULL CHECK (max_price > 0 AND max_price < 1000000),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK ((scope='edition' AND edition_id IS NOT NULL AND work_id IS NULL)
+      OR (scope='work' AND work_id IS NOT NULL AND edition_id IS NULL))
+) STRICT;
+CREATE UNIQUE INDEX uq_price_targets_edition ON price_targets(edition_id) WHERE edition_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_price_targets_work ON price_targets(work_id) WHERE work_id IS NOT NULL;
+
+-- push_subscriptions
+CREATE TABLE push_subscriptions (
+  endpoint TEXT PRIMARY KEY CHECK (length(endpoint) BETWEEN 10 AND 2000),
+  p256dh TEXT NOT NULL CHECK (length(p256dh) BETWEEN 80 AND 100),
+  auth TEXT NOT NULL CHECK (length(auth) BETWEEN 16 AND 32),
+  created_at TEXT NOT NULL,
+  last_sent_at TEXT,
+  last_error TEXT,
+  failures INTEGER NOT NULL DEFAULT 0 CHECK (failures >= 0)
 ) STRICT;
 
 -- rejection_rules
@@ -644,6 +830,28 @@ CREATE TABLE series_definitions (
   updated_at TEXT NOT NULL
 ) STRICT;
 
+-- series_volume_status
+CREATE TABLE series_volume_status (
+  normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  volume INTEGER NOT NULL CHECK (volume BETWEEN 1 AND 10000),
+  status TEXT NOT NULL CHECK (status IN ('owned', 'ordered', 'skipped')),
+  note TEXT CHECK (note IS NULL OR length(note) <= 200),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (normalized_label, volume)
+) STRICT;
+
+-- series_volumes
+CREATE TABLE series_volumes (
+  normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  volume INTEGER NOT NULL CHECK (volume BETWEEN 1 AND 10000),
+  title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 300),
+  aliases_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(aliases_json)),
+  original_title TEXT CHECK (original_title IS NULL OR length(original_title) <= 300),
+  isbns_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(isbns_json)),
+  updated_at TEXT NOT NULL, section TEXT CHECK (section IS NULL OR length(section) <= 120),
+  PRIMARY KEY (normalized_label, volume)
+) STRICT;
+
 -- source_health
 CREATE TABLE source_health (
   source TEXT PRIMARY KEY,
@@ -653,6 +861,46 @@ CREATE TABLE source_health (
   last_error TEXT,
   status TEXT NOT NULL
 ) STRICT;
+
+-- stock_events
+CREATE TABLE stock_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id TEXT NOT NULL REFERENCES stock_items(id) ON DELETE CASCADE,
+  from_status TEXT CHECK (from_status IS NULL OR from_status IN ('bought','listed','sold','dropped')),
+  to_status TEXT NOT NULL CHECK (to_status IN ('bought','listed','sold','dropped')),
+  at TEXT NOT NULL,
+  undone_at TEXT
+) STRICT;
+CREATE INDEX idx_stock_events_item ON stock_events(item_id, id);
+
+-- stock_items
+CREATE TABLE stock_items (
+  id TEXT PRIMARY KEY,
+  edition_id TEXT NOT NULL REFERENCES editions(id),
+  offer_id TEXT REFERENCES offers(id) ON DELETE SET NULL,
+  status TEXT NOT NULL CHECK (status IN ('bought','listed','sold','dropped')),
+  bought_at TEXT NOT NULL,
+  listed_at TEXT,
+  sold_at TEXT,
+  dropped_at TEXT,
+  note TEXT CHECK (note IS NULL OR length(note) <= 500),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+, repriced_at TEXT, aging_snoozed_at TEXT, aging_snoozed_market INTEGER, source TEXT CHECK (source IS NULL OR length(source) <= 100), source_seller_id TEXT CHECK (source_seller_id IS NULL OR length(source_seller_id) <= 100), source_phrase TEXT CHECK (source_phrase IS NULL OR length(source_phrase) <= 300)) STRICT;
+CREATE INDEX idx_stock_items_offer ON stock_items(offer_id) WHERE offer_id IS NOT NULL;
+CREATE INDEX idx_stock_items_status ON stock_items(status);
+
+-- stream_listings
+CREATE TABLE stream_listings (
+  item_id INTEGER PRIMARY KEY,
+  cluster_key TEXT NOT NULL CHECK (length(cluster_key) <= 200),
+  phrase TEXT CHECK (phrase IS NULL OR length(phrase) <= 200),
+  title TEXT NOT NULL CHECK (length(title) <= 500),
+  price INTEGER CHECK (price IS NULL OR price > 0),
+  seen_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX idx_stream_listings_cluster ON stream_listings(cluster_key, seen_at);
+CREATE INDEX idx_stream_listings_seen ON stream_listings(seen_at);
 
 -- title_proposals
 CREATE TABLE title_proposals (
@@ -687,6 +935,15 @@ CREATE TABLE vinted_detail_cache (
 , shipping_cost INTEGER CHECK (shipping_cost IS NULL OR shipping_cost >= 0)) STRICT;
 CREATE INDEX idx_vinted_detail_cache_expiry ON vinted_detail_cache(expires_at);
 
+-- watched_sellers
+CREATE TABLE watched_sellers (
+  source TEXT NOT NULL CHECK (length(source) BETWEEN 1 AND 100),
+  seller_id TEXT NOT NULL CHECK (length(seller_id) BETWEEN 1 AND 100),
+  note TEXT CHECK (note IS NULL OR length(note) <= 200),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (source, seller_id)
+) STRICT;
+
 -- work_keys
 CREATE TABLE work_keys (
   work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
@@ -698,14 +955,23 @@ CREATE INDEX idx_work_keys_key ON work_keys(key);
 -- work_keys_dirty
 CREATE TABLE work_keys_dirty (work_id TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
 
+-- work_labels
+CREATE TABLE work_labels (
+  work_id TEXT NOT NULL REFERENCES works(id) ON UPDATE CASCADE ON DELETE CASCADE,
+  label TEXT NOT NULL CHECK (length(trim(label)) BETWEEN 1 AND 60),
+  normalized_label TEXT NOT NULL CHECK (length(normalized_label) BETWEEN 1 AND 60),
+  created_at TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, volume INTEGER CHECK (volume IS NULL OR volume BETWEEN 1 AND 10000), group_id INTEGER,
+  PRIMARY KEY (work_id, normalized_label)
+) STRICT;
+CREATE INDEX idx_work_labels_label ON work_labels(normalized_label);
+
 -- work_series_annotations
-CREATE TABLE work_series_annotations (
+CREATE TABLE "work_series_annotations" (
   work_id TEXT PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
   series TEXT NOT NULL CHECK (length(trim(series)) BETWEEN 1 AND 120),
-  volume INTEGER NOT NULL CHECK (volume BETWEEN 1 AND 10000),
+  volume INTEGER CHECK (volume IS NULL OR volume BETWEEN 1 AND 10000),
   updated_at TEXT NOT NULL
 ) STRICT;
-CREATE INDEX idx_work_series_annotations_series ON work_series_annotations(series,volume);
 
 -- work_universe_overrides
 CREATE TABLE work_universe_overrides (

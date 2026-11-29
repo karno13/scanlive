@@ -227,7 +227,9 @@ export function createProductionCatalog({
       );
       const manualDecisions = Object.fromEntries(
         repository.database
-          .prepare('SELECT action, count(*) AS count FROM review_decisions GROUP BY action')
+          .prepare(
+            "SELECT action, count(*) AS count FROM review_decisions WHERE created_by NOT LIKE 'auto\\_isbn%' ESCAPE '\\' GROUP BY action",
+          )
           .all()
           .map((row) => [row.action, Number(row.count)]),
       );
