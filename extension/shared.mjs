@@ -20,7 +20,16 @@ export function requestPath(message, senderUrl) {
         return null;
       if (message.ids.some((id) => typeof id !== 'string' || !/^\d{1,20}$/.test(id)))
         return null;
-      return '/api/extension/cards?' + new URLSearchParams({ ids: [...new Set(message.ids)].join(',') });
+      const query = new URLSearchParams({ ids: [...new Set(message.ids)].join(',') });
+      if (message.titles != null) {
+        if (!Array.isArray(message.titles) || message.titles.length > 8 ||
+            message.titles.some((pair) => !Array.isArray(pair) || pair.length !== 2 ||
+              !message.ids.includes(pair[0]) || typeof pair[1] !== 'string' || pair[1].length > 120))
+          return null;
+        if (new Set(message.titles.map((pair) => pair[0])).size !== message.titles.length) return null;
+        query.set('titles', JSON.stringify(message.titles));
+      }
+      return '/api/extension/cards?' + query;
     } catch {
       return null;
     }
