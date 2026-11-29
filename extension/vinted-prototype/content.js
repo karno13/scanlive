@@ -119,6 +119,11 @@
         .refresh { background:#e8f1eb; color:#183d2d; }
         .close { background:#f1f3f2; color:#53645a; }
         .error { color:#9b3b32; }
+        .valuation { margin-top:10px; padding-top:9px; border-top:1px solid #e8eeea; }
+        .match { padding:7px 8px; margin-top:6px; border-radius:8px; background:#f3f6f4; }
+        .match-title { font-weight:650; }
+        .match-meta { color:#68766f; font-size:10px; }
+        .value-button { background:#183d2d; color:#fff; }
       </style>
       <section class="panel" aria-label="BookFlip prototype">
         <header class="head"><span class="brand">BOOKFLIP</span><span class="tag">PROTOTYP 0.1</span></header>
@@ -130,8 +135,10 @@
             <div class="cell"><span class="label">Cena</span><span class="value" id="bf-price">Nie wykryto</span></div>
           </div>
           <div class="muted" id="bf-source">Dane odczytywane lokalnie ze strony.</div>
-          <div class="status" id="bf-status">Połączenie z BookFlip API: jeszcze niepodłączone.</div>
+          <div class="status" id="bf-status">BookFlip API: gotowe do połączenia.</div>
+          <div class="valuation" id="bf-valuation" aria-live="polite"></div>
           <div class="actions">
+            <button class="value-button" id="bf-value" type="button">Wyceń w BookFlip</button>
             <button class="refresh" id="bf-refresh" type="button">Skanuj ponownie</button>
             <button class="close" id="bf-close" type="button">Ukryj panel</button>
           </div>
@@ -139,6 +146,7 @@
       </section>`;
 
     shadow.getElementById("bf-refresh").addEventListener("click", render);
+    shadow.getElementById("bf-value").addEventListener("click", runValuation);
     shadow.getElementById("bf-close").addEventListener("click", () => host.remove());
     document.documentElement.appendChild(host);
     return host;
@@ -164,7 +172,59 @@
       ? "Źródło ceny: " + offer.price.source
       : "Cena nie została rozpoznana — selektory strony mogą wymagać korekty.";
     root.getElementById("bf-status").textContent =
-      "Tryb testowy: bez API, bez zapisu danych i bez modyfikowania oferty.";
+      "Połączenie z lokalnym BookFlip API: użyj przycisku „Wyceń”.";
+  }
+
+  function runValuation() {
+    const offer = extractOffer();
+    const host = document.getElementById(HOST_ID);
+    if (!offer || !host) return;
+    const root = host.shadowRoot;
+    const status = root.getElementById("bf-status");
+    const results = root.getElementById("bf-valuation");
+    const button = root.getElementById("bf-value");
+    status.textContent = "Wyszukiwanie książki w katalogu BookFlip…";
+    results.replaceChildren();
+    button.disabled = true;
+    chrome.runtime.sendMessage(
+      { type: "BOOKFLIP_VALUATION", title: offer.title },
+      (reply) => {
+        button.disabled = false;
+        if (chrome.runtime.lastError || !reply?.ok) {
+          status.textContent = "Nie udało się połączyć z BookFlip. Sprawdź, czy lokalny serwer działa i czy skonfigurowano ID rozszerzenia.";
+          return;
+        }
+        const matches = reply.data?.matches || [];
+        if (!matches.length) {
+          status.textContent = "Nie znaleziono pasujących wydań w katalogu BookFlip.";
+          return;
+        }
+        status.textContent = "Wyniki katalogu — sprawdź wydanie przed użyciem wyceny.";
+        for (const match of matches.slice(0, 8)) {
+          const card = document.createElement("div");
+          card.className = "match";
+          const heading = document.createElement("div");
+          heading.className = "match-title";
+          heading.textContent = match.workTitle || match.editionTitle || "Nieznany tytuł";
+          const meta = document.createElement("div");
+          meta.className = "match-meta";
+          meta.textContent = [match.authors?.join(", "), match.editionTitle, match.publisher, match.publicationYear].filter(Boolean).join(" · ");
+          const value = document.createElement("div");
+          value.className = "value";
+          const v = match.valuation;
+          value.textContent = v?.estimate != null
+            ? Math.round(v.low / 100) + "–" + Math.round(v.high / 100) + " zł · orientacyjnie " + Math.round(v.estimate / 100) + " zł"
+            : "Brak danych cenowych";
+          const confidence = document.createElement("div");
+          confidence.className = "match-meta";
+          confidence.textContent = v
+            ? "Wiarygodność: " + (v.confidenceLabel || "nieznana") + " · ofert: " + (v.live || 0) + " · sprzedaże: " + (v.sold || 0)
+            : "";
+          card.append(heading, meta, value, confidence);
+          results.appendChild(card);
+        }
+      }
+    );
   }
 
   function scheduleRender() {
