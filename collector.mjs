@@ -785,6 +785,9 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
   const series = repository.database
     .prepare('SELECT * FROM collector_series ORDER BY position, name')
     .all();
+  // „Dokończenie wszystkich”: each book once, though it fills a volume in two collections.
+  /** @type {Map<string, number>} */
+  const finishOffers = new Map();
   const collections = series.map((row) => {
     const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), {
       at,
@@ -804,6 +807,7 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
           Number(b.cheapest.saving ?? -Infinity) - Number(a.cheapest.saving ?? -Infinity) ||
           a.cheapest.price - b.cheapest.price,
       );
+    for (const volume of deals) finishOffers.set(volume.cheapest.offerId, volume.cheapest.price);
     const next = deals[0];
     return {
       hunt: deals.length,
@@ -825,7 +829,14 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
         : null,
     };
   });
-  return { collections, reading: shelfReading(collections), presets: collectorPresets() };
+  let finishAll = 0;
+  for (const price of finishOffers.values()) finishAll += price;
+  return {
+    collections,
+    finishAll,
+    reading: shelfReading(collections),
+    presets: collectorPresets(),
+  };
 }
 
 /**
@@ -1484,7 +1495,32 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
       });
     }
   }
-  items.sort(
+  // One row per book: a book that is a volume of two collections (overlapping ready lists) is one
+  // row whose cheapest offer buys both; the other volumes go to `also`, their flags join the row.
+  /** @type {Map<string, any>} */
+  const rows = new Map();
+  for (const item of items) {
+    const known = rows.get(item.cheapest.offerId);
+    if (!known) {
+      rows.set(item.cheapest.offerId, { ...item, also: [] });
+      continue;
+    }
+    known.also.push({
+      collectionId: item.collectionId,
+      collection: item.collection,
+      volumeId: item.volumeId,
+      number: item.number,
+      title: item.title,
+    });
+    known.priority ||= item.priority;
+    known.rare ||= item.rare;
+    if (item.inBudget && !known.inBudget) {
+      known.inBudget = true;
+      known.maxPrice = item.maxPrice;
+    }
+  }
+  const merged = [...rows.values()];
+  merged.sort(
     (a, b) =>
       Number(b.priority) - Number(a.priority) ||
       Number(b.inBudget) - Number(a.inBudget) ||
@@ -1493,14 +1529,16 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
       a.cheapest.price - b.cheapest.price,
   );
   return {
-    items,
+    items: merged,
     summary: {
       missing,
       withOffer: items.length,
-      belowWorth: items.filter((item) => Number(item.cheapest.saving) > 0).length,
-      inBudget: items.filter((item) => item.inBudget).length,
-      rare: items.filter((item) => item.rare).length,
-      cost: items.reduce((sum, item) => sum + item.cheapest.price, 0),
+      books: merged.length,
+      belowWorth: merged.filter((item) => Number(item.cheapest.saving) > 0).length,
+      inBudget: merged.filter((item) => item.inBudget).length,
+      rare: merged.filter((item) => item.rare).length,
+      // Each book once, though it fills a volume in two collections.
+      cost: merged.reduce((sum, item) => sum + item.cheapest.price, 0),
     },
     // „Od jednego sprzedawcy”: sellers with several missing volumes now (collector-sellers.mjs).
     sellers: collectorSellers(repository, wanted),

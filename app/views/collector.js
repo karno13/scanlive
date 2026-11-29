@@ -168,7 +168,7 @@ export function shelfMarkup(shelf, escapeHtml) {
   const owned = sum('owned');
   const volumes = sum('volumes');
   const complete = all.filter((item) => item.totals.complete).length;
-  const hero = `<section class="collector-hero"><div><p class="collector-kicker">Twoja kolekcja</p><h2>${owned} ${plural(owned, 'tom', 'tomy', 'tomów')} na półce</h2><p class="collector-sub">${all.length} ${plural(all.length, 'kolekcja', 'kolekcje', 'kolekcji')} · ${volumes} ${plural(volumes, 'tom', 'tomy', 'tomów')} na listach${complete ? ` · <b>${complete} ${plural(complete, 'skompletowana', 'skompletowane', 'skompletowanych')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wartość półki</dt><dd>${money(sum('shelfValue'))}</dd></div>${sum('spent') > 0 ? `<div><dt>Wydane</dt><dd>${money(sum('spent'))}</dd></div>` : ''}<div><dt>Dokończenie wszystkich</dt><dd>${money(sum('finishCost'))}</dd></div></dl></section>`;
+  const hero = `<section class="collector-hero"><div><p class="collector-kicker">Twoja kolekcja</p><h2>${owned} ${plural(owned, 'tom', 'tomy', 'tomów')} na półce</h2><p class="collector-sub">${all.length} ${plural(all.length, 'kolekcja', 'kolekcje', 'kolekcji')} · ${volumes} ${plural(volumes, 'tom', 'tomy', 'tomów')} na listach${complete ? ` · <b>${complete} ${plural(complete, 'skompletowana', 'skompletowane', 'skompletowanych')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wartość półki</dt><dd>${money(sum('shelfValue'))}</dd></div>${sum('spent') > 0 ? `<div><dt>Wydane</dt><dd>${money(sum('spent'))}</dd></div>` : ''}<div><dt>Dokończenie wszystkich</dt><dd>${money(shelf.finishAll ?? sum('finishCost'))}</dd></div></dl></section>`;
   const cards = all
     .map((item) => {
       const covers = [0, 1, 2, 3]
@@ -546,7 +546,9 @@ function huntRowMarkup(item, escapeHtml) {
     item.rare ? `<span class="collector-hunt-badge is-rare" title="${escapeHtml(pulseText(item.pulse))}">${escapeHtml(rareShort(item.pulse))}</span>` : '',
     item.cheapest.saving > 0 ? `<span class="collector-hunt-badge is-deal">taniej o ${escapeHtml(money(item.cheapest.saving))}</span>` : '',
   ].join('');
-  return `<li class="collector-hunt-row"><span class="collector-hunt-cover">${coverTile(item.cover, item.number, escapeHtml)}</span><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}${item.section ? ` · ${escapeHtml(item.section)}` : ''}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b>${badges ? `<span class="collector-hunt-badges">${badges}</span>` : ''}<small>${escapeHtml(item.cheapest.source)}${item.liveOffers > 1 ? ` · ${item.liveOffers} ofert` : ''}${item.cheapest.worth != null ? ` · wycena ${escapeHtml(money(item.cheapest.worth))}` : ''}</small></span><span class="collector-hunt-actions"><a class="button primary compact" href="${escapeHtml(safeOfferHref(item.cheapest.url))}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.cheapest.price))}</a><span class="collector-hunt-quiet"><button type="button" class="link-button" data-hunt-ordered="${escapeHtml(item.volumeId)}">Kupiłem — w drodze</button><button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">Pokaż w kolekcji</button></span></span></li>`;
+  const also = (item.also ?? []).map((other) => `${other.collection} t. ${other.number}`).join(' · ');
+  const volumeIds = [item.volumeId, ...(item.also ?? []).map((other) => other.volumeId)].join(',');
+  return `<li class="collector-hunt-row"><span class="collector-hunt-cover">${coverTile(item.cover, item.number, escapeHtml)}</span><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}${item.section ? ` · ${escapeHtml(item.section)}` : ''}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b>${also ? `<small>też: ${escapeHtml(also)}</small>` : ''}${badges ? `<span class="collector-hunt-badges">${badges}</span>` : ''}<small>${escapeHtml(item.cheapest.source)}${item.liveOffers > 1 ? ` · ${item.liveOffers} ofert` : ''}${item.cheapest.worth != null ? ` · wycena ${escapeHtml(money(item.cheapest.worth))}` : ''}</small></span><span class="collector-hunt-actions"><a class="button primary compact" href="${escapeHtml(safeOfferHref(item.cheapest.url))}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.cheapest.price))}</a><span class="collector-hunt-quiet"><button type="button" class="link-button" data-hunt-ordered="${escapeHtml(volumeIds)}">Kupiłem — w drodze</button><button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">Pokaż w kolekcji</button></span></span></li>`;
 }
 
 /** How many rows a section of „Braki” shows at first and per „Pokaż więcej”. */
@@ -1054,7 +1056,8 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       return;
     }
     if (target.dataset.huntOrdered)
-      return act(() => send(`/api/collector/volumes/${encodeURIComponent(target.dataset.huntOrdered)}/copies`, 'POST', { status: 'ordered' }), 'Zapisano: w drodze.');
+      // One book can be a volume of two collections: each of them gets the copy on its way.
+      return act(() => Promise.all(target.dataset.huntOrdered.split(',').map((id) => send(`/api/collector/volumes/${encodeURIComponent(id)}/copies`, 'POST', { status: 'ordered' }))), 'Zapisano: w drodze.');
     if (target.dataset.huntOpen) {
       state = { view: 'series', id: target.dataset.huntOpen, edit: false };
       detail = null;

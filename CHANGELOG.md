@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (328) — Kolekcja: książka z dwóch kolekcji liczy się raz
+
+- **Braki → Oferty teraz:** książka, która jest tomem dwóch kolekcji (np. gotowe listy „Warhammer Fantasy i Age of Sigmar” i „Warhammer – polska bibliografia”), to teraz jeden wiersz z dopiskiem „też: Warhammer – polska bibliografia t. 5”, a nie dwa. „Kupiłem — w drodze” zapisuje egzemplarz w drodze w obu kolekcjach.
+- **Błąd:** „Wszystkie najtańsze razem” w Brakach i „Dokończenie wszystkich” na Półce liczyły taką książkę dwa razy. Każda kolekcja osobno liczy się jak dotąd.
+- Na kopii bazy (6 kolekcji z gotowych list): 174 → 117 wierszy (50 książek jest w dwóch kolekcjach), suma 12 544 zł → 7 859 zł. Licznik na zakładce Braki dalej mówi, ile brakujących tomów ma ofertę (174).
+
 ## 2026-11-29 (327) — Kolekcja: krótsze ekrany na telefonie
 
 Przegląd UX (Edge, 390 i 1440 px, kopia bazy z 6 kolekcjami z gotowych list, 0 błędów strony, 0 przewijania w bok):

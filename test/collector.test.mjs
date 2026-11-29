@@ -1012,3 +1012,33 @@ test('the stamp sees an ISBN added to a known edition and an original title fill
     repository.close();
   }
 });
+
+test('Braki: a book that is a volume of two collections is one row with the other volume, counted once in the cost', () => {
+  const repository = world();
+  try {
+    createCollection(repository, { name: 'Duchy', text: LIST, universes: ['Warhammer 40.000'] });
+    createCollection(repository, {
+      name: 'Abnett',
+      text: '7. Komisarz Gaunt',
+      universes: ['Warhammer 40.000'],
+    });
+    const hunt = collectorHunt(repository, { at: AT });
+    const rows = hunt.items.filter((item) => item.cheapest.offerId === 'Vinted:1');
+    assert.equal(rows.length, 1);
+    assert.deepEqual(
+      [rows[0].collection, rows[0].number, rows[0].also.map((o) => [o.collection, o.number])],
+      ['Duchy', 2, [['Abnett', 7]]],
+    );
+    assert.equal(hunt.summary.withOffer, 2);
+    assert.equal(hunt.summary.books, 1);
+    assert.equal(hunt.summary.cost, 2500);
+    const shelf = collectorShelf(repository, { at: AT });
+    assert.equal(shelf.finishAll, 2500);
+    assert.equal(
+      shelf.collections.reduce((sum, item) => sum + item.totals.finishCost, 0),
+      5000,
+    );
+  } finally {
+    repository.close();
+  }
+});
