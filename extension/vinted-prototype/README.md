@@ -12,11 +12,26 @@ Minimalny prototyp do sprawdzenia, czy rozszerzenie Chrome może działać na st
 
 ## Czego jeszcze nie robi
 
-- Nie łączy się z lokalnym API BookFlip.
-- Nie odczytuje ani nie zapisuje SQLite.
-- Nie wycenia książek i nie wylicza Deal Score.
+- Łączy się wyłącznie z lokalnym API BookFlip pod `127.0.0.1:4317`.
+- Nie odczytuje ani nie zapisuje SQLite bezpośrednio.
+- Pobiera kandydatów z katalogu i wyceny istniejącego silnika `market-valuation.mjs`; nie wybiera automatycznie wydania.
 - Nie wykonuje żadnych działań zakupowych.
-- Nie wysyła danych poza przeglądarkę.
+- Wysyła tytuł strony do lokalnego BookFlip na tym samym komputerze; nie wysyła go do zewnętrznego serwisu.
+
+## Połączenie z lokalnym BookFlip
+
+1. Uruchom BookFlip na komputerze i sprawdź, czy działa pod `http://127.0.0.1:4317`.
+2. W `chrome://extensions` skopiuj **ID** tego rozszerzenia.
+3. W PowerShell ustaw zmienną środowiskową (wstaw własne ID):
+
+   ```powershell
+   setx BOOKFLIP_EXTENSION_ID "ID_ROZSZERZENIA"
+   ```
+
+4. Zamknij i uruchom ponownie BookFlip, aby odczytał nową zmienną.
+5. Przeładuj rozszerzenie w Chrome.
+
+Serwer dopuszcza origin tego jednego skonfigurowanego rozszerzenia wyłącznie dla `POST /api/extension/valuation`. Pozostałe reguły Host/Origin pozostają bez zmian. Zapytanie jest tylko do odczytu i nie zapisuje oferty ani nie zmienia katalogu.
 
 ## Instalacja w Chrome
 
