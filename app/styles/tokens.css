@@ -113,6 +113,18 @@
   --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-book: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --font-mono: 'Cascadia Mono', ui-monospace, Consolas, monospace;
+  /* Regał (Kolekcja): drewno półki, tło szafki, połysk grzbietu. */
+  --shelf-wood: #b07d4f;
+  --shelf-edge: #7a5230;
+  --shelf-back: #f6efe5;
+  --spine-sheen: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.22) 0,
+    rgba(255, 255, 255, 0) 22%,
+    rgba(0, 0, 0, 0) 70%,
+    rgba(0, 0, 0, 0.32) 100%
+  );
+  --spine-shade: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0, rgba(0, 0, 0, 0.55) 100%);
   color-scheme: light;
 }
 /* Paper is white in both themes: the printed fair sheet (Łowca); no dark value on purpose. */
@@ -178,6 +190,9 @@
     --shadow-tint: rgba(0, 0, 0, 0.3);
     --zebra: #19212b;
     --topbar-bg: rgba(15, 20, 26, 0.82);
+    --shelf-wood: #5e4129;
+    --shelf-edge: #3b2818;
+    --shelf-back: #1c1915;
     --hero-bg: linear-gradient(135deg, #0b3b30 0%, #105a43 55%, #14664b 100%);
     --hero-pill-text: #0b3b30;
     --hero-text: #f2fbf7;
@@ -266,6 +281,9 @@
   --shadow-tint: rgba(0, 0, 0, 0.3);
   --zebra: #19212b;
   --topbar-bg: rgba(15, 20, 26, 0.82);
+  --shelf-wood: #5e4129;
+  --shelf-edge: #3b2818;
+  --shelf-back: #1c1915;
   --hero-bg: linear-gradient(135deg, #0b3b30 0%, #105a43 55%, #14664b 100%);
   --hero-pill-text: #0b3b30;
   --hero-text: #f2fbf7;

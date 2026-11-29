@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (340) — Półka jako regał z grzbietami książek
+
+- **Półka** w „Kolekcji” to teraz regał: każda kolekcja jest półką z drewnianą deską, na której stoją grzbiety tomów w kolejności kolekcji (bez podserii, potem podserie po numerach). Tom, który masz, ma grzbiet wycięty z okładki (bez okładki: kolorowe płótno); tom w drodze jest przygaszony z bursztynowym paskiem; brakujący to puste miejsce z numerem. Niebieska kropka = jest oferta, zielona pulsująca = okazja (poniżej wyceny albo w Twojej cenie „Kupuję do”), ★ = „Najbardziej chcę”, czerwona zakładka = czytasz teraz, ✓ przy numerze = przeczytany.
+- Kliknięcie grzbietu otwiera ten tom w szufladzie, a nazwa półki — całą kolekcję. Na komputerze półka zawija się w kolejne deski (78 tomów = 2 deski), na telefonie przewija się w bok.
+- **Nagłówek półki** jest ciemnozielony z dużą liczbą tomów, „N% zebrane” i paskiem całej biblioteki (odcinek na kolekcję, szerokość wg liczby tomów).
+- Sprawdzone w Edge (1440 i 390 px, jasny i ciemny motyw) na kopii danych z 3 kolekcjami (138 tomów): 0 błędów strony.
+
 ## 2026-11-29 (339) — Edycja i usuwanie kolekcji łatwe do znalezienia
 
 - **Błąd:** zmiany nazwy i usunięcia kolekcji nie dało się znaleźć: przycisk nazywał się „Układaj kolekcję”, a „Usuń kolekcję” stało pod całą ścianą tomów (przy 47 tomach daleko w dół). Teraz przycisk w kolekcji to „Edytuj kolekcję”, a pod polami nazwy, opisu i „Gdzie szukać książek” od razu jest „Usuń kolekcję” (z potwierdzeniem, jak dotąd). Sprawdzone w Edge na 1366 i 390 px: zmiana nazwy i usunięcie działają.

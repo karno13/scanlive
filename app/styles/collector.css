@@ -588,22 +588,34 @@
   }
 }
 
-/* Hero of the shelf */
+/* Hero of the shelf: the whole library at a glance */
 .collector-hero {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px 16px;
-  padding: 16px 22px;
+  gap: 14px 18px;
+  padding: 22px 26px 20px;
   border-radius: var(--radius);
-  background: var(--brand-soft);
-  border: 1px solid var(--line-soft);
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  box-shadow: var(--shadow-card);
+}
+.collector-hero .collector-kicker,
+.collector-hero .collector-sub {
+  color: var(--hero-text);
+  opacity: 0.82;
 }
 .collector-hero h2 {
   margin: 2px 0 0;
+  font-family: var(--font-display);
   font-size: 26px;
   line-height: 1.15;
+}
+.collector-hero-number {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 .collector-stats {
   display: flex;
@@ -615,11 +627,12 @@
   min-width: 120px;
   padding: 8px 14px;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  background: var(--hero-soft);
+  color: var(--hero-text);
 }
 .collector-stats dt {
-  color: var(--muted);
+  color: var(--hero-text);
+  opacity: 0.8;
   font-size: 12px;
 }
 .collector-stats dd {
@@ -627,95 +640,387 @@
   font-size: 18px;
   font-weight: 700;
 }
-
-/* Shelf of collections */
-.collector-shelf {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 16px;
+.collector-library-bar {
+  flex: 1 1 100%;
+  width: 100%;
+  height: 12px;
 }
-.collector-card {
+.collector-library-track {
+  fill: var(--hero-soft);
+}
+.collector-library-owned {
+  fill: var(--hero-text);
+}
+.collector-library-ordered {
+  fill: var(--accent-amber-soft);
+}
+
+/* Regał: one shelf of spines per collection */
+.collector-bookcase {
   display: grid;
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--card-line);
+  gap: 18px;
+  padding: 18px 18px 20px;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--shelf-back);
+  border: 1px solid var(--line-soft);
   box-shadow: var(--shadow-card);
+}
+.collector-case {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.collector-case-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.collector-case-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+.collector-case-name {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
   font: inherit;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 750;
   text-align: left;
   cursor: pointer;
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
 }
-.collector-card:hover {
-  transform: translateY(-2px);
+.collector-case-name span {
+  color: var(--brand);
+  transition: margin 0.15s ease;
+}
+.collector-case-name:hover span {
+  margin-left: 4px;
+}
+.collector-case-name:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: var(--radius-xs);
+}
+.collector-case-count {
+  color: var(--muted);
+  font-weight: 600;
+}
+.collector-case-next {
+  flex: 1 1 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+.collector-case-next b {
+  color: var(--text);
+}
+.collector-case-next.is-complete {
+  color: var(--good);
+  font-weight: 700;
+}
+.collector-case.is-complete .collector-case-name {
+  color: var(--good);
+}
+.collector-case-empty {
+  margin: 0;
+  padding: 18px 12px 22px;
+  border-bottom: 14px solid var(--shelf-wood);
+  color: var(--muted);
+}
+/* The planks: every line of spines is var(--case-row) tall and stands on wood drawn by the background. */
+.collector-case-row {
+  --case-row: 176px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin: 0;
+  padding: 0 10px;
+  list-style: none;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0,
+    transparent calc(var(--case-row) - 14px),
+    var(--shelf-wood) calc(var(--case-row) - 14px),
+    var(--shelf-wood) calc(var(--case-row) - 4px),
+    var(--shelf-edge) calc(var(--case-row) - 4px),
+    var(--shelf-edge) var(--case-row)
+  );
+}
+.collector-spine {
+  display: flex;
+  align-items: flex-end;
+  height: var(--case-row);
+  padding: 0 1px 14px;
+}
+.collector-spine-button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 30px;
+  height: 132px;
+  padding: 0 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--surface-3);
+  box-shadow: var(--cover-shadow);
+  color: var(--cover-text);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.collector-spine[data-h='1'] .collector-spine-button {
+  width: 32px;
+  height: 140px;
+}
+.collector-spine[data-h='2'] .collector-spine-button {
+  height: 148px;
+}
+.collector-spine[data-h='3'] .collector-spine-button {
+  width: 34px;
+  height: 124px;
+}
+/* A volume on the shelf without a cover: a cloth binding in one of 12 hues. */
+.collector-spine[data-hue] .collector-spine-button {
+  background: linear-gradient(
+    90deg,
+    hsl(var(--cover-hue) 34% 40%),
+    hsl(calc(var(--cover-hue) + 20) 38% 26%)
+  );
+}
+.collector-spine[data-hue='0'] {
+  --cover-hue: 8;
+}
+.collector-spine[data-hue='1'] {
+  --cover-hue: 28;
+}
+.collector-spine[data-hue='2'] {
+  --cover-hue: 45;
+}
+.collector-spine[data-hue='3'] {
+  --cover-hue: 95;
+}
+.collector-spine[data-hue='4'] {
+  --cover-hue: 140;
+}
+.collector-spine[data-hue='5'] {
+  --cover-hue: 165;
+}
+.collector-spine[data-hue='6'] {
+  --cover-hue: 190;
+}
+.collector-spine[data-hue='7'] {
+  --cover-hue: 210;
+}
+.collector-spine[data-hue='8'] {
+  --cover-hue: 235;
+}
+.collector-spine[data-hue='9'] {
+  --cover-hue: 265;
+}
+.collector-spine[data-hue='10'] {
+  --cover-hue: 300;
+}
+.collector-spine[data-hue='11'] {
+  --cover-hue: 335;
+}
+.collector-spine-button:hover,
+.collector-spine-button:focus-visible {
+  z-index: 1;
+  transform: translateY(-10px);
   box-shadow: var(--shadow-lift);
 }
-.collector-card:focus-visible {
+.collector-spine-button:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
-.collector-card.is-complete {
-  border-color: var(--good);
-}
-.collector-mosaic {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
-  aspect-ratio: 8 / 3;
-  background: var(--surface-3);
-}
-.collector-mosaic-cell {
-  overflow: hidden;
-  background: var(--surface-2);
-}
-.collector-mosaic-cell img {
+.collector-spine-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.collector-card-body {
-  display: grid;
-  gap: 6px;
-  padding: 14px 16px 16px;
+.collector-spine.has-cover .collector-spine-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--spine-shade);
 }
-.collector-card-head {
+.collector-spine-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--spine-sheen);
+  pointer-events: none;
+}
+.collector-spine-title {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  padding: 8px 0 4px;
+  font-family: var(--font-book);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px var(--cover-ink);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.collector-spine-number {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+/* A missing volume: an empty slot with its number, a dot when somebody sells it. */
+.collector-spine.is-missing .collector-spine-button {
+  width: 22px;
+  background: transparent;
+  box-shadow: none;
+  outline: 1.5px dashed var(--line-strong);
+  outline-offset: -1.5px;
+  color: var(--faint);
+}
+.collector-spine.is-missing .collector-spine-button::after {
+  content: none;
+}
+.collector-spine.is-missing .collector-spine-title {
+  visibility: hidden;
+}
+.collector-spine.is-missing .collector-spine-button:hover {
+  background: var(--surface);
+  color: var(--muted);
+}
+.collector-spine-dot {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+}
+.collector-spine-dot.is-deal {
+  background: var(--good);
+  animation: collector-spine-pulse 1.8s ease-out infinite;
+}
+@keyframes collector-spine-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--good);
+  }
+  70% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+/* On its way: the book is there, but faded with an amber cap. */
+.collector-spine.is-ordered .collector-spine-button {
+  border-top: 5px solid var(--accent-amber);
+  opacity: 0.72;
+}
+.collector-spine-ribbon {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  z-index: 2;
+  width: 7px;
+  height: 26px;
+  background: var(--bad);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+.collector-spine-star {
+  position: absolute;
+  top: 20px;
+  right: 0;
+  left: 0;
+  color: var(--accent-amber);
+  font-size: 12px;
+  text-align: center;
+}
+.collector-spine[data-read='read'] .collector-spine-number::after {
+  content: ' ✓';
+}
+.collector-case-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.collector-case-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 14px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: var(--shelf-edge);
+  vertical-align: -2px;
+}
+.collector-case-legend .is-ordered::before {
+  background: var(--accent-amber);
+}
+.collector-case-legend .is-missing::before {
+  background: transparent;
+  outline: 1.5px dashed var(--line-strong);
+  outline-offset: -1.5px;
+}
+.collector-case-legend .is-offer::before,
+.collector-case-legend .is-deal::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  vertical-align: 0;
+}
+.collector-case-legend .is-deal::before {
+  background: var(--good);
+}
+.collector-case-new {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.collector-card-name {
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.25;
+.collector-case-new:hover {
+  background: var(--surface);
 }
-.collector-card-count {
+.collector-case-new span:last-child {
+  display: grid;
+}
+.collector-case-new small {
   color: var(--muted);
 }
-.collector-next {
-  margin: 0;
-  font-size: 13px;
-}
-.collector-next.is-complete {
-  color: var(--good);
-  font-weight: 700;
-}
-.collector-card-new {
-  place-items: center;
-  align-content: center;
-  min-height: 220px;
-  gap: 6px;
-  border-style: dashed;
-  background: var(--surface-2);
-  box-shadow: none;
-}
-.collector-card-new small {
-  color: var(--muted);
+.collector-case-new .collector-new-plus {
+  width: 40px;
+  height: 40px;
+  font-size: 24px;
 }
 .collector-new-plus {
   display: grid;
@@ -1977,11 +2282,43 @@
     grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
     gap: 12px 8px;
   }
-  .collector-mosaic {
-    aspect-ratio: 4 / 1;
+  .collector-hero-number {
+    font-size: 34px;
   }
-  .collector-card-body {
-    padding: 10px 12px 12px;
+  /* Phone: one plank per collection that scrolls sideways, like walking along a bookcase. */
+  .collector-bookcase {
+    padding: 14px 0 16px;
+    border-radius: var(--radius-sm);
+  }
+  .collector-case-head,
+  .collector-case-legend {
+    padding: 0 14px;
+  }
+  .collector-case-new {
+    margin: 0 14px;
+  }
+  .collector-case-row {
+    --case-row: 160px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .collector-spine {
+    scroll-snap-align: start;
+  }
+  .collector-spine-button {
+    height: 120px;
+  }
+  .collector-spine[data-h='1'] .collector-spine-button {
+    height: 128px;
+  }
+  .collector-spine[data-h='2'] .collector-spine-button {
+    height: 134px;
+  }
+  .collector-spine[data-h='3'] .collector-spine-button {
+    height: 114px;
   }
   .collector-drawer-head {
     grid-template-columns: 72px 1fr auto;
@@ -1999,7 +2336,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .collector-card,
+  .collector-spine-button,
   .collector-cover,
   .collector-ring-value,
   .collector-complete.is-new {

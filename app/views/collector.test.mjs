@@ -38,6 +38,7 @@ import {
   starsMarkup,
   streakLineMarkup,
   shelfMarkup,
+  spineHeight,
   tabsMarkup,
   tileMarkup,
   unassignedMarkup,
@@ -57,30 +58,49 @@ test('the ring is SVG with the percent and no inline style', () => {
   assert.match(ringMarkup(100), /is-complete/);
 });
 
-test('the shelf: totals, a card per collection with its next missing volume, and „Nowa kolekcja”', () => {
+test('the shelf: totals, a bookcase shelf per collection with its next missing volume, and „Nowa kolekcja”', () => {
+  const spines = [
+    { id: 'v1', number: 1, title: 'Pierwszy', section: null, state: 'owned', cover: '/api/image?u=1', read: 'read', priority: false, price: null, deal: false },
+    { id: 'v2', number: 2, title: 'Drugi', section: null, state: 'missing', cover: null, read: null, priority: true, price: 2500, deal: true },
+    { id: 'v3', number: 3, title: 'Trzeci', section: null, state: 'ordered', cover: null, read: 'reading', priority: false, price: null, deal: false },
+  ];
   const html = shelfMarkup(
     {
       collections: [
-        { id: 'a', name: 'Duchy <Gaunta>', totals: totals(), covers: ['/api/image?u=1'], next: { number: 3, title: 'Nekropolia', price: 2500, saving: 1500 } },
-        { id: 'b', name: 'Komplet', totals: totals({ complete: true, percent: 100, owned: 4, ordered: 0, missing: 0 }), covers: [], next: null },
+        { id: 'a', name: 'Duchy <Gaunta>', totals: totals(), covers: ['/api/image?u=1'], spines, next: { number: 3, title: 'Nekropolia', price: 2500, saving: 1500 } },
+        { id: 'b', name: 'Komplet', totals: totals({ complete: true, percent: 100, owned: 4, ordered: 0, missing: 0 }), covers: [], spines: [], next: null },
       ],
       presets: [],
     },
     escapeHtml,
   );
-  assert.match(html, /<h2>5 tomów na półce<\/h2>/);
-  assert.match(html, /2 kolekcje · 8 tomów na listach · <b>1 skompletowana<\/b>/);
-  assert.match(html, /data-collector-open="a"><span class="collector-mosaic"><span class="collector-mosaic-cell"><img class="collector-cover-img" src="\/api\/image\?u=1"/);
-  assert.match(html, /Duchy &#60;Gaunta&#62;/);
+  assert.match(html, /<h2><span class="collector-hero-number">5<\/span> tomów na półce<\/h2>/);
+  assert.match(html, /2 kolekcje · 8 tomów na listach · \d+% zebrane · <b>1 skompletowana<\/b>/);
+  assert.match(html, /<svg class="collector-library-bar"[^>]*>.*<title>Duchy &#60;Gaunta&#62;: /);
+  assert.match(html, /data-collector-open="a">Duchy &#60;Gaunta&#62; <span aria-hidden="true">→<\/span>/);
   assert.match(html, /Najbliższy brak: <b>t\. 3 Nekropolia<\/b> od 25,00\s?zł <span class="collector-saving">taniej o 15,00\s?zł/);
-  assert.match(html, /collector-card is-complete" data-collector-open="b"/);
+  assert.match(html, /<section class="collector-case is-complete">/);
+  assert.match(html, /Pusta półka/);
   assert.match(html, /data-collector-new/);
+  assert.doesNotMatch(html, /style=/);
+  // Spines: the cover strip for an owned volume, an empty slot with a pulsing dot for a deal.
+  assert.match(html, /<li class="collector-spine is-owned has-cover" data-h="\d" data-read="read"><button type="button" class="collector-spine-button" data-read-open="v1" data-collection="a"[^>]*><img class="collector-spine-img" src="\/api\/image\?u=1"/);
+  assert.match(html, /aria-label="t\. 2 Drugi, Brakuje, od 25,00\s?zł, okazja"/);
+  assert.match(html, /collector-spine-dot is-deal/);
+  assert.match(html, /collector-spine-star/);
+  assert.match(html, /<li class="collector-spine is-ordered" data-h="\d" data-hue="\d+" data-read="reading">.*collector-spine-ribbon/);
   // The „Wydane” tile is left out at 0, and the tiles stay balanced either way.
   const stats = (markup) => markup.slice(markup.indexOf('<dl class="collector-stats">'), markup.indexOf('</dl>'));
   assert.match(stats(html), /<dt>Wydane<\/dt>/);
   const free = shelfMarkup({ collections: [{ id: 'a', name: 'A', totals: totals({ spent: 0 }), covers: [], next: null }], presets: [] }, escapeHtml);
   assert.doesNotMatch(free, /<dt>Wydane<\/dt>/);
   for (const markup of [stats(html), stats(free)]) assert.equal(markup.split('<div>').length, markup.split('</div>').length);
+});
+
+test('a spine keeps its height between visits', () => {
+  const spine = { number: 7, title: 'Legion' };
+  assert.equal(spineHeight(spine), spineHeight({ ...spine }));
+  assert.ok([0, 1, 2, 3].includes(spineHeight(spine)));
 });
 
 test('a tile: missing greyed with its price, owned with a tick, on its way, wanted most', () => {

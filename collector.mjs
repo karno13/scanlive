@@ -777,6 +777,40 @@ export function totals(/** @type {any[]} */ rows) {
 }
 
 /**
+ * „Regał”: one spine per volume of a collection, in the collection order (volumes without a
+ * sub-series first, then each sub-series, by number); skipped volumes are left out. A missing
+ * volume carries the cheapest offer (an edition reached by ISBN) and whether it is under the
+ * valuation or the owner's price.
+ * @param {any} detail
+ */
+export function shelfSpines(detail) {
+  const sections = detail.sections ?? [];
+  const rank = (/** @type {any} */ volume) => {
+    const at = volume.section ? sections.indexOf(volume.section) : -1;
+    return at < 0 ? -1 : at;
+  };
+  return detail.volumes
+    .filter((/** @type {any} */ volume) => volume.state !== 'skipped')
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => rank(a) - rank(b) || a.number - b.number)
+    .map((/** @type {any} */ volume) => ({
+      id: volume.id,
+      number: volume.number,
+      title: volume.title,
+      section: volume.section ?? null,
+      state: volume.state,
+      cover: volume.cover ?? null,
+      read: volume.reading?.status ?? null,
+      priority: Boolean(volume.priority),
+      price: volume.state === 'missing' && volume.cheapest ? volume.cheapest.price : null,
+      deal:
+        volume.state === 'missing' &&
+        Boolean(volume.cheapest) &&
+        (Number(volume.cheapest.saving) > 0 ||
+          (volume.maxPrice != null && volume.cheapest.price <= volume.maxPrice)),
+    }));
+}
+
+/**
  * The shelf: every collection with its totals, up to 4 covers (owned volumes first) and the best
  * offer on a missing volume now.
  * @param {Repo} repository
@@ -811,6 +845,7 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
     for (const volume of deals) finishOffers.set(volume.cheapest.offerId, volume.cheapest.price);
     const next = deals[0];
     return {
+      spines: shelfSpines(detail),
       hunt: deals.length,
       id: detail.id,
       name: detail.name,

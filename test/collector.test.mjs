@@ -33,6 +33,7 @@ import {
   markVolumesOrdered,
   collectorFitsOfWork,
   adoptWork,
+  shelfSpines,
 } from '../collector.mjs';
 import { setReading } from '../collector-reading.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
@@ -1186,4 +1187,40 @@ test('adopting is safe: a second click, a volume listing the same ISBN, a bad pr
   } finally {
     repository.close();
   }
+});
+
+test('„Regał”: a spine per volume in the collection order, skipped left out, a deal under the valuation or the owner’s price', () => {
+  const volume = (id, number, section, state, cheapest = null, extra = {}) => ({
+    id,
+    number,
+    title: `T${number}`,
+    section,
+    state,
+    cover: null,
+    reading: null,
+    priority: false,
+    maxPrice: null,
+    cheapest,
+    ...extra,
+  });
+  const spines = shelfSpines({
+    sections: ['B', 'A'],
+    volumes: [
+      volume('a1', 1, 'A', 'owned', null, { reading: { status: 'read' } }),
+      volume('b2', 2, 'B', 'missing', { price: 3000, saving: 500 }),
+      volume('b1', 1, 'B', 'missing', { price: 3000, saving: -100 }, { maxPrice: 3000 }),
+      volume('x5', 5, null, 'missing', { price: 4000, saving: null }),
+      volume('x1', 1, null, 'skipped'),
+    ],
+  });
+  assert.deepEqual(
+    spines.map((spine) => [spine.id, spine.price, spine.deal]),
+    [
+      ['x5', 4000, false],
+      ['b1', 3000, true],
+      ['b2', 3000, true],
+      ['a1', null, false],
+    ],
+  );
+  assert.equal(spines.at(-1).read, 'read');
 });

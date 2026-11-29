@@ -187,30 +187,75 @@ export function valueChartMarkup(trend) {
   return `<section class="collector-panel collector-value"><h3 class="collector-section">Wartość półki w czasie</h3><svg class="collector-value-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${`Wartość półki od ${points[0].day} (${money(points[0].value)}) do ${last.day} (${money(last.value)})`}"><polygon class="collector-value-area" points="${area}"></polygon><polyline class="collector-value-line" points="${line}"></polyline></svg><p class="collector-sub">${points[0].day}: ${money(points[0].value)} (${points[0].owned} ${plural(points[0].owned, 'tom', 'tomy', 'tomów')}) → ${last.day}: <b>${money(last.value)}</b> (${last.owned} ${plural(last.owned, 'tom', 'tomy', 'tomów')}). Wycena idzie za rynkiem: to, ile półka jest warta według ofert, nie cena, którą byś dostał.</p></section>`;
 }
 
-/** The shelf: totals of everything, a card per collection and the „new collection” card. Pure (tested). */
+/** A spine's height bucket (0–3), fixed per volume so the shelf does not jump between visits. Pure. */
+export function spineHeight(spine) {
+  const text = `${spine.number}:${spine.title ?? ''}`;
+  let hash = 0;
+  for (const char of text) hash = (hash * 31 + char.codePointAt(0)) % 9973;
+  return hash % 4;
+}
+
+/** One spine of „Regał”: the cover's middle strip as the spine, a gap with its number when missing. Pure (tested). */
+export function spineMarkup(spine, collectionId, escapeHtml) {
+  const missing = spine.state === 'missing';
+  const offer = missing && spine.price != null;
+  const label = `t. ${spine.number} ${spine.title}, ${STATE_TEXT[spine.state] ?? ''}${offer ? `, od ${money(spine.price)}${spine.deal ? ', okazja' : ''}` : ''}${spine.read ? `, ${READ_TEXT[spine.read].toLowerCase()}` : ''}`;
+  const image = !missing && spine.cover ? `<img class="collector-spine-img" src="${escapeHtml(spine.cover)}" alt="" loading="lazy" decoding="async">` : '';
+  const dot = offer ? `<span class="collector-spine-dot${spine.deal ? ' is-deal' : ''}" aria-hidden="true"></span>` : '';
+  const mark = spine.read === 'reading' ? '<span class="collector-spine-ribbon" aria-hidden="true"></span>' : spine.priority && missing ? '<span class="collector-spine-star" aria-hidden="true">★</span>' : '';
+  return `<li class="collector-spine is-${spine.state}${spine.cover && !missing ? ' has-cover' : ''}" data-h="${spineHeight(spine)}"${!missing && !spine.cover ? ` data-hue="${(spine.number * 5 + (spine.title ?? '').length) % 12}"` : ''}${spine.read ? ` data-read="${spine.read}"` : ''}><button type="button" class="collector-spine-button" data-read-open="${escapeHtml(spine.id)}" data-collection="${escapeHtml(collectionId)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${image}<span class="collector-spine-title">${escapeHtml(spine.title)}</span><span class="collector-spine-number">${spine.number}</span>${dot}${mark}</button></li>`;
+}
+
+/** One collection as a bookcase shelf: a head (name, ring, counts, the next missing volume) and its spines. Pure (tested). */
+export function bookcaseMarkup(item, escapeHtml) {
+  const t = item.totals;
+  const next = item.next
+    ? `<span class="collector-case-next">Najbliższy brak: <b>t. ${item.next.number} ${escapeHtml(item.next.title)}</b> od ${escapeHtml(money(item.next.price))}${item.next.saving > 0 ? ` <span class="collector-saving">taniej o ${escapeHtml(money(item.next.saving))}</span>` : ''}</span>`
+    : t.complete
+      ? '<span class="collector-case-next is-complete">Komplet!</span>'
+      : '<span class="collector-case-next">Brak ofert na brakujące tomy.</span>';
+  const spines = (item.spines ?? []).map((spine) => spineMarkup(spine, item.id, escapeHtml)).join('');
+  const shelf = spines
+    ? `<ol class="collector-case-row" aria-label="${escapeHtml(`Tomy: ${item.name}`)}">${spines}</ol>`
+    : '<p class="collector-case-empty">Pusta półka — otwórz kolekcję i dodaj tomy.</p>';
+  return `<section class="collector-case${t.complete ? ' is-complete' : ''}"><header class="collector-case-head">${ringMarkup(t.percent, { size: 48 })}<div class="collector-case-text"><button type="button" class="collector-case-name" data-collector-open="${escapeHtml(item.id)}">${escapeHtml(item.name)} <span aria-hidden="true">→</span></button><span class="collector-case-count">${t.owned + t.ordered} z ${t.volumes}${t.ordered ? ` · ${t.ordered} w drodze` : ''}${item.reading?.read ? ` · ${item.reading.read} przeczytane` : ''}</span>${next}</div></header>${shelf}</section>`;
+}
+
+/** „Cała biblioteka”: one bar, a segment per collection as wide as its volumes, filled with what is on the shelf. SVG, no inline style. Pure. */
+export function libraryBarMarkup(collections, escapeHtml) {
+  const total = collections.reduce((sum, item) => sum + Math.max(1, Number(item.totals.volumes) || 0), 0);
+  if (!collections.length || !total) return '';
+  const gap = 6;
+  const width = 1000 - gap * (collections.length - 1);
+  let x = 0;
+  const parts = collections
+    .map((item) => {
+      const volumes = Math.max(1, Number(item.totals.volumes) || 0);
+      const w = (volumes / total) * width;
+      const owned = (Number(item.totals.owned) / volumes) * w;
+      const ordered = (Number(item.totals.ordered) / volumes) * w;
+      const out = `<g><title>${escapeHtml(item.name)}: ${item.totals.owned + item.totals.ordered} z ${item.totals.volumes}</title><rect class="collector-library-track" x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="14" rx="4"></rect><rect class="collector-library-owned" x="${x.toFixed(1)}" y="0" width="${owned.toFixed(1)}" height="14" rx="4"></rect>${ordered ? `<rect class="collector-library-ordered" x="${(x + owned).toFixed(1)}" y="0" width="${ordered.toFixed(1)}" height="14"></rect>` : ''}</g>`;
+      x += w + gap;
+      return out;
+    })
+    .join('');
+  return `<svg class="collector-library-bar" viewBox="0 0 1000 14" preserveAspectRatio="none" role="img" aria-label="Wszystkie kolekcje razem">${parts}</svg>`;
+}
+
+/** The shelf („Regał”): totals of everything, one bookcase shelf per collection, „Nowa kolekcja”. Pure (tested). */
 export function shelfMarkup(shelf, escapeHtml) {
   const all = shelf.collections;
   const sum = (key) => all.reduce((total, item) => total + Number(item.totals[key] ?? 0), 0);
   const owned = sum('owned');
   const volumes = sum('volumes');
   const complete = all.filter((item) => item.totals.complete).length;
-  const hero = `<section class="collector-hero"><div><p class="collector-kicker">Twoja kolekcja</p><h2>${owned} ${plural(owned, 'tom', 'tomy', 'tomów')} na półce</h2><p class="collector-sub">${all.length} ${plural(all.length, 'kolekcja', 'kolekcje', 'kolekcji')} · ${volumes} ${plural(volumes, 'tom', 'tomy', 'tomów')} na listach${complete ? ` · <b>${complete} ${plural(complete, 'skompletowana', 'skompletowane', 'skompletowanych')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wartość półki</dt><dd>${money(sum('shelfValue'))}${valueChangeMarkup(shelf.valueTrend)}</dd></div>${sum('spent') > 0 ? `<div><dt>Wydane</dt><dd>${money(sum('spent'))}</dd></div>` : ''}<div><dt>Dokończenie wszystkich</dt><dd>${money(shelf.finishAll ?? sum('finishCost'))}</dd></div></dl></section>`;
-  const cards = all
-    .map((item) => {
-      const covers = [0, 1, 2, 3]
-        .map((index) => `<span class="collector-mosaic-cell">${item.covers[index] ? coverTile(item.covers[index], '', escapeHtml) : ''}</span>`)
-        .join('');
-      const next = item.next
-        ? `<p class="collector-next">Najbliższy brak: <b>t. ${item.next.number} ${escapeHtml(item.next.title)}</b> od ${escapeHtml(money(item.next.price))}${item.next.saving > 0 ? ` <span class="collector-saving">taniej o ${escapeHtml(money(item.next.saving))}</span>` : ''}</p>`
-        : item.totals.complete
-          ? '<p class="collector-next is-complete">Komplet!</p>'
-          : '<p class="collector-next">Brak ofert na brakujące tomy.</p>';
-      return `<button type="button" class="collector-card${item.totals.complete ? ' is-complete' : ''}" data-collector-open="${escapeHtml(item.id)}"><span class="collector-mosaic">${covers}</span><span class="collector-card-body"><span class="collector-card-head"><span class="collector-card-name">${escapeHtml(item.name)}</span>${ringMarkup(item.totals.percent, { size: 52 })}</span><span class="collector-card-count">${item.totals.owned + item.totals.ordered} z ${item.totals.volumes}${item.totals.ordered ? ` · ${item.totals.ordered} w drodze` : ''}${item.reading?.read ? ` · ${item.reading.read} przeczytane` : ''}</span>${next}</span></button>`;
-    })
-    .join('');
-  const add = `<button type="button" class="collector-card collector-card-new" data-collector-new><span class="collector-new-plus" aria-hidden="true">+</span><span>Nowa kolekcja</span><small>z gotowej listy albo wklejonej</small></button>`;
-  const hunt = all.reduce((sum, item) => sum + Number(item.hunt ?? 0), 0);
-  return `${tabsMarkup('shelf', hunt)}${hero}${digestMarkup(shelf.digest, escapeHtml)}${readingNowMarkup(shelf.reading, escapeHtml)}<div class="collector-shelf">${cards}${add}</div><details class="collector-more collector-shelf-more"><summary>Więcej</summary><div class="collector-more-menu"><a class="button ghost compact" href="/api/export/collector.csv" download>Eksport CSV (wszystkie kolekcje)</a></div></details>`;
+  const percent = volumes ? Math.round(((owned + sum('ordered')) / volumes) * 100) : 0;
+  const hero = `<section class="collector-hero"><div class="collector-hero-text"><p class="collector-kicker">Twoja biblioteka</p><h2><span class="collector-hero-number">${owned}</span> ${plural(owned, 'tom', 'tomy', 'tomów')} na półce</h2><p class="collector-sub">${all.length} ${plural(all.length, 'kolekcja', 'kolekcje', 'kolekcji')} · ${volumes} ${plural(volumes, 'tom', 'tomy', 'tomów')} na listach · ${percent}% zebrane${complete ? ` · <b>${complete} ${plural(complete, 'skompletowana', 'skompletowane', 'skompletowanych')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wartość półki</dt><dd>${money(sum('shelfValue'))}${valueChangeMarkup(shelf.valueTrend)}</dd></div>${sum('spent') > 0 ? `<div><dt>Wydane</dt><dd>${money(sum('spent'))}</dd></div>` : ''}<div><dt>Dokończenie wszystkich</dt><dd>${money(shelf.finishAll ?? sum('finishCost'))}</dd></div></dl>${libraryBarMarkup(all, escapeHtml)}</section>`;
+  const cases = all.map((item) => bookcaseMarkup(item, escapeHtml)).join('');
+  const add = `<button type="button" class="collector-case-new" data-collector-new><span class="collector-new-plus" aria-hidden="true">+</span><span><b>Nowa kolekcja</b><small>z gotowej listy albo wklejonej</small></span></button>`;
+  const legend = all.length ? '<p class="collector-case-legend" aria-hidden="true"><span class="is-owned">masz</span><span class="is-ordered">w drodze</span><span class="is-missing">brakuje</span><span class="is-offer">jest oferta</span><span class="is-deal">okazja</span></p>' : '';
+  const hunt = all.reduce((total, item) => total + Number(item.hunt ?? 0), 0);
+  return `${tabsMarkup('shelf', hunt)}${hero}${digestMarkup(shelf.digest, escapeHtml)}${readingNowMarkup(shelf.reading, escapeHtml)}<div class="collector-bookcase">${legend}${cases}${add}</div><details class="collector-more collector-shelf-more"><summary>Więcej</summary><div class="collector-more-menu"><a class="button ghost compact" href="/api/export/collector.csv" download>Eksport CSV (wszystkie kolekcje)</a></div></details>`;
 }
 
 /** One book being read or next to read: cover, title (opens the volume) and the action. Pure. */
