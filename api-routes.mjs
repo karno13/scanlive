@@ -1,3 +1,4 @@
+import { extensionCards, extensionIds } from './extension-cards.mjs';
 import { setBudget } from './collector-budget.mjs';
 import { randomUUID } from 'node:crypto';
 import { createRouter } from './router.mjs';
@@ -585,6 +586,11 @@ export async function dataOverview(repo) {
 // The routes of this module, as a table (router.mjs). local-app.mjs forwards a request here when
 // this table knows its path, so a new route needs no change there.
 export const apiRoutes = createRouter()
+  .add('GET', '/api/extension/cards', ({ repo, query }) => {
+    const ids = extensionIds(query?.ids);
+    if (!ids) fail('INVALID_EXTENSION_IDS');
+    return { items: extensionCards(repo, ids) };
+  })
   .add('GET', '/api/trading-summary', ({ repo }) => {
     const summary = repo.database
       .prepare(
