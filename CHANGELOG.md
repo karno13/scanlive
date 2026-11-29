@@ -2,11 +2,24 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (322) — Kolekcja: rzadkość tomu
+
+Aplikacja sama liczy, jak często tom pojawia się na rynku, z ofert, które już widziała (oferty wydań przypiętych książek, czyli po ISBN, nigdy po tytule). Niczego nie trzeba wpisywać.
+
+- **Poziomy:** rzadki (jedno ogłoszenie w całym okresie albo raz na 60+ dni), rzadki „ani jednego ogłoszenia”, pojawia się czasem, częsty. Okres to ostatni rok, ale nie dłużej niż aplikacja w ogóle widzi oferty (teraz ok. 4 tygodnie); przy krótszej obserwacji niż 21 dni i przy tomie bez książki w katalogu nie ma oceny.
+- **Szuflada tomu, „Na rynku”:** np. „Rzadki: jedno ogłoszenie w 27 dni · ostatnie nowe ogłoszenie 13 dni temu”, przy częstych też zwykła cena (mediana).
+- **Braki — oferty teraz:** plakietka „rzadki · 1 ogłoszenie w 27 dni”; rzadki brak z ofertą trafia do otwartej sekcji (teraz „W Twojej cenie, poniżej wyceny albo rzadkie”) i stoi zaraz po „★” i Twojej cenie; w nagłówku liczba rzadkich.
+- **Ściana kolekcji:** nowy filtr **Rzadkie**.
+- **Na kiermasz** (druk, tekst i ściąga w Łowcy, także offline): przy rzadkim braku „rzadki — bierz, gdy go zobaczysz”.
+- **Błąd:** na telefonie przełącznik „Oferty teraz / Na kiermasz / Lepszy egzemplarz” poszerzał stronę do 459 px (przewijanie w bok); teraz przewija się sam, strona ma 390 px.
+- Na kopii bazy (6 kolekcji z gotowych list, 291 braków): 35 braków z ofertą teraz jest rzadkich, na liście na kiermasz 56. Liczenie trwa 0–3 ms na kolekcję. Bez migracji i bez nowych żądań.
+
 ## 2026-11-29 (321) — Kolekcja: szukam lepszego egzemplarza
 
 - W szufladzie tomu, który masz, jest wybór **Szukam lepszego egzemplarza**: co najmniej dobry, co najmniej bardzo dobry albo tylko nowy.
 - W **Brakach** jest trzeci przełącznik **Lepszy egzemplarz**. Pokazuje te tomy ze stanem Twojego egzemplarza i najtańszą ofertą w żądanym stanie albo lepszym, z „Kup od …”. Oferty o nieznanym stanie się nie liczą.
 - Na kopii bazy 5 tomów „Herezji Horusa” w stanie dostatecznym miało w Brakach po ofercie w lepszym stanie, od 39,90 zł.
+
 ## 2026-11-29 (320) — Kolekcja: alarm ceny tomu
 
 „Kupuję do … zł” przy tomie przestało być tylko plakietką w Brakach: to alarm. Brakujący tom (bez egzemplarza, nieodłożony), którego przypięta książka ma ofertę **w tej cenie lub taniej**, jest okazją niezależnie od wyceny.

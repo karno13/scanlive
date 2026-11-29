@@ -82,6 +82,9 @@
 }
 .collector-gaps-switch {
   justify-self: start;
+  /* Sized to its buttons, but never wider than the page: on a phone it scrolls sideways. */
+  max-width: 100%;
+  min-width: 0;
 }
 .collector-hunt-section > summary {
   cursor: pointer;
@@ -166,6 +169,10 @@
 .collector-hunt-badge.is-budget {
   background: var(--brand-soft);
   color: var(--brand-fill);
+}
+.collector-hunt-badge.is-rare {
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue);
 }
 .collector-hunt-badge.is-priority {
   background: var(--warn-soft);
@@ -311,6 +318,10 @@
 }
 .collector-fair-none {
   font-style: italic;
+}
+.collector-fair-title .collector-fair-rare {
+  color: var(--accent-blue);
+  font-weight: 700;
 }
 @media screen and (max-width: 600px) {
   .collector-fair-list {
@@ -1026,6 +1037,7 @@
 .collector-walls[data-filter='owned'] .collector-tile:not([data-state='owned']),
 .collector-walls[data-filter='ordered'] .collector-tile:not([data-state='ordered']),
 .collector-walls[data-filter='priority'] .collector-tile:not([data-priority]),
+.collector-walls[data-filter='rare'] .collector-tile:not([data-rare]),
 .collector-walls[data-filter='read'] .collector-tile:not([data-reading='read']),
 .collector-walls[data-filter='unread'] .collector-tile:not([data-state='owned']),
 .collector-walls[data-filter='unread'] .collector-tile[data-reading='read'] {
@@ -1035,6 +1047,7 @@
 .collector-walls[data-filter='owned'] .collector-group:not(:has([data-state='owned'])),
 .collector-walls[data-filter='ordered'] .collector-group:not(:has([data-state='ordered'])),
 .collector-walls[data-filter='priority'] .collector-group:not(:has([data-priority])),
+.collector-walls[data-filter='rare'] .collector-group:not(:has([data-rare])),
 .collector-walls[data-filter='read'] .collector-group:not(:has([data-reading='read'])),
 .collector-walls[data-filter='unread']
   .collector-group:not(:has([data-state='owned']:not([data-reading='read']))) {
@@ -1044,6 +1057,7 @@
 .collector-walls[data-filter='owned']:not(:has([data-state='owned'])) .collector-empty,
 .collector-walls[data-filter='ordered']:not(:has([data-state='ordered'])) .collector-empty,
 .collector-walls[data-filter='priority']:not(:has([data-priority])) .collector-empty,
+.collector-walls[data-filter='rare']:not(:has([data-rare])) .collector-empty,
 .collector-walls[data-filter='read']:not(:has([data-reading='read'])) .collector-empty,
 .collector-walls[data-filter='unread']:not(:has([data-state='owned']:not([data-reading='read'])))
   .collector-empty {
@@ -1426,6 +1440,20 @@
   align-items: center;
   gap: 8px 12px;
   margin: 0;
+}
+.collector-pulse {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.collector-pulse small {
+  color: var(--muted);
+}
+.collector-pulse.is-rare {
+  color: var(--accent-blue);
+  font-weight: 700;
+}
+.collector-pulse.is-rare small {
+  font-weight: 400;
 }
 .collector-inline,
 .collector-copy-form {

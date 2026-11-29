@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  isRare,
+  rareShort,
+  pulseText,
   collectionMarkup,
   drawerMarkup,
   photoSize,
@@ -231,7 +234,7 @@ test('the hunt: sections by price, a limit with „Pokaż więcej”, badges, th
   assert.match(html, /★ najbardziej chcesz.*w Twojej cenie \(do 30,00\s?zł\).*taniej o 15,00\s?zł/);
   assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><span class="collector-hunt-quiet"><button type="button" class="link-button" data-hunt-ordered="v8">Kupiłem — w drodze/);
   assert.match(html, /data-hunt-open="s" data-volume="v8">Pokaż w kolekcji/);
-  assert.match(html, /<details class="collector-hunt-section" open><summary><h3 class="collector-section">W Twojej cenie \/ poniżej wyceny <small>1<\/small>/);
+  assert.match(html, /<details class="collector-hunt-section" open><summary><h3 class="collector-section">W Twojej cenie, poniżej wyceny albo rzadkie <small>1<\/small>/);
   assert.doesNotMatch(html, /Pozostałe/);
 
   const row = (n, extra = {}) => ({ collectionId: 's', collection: 'WH', volumeId: `v${n}`, number: n, title: `Tom ${n}`, section: null, cover: null, priority: false, maxPrice: null, inBudget: false, cheapest: { price: 2500, saving: 0, worth: null, source: 'Vinted', url: 'https://www.vinted.pl/items/1' }, liveOffers: 1, ...extra });
@@ -522,4 +525,33 @@ test('a better copy: the wish in the drawer of an owned volume, the list in Brak
   assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/2"[^>]*>Kup od 25,00\s?zł<\/a><small>bardzo dobry · Vinted · 2 oferty<\/small>/);
   assert.match(html, /stan Twojego egzemplarza nieznany · szukasz: tylko nowy[\s\S]*teraz brak ofert w tym stanie/);
   assert.match(gapsSwitchMarkup('upgrade'), /data-gaps-mode="upgrade" aria-pressed="true">Lepszy egzemplarz/);
+});
+
+test('rarity in words: rare, never seen, uncommon, common; nothing before the app has seen enough', () => {
+  assert.equal(pulseText(null), '');
+  assert.equal(pulseText({ level: null, listings: 1, windowDays: 10 }), '');
+  assert.equal(pulseText({ level: 'unseen', listings: 0, windowDays: 120, everyDays: null, lastDays: null, median: null }), 'Rzadki: ani jednego ogłoszenia w 120 dni');
+  assert.match(pulseText({ level: 'rare', listings: 2, windowDays: 120, everyDays: 60, lastDays: 1, median: 3000 }), /^Rzadki: ogłoszenie raz na ~60 dni · ostatnie nowe ogłoszenie 1 dzień temu$/);
+  assert.match(pulseText({ level: 'common', listings: 9, windowDays: 90, everyDays: 10, lastDays: 0, median: 2500 }), /^Częsty: 9 ogłoszeń w 90 dni · ostatnie nowe ogłoszenie dziś · zwykle 25,00\s?zł$/);
+  assert.equal(pulseText({ level: 'uncommon', listings: 3, windowDays: 90, everyDays: 30, lastDays: 5, median: null }), 'Pojawia się raz na ~30 dni · ostatnie nowe ogłoszenie 5 dni temu');
+  assert.equal(rareShort({ listings: 3, windowDays: 200, everyDays: 67 }), 'rzadki · raz na ~67 dni');
+  assert.equal(isRare({ level: 'unseen' }), true);
+  assert.equal(isRare({ level: 'uncommon' }), false);
+});
+
+test('a rare volume: marked on the wall for the „Rzadkie” filter, a badge in the hunt, a line in the drawer, a mark on the fair list', () => {
+  const pulse = { level: 'rare', listings: 1, windowDays: 90, everyDays: 90, lastDays: 3, median: 4000, buyable: 1 };
+  const volume = { id: 'v', number: 4, title: 'Bitwa', state: 'missing', priority: false, copies: [], works: [], cover: null, cheapest: null, reading: null, pulse };
+  assert.match(tileMarkup(volume, escapeHtml), /data-state="missing" data-rare/);
+  assert.doesNotMatch(tileMarkup({ ...volume, pulse: { ...pulse, level: 'common' } }, escapeHtml), /data-rare/);
+  const drawer = drawerMarkup({ ...volume, aliases: [], section: null, maxPrice: null, skipped: false, note: null }, escapeHtml);
+  assert.match(drawer, /<p class="collector-pulse is-rare">Rzadki: jedno ogłoszenie w 90 dni · ostatnie nowe ogłoszenie 3 dni temu<small> \(z ofert, które widziała aplikacja\)<\/small><\/p>/);
+  const item = { collectionId: 's', collection: 'WH', volumeId: 'v', number: 4, title: 'Bitwa', section: null, cover: null, priority: false, maxPrice: null, inBudget: false, rare: true, pulse, cheapest: { price: 5000, saving: 0, worth: null, source: 'Vinted', url: 'https://www.vinted.pl/items/4' }, liveOffers: 1 };
+  const hunt = huntMarkup({ summary: { missing: 2, withOffer: 1, belowWorth: 0, inBudget: 0, rare: 1, cost: 5000 }, items: [item] }, false, escapeHtml);
+  assert.match(hunt, /<b>1 rzadki<\/b>/);
+  assert.match(hunt, /class="collector-hunt-badge is-rare"[^>]*>rzadki · 1 ogłoszenie w 90 dni<\/span>/);
+  assert.match(hunt, /W Twojej cenie, poniżej wyceny albo rzadkie <small>1<\/small>/, 'a rare volume is in the open section even without a saving');
+  const fair = { summary: { missing: 1, priority: 0, withPrice: 0 }, collections: [{ id: 's', name: 'WH', total: 5, volumes: [{ id: 'v', number: 4, title: 'Bitwa', originalTitle: null, section: null, priority: false, payUpTo: null, cheapest: null, rare: true }] }] };
+  assert.match(fairMarkup(fair, escapeHtml), /<small class="collector-fair-rare">rzadki — bierz, gdy go zobaczysz<\/small>/);
+  assert.match(fairText(fair), /\[ \] t\. 4 Bitwa — rzadki$/);
 });

@@ -179,7 +179,7 @@ export function searchMarkup(result, query, { escapeHtml, money }) {
 export function fairSheet(pack, query = '') {
   const tokens = foldText(query).split(' ').filter(Boolean);
   const rows = (pack?.fair || [])
-    .map(([collection, section, number, title, originalTitle, payUpTo, priority]) => ({ collection, section, number, title, originalTitle, payUpTo, priority: Boolean(priority) }))
+    .map(([collection, section, number, title, originalTitle, payUpTo, priority, rare]) => ({ collection, section, number, title, originalTitle, payUpTo, priority: Boolean(priority), rare: Boolean(rare) }))
     .filter((row) => {
       if (!tokens.length) return true;
       const text = foldText([row.collection, row.section, row.title, row.originalTitle].filter(Boolean).join(' '));
@@ -204,7 +204,7 @@ export function fairSheetMarkup(groups, { escapeHtml, money }) {
         `<h4>${escapeHtml(group.collection)} <small>${group.rows.length}</small></h4><ul class="hunter-fair-list">${group.rows
           .map(
             (row) =>
-              `<li${row.priority ? ' class="is-priority"' : ''}><span class="hunter-fair-number">${row.number}</span><span><strong>${row.priority ? '★ ' : ''}${escapeHtml(row.title)}</strong>${row.originalTitle ? `<small>${escapeHtml(row.originalTitle)}</small>` : ''}</span><span class="hunter-cheat-limit">${row.payUpTo != null ? escapeHtml(money(row.payUpTo)) : ''}</span></li>`,
+              `<li${row.priority ? ' class="is-priority"' : ''}><span class="hunter-fair-number">${row.number}</span><span><strong>${row.priority ? '★ ' : ''}${escapeHtml(row.title)}</strong>${row.originalTitle ? `<small>${escapeHtml(row.originalTitle)}</small>` : ''}${row.rare ? '<small class="hunter-fair-rare">rzadki — bierz</small>' : ''}</span><span class="hunter-cheat-limit">${row.payUpTo != null ? escapeHtml(money(row.payUpTo)) : ''}</span></li>`,
           )
           .join('')}</ul>`,
     )

@@ -28,8 +28,40 @@ const FILTERS = [
   ['owned', 'Mam'],
   ['unread', 'Do przeczytania'],
   ['read', 'Przeczytane'],
+  ['rare', 'Rzadkie'],
 ];
 const READ_TEXT = { read: 'Przeczytany', reading: 'Czytam teraz', unread: 'Nieprzeczytany' };
+
+/**
+ * „Rzadkość tomu” (collector-rarity.mjs) in words: how often the volume shows up on the market in
+ * the offers the app has seen. Empty when there is nothing to say yet. Pure (tested).
+ */
+export function pulseText(pulse) {
+  if (!pulse?.level) return '';
+  const window = `${pulse.windowDays} dni`;
+  if (pulse.level === 'unseen') return `Rzadki: ani jednego ogłoszenia w ${window}`;
+  const often = pulse.everyDays === 1 ? 'codziennie' : `raz na ~${pulse.everyDays} dni`;
+  const head =
+    pulse.level === 'rare'
+      ? `Rzadki: ${pulse.listings === 1 ? `jedno ogłoszenie w ${window}` : `ogłoszenie ${often}`}`
+      : pulse.level === 'uncommon'
+        ? `Pojawia się ${often}`
+        : `Częsty: ${pulse.listings} ${plural(pulse.listings, 'ogłoszenie', 'ogłoszenia', 'ogłoszeń')} w ${window}`;
+  const last = pulse.lastDays == null ? '' : pulse.lastDays === 0 ? ' · ostatnie nowe ogłoszenie dziś' : ` · ostatnie nowe ogłoszenie ${pulse.lastDays} ${plural(pulse.lastDays, 'dzień', 'dni', 'dni')} temu`;
+  const median = pulse.median != null && pulse.listings >= 3 ? ` · zwykle ${money(pulse.median)}` : '';
+  return `${head}${last}${median}`;
+}
+
+/** The rare badge of the hunt: „1 ogłoszenie w 27 dni” or „raz na ~90 dni”. Pure (tested). */
+export function rareShort(pulse) {
+  if (!pulse?.listings) return 'rzadki';
+  return `rzadki · ${pulse.listings === 1 ? `1 ogłoszenie w ${pulse.windowDays} dni` : `raz na ~${pulse.everyDays} dni`}`;
+}
+
+/** A volume no one listed for long or listed once in 60+ days. Pure. */
+export function isRare(pulse) {
+  return pulse?.level === 'rare' || pulse?.level === 'unseen';
+}
 
 /** Five stars for a rating (accessible text instead of the glyphs). Pure (tested). */
 export function starsMarkup(rating) {
@@ -391,7 +423,7 @@ export function fairMarkup(fair, escapeHtml, { onlyPriority = false } = {}) {
             `${group.section ? `<h4 class="collector-fair-section">${escapeHtml(group.section)}</h4>` : ''}<ul class="collector-fair-list">${group.volumes
               .map(
                 (volume) =>
-                  `<li class="collector-fair-row${volume.priority ? ' is-priority' : ''}"><span class="collector-fair-box" aria-hidden="true"></span><span class="collector-fair-number">${volume.number}</span><span class="collector-fair-title"><b>${volume.priority ? '★ ' : ''}${escapeHtml(volume.title)}</b>${volume.originalTitle ? `<small>${escapeHtml(volume.originalTitle)}</small>` : ''}</span><span class="collector-fair-price">${volume.payUpTo != null ? `<b>${escapeHtml(payUpToText(volume))}</b>` : ''}${volume.cheapest != null ? `<small>teraz od ${escapeHtml(money(volume.cheapest))}</small>` : ''}${volume.payUpTo == null && volume.cheapest == null ? '<small class="collector-fair-none">brak ofert</small>' : ''}</span></li>`,
+                  `<li class="collector-fair-row${volume.priority ? ' is-priority' : ''}"><span class="collector-fair-box" aria-hidden="true"></span><span class="collector-fair-number">${volume.number}</span><span class="collector-fair-title"><b>${volume.priority ? '★ ' : ''}${escapeHtml(volume.title)}</b>${volume.originalTitle ? `<small>${escapeHtml(volume.originalTitle)}</small>` : ''}${volume.rare ? '<small class="collector-fair-rare">rzadki — bierz, gdy go zobaczysz</small>' : ''}</span><span class="collector-fair-price">${volume.payUpTo != null ? `<b>${escapeHtml(payUpToText(volume))}</b>` : ''}${volume.cheapest != null ? `<small>teraz od ${escapeHtml(money(volume.cheapest))}</small>` : ''}${volume.payUpTo == null && volume.cheapest == null ? '<small class="collector-fair-none">brak ofert</small>' : ''}</span></li>`,
               )
               .join('')}</ul>`,
         )
@@ -414,7 +446,7 @@ export function fairText(fair, { onlyPriority = false } = {}) {
       if (group.section) lines.push(`  ${group.section}`);
       for (const volume of group.volumes) {
         const price = payUpToText(volume);
-        lines.push(`  [ ] t. ${volume.number} ${volume.priority ? '★ ' : ''}${volume.title}${volume.originalTitle ? ` (${volume.originalTitle})` : ''}${price ? ` — ${price}` : ''}`);
+        lines.push(`  [ ] t. ${volume.number} ${volume.priority ? '★ ' : ''}${volume.title}${volume.originalTitle ? ` (${volume.originalTitle})` : ''}${price ? ` — ${price}` : ''}${volume.rare ? ' — rzadki' : ''}`);
       }
     }
   }
@@ -469,6 +501,7 @@ function huntRowMarkup(item, escapeHtml) {
   const badges = [
     item.priority ? '<span class="collector-hunt-badge is-priority">★ najbardziej chcesz</span>' : '',
     item.inBudget ? `<span class="collector-hunt-badge is-budget">w Twojej cenie (do ${escapeHtml(money(item.maxPrice))})</span>` : '',
+    item.rare ? `<span class="collector-hunt-badge is-rare" title="${escapeHtml(pulseText(item.pulse))}">${escapeHtml(rareShort(item.pulse))}</span>` : '',
     item.cheapest.saving > 0 ? `<span class="collector-hunt-badge is-deal">taniej o ${escapeHtml(money(item.cheapest.saving))}</span>` : '',
   ].join('');
   return `<li class="collector-hunt-row"><span class="collector-hunt-cover">${coverTile(item.cover, item.number, escapeHtml)}</span><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}${item.section ? ` · ${escapeHtml(item.section)}` : ''}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b>${badges ? `<span class="collector-hunt-badges">${badges}</span>` : ''}<small>${escapeHtml(item.cheapest.source)}${item.liveOffers > 1 ? ` · ${item.liveOffers} ofert` : ''}${item.cheapest.worth != null ? ` · wycena ${escapeHtml(money(item.cheapest.worth))}` : ''}</small></span><span class="collector-hunt-actions"><a class="button primary compact" href="${escapeHtml(safeOfferHref(item.cheapest.url))}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.cheapest.price))}</a><span class="collector-hunt-quiet"><button type="button" class="link-button" data-hunt-ordered="${escapeHtml(item.volumeId)}">Kupiłem — w drodze</button><button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">Pokaż w kolekcji</button></span></span></li>`;
@@ -483,18 +516,18 @@ export const HUNT_PAGE = 20;
  */
 export function huntMarkup(hunt, alertsOnlyMine, escapeHtml, { limit = HUNT_PAGE } = {}) {
   const s = hunt.summary;
-  const head = `<section class="collector-hero collector-hunt-hero"><div><p class="collector-kicker">Oferty teraz</p><h2>${s.withOffer} ${plural(s.withOffer, 'brak ma', 'braki mają', 'braków ma')} teraz ofertę</h2><p class="collector-sub">z ${s.missing} ${plural(s.missing, 'brakującego tomu', 'brakujących tomów', 'brakujących tomów')} we wszystkich kolekcjach${s.belowWorth ? ` · <b>${s.belowWorth} poniżej wyceny</b>` : ''}${s.inBudget ? ` · <b>${s.inBudget} w Twojej cenie</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wszystkie najtańsze razem</dt><dd>${money(s.cost)}</dd></div></dl></section>`;
+  const head = `<section class="collector-hero collector-hunt-hero"><div><p class="collector-kicker">Oferty teraz</p><h2>${s.withOffer} ${plural(s.withOffer, 'brak ma', 'braki mają', 'braków ma')} teraz ofertę</h2><p class="collector-sub">z ${s.missing} ${plural(s.missing, 'brakującego tomu', 'brakujących tomów', 'brakujących tomów')} we wszystkich kolekcjach${s.belowWorth ? ` · <b>${s.belowWorth} poniżej wyceny</b>` : ''}${s.inBudget ? ` · <b>${s.inBudget} w Twojej cenie</b>` : ''}${s.rare ? ` · <b>${s.rare} ${plural(s.rare, 'rzadki', 'rzadkie', 'rzadkich')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wszystkie najtańsze razem</dt><dd>${money(s.cost)}</dd></div></dl></section>`;
   const alerts = `<label class="check-row collector-alerts is-quiet"><input type="checkbox" data-collector-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach na braki z moich kolekcji</span></label>`;
   if (!hunt.items.length) return `${head}<p class="collector-empty-state">Teraz żaden brakujący tom nie ma oferty. Snajper ich szuka; nowe pojawią się tutaj.</p>${alerts}`;
-  const good = hunt.items.filter((item) => item.inBudget || item.cheapest.saving > 0);
-  const rest = hunt.items.filter((item) => !(item.inBudget || item.cheapest.saving > 0));
+  const good = hunt.items.filter((item) => item.inBudget || item.rare || item.cheapest.saving > 0);
+  const rest = hunt.items.filter((item) => !(item.inBudget || item.rare || item.cheapest.saving > 0));
   const section = (title, items, open) => {
     if (!items.length) return '';
     const shown = items.slice(0, limit);
     const more = items.length - shown.length;
     return `<details class="collector-hunt-section"${open ? ' open' : ''}><summary><h3 class="collector-section">${title} <small>${items.length}</small></h3></summary><ul class="collector-hunt">${shown.map((item) => huntRowMarkup(item, escapeHtml)).join('')}</ul>${more > 0 ? `<button type="button" class="button ghost compact collector-hunt-more" data-hunt-more>Pokaż więcej (jeszcze ${more})</button>` : ''}</details>`;
   };
-  return `${head}${section('W Twojej cenie / poniżej wyceny', good, true)}${section(good.length ? 'Pozostałe' : 'Oferty na braki', rest, !good.length)}${alerts}`;
+  return `${head}${section('W Twojej cenie, poniżej wyceny albo rzadkie', good, true)}${section(good.length ? 'Pozostałe' : 'Oferty na braki', rest, !good.length)}${alerts}`;
 }
 
 /** The form of a new collection: a ready list or a pasted one. Pure (tested). */
@@ -528,7 +561,7 @@ export function tileMarkup(volume, escapeHtml, { edit = false } = {}) {
           : '<span class="collector-tile-price is-none">szukam</span>'
       : '';
   const label = `t. ${volume.number} ${volume.title}, ${STATE_TEXT[volume.state]}${volume.state === 'missing' && volume.cheapest ? `, od ${money(volume.cheapest.price)}` : ''}${volume.reading ? `, ${READ_TEXT[volume.reading.status].toLowerCase()}` : ''}`;
-  return `<li class="collector-tile is-${volume.state}" data-state="${volume.state}"${volume.priority && volume.state === 'missing' ? ' data-priority' : ''} data-reading="${readState}"><button type="button" class="collector-tile-button" ${edit ? 'data-volume-edit' : 'data-volume-open'}="${escapeHtml(volume.id)}" aria-label="${escapeHtml(edit ? `Edytuj: t. ${volume.number} ${volume.title}` : label)}"><span class="collector-cover">${coverTile(volume.cover, volume.number, escapeHtml)}${badges}<span class="collector-number">${volume.number}</span></span><span class="collector-tile-title">${escapeHtml(volume.title)}</span>${price}</button></li>`;
+  return `<li class="collector-tile is-${volume.state}" data-state="${volume.state}"${volume.priority && volume.state === 'missing' ? ' data-priority' : ''}${isRare(volume.pulse) ? ' data-rare' : ''} data-reading="${readState}"><button type="button" class="collector-tile-button" ${edit ? 'data-volume-edit' : 'data-volume-open'}="${escapeHtml(volume.id)}" aria-label="${escapeHtml(edit ? `Edytuj: t. ${volume.number} ${volume.title}` : label)}"><span class="collector-cover">${coverTile(volume.cover, volume.number, escapeHtml)}${badges}<span class="collector-number">${volume.number}</span></span><span class="collector-tile-title">${escapeHtml(volume.title)}</span>${price}</button></li>`;
 }
 
 /** A collection: head with ring and numbers, filter, the wall grouped by sections. Pure (tested). */
@@ -633,7 +666,7 @@ export function drawerMarkup(volume, escapeHtml) {
   return `<div class="collector-drawer-head"><span class="collector-drawer-cover">${coverTile(volume.cover, volume.number, escapeHtml)}</span><div><p class="collector-kicker">Tom ${volume.number}${volume.section ? ` · ${escapeHtml(volume.section)}` : ''}</p><h3>${escapeHtml(volume.title)}</h3>${volume.originalTitle ? `<p class="collector-sub">${escapeHtml(volume.originalTitle)}</p>` : ''}${volume.aliases?.length ? `<p class="collector-sub">też: ${volume.aliases.map(escapeHtml).join(', ')}</p>` : ''}${volume.state === 'skipped' ? `<p class="collector-state is-skipped">${STATE_TEXT.skipped}</p>` : ''}</div><button type="button" class="button ghost compact collector-drawer-close" data-drawer-close aria-label="Zamknij">✕</button></div>
 <div class="collector-quick"><div class="collector-segment" role="group" aria-label="Stan tomu">${segment}</div><div class="collector-quick-minor"><button type="button" class="link-button" data-volume-toggle="priority" aria-pressed="${volume.priority}">★ Najbardziej chcę</button><button type="button" class="link-button" data-volume-toggle="skipped" aria-pressed="${volume.skipped}">Nie zbieram</button></div></div>
 ${readingSectionMarkup(volume, escapeHtml)}
-<section><h4>Na rynku</h4>${offer}<details class="collector-fold"${volume.maxPrice != null ? ' open' : ''}><summary>Kupuję do … zł${maxText}</summary><form class="collector-inline" data-volume-max><label class="field"><span class="sr-only">Kupuję do … zł</span><input name="max" type="number" min="0.01" step="0.01" inputmode="decimal" value="${volume.maxPrice != null ? (volume.maxPrice / 100).toFixed(2) : ''}" placeholder="np. 25,00"></label><button type="submit" class="button secondary compact">Zapisz</button></form><p class="inline-note">Ustawiona cena włącza powiadomienie: gdy oferta tego tomu (przez ISBN przypiętej książki) kosztuje tyle lub mniej, dostajesz ją w „Nowych okazjach” i na telefonie, niezależnie od wyceny. Dotyczy tomów, których nie masz.</p></details></section>
+<section><h4>Na rynku</h4>${offer}${pulseText(volume.pulse) ? `<p class="collector-pulse${isRare(volume.pulse) ? ' is-rare' : ''}">${escapeHtml(pulseText(volume.pulse))}<small> (z ofert, które widziała aplikacja)</small></p>` : ''}<details class="collector-fold"${volume.maxPrice != null ? ' open' : ''}><summary>Kupuję do … zł${maxText}</summary><form class="collector-inline" data-volume-max><label class="field"><span class="sr-only">Kupuję do … zł</span><input name="max" type="number" min="0.01" step="0.01" inputmode="decimal" value="${volume.maxPrice != null ? (volume.maxPrice / 100).toFixed(2) : ''}" placeholder="np. 25,00"></label><button type="submit" class="button secondary compact">Zapisz</button></form><p class="inline-note">Ustawiona cena włącza powiadomienie: gdy oferta tego tomu (przez ISBN przypiętej książki) kosztuje tyle lub mniej, dostajesz ją w „Nowych okazjach” i na telefonie, niezależnie od wyceny. Dotyczy tomów, których nie masz.</p></details></section>
 <section><details class="collector-fold"${volume.state === 'owned' ? '' : ' open'}><summary><h4>Oferty podpięte do tomu</h4></summary><div data-volume-offers><p class="inline-note">Wczytywanie ofert…</p></div></details></section>
 <section><h4>Twoje egzemplarze</h4>${copies}<details class="collector-add-copy"><summary>Dodaj egzemplarz ze szczegółami</summary><form class="collector-copy-form" data-copy-add><label class="field"><span>Stan</span><select name="status"><option value="owned">Mam</option><option value="ordered">W drodze</option></select></label><label class="field"><span>Kondycja</span><select name="condition"><option value="">—</option>${conditions}</select></label><label class="field"><span>Cena zakupu, zł</span><input name="price" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field"><span>Data</span><input name="date" type="date"></label><label class="field"><span>Skąd</span><input name="source" maxlength="120" placeholder="Vinted, kiermasz…"></label><label class="field"><span>Notatka</span><input name="note" maxlength="500" placeholder="wydanie, okładka…"></label><button type="submit" class="button primary compact">Dodaj</button></form></details></section>
 <section><details class="collector-fold"${volume.works.length ? '' : ' open'}><summary><h4>W katalogu${volume.works.length ? ` <small>${volume.works.length}</small>` : ''}</h4></summary>${works}<form class="collector-inline" data-work-search><label class="field"><span>Przypnij inną książkę z katalogu</span><input name="q" type="search" minlength="2" placeholder="tytuł"></label><button type="submit" class="button ghost compact">Szukaj</button></form><ul class="collector-works" data-work-results></ul></details></section>

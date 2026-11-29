@@ -22,6 +22,7 @@ import {
   shelfReading,
 } from './collector-reading.mjs';
 import { photosOfCopies } from './collector-photos.mjs';
+import { volumePulses } from './collector-rarity.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
 
@@ -453,6 +454,7 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
   const links = linkedWorks(repository, ids);
   const copies = copiesOf(repository, ids);
   const reading = readingOf(repository, ids);
+  const pulses = volumePulses(repository, ids, { at });
   const allWorks = [
     ...new Map([...links.values()].flat().map((work) => [work.workId, work])).values(),
   ];
@@ -515,6 +517,7 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
       cheapest: best ? { ...best.cheapest, workId: best.workId } : null,
       liveOffers: offers.reduce((sum, book) => sum + Number(book.liveOffers ?? 0), 0),
       worth,
+      pulse: pulses.get(volume.id) ?? null,
     };
   });
   const sections = sectionsOf(repository, series.id, rows);
@@ -1369,7 +1372,8 @@ export function collectorMarkOrdered(repository, editionIds, { now = () => new D
 
 /**
  * „Polowanie”: every missing volume of every collection that has an offer now: wanted most first,
- * then the ones at or under the owner's price, then the biggest saving, then the lowest price.
+ * then the ones at or under the owner's price, then the rare ones (collector-rarity.mjs), then the
+ * biggest saving, then the lowest price.
  * @param {Repo} repository
  */
 export function collectorHunt(repository, { at = Date.now() } = {}) {
@@ -1397,6 +1401,8 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
         inBudget: volume.maxPrice != null && volume.cheapest.price <= volume.maxPrice,
         cheapest: volume.cheapest,
         liveOffers: volume.liveOffers,
+        pulse: volume.pulse,
+        rare: volume.pulse?.level === 'rare',
       });
     }
   }
@@ -1404,6 +1410,7 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
     (a, b) =>
       Number(b.priority) - Number(a.priority) ||
       Number(b.inBudget) - Number(a.inBudget) ||
+      Number(b.rare) - Number(a.rare) ||
       Number(b.cheapest.saving ?? -Infinity) - Number(a.cheapest.saving ?? -Infinity) ||
       a.cheapest.price - b.cheapest.price,
   );
@@ -1414,6 +1421,7 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
       withOffer: items.length,
       belowWorth: items.filter((item) => Number(item.cheapest.saving) > 0).length,
       inBudget: items.filter((item) => item.inBudget).length,
+      rare: items.filter((item) => item.rare).length,
       cost: items.reduce((sum, item) => sum + item.cheapest.price, 0),
     },
   };
@@ -1604,6 +1612,7 @@ export function collectorFairList(repository, { at = Date.now() } = {}) {
         payUpToFrom: volume.maxPrice != null ? 'own' : volume.worth != null ? 'worth' : null,
         cheapest: volume.cheapest ? volume.cheapest.price : null,
         cover: volume.cover,
+        rare: volume.pulse?.level === 'rare' || volume.pulse?.level === 'unseen',
       }));
     if (volumes.length)
       collections.push({ id: detail.id, name: detail.name, volumes, total: detail.volumes.length });

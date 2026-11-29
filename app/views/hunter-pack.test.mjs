@@ -175,8 +175,8 @@ test('offline: the pack knows the collection volumes of a book', async () => {
     assert.deepEqual(packLookup(pack, '9788373196032').collector, [{ collection: 'Świat Dysku', number: 4, title: 'Mort', state: 'missing', maxPrice: 2000, volumeId: null }]);
     // „Kiermasz” offline: every missing volume, also one without a book in the catalogue.
     assert.deepEqual(pack.fair, [
-      ['Świat Dysku', null, 4, 'Mort', null, 2000, 0],
-      ['Świat Dysku', null, 5, 'Czarodzicielstwo', 'Sourcery', null, 1],
+      ['Świat Dysku', null, 4, 'Mort', null, 2000, 0, 0],
+      ['Świat Dysku', null, 5, 'Czarodzicielstwo', 'Sourcery', null, 1, 0],
     ]);
     const { collector, ...older } = pack;
     assert.equal(collector.length, 1);

@@ -133,7 +133,7 @@ test('the cheat sheet starts with the missing volumes of the collections: wanted
     fair: [
       ['Herezja Horusa', null, 13, 'Nemezis', 'Nemesis', 2200, 0],
       ['Herezja Horusa', null, 2, 'Fałszywi bogowie', 'False Gods', 3000, 0],
-      ['Herezja Horusa', null, 9, 'Mechanicum', null, null, 1],
+      ['Herezja Horusa', null, 9, 'Mechanicum', null, null, 1, 1],
       ['Warhammer 40k', 'Duchy Gaunta', 3, 'Nekropolia', 'Necropolis', null, 0],
     ],
   };
@@ -146,7 +146,7 @@ test('the cheat sheet starts with the missing volumes of the collections: wanted
   assert.deepEqual(fairSheet(fair, 'falszywi').map((group) => group.rows.map((row) => row.title)), [['Fałszywi bogowie']]);
   const html = fairSheetMarkup(groups, helpers);
   assert.match(html, /<h4>Herezja Horusa <small>3<\/small><\/h4>/);
-  assert.match(html, /<li class="is-priority"><span class="hunter-fair-number">9<\/span><span><strong>★ Mechanicum<\/strong><\/span><span class="hunter-cheat-limit"><\/span>/);
+  assert.match(html, /<li class="is-priority"><span class="hunter-fair-number">9<\/span><span><strong>★ Mechanicum<\/strong><small class="hunter-fair-rare">rzadki — bierz<\/small><\/span><span class="hunter-cheat-limit"><\/span>/);
   assert.match(html, /<strong>Fałszywi bogowie<\/strong><small>False Gods<\/small><\/span><span class="hunter-cheat-limit">30 zł/);
   assert.equal(fairSheetMarkup(fairSheet({}), helpers), '');
 });

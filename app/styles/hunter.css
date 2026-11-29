@@ -656,6 +656,10 @@
 .hunter-fair-list li span:nth-child(2) {
   display: grid;
 }
+.hunter-fair-list .hunter-fair-rare {
+  color: var(--accent-blue);
+  font-weight: 700;
+}
 .hunter-fair-list small,
 .hunter-fair-number {
   color: var(--muted);

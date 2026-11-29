@@ -243,7 +243,8 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
     // Added 2026-11-28 without a version bump as well: an older pack has no „collector”.
     collector,
     // „Kiermasz” offline: every missing volume as [collection, section, number, title, original
-    // title, pay up to, wanted most 0/1]. Added 2026-11-28, no version bump: older packs lack it.
+    // title, pay up to, wanted most 0/1, rare 0/1 (collector-rarity.mjs, 2026-11-29)]. Added
+    // 2026-11-28, no version bump: older packs lack it (and the rare flag).
     fair: collectorFairList(repository, { at }).collections.flatMap((collection) =>
       collection.volumes.map((volume) => [
         collection.name,
@@ -253,6 +254,7 @@ export function hunterPack(repository, { at = Date.now() } = {}) {
         volume.originalTitle,
         volume.payUpTo,
         volume.priority ? 1 : 0,
+        volume.rare ? 1 : 0,
       ]),
     ),
   };
