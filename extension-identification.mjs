@@ -46,6 +46,26 @@ function valueSummary(value) {
 const select = `SELECT e.id,e.title,w.title AS workTitle,w.authors_json,e.publisher,e.publication_year,e.language
  FROM editions e JOIN works w ON w.id=e.work_id WHERE e.is_unknown=0 AND ${LIVE}`;
 
+// Folded token index, shared across batches. SQLite's bookflip_fold preserves Polish accents,
+// so the ASCII scoring tokens must not be used directly in LIKE predicates.
+const directories = new WeakMap();
+function titleDirectory(database, at) {
+  const cached = directories.get(database);
+  if (cached && at >= cached.at && at - cached.at < 60_000) return cached.index;
+  const index = new Map();
+  for (const row of database.prepare(select).all()) {
+    const item = candidate(row);
+    const words = new Set([...titleTokens(item.title), ...titleTokens(item.workTitle)]);
+    for (const word of words) {
+      if (word.length < 3) continue;
+      if (!index.has(word)) index.set(word, []);
+      index.get(word).push(item);
+    }
+  }
+  directories.set(database, { at, index });
+  return index;
+}
+
 export function identificationInput(query) {
   const title = query?.title ?? '';
   const isbnText = query?.isbnText ?? '';
@@ -99,18 +119,15 @@ export function identifyListing(repository, input, at = Date.now()) {
     const market = existing ? null : isbnOfferMarket(database, isbn, at);
     return { status: 'isbn_unknown', isbn, candidates: [], value: valueSummary(market?.valuation) };
   }
-  // Restrict the SQL candidate pool by two significant title words, not by author alone.
-  const tokens = titleTokens(effectiveTitle).filter((word) => word.length >= 3)
-    .sort((a, b) => b.length - a.length).slice(0, 4);
+  const tokens = titleTokens(effectiveTitle).filter((word) => word.length >= 3);
   if (!tokens.length || fold(effectiveTitle).length < 4)
     return { status: 'missing', candidates: [] };
-  const conditions = tokens.map(() => "(bookflip_fold(e.title) LIKE ? OR bookflip_fold(w.title) LIKE ?)");
-  const params = tokens.flatMap((word) => ['%' + word + '%', '%' + word + '%']);
-  const rows = database.prepare(
-    select + ' AND (' + conditions.join(' OR ') + ') ORDER BY e.id LIMIT 301',
-  ).all(...params);
-  if (rows.length > 300) return { status: 'ambiguous', candidates: [] };
-  const pool = rows.map(candidate).filter((item) => {
+  const index = titleDirectory(database, at);
+  const hits = new Map();
+  for (const word of tokens)
+    for (const item of index.get(word) ?? []) hits.set(item.id, item);
+  if (hits.size > 300) return { status: 'ambiguous', candidates: [] };
+  const pool = [...hits.values()].filter((item) => {
     const wanted = extractVolume(effectiveTitle);
     const found = extractVolume(item.title);
     return !derivativeMarker(effectiveTitle, item.title) &&
