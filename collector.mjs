@@ -24,6 +24,7 @@ import {
 import { photosOfCopies } from './collector-photos.mjs';
 import { volumePulses } from './collector-rarity.mjs';
 import { collectorSellers } from './collector-sellers.mjs';
+import { recordShelfValue, shelfValueTrend } from './collector-value.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
 
@@ -831,9 +832,22 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
   });
   let finishAll = 0;
   for (const price of finishOffers.values()) finishAll += price;
+  // „Wartość półki w czasie”: one point a day, written when the shelf is opened.
+  if (collections.length)
+    recordShelfValue(
+      repository,
+      {
+        value: collections.reduce((sum, item) => sum + Number(item.totals.shelfValue ?? 0), 0),
+        owned: collections.reduce((sum, item) => sum + Number(item.totals.owned ?? 0), 0),
+        spent: collections.reduce((sum, item) => sum + Number(item.totals.spent ?? 0), 0),
+        finish: finishAll,
+      },
+      { now: () => new Date(at) },
+    );
   return {
     collections,
     finishAll,
+    valueTrend: shelfValueTrend(repository),
     reading: shelfReading(collections),
     presets: collectorPresets(),
   };
@@ -1726,6 +1740,7 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
       average: priced.length ? Math.round(spent / priced.length) : null,
       shelfValue,
     },
+    valueTrend: shelfValueTrend(repository),
   };
 }
 

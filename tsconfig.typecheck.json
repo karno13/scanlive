@@ -87,6 +87,7 @@
     "collector-rarity.mjs",
     "collector-digest.mjs",
     "collector-sellers.mjs",
+    "collector-value.mjs",
     "collector-alarm.mjs",
     "routes/collector-photo-routes.mjs",
     "collector-reading.mjs",

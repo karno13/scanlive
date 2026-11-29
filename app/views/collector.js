@@ -161,6 +161,32 @@ export function digestMarkup(digest, escapeHtml, at = Date.now()) {
   return `<section class="collector-digest" aria-label="Od ostatniej wizyty"><header><div><p class="collector-kicker">Od ostatniej wizyty · ${escapeHtml(digestSinceText(digest, at))}</p><p class="collector-digest-line">${parts.join(' · ')}</p></div><button type="button" class="button ghost compact" data-digest-seen>Przejrzane</button></header>${body ? `<details class="collector-fold"${c.inBudget || c.newOffers + c.priceDrops <= 3 ? ' open' : ''}><summary>Szczegóły</summary><div class="collector-digest-body">${body}</div></details>` : ''}</section>`;
 }
 
+/** „+56 zł w 30 dni” under the shelf's value; nothing without a change. Pure (tested). */
+export function valueChangeMarkup(trend) {
+  if (!trend || trend.change == null || trend.change === 0) return '';
+  const days = Math.max(1, Math.round((Date.parse(`${trend.points.at(-1).day}T00:00:00Z`) - Date.parse(`${trend.since}T00:00:00Z`)) / 86400000));
+  return `<small class="collector-value-change ${trend.change > 0 ? 'is-up' : 'is-down'}">${trend.change > 0 ? '+' : '−'}${money(Math.abs(trend.change))} w ${days} ${plural(days, 'dzień', 'dni', 'dni')}</small>`;
+}
+
+/**
+ * „Wartość półki w czasie” in „Historia”: the value of the shelf day by day as an SVG line (no
+ * inline style), with the first and the last point in words. Nothing before two days. Pure (tested).
+ */
+export function valueChartMarkup(trend) {
+  const points = trend?.points ?? [];
+  if (points.length < 2) return '';
+  const width = 600;
+  const height = 120;
+  const top = Math.max(...points.map((point) => point.value), 1);
+  const first = Date.parse(`${points[0].day}T00:00:00Z`);
+  const span = Math.max(1, Date.parse(`${points.at(-1).day}T00:00:00Z`) - first);
+  const xy = points.map((point) => [Math.round(((Date.parse(`${point.day}T00:00:00Z`) - first) / span) * width), Math.round(height - (point.value / top) * (height - 8) - 4)]);
+  const line = xy.map(([x, y]) => `${x},${y}`).join(' ');
+  const area = `0,${height} ${line} ${width},${height}`;
+  const last = points.at(-1);
+  return `<section class="collector-panel collector-value"><h3 class="collector-section">Wartość półki w czasie</h3><svg class="collector-value-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${`Wartość półki od ${points[0].day} (${money(points[0].value)}) do ${last.day} (${money(last.value)})`}"><polygon class="collector-value-area" points="${area}"></polygon><polyline class="collector-value-line" points="${line}"></polyline></svg><p class="collector-sub">${points[0].day}: ${money(points[0].value)} (${points[0].owned} ${plural(points[0].owned, 'tom', 'tomy', 'tomów')}) → ${last.day}: <b>${money(last.value)}</b> (${last.owned} ${plural(last.owned, 'tom', 'tomy', 'tomów')}). Wycena idzie za rynkiem: to, ile półka jest warta według ofert, nie cena, którą byś dostał.</p></section>`;
+}
+
 /** The shelf: totals of everything, a card per collection and the „new collection” card. Pure (tested). */
 export function shelfMarkup(shelf, escapeHtml) {
   const all = shelf.collections;
@@ -168,7 +194,7 @@ export function shelfMarkup(shelf, escapeHtml) {
   const owned = sum('owned');
   const volumes = sum('volumes');
   const complete = all.filter((item) => item.totals.complete).length;
-  const hero = `<section class="collector-hero"><div><p class="collector-kicker">Twoja kolekcja</p><h2>${owned} ${plural(owned, 'tom', 'tomy', 'tomów')} na półce</h2><p class="collector-sub">${all.length} ${plural(all.length, 'kolekcja', 'kolekcje', 'kolekcji')} · ${volumes} ${plural(volumes, 'tom', 'tomy', 'tomów')} na listach${complete ? ` · <b>${complete} ${plural(complete, 'skompletowana', 'skompletowane', 'skompletowanych')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wartość półki</dt><dd>${money(sum('shelfValue'))}</dd></div>${sum('spent') > 0 ? `<div><dt>Wydane</dt><dd>${money(sum('spent'))}</dd></div>` : ''}<div><dt>Dokończenie wszystkich</dt><dd>${money(shelf.finishAll ?? sum('finishCost'))}</dd></div></dl></section>`;
+  const hero = `<section class="collector-hero"><div><p class="collector-kicker">Twoja kolekcja</p><h2>${owned} ${plural(owned, 'tom', 'tomy', 'tomów')} na półce</h2><p class="collector-sub">${all.length} ${plural(all.length, 'kolekcja', 'kolekcje', 'kolekcji')} · ${volumes} ${plural(volumes, 'tom', 'tomy', 'tomów')} na listach${complete ? ` · <b>${complete} ${plural(complete, 'skompletowana', 'skompletowane', 'skompletowanych')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wartość półki</dt><dd>${money(sum('shelfValue'))}${valueChangeMarkup(shelf.valueTrend)}</dd></div>${sum('spent') > 0 ? `<div><dt>Wydane</dt><dd>${money(sum('spent'))}</dd></div>` : ''}<div><dt>Dokończenie wszystkich</dt><dd>${money(shelf.finishAll ?? sum('finishCost'))}</dd></div></dl></section>`;
   const cards = all
     .map((item) => {
       const covers = [0, 1, 2, 3]
@@ -520,7 +546,8 @@ export function monthsChart(months, { key = 'copies', noun = ['egzemplarz', 'egz
 /** „Historia”: totals, the months, the complete sub-series and the latest copies. Pure (tested). */
 export function historyMarkup(history, escapeHtml) {
   const t = history.totals;
-  const hero = `<section class="collector-hero"><div><p class="collector-kicker">Historia</p><h2>${t.copies} ${plural(t.copies, 'egzemplarz', 'egzemplarze', 'egzemplarzy')} w kolekcjach</h2><p class="collector-sub">${t.owned} na półce${t.ordered ? ` · ${t.ordered} w drodze` : ''}</p></div><dl class="collector-stats">${t.spent > 0 ? `<div><dt>Wydane</dt><dd>${money(t.spent)}</dd></div>` : ''}<div><dt>Średnio za tom</dt><dd>${t.average != null ? money(t.average) : '—'}</dd></div><div><dt>Wartość półki</dt><dd>${money(t.shelfValue)}</dd></div></dl></section>`;
+  const hero = `<section class="collector-hero"><div><p class="collector-kicker">Historia</p><h2>${t.copies} ${plural(t.copies, 'egzemplarz', 'egzemplarze', 'egzemplarzy')} w kolekcjach</h2><p class="collector-sub">${t.owned} na półce${t.ordered ? ` · ${t.ordered} w drodze` : ''}</p></div><dl class="collector-stats">${t.spent > 0 ? `<div><dt>Wydane</dt><dd>${money(t.spent)}</dd></div>` : ''}<div><dt>Średnio za tom</dt><dd>${t.average != null ? money(t.average) : '—'}</dd></div><div><dt>Wartość półki</dt><dd>${money(t.shelfValue)}${valueChangeMarkup(history.valueTrend)}</dd></div></dl></section>`;
+  const value = valueChartMarkup(history.valueTrend);
   const chart = `<section class="collector-panel"><h3 class="collector-section">Ostatnie 12 miesięcy</h3>${monthsChart(history.months)}</section>`;
   const complete = history.complete.length
     ? `<section class="collector-panel"><h3 class="collector-section">Skompletowane</h3><ul class="collector-trophies">${history.complete
@@ -535,7 +562,7 @@ export function historyMarkup(history, escapeHtml) {
         )
         .join('')}</ol></section>`
     : '<p class="collector-empty-state">Nie ma jeszcze egzemplarzy. Oznacz tom „Mam” albo „Kupiłem — w drodze”, a pojawi się tutaj.</p>';
-  return `${hero}${chart}${complete}${recent}`;
+  return `${hero}${value}${chart}${complete}${recent}`;
 }
 
 /** One row of „Braki — oferty teraz”: cover, where it is, the best offer, and the quiet actions. Pure. */

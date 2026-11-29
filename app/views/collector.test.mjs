@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  valueChangeMarkup,
+  valueChartMarkup,
   digestMarkup,
   digestSinceText,
   isRare,
@@ -601,4 +603,20 @@ test('„Od ostatniej wizyty”: nothing when nothing happened; counts, a price 
   assert.ok(html.includes('w Twojej cenie</span>'), html);
   assert.match(html, /data-digest-seen/);
   assert.match(html, /<details class="collector-fold" open>/);
+});
+
+test('shelf value over time: the change in words, the line from two days, nothing before', () => {
+  const points = [
+    { day: '2026-10-29', value: 10000, owned: 2, spent: 0, finish: 0 },
+    { day: '2026-11-29', value: 15600, owned: 3, spent: 0, finish: 0 },
+  ];
+  assert.equal(valueChangeMarkup(null), '');
+  assert.equal(valueChangeMarkup({ points, change: 0, since: '2026-10-29' }), '');
+  assert.match(valueChangeMarkup({ points, change: 5600, since: '2026-10-29' }), /is-up">\+56,00\szł w 31 dni</);
+  assert.match(valueChangeMarkup({ points, change: -100, since: '2026-11-28' }), /is-down">−1,00\szł w 1 dzień</);
+  assert.equal(valueChartMarkup({ points: points.slice(1) }), '');
+  const chart = valueChartMarkup({ points });
+  assert.match(chart, /<polyline class="collector-value-line" points="0,\d+ 600,4">/);
+  assert.match(chart, /2026-10-29: 100,00\szł \(2 tomy\) → 2026-11-29: <b>156,00\szł<\/b> \(3 tomy\)/);
+  assert.doesNotMatch(chart, /style=/);
 });

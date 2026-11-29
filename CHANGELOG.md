@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (331) — Kolekcja: wartość półki w czasie
+
+- Każde otwarcie Półki zapisuje jeden punkt dziennie: wartość półki (wyceny tomów, które masz), liczbę tomów, wydane i koszt dokończenia wszystkich kolekcji. Niczego nie trzeba wpisywać; punkty z ostatnich 400 dni.
+- **Półka** i **Historia:** pod „Wartość półki” zmiana, np. „+160,00 zł w 35 dni” (wobec ostatniego punktu sprzed co najmniej 30 dni, a przy krótszej historii wobec pierwszego).
+- **Historia:** wykres „Wartość półki w czasie” z pierwszym i ostatnim punktem w słowach. Wycena idzie za rynkiem, więc to wartość według ofert, nie cena, którą byś dostał.
+- Historia zaczyna się od dziś (wcześniejszych dni aplikacja nie zapisywała). Bez migracji i bez nowych żądań.
+- Testy: jeden test „Od ostatniej wizyty” zależał od godziny uruchomienia; teraz ma stały zegar.
+
 ## 2026-11-29 (330) — Kolekcja: krótsza szuflada tomu
 
 - Najpierw stan tomu (Mam / W drodze / Brak, „★ Najbardziej chcę”, „Nie zbieram”), potem dla tomu, którego nie masz, **Na rynku** z „Kup od”, a dla tomu, który masz, najpierw **Twoje egzemplarze**.

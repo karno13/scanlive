@@ -2019,3 +2019,30 @@
   color: var(--faint);
   font-weight: 400;
 }
+/* „Wartość półki w czasie” (collector-value.mjs): the change under the value and the line in „Historia”. */
+.collector-value-change {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.collector-value-change.is-up {
+  color: var(--good);
+}
+.collector-value-change.is-down {
+  color: var(--bad);
+}
+.collector-value-chart {
+  display: block;
+  width: 100%;
+  height: 120px;
+}
+.collector-value-line {
+  fill: none;
+  stroke: var(--brand-fill);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.collector-value-area {
+  fill: var(--brand-soft);
+  stroke: none;
+}

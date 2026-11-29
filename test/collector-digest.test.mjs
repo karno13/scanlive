@@ -89,7 +89,7 @@ test('digest: new offers and price drops of missing volumes through ISBN, Polish
     repository.database.prepare('UPDATE offers SET current_price=4200 WHERE id=?').run(old);
     repository.appendPriceObservation(old, 4200, iso(AT - DAY));
     offer('e4', 1000, AT - DAY); // volume 4 is owned: quiet
-    addCopy(repository, volumes[3].id, {});
+    addCopy(repository, volumes[3].id, {}, { now: () => new Date(AT - DAY) });
 
     const digest = collectorDigest(repository, { at: AT });
     assert.equal(digest.seenAt, null);
