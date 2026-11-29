@@ -43,5 +43,5 @@ export function marketMapSvg(items, { zl, escapeHtml }) {
 /** The map section: a fold (closed on a phone, where the wide chart would fill the first screen above the list). Empty without a chart. */
 export function marketMapMarkup(svg, { open = true } = {}) {
   if (!svg) return '';
-  return `<details class="market-map-fold"${open ? ' open' : ''}><summary>Mapa rynku</summary><p class="inline-note">Każda kropka to wydanie z wiarygodną wyceną; wielkość = obrót (wycena × szansa). Prawy górny róg: warte sporo i szybko schodzą. Kliknij kropkę, żeby otworzyć książkę.</p>${svg}</details>`;
+  return `<details class="market-map-fold"${open ? ' open' : ''}><summary>Mapa rynku</summary><p class="inline-note">Kropka = wydanie z wiarygodną wyceną; wielkość = obrót. Prawy górny róg: drogie i szybkie. Kliknij, by otworzyć książkę.</p>${svg}</details>`;
 }

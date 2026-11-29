@@ -45,7 +45,7 @@ export function mountCatalogNames({ $, json, escapeHtml, toast, loadCatalogData 
   }
   function universesSection(items) {
     return `<section class="names-section universes-section"><h4>Uniwersa <small>${items.length}</small></h4>
-      <p class="inline-note">Nazwy uniwersów są na okładkach i w ogłoszeniach: aplikacja usuwa je z tytułów („World of Warcraft: Illidan” = „Illidan”), odróżnia uniwersum od cyklu w widoku serii i poszerza wyszukiwanie. „Cykle i postacie” wskazują uniwersum, ale zostają w tytule.</p>
+      <p class="inline-note">Nazwy uniwersów aplikacja usuwa z tytułów („World of Warcraft: Illidan” = „Illidan”). „Cykle i postacie” wskazują uniwersum, ale zostają w tytule.</p>
       <ul class="names-list universes-list">${items.map(universeRow).join('')}${universeRow()}</ul></section>`;
   }
   function bindUniverses() {

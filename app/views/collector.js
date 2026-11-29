@@ -458,7 +458,7 @@ export function upgradeWishMarkup(volume, wish, escapeHtml) {
 /** „Braki — lepszy egzemplarz”: volumes the owner wants in a better condition, with the best offer. Pure (tested). */
 export function upgradesMarkup(upgrades, escapeHtml) {
   const s = upgrades.summary;
-  if (!s.wanted) return '<p class="collector-empty-state">Nie szukasz lepszego egzemplarza żadnego tomu. W szufladzie tomu, który masz, wybierz „Szukam lepszego egzemplarza”, a jego oferty w lepszym stanie pojawią się tutaj.</p>';
+  if (!s.wanted) return '<p class="collector-empty-state">Nie szukasz lepszego egzemplarza żadnego tomu. Ustawisz to w szufladzie tomu, który masz.</p>';
   const rows = upgrades.items
     .map((item) => {
       const own = item.own ? `masz: ${CONDITION_TEXT[item.own] ?? item.own}` : 'stan Twojego egzemplarza nieznany';
@@ -632,7 +632,7 @@ export function sellersMarkup(sellers, escapeHtml) {
  */
 export function huntMarkup(hunt, alertsOnlyMine, escapeHtml, { limit = HUNT_PAGE } = {}) {
   const s = hunt.summary;
-  const head = `<section class="collector-hero collector-hunt-hero"><div><p class="collector-kicker">Oferty teraz</p><h2>${s.withOffer} ${plural(s.withOffer, 'brak ma', 'braki mają', 'braków ma')} teraz ofertę</h2><p class="collector-sub"${s.books != null && s.books < s.withOffer ? ` title="${s.books} ${plural(s.books, 'książka', 'książki', 'książek')}: część jest tomem dwóch kolekcji"` : ''}>z ${s.missing} ${plural(s.missing, 'brakującego tomu', 'brakujących tomów', 'brakujących tomów')}${s.belowWorth ? ` · <b>${s.belowWorth} poniżej wyceny</b>` : ''}${s.inBudget ? ` · <b>${s.inBudget} w Twojej cenie</b>` : ''}${s.rare ? ` · <b>${s.rare} ${plural(s.rare, 'rzadki', 'rzadkie', 'rzadkich')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wszystkie najtańsze razem</dt><dd>${money(s.cost)}</dd></div></dl></section>`;
+  const head = `<section class="collector-hero collector-hunt-hero"><div><p class="collector-kicker">Oferty teraz</p><h2>${s.withOffer} ${plural(s.withOffer, 'brak ma', 'braki mają', 'braków ma')} teraz ofertę</h2><p class="collector-sub">z ${s.missing} ${plural(s.missing, 'brakującego tomu', 'brakujących tomów', 'brakujących tomów')}${s.belowWorth ? ` · <b>${s.belowWorth} poniżej wyceny</b>` : ''}${s.inBudget ? ` · <b>${s.inBudget} w Twojej cenie</b>` : ''}${s.rare ? ` · <b>${s.rare} ${plural(s.rare, 'rzadki', 'rzadkie', 'rzadkich')}</b>` : ''}${s.books != null && s.books < s.withOffer ? ` · ${s.books} ${plural(s.books, 'książka', 'książki', 'książek')} (część tomów jest w 2 kolekcjach)` : ''}</p></div><dl class="collector-stats"><div><dt>Wszystkie najtańsze razem</dt><dd>${money(s.cost)}</dd></div></dl></section>`;
   const alerts = `<label class="check-row collector-alerts is-quiet"><input type="checkbox" data-collector-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach na braki z moich kolekcji</span></label>`;
   if (!hunt.items.length) return `${head}<p class="collector-empty-state">Teraz żaden brakujący tom nie ma oferty. Snajper ich szuka; nowe pojawią się tutaj.</p>${alerts}`;
   const good = hunt.items.filter((item) => item.inBudget || item.rare || item.cheapest.saving > 0);
@@ -655,7 +655,7 @@ export function newCollectionMarkup(presets, escapeHtml, labels = []) {
     : '';
   return `<form class="collector-new-form" data-collector-create><h3>Nowa kolekcja</h3>${fromLabels}<label class="field"><span>Gotowa lista</span><select name="presetId"><option value="">— wkleję własną listę —</option>${presets
     .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} · ${item.volumes} tomów</option>`)
-    .join('')}</select></label><label class="field"><span>Nazwa (dla gotowej listy można zostawić pustą)</span><input name="name" maxlength="120"></label><label class="field"><span>Własna lista: jeden tom w wierszu, np. „01. Polski tytuł / inny przekład (Original title)”; nagłówki „### Podseria” grupują tomy. Możesz zostawić puste i ułożyć kolekcję w kreatorze.</span><textarea name="text" rows="8" spellcheck="false"></textarea></label><div class="collector-form-actions"><button type="submit" class="button primary">Utwórz kolekcję</button><button type="button" class="button ghost" data-collector-cancel>Anuluj</button></div></form>`;
+    .join('')}</select></label><label class="field"><span>Nazwa (dla gotowej listy można zostawić pustą)</span><input name="name" maxlength="120"></label><label class="field"><span>Własna lista: tom w wierszu, np. „01. Polski tytuł (Original title)”; „### Podseria” grupuje. Można zostawić puste.</span><textarea name="text" rows="8" spellcheck="false"></textarea></label><div class="collector-form-actions"><button type="submit" class="button primary">Utwórz kolekcję</button><button type="button" class="button ghost" data-collector-cancel>Anuluj</button></div></form>`;
 }
 
 /** One volume as a tile of the wall. Pure (tested). */
@@ -748,7 +748,7 @@ export function collectionMarkup(detail, filter, escapeHtml, { edit = false, que
     return `${head}<section class="collector-builder"><p class="collector-kicker">Układasz kolekcję</p><p class="collector-sub">Dodawaj podserie i tomy, kliknij tom, żeby go zmienić.</p>${rename}</section><div class="collector-walls is-edit">${wall}</div>${addSection}<section class="collector-danger"><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję</button><small>Zniknie razem z zapisanymi egzemplarzami (${t.copies}); książki w katalogu zostają.</small></section>`;
   }
   const empty = detail.volumes.length ? '' : '<p class="collector-empty-state">Ta kolekcja jest jeszcze pusta. Kliknij <b>Układaj kolekcję</b>, żeby dodać podserie i tomy.</p>';
-  return `${head}${celebrate}${readingStripMarkup(detail.reading, escapeHtml)}${detail.volumes.length ? search + tabs : ''}${empty}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p><p class="inline-note collector-search-empty" hidden>Żaden tom nie pasuje do wpisanej nazwy.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
+  return `${head}${celebrate}${readingStripMarkup(detail.reading, escapeHtml)}${detail.volumes.length ? `<div class="collector-find">${search}${tabs}</div>` : ''}${empty}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p><p class="inline-note collector-search-empty" hidden>Żaden tom nie pasuje do wpisanej nazwy.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
 }
 
 /** The sub-series of a collection: saved order, else the order the volumes name them. Pure. */

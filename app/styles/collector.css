@@ -906,12 +906,36 @@
   background: var(--brand-fill);
   color: var(--surface);
 }
+/* „Szukaj tomu” and the state filters are one block, not two rows of the page grid. */
+.collector-find {
+  display: grid;
+  gap: 8px;
+}
+.collector-find .collector-search {
+  margin: 0;
+}
 @media (max-width: 600px) {
-  /* Filters are one line that scrolls sideways; the head's numbers wrap, so none is hidden off-screen. */
+  /* Filters are one line that scrolls sideways (faded at the right edge to show there is more); the
+     head's numbers wrap, so none is hidden off-screen. The three views of „Braki” wrap instead. */
   .collector-filter {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
+    padding-right: 28px;
+    mask-image: linear-gradient(to right, var(--text) calc(100% - 28px), transparent);
+  }
+  .collector-filter.collector-gaps-switch {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-right: 0;
+    mask-image: none;
+  }
+  .collector-find {
+    gap: 6px;
+  }
+  .collector-find .collector-search input {
+    max-width: none;
+    min-height: 40px;
   }
   .collector-filter-button {
     flex: none;

@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (338) — Mniej klikania, runda 4
+
+- **Kolekcja (telefon):** „Szukaj tomu” i filtry stanu są jednym blokiem (węższe odstępy, pole 40 px), więc ściana okładek zaczyna się wyżej; pasek filtrów jest zanikany przy prawej krawędzi, żeby było widać, że przewija się dalej. Trzy widoki „Braków” (Oferty teraz / Na kiermasz / Lepszy egzemplarz) zawijają się zamiast być ucięte.
+- **Zakładki Kolekcji:** zostają dwa poziomy (Półka · Braki · Czytanie · Historia, a w Brakach trzy przełączniki-pigułki), bo sześć zakładek w jednym rzędzie nie mieści się w 390 px; drugi poziom jest wyraźnie inny (obrysowane pigułki, nie czarny pasek). Identyfikatory i skróty bez zmian.
+- **Braki:** wzmianka „część tomów jest w 2 kolekcjach” jest widoczna w linii nagłówka, nie tylko w podpowiedzi.
+- **Pigułki (✓):** jedna reguła w components.css; ✓ w kolorze tokenu „na marce” (czytelne także w trybie ciemnym, sprawdzone w Edge).
+- **Krótsze teksty:** „Dodaj książkę”, własna lista kolekcji, mapa rynku, duplikaty, uniwersa, import z BN, pusty stan „Lepszy egzemplarz”.
+
 ## 2026-11-29 (337) — Mniej klikania, runda 3
 
 - **Okazje:** zakładki w jednym rzędzie — Okazje · Paczki · Kupuję do · Rynek · Snajper („Indeks rynku” skrócone do „Rynek”, podpowiedź zostaje). Na telefonie rząd przewija się w bok i otwarta zakładka jest zawsze w widoku (wcześniej 5 zakładek zawijało się w dwa rzędy). Stare identyfikatory i skróty działają bez zmian.

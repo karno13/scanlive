@@ -488,7 +488,7 @@ function soldSummaryMarkup(offers = []) {
 function offerPriceSummaryMarkup(offers = []) {
   const stats = offerPriceSummary(offers);
   if (!stats) return '<p class="inline-note">Brak zapisanych cen ofertowych dla tego wydania.</p>' + soldSummaryMarkup(offers);
-  return soldSummaryMarkup(offers) + `<div class="edition-price-summary"><div><small>Mediana cen ofertowych</small><strong>${money(stats.median)}</strong></div><div><small>Najniższa oferta</small><strong>${money(stats.min)}</strong></div><div><small>Liczba cen</small><strong>${stats.count}</strong></div></div><p class="inline-note">Wartości na podstawie aktualnych cen zapisanych ofert. Nie są to ceny sprzedaży ani prognoza zysku; nie uwzględniają kosztów dostawy i stanu egzemplarza.</p>`;
+  return soldSummaryMarkup(offers) + `<div class="edition-price-summary"><div><small>Mediana cen ofertowych</small><strong>${money(stats.median)}</strong></div><div><small>Najniższa oferta</small><strong>${money(stats.min)}</strong></div><div><small>Liczba cen</small><strong>${stats.count}</strong></div></div><p class="inline-note">Z aktualnych cen zapisanych ofert. Nie są to ceny sprzedaży ani prognoza zysku; bez dostawy i stanu egzemplarza.</p>`;
 }
 
 const ROLE_LABELS = { author: 'autor', translator: 'tłumaczenie', illustrator: 'ilustracje', editor: 'redakcja', other: 'współpraca' };
@@ -533,7 +533,7 @@ async function mountUnknownEditionPicker(row, detail, request) {
   if (heading) heading.textContent = 'Wydanie nieustalone — ' + tidyWorkTitle(work.title);
   const note = document.createElement('p');
   note.className = 'inline-note';
-  note.textContent = 'Te oferty przypisano do książki bez wskazania wydania. Ich ceny liczą się do ceny całej książki. Jeśli na zdjęciu widać wydanie, wskaż je przy ofercie.';
+  note.textContent = 'Oferty bez wskazanego wydania; liczą się do ceny całej książki. Wskaż wydanie przy ofercie.';
   detail.querySelector('.detail-section')?.append(note);
   const options = work.editions
     .map((edition) => `<option value="${escapeHtml(edition.id)}">${escapeHtml([cleanPublisher(edition.publisher) || 'wydawca nieznany', edition.publicationYear, edition.binding, edition.identifiers.find((item) => item.scheme.startsWith('isbn'))?.value].filter(Boolean).join(' · '))}</option>`)
