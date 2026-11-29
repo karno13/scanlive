@@ -4,7 +4,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 
 ## 2026-11-29 (347) — Skompletowane: konfetti i złota deska
 
-- Gdy kolekcja właśnie się domknęła (ostatni tom „Mam” albo „Doszła”), nad napisem „Seria skompletowana” spada konfetti; potem napis zostaje z kolorowymi paskami, bez ruchu (przy „ogranicz ruch” w systemie konfetti nie spada).
+- Gdy kolekcja właśnie się domknęła (ostatni tom „Mam” albo „Doszła”), nad napisem „Seria skompletowana” spada konfetti i znika; przy kolejnych wizytach jest sam napis (przy „ogranicz ruch” w systemie konfetti się nie pokazuje).
 - Na regale (Półka i widok Regał w kolekcji) skompletowana kolekcja albo podseria stoi na **złotej desce**.
 
 ## 2026-11-29 (346) — Regał: filtry i szukanie podświetlają tomy
