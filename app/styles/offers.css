@@ -752,6 +752,22 @@ body.density-compact .work-row .cover-md {
   gap: 8px;
   margin-bottom: 12px;
 }
+/* The rarely used filters fold into one „Więcej filtrów” row; its summary counts the ones that are on. */
+.deals-more-filters > summary {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.deals-more-filters[open] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 /* Keyboard hint of the deal list: a computer only, a phone has no use for it. */
 .deals-keys {
   margin: 0 0 8px;

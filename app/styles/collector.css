@@ -1066,6 +1066,8 @@
   background: var(--surface-2);
   color: var(--muted);
   font-weight: 500;
+  /* 40 identical „szukam” chips on a wall are noise; the drawer of the volume says it. */
+  display: none;
 }
 .collector-empty {
   display: none;

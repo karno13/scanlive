@@ -255,6 +255,9 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     abortSwipe();
     const nearOn = Boolean($('#dealsShowNear')?.checked);
     const shown = visibleDeals(nearOn ? nearItems : items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, onlyCheapest: $('#dealsOnlyCheapest')?.checked, sort: $('#dealsSort').value, keep });
+    const folded = ['#dealsShowRated', '#dealsOnlyWatched', '#dealsOnlyCheapest', '#dealsHideHabit', '#dealsShowHidden'].filter((id) => $(id)?.checked).length;
+    $('#dealsMoreSummary').textContent = folded ? `Więcej filtrów (włączone: ${folded})` : 'Więcej filtrów';
+    if (!shown.length && items.length) $('#dealsMoreFilters').open = true; // the hint below names a folded filter
     $('#dealsCount').textContent = nearOn ? `${shown.length} prawie okazji (podpowiedź z historii obniżek)` : dealsCountLabel(items, shown, { onlyCheapest: Boolean($('#dealsOnlyCheapest')?.checked) });
     $('#dealsVerdicts').textContent = verdictSummaryLabel(summary);
     $('#dealsVerdicts').hidden = !summary?.total;

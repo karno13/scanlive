@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (335) — Mniej tekstu i mniej klikania
+
+- **Okazje:** siedem przełączników filtrów to teraz dwa na wierzchu („niska wiarygodność”, „prawie okazje”) i zwijane „Więcej filtrów” (z liczbą włączonych; otwiera się samo, gdy filtr ukrył wszystkie okazje). Dwa akapity o progach 20% i 5 zł są jedną linią, reszta w podpowiedzi.
+- **Kolekcja:** ściana okładek nie powtarza chipa „szukam”/„brak ofert” pod każdym brakującym tomem (40 identycznych napisów); cena pokazuje się tylko, gdy jest oferta. Krótsze objaśnienia w szufladzie tomu (Kupuję do, powiązania z katalogiem, oferty), w Czytaniu i „Od jednego sprzedawcy”.
+- **Snajper i statystyki fraz:** objaśnienia skrócone do jednej linii.
+
 ## 2026-11-29 (334) — Kolekcja: szukaj tomu po nazwie
 
 - W widoku kolekcji, nad filtrami, jest pole **Szukaj tomu**: ściana okładek zawęża się na bieżąco podczas pisania.

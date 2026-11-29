@@ -180,7 +180,7 @@ test('label books without a volume: a choice of volume and „Nie należy”', (
   const offer = { offerId: 'a', source: 'Vinted', title: 'X', url: 'https://www.vinted.pl/items/1', price: 100, availability: 'available', buyable: true, condition: 'good', image: '/api/image?u=x', edition: 'X', work: 'X', cover: false };
   const plain = offersMarkup({ items: [offer] }, escapeHtml, { covers: false });
   assert.doesNotMatch(plain, /data-cover-offer/);
-  assert.match(plain, /Otwórz ogłoszenie, żeby sprawdzić, który to tom/);
+  assert.match(plain, /Otwórz ogłoszenie, by sprawdzić tom/);
   assert.match(html, /<select data-assign-work="k"><option value="">Przypisz do tomu…<\/option><option value="v2">t\. 2 Fałszywi Bogowie<\/option><\/select>/);
   assert.match(html, /data-ignore-work="k">Nie należy/);
 });
