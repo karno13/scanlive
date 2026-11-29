@@ -7,6 +7,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 - Najpierw stan tomu (Mam / W drodze / Brak, „★ Najbardziej chcę”, „Nie zbieram”), potem dla tomu, którego nie masz, **Na rynku** z „Kup od”, a dla tomu, który masz, najpierw **Twoje egzemplarze**.
 - **Czytanie** jest zwinięte przy tomie, którego nie masz (status widać w nagłówku); bez powtarzanej podpowiedzi. Oferty podpięte, katalog i notatka są w jednej zwiniętej grupie **Więcej**, która otwiera się sama, gdy tom nie ma książki w katalogu albo ma notatkę.
 - Na telefonie (390 px, kopia bazy): brakujący tom z ofertą 2 200 → 656 px, „Kup od” 533 → 276 px od góry szuflady (mieści się na pierwszym ekranie); tom bez książki w katalogu 1 157 → 859 px. Na komputerze brakujący tom z ofertą 1 767 → 722 px.
+- W tomie, który masz, sekcja **Na rynku** jest zwinięta. Tom bez książki w katalogu mówi teraz, że przypnie się sam, gdy oferta zostanie rozpoznana po ISBN (od wpisu 325 nie trzeba klikać „Dopasuj do katalogu”).
 - Żadna funkcja nie zniknęła; w Edge sprawdzone: „Kupuję do”, szukanie książki w katalogu, czytanie, zmiana stanu na „Mam” i „Szukam lepszego egzemplarza”, 0 błędów strony.
 
 ## 2026-11-29 (329) — Kolekcja: na kiermasz książka raz
