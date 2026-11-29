@@ -9,8 +9,16 @@
         "https://www.vinted.pl/*",
         "https://vinted.pl/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:4317/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
 }
