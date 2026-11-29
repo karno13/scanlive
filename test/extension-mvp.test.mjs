@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { classifyCard, extensionIds } from '../extension-cards.mjs';
 import { validateBookflipRequest } from '../tailscale-access.mjs';
 import { listingId, requestPath, summarizeOffer, summarizeHunter } from '../extension/shared.mjs';
 
@@ -50,6 +51,7 @@ test('extension pairing is scoped to local read-only routes', () => {
     };
     assert.equal(validateBookflipRequest(request), null);
     assert.equal(validateBookflipRequest({ ...request, url: '/api/hunter?isbn=123' }), null);
+    assert.equal(validateBookflipRequest({ ...request, url: '/api/extension/cards?ids=123' }), null);
     assert.equal(validateBookflipRequest({ ...request, url: '/api/stock' }).error, 'INVALID_ORIGIN');
     assert.equal(validateBookflipRequest({ ...request, method: 'POST' }).error, 'INVALID_ORIGIN');
     assert.equal(
@@ -63,4 +65,27 @@ test('extension pairing is scoped to local read-only routes', () => {
     if (previous == null) delete process.env.BOOKFLIP_EXTENSION_ID;
     else process.env.BOOKFLIP_EXTENSION_ID = previous;
   }
+});
+
+test('visible cards requests are bounded and restricted to Vinted', () => {
+  const request = { type: 'bookflip:cards', ids: ['123', '456', '123'] };
+  assert.equal(requestPath(request, 'https://www.vinted.pl/catalog'), '/api/extension/cards?ids=123%2C456');
+  assert.equal(requestPath(request, 'https://example.com/catalog'), null);
+  assert.equal(requestPath({ ...request, ids: Array(21).fill('1') }, url), null);
+  assert.equal(requestPath({ ...request, ids: ['../api'] }, url), null);
+  assert.deepEqual(extensionIds('123,456,123'), ['123', '456']);
+  assert.equal(extensionIds('123,foo'), null);
+  assert.equal(extensionIds(Array(21).fill('1').join(',')), null);
+});
+
+test('deal labels require fresh prices and adequate confidence', () => {
+  const at = Date.UTC(2026, 10, 29);
+  const row = { current_price: 1500, currency: 'PLN', last_seen_at: new Date(at).toISOString(), availability: 'available' };
+  const worth = { worth: 4000, confidence: 'high' };
+  assert.equal(classifyCard(row, worth, at), 'deal');
+  assert.equal(classifyCard(row, { ...worth, confidence: 'low' }, at), 'uncertain');
+  assert.equal(classifyCard({ ...row, last_seen_at: new Date(at - 90000000).toISOString() }, worth, at), 'stale');
+  assert.equal(classifyCard({ ...row, availability: 'sold' }, worth, at), 'stale');
+  assert.equal(classifyCard({ ...row, currency: 'EUR' }, worth, at), 'unknown');
+  assert.equal(classifyCard(row, null, at), 'unknown');
 });
