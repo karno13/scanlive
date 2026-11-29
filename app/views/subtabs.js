@@ -27,6 +27,9 @@ export function installSubtabs({ $, escapeHtml, onSelect, allowed = () => true }
     const heading = section.querySelector(':scope > .view-heading');
     if (heading) heading.after(bar);
     else section.prepend(bar);
+    // The row scrolls sideways on a phone: keep the pressed tab in sight.
+    const pressed = bar.querySelector('.is-active');
+    if (pressed) bar.scrollLeft = Math.max(0, pressed.offsetLeft - (bar.clientWidth - pressed.offsetWidth) / 2);
   }
 
   bar.addEventListener('click', (event) => {

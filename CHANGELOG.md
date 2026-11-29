@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (337) — Mniej klikania, runda 3
+
+- **Okazje:** zakładki w jednym rzędzie — Okazje · Paczki · Kupuję do · Rynek · Snajper („Indeks rynku” skrócone do „Rynek”, podpowiedź zostaje). Na telefonie rząd przewija się w bok i otwarta zakładka jest zawsze w widoku (wcześniej 5 zakładek zawijało się w dwa rzędy). Stare identyfikatory i skróty działają bez zmian.
+- **Przełączniki-pigułki** (filtry Okazji i inne): stan widać wprost — pusty okrąg gdy wyłączony, wypełniony krążek z ✓ gdy włączony, nie tylko kolor.
+- **Braki:** nagłówek ma jedną linię („z 93 brakujących tomów · 18 poniżej wyceny · 9 rzadkich”); uwaga o tomach w dwóch kolekcjach w podpowiedzi.
+- **Kreator kolekcji:** pusta sekcja „Bez podserii 0” z wielkim kafelkiem to jeden mały przycisk „+ Dodaj tom bez podserii”, gdy kolekcja ma podserie.
+- **Łowca:** „Ustawienia skanu” otwierają się samoczynnie tylko raz, gdy dane bez sieci się zestarzeją (da się je zamknąć); „inwentaryzacja włączona” to zwykły tekst, czytany przez czytniki ekranu. **Rynek:** zwinięte „Na rynku, a nie w katalogu” pokazuje liczbę tytułów. **Ustawienia, Centrum skanowania:** krótsze opisy.
+
 ## 2026-11-29 (336) — Mniej klikania, runda 2
 
 - **Szuflada tomu:** „Więcej: oferty, katalog, notatka” nie jest już folderem w folderze — „Oferty podpięte”, „W katalogu” i „Notatka” są osobnymi, zwijanymi sekcjami jednego poziomu. Jeden wzorzec dodawania egzemplarza: przełącznik Mam / W drodze / Brak oraz „Dodaj ze szczegółami (cena, data, stan)” (przy tomie z egzemplarzem: „Dodaj kolejny egzemplarz”).

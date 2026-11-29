@@ -233,7 +233,7 @@ test('the hunt: sections by price, a limit with „Pokaż więcej”, badges, th
     items: [{ collectionId: 's', collection: 'Herezja <Horusa>', volumeId: 'v8', number: 8, title: 'Bitwa o Otchłań', section: null, cover: null, priority: true, maxPrice: 3000, inBudget: true, cheapest: { price: 2500, saving: 1500, worth: 4000, source: 'Vinted', url: 'https://www.vinted.pl/items/8' }, liveOffers: 3 }],
   };
   const html = huntMarkup(hunt, true, escapeHtml);
-  assert.match(html, /<h2>1 brak ma teraz ofertę<\/h2><p class="collector-sub">z 10 brakujących tomów we wszystkich kolekcjach · <b>1 poniżej wyceny<\/b> · <b>1 w Twojej cenie<\/b>/);
+  assert.match(html, /<h2>1 brak ma teraz ofertę<\/h2><p class="collector-sub">z 10 brakujących tomów · <b>1 poniżej wyceny<\/b> · <b>1 w Twojej cenie<\/b>/);
   assert.match(html, /data-collector-alerts checked/);
   assert.match(html, /<small>Herezja &#60;Horusa&#62;<\/small><b>t\. 8 Bitwa o Otchłań<\/b>/);
   assert.match(html, /★ najbardziej chcesz.*w Twojej cenie \(do 30,00\s?zł\).*taniej o 15,00\s?zł/);

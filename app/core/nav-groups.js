@@ -18,7 +18,7 @@ export const NAV_GROUPS = [
       { id: 'deals', view: 'deals', pane: 'deals', label: 'Okazje', hint: 'Oferty wyraźnie poniżej wyceny wydania' },
       { id: 'bundles', view: 'deals', pane: 'bundles', label: 'Paczki', hint: 'Sprzedawcy z kilkoma interesującymi książkami' },
       { id: 'targets', view: 'deals', pane: 'targets', label: 'Kupuję do', hint: 'Moje ceny docelowe' },
-      { id: 'market', view: 'deals', pane: 'market', label: 'Indeks rynku', hint: 'Szansa sprzedaży w 30 dni dla każdego wydania' },
+      { id: 'market', view: 'deals', pane: 'market', label: 'Rynek', hint: 'Indeks rynku: szansa sprzedaży w 30 dni dla każdego wydania' },
       { id: 'sniper', view: 'deals', pane: 'sniper', label: 'Snajper', hint: 'Automatyczny skan najnowszych ogłoszeń' },
     ],
   },
