@@ -45,6 +45,7 @@ import {
   nextStepsMarkup,
   neighboursOf,
   drawerNavMarkup,
+  finishLineMarkup,
   tabsMarkup,
   tileMarkup,
   unassignedMarkup,
@@ -266,8 +267,10 @@ test('the hunt: sections by price, a limit with „Pokaż więcej”, badges, th
   assert.match(html, /data-collector-alerts checked/);
   assert.match(html, /<small>Herezja &#60;Horusa&#62;<\/small><b>t\. 8 Bitwa o Otchłań<\/b>/);
   assert.match(html, /★ najbardziej chcesz.*w Twojej cenie \(do 30,00\s?zł\).*taniej o 15,00\s?zł/);
-  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><details class="collector-hunt-quiet"><summary aria-label="Więcej działań dla tomu">Więcej<\/summary><span class="collector-hunt-menu"><button type="button" class="link-button" data-hunt-ordered="v8">Kupiłem — w drodze/);
-  assert.match(html, /data-hunt-open="s" data-volume="v8">Pokaż w kolekcji/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/8"[^>]*>Kup od 25,00\s?zł<\/a><button type="button" class="button ghost compact" data-hunt-ordered="v8">Kupiłem<\/button>/);
+  assert.match(html, /data-hunt-open="s" data-volume="v8">W kolekcji/);
+  assert.match(html, /<li class="collector-hunt-row is-card is-deal"><a class="collector-hunt-cover"[^>]*tabindex="-1" aria-hidden="true">.*<span class="collector-hunt-price">25,00\s?zł<\/span>/);
+  assert.doesNotMatch(html, /Blisko mety/);
   assert.match(html, /<details class="collector-hunt-section" open><summary><h3 class="collector-section">W Twojej cenie, poniżej wyceny albo rzadkie <small>1<\/small>/);
   assert.doesNotMatch(html, /Pozostałe/);
 
@@ -275,9 +278,9 @@ test('the hunt: sections by price, a limit with „Pokaż więcej”, badges, th
   const many = { summary: hunt.summary, items: [hunt.items[0], ...Array.from({ length: 25 }, (_, index) => row(index + 20))] };
   const paged = huntMarkup(many, false, escapeHtml);
   assert.match(paged, /<details class="collector-hunt-section"><summary><h3 class="collector-section">Pozostałe <small>25<\/small>/, 'the rest is folded');
-  assert.equal((paged.match(/class="collector-hunt-row"/g) ?? []).length, 1 + 20, 'a section shows 20 rows at first');
+  assert.equal((paged.match(/class="collector-hunt-row is-card/g) ?? []).length, 1 + 20, 'a section shows 20 rows at first');
   assert.match(paged, /data-hunt-more>Pokaż więcej \(jeszcze 5\)/);
-  assert.equal((huntMarkup(many, false, escapeHtml, { limit: 40 }).match(/class="collector-hunt-row"/g) ?? []).length, 26);
+  assert.equal((huntMarkup(many, false, escapeHtml, { limit: 40 }).match(/class="collector-hunt-row is-card/g) ?? []).length, 26);
   assert.doesNotMatch(huntMarkup(many, false, escapeHtml, { limit: 40 }), /data-hunt-more/);
   assert.match(huntMarkup({ summary: { missing: 3, withOffer: 0, belowWorth: 0, inBudget: 0, cost: 0 }, items: [] }, false, escapeHtml), /Teraz żaden brakujący tom nie ma oferty/);
 });
@@ -747,4 +750,17 @@ test('the drawer browses the collection: the volumes before and after in the wal
   const html = drawerMarkup(volume({ cover: '/api/image?u=9' }), escapeHtml, neighboursOf(detail, 'x2'));
   assert.match(html, /collector-drawer-head has-backdrop"><img class="collector-head-backdrop" src="\/api\/image\?u=9"/);
   assert.match(html, /collector-drawer-nav/);
+});
+
+test('„Blisko mety”: the covers of the last volumes with their offers, the cost of finishing, one „Kupiłem” for all', () => {
+  const html = finishLineMarkup(
+    [{ collectionId: 's', collection: 'WH', section: 'Gotrek <i Felix>', whole: false, have: 5, total: 7, cost: 6000, missing: [{ volumeId: 'a', number: 6, title: 'Szósty', cover: null, price: 2500, url: 'https://www.vinted.pl/items/6', source: 'Vinted' }, { volumeId: 'b', number: 7, title: 'Siódmy', cover: null, price: 3500, url: 'https://www.vinted.pl/items/7', source: 'Vinted' }] }],
+    escapeHtml,
+  );
+  assert.match(html, /Brakuje 2 tomów<\/p><h4>WH · Gotrek &#60;i Felix&#62;<\/h4>/);
+  assert.match(html, /5 z 7 → 7 z 7 za <b>60,00\s?zł<\/b>/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/7"/);
+  assert.match(html, /data-hunt-ordered="a,b">Kupiłem wszystkie/);
+  assert.doesNotMatch(html, /style=/);
+  assert.equal(finishLineMarkup([], escapeHtml), '');
 });

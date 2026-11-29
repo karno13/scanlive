@@ -637,7 +637,30 @@ function huntRowMarkup(item, escapeHtml) {
   ].join('');
   const also = (item.also ?? []).map((other) => `${other.collection} t. ${other.number}`).join(' · ');
   const volumeIds = [item.volumeId, ...(item.also ?? []).map((other) => other.volumeId)].join(',');
-  return `<li class="collector-hunt-row"><span class="collector-hunt-cover">${coverTile(item.cover, item.number, escapeHtml)}</span><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}${item.section ? ` · ${escapeHtml(item.section)}` : ''}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b>${also ? `<small>też: ${escapeHtml(also)}</small>` : ''}${badges ? `<span class="collector-hunt-badges">${badges}</span>` : ''}<small>${escapeHtml(item.cheapest.source)}${item.liveOffers > 1 ? ` · ${item.liveOffers} ofert` : ''}${item.cheapest.worth != null ? ` · wycena ${escapeHtml(money(item.cheapest.worth))}` : ''}</small></span><span class="collector-hunt-actions"><a class="button primary compact" href="${escapeHtml(safeOfferHref(item.cheapest.url))}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.cheapest.price))}</a><details class="collector-hunt-quiet"><summary aria-label="Więcej działań dla tomu">Więcej</summary><span class="collector-hunt-menu"><button type="button" class="link-button" data-hunt-ordered="${escapeHtml(volumeIds)}">Kupiłem — w drodze</button><button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">Pokaż w kolekcji</button></span></details></span></li>`;
+  const href = escapeHtml(safeOfferHref(item.cheapest.url));
+  // A shop-window card: the cover with the price on it, the volume, the badges, and both actions in view.
+  return `<li class="collector-hunt-row is-card${item.cheapest.saving > 0 || item.inBudget ? ' is-deal' : ''}"><a class="collector-hunt-cover" href="${href}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true">${coverTile(item.cover, item.number, escapeHtml)}<span class="collector-hunt-price">${escapeHtml(money(item.cheapest.price))}</span></a><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}${item.section ? ` · ${escapeHtml(item.section)}` : ''}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b>${also ? `<small>też: ${escapeHtml(also)}</small>` : ''}${badges ? `<span class="collector-hunt-badges">${badges}</span>` : ''}<small>${escapeHtml(item.cheapest.source)}${item.liveOffers > 1 ? ` · ${item.liveOffers} ofert` : ''}${item.cheapest.worth != null ? ` · wycena ${escapeHtml(money(item.cheapest.worth))}` : ''}</small></span><span class="collector-hunt-actions"><a class="button primary compact" href="${href}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.cheapest.price))}</a><button type="button" class="button ghost compact" data-hunt-ordered="${escapeHtml(volumeIds)}">Kupiłem</button><button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">W kolekcji</button></span></li>`;
+}
+
+/**
+ * „Blisko mety”: started sub-series (or collections) that 1–3 purchases finish, every missing
+ * volume with an offer now: the covers in a row, the cost of finishing, each offer one click away
+ * and „Kupiłem wszystkie” (one request that skips a volume already having a copy). Pure (tested).
+ */
+export function finishLineMarkup(lines, escapeHtml) {
+  if (!lines?.length) return '';
+  const cards = lines
+    .map((line) => {
+      const name = line.section ? `${line.collection} · ${line.section}` : line.collection;
+      const slots = line.missing
+        .map((volume) => `<li><a class="collector-finish-slot" href="${escapeHtml(safeOfferHref(volume.url))}" target="_blank" rel="noopener noreferrer"><span class="collector-finish-cover">${coverTile(volume.cover, volume.number, escapeHtml)}</span><span><b>t. ${volume.number}</b> ${escapeHtml(volume.title)}<small>${escapeHtml(money(volume.price))} · ${escapeHtml(volume.source ?? '')}</small></span></a></li>`)
+        .join('');
+      const ids = line.missing.map((volume) => volume.volumeId).join(',');
+      const count = line.missing.length;
+      return `<article class="collector-finish"><header><p class="collector-kicker">${count === 1 ? 'Brakuje 1 tomu' : `Brakuje ${count} tomów`}</p><h4>${escapeHtml(name)}</h4><p class="collector-finish-bar">${progressBar(Math.round((line.have / line.total) * 100), `masz ${line.have} z ${line.total}`)}<small>${line.have} z ${line.total} → ${line.total} z ${line.total} za <b>${escapeHtml(money(line.cost))}</b></small></p></header><ul class="collector-finish-slots">${slots}</ul><button type="button" class="button ghost compact" data-hunt-ordered="${escapeHtml(ids)}">Kupiłem ${count === 1 ? 'ten tom' : 'wszystkie'}</button></article>`;
+    })
+    .join('');
+  return `<section class="collector-finish-line"><h3 class="collector-section">Blisko mety <small>domknij serię 1–3 zakupami</small></h3><div class="collector-finish-grid">${cards}</div></section>`;
 }
 
 /** How many rows a section of „Braki” shows at first and per „Pokaż więcej”. */
@@ -686,9 +709,9 @@ export function huntMarkup(hunt, alertsOnlyMine, escapeHtml, { limit = HUNT_PAGE
     if (!items.length) return '';
     const shown = items.slice(0, limit);
     const more = items.length - shown.length;
-    return `<details class="collector-hunt-section"${open ? ' open' : ''}><summary><h3 class="collector-section">${title} <small>${items.length}</small></h3></summary><ul class="collector-hunt">${shown.map((item) => huntRowMarkup(item, escapeHtml)).join('')}</ul>${more > 0 ? `<button type="button" class="button ghost compact collector-hunt-more" data-hunt-more>Pokaż więcej (jeszcze ${more})</button>` : ''}</details>`;
+    return `<details class="collector-hunt-section"${open ? ' open' : ''}><summary><h3 class="collector-section">${title} <small>${items.length}</small></h3></summary><ul class="collector-hunt is-cards">${shown.map((item) => huntRowMarkup(item, escapeHtml)).join('')}</ul>${more > 0 ? `<button type="button" class="button ghost compact collector-hunt-more" data-hunt-more>Pokaż więcej (jeszcze ${more})</button>` : ''}</details>`;
   };
-  return `${head}${section('W Twojej cenie, poniżej wyceny albo rzadkie', good, true)}${sellersMarkup(hunt.sellers, escapeHtml)}${section(good.length ? 'Pozostałe' : 'Oferty na braki', rest, !good.length)}${alerts}`;
+  return `${head}${finishLineMarkup(hunt.finishLine, escapeHtml)}${section('W Twojej cenie, poniżej wyceny albo rzadkie', good, true)}${sellersMarkup(hunt.sellers, escapeHtml)}${section(good.length ? 'Pozostałe' : 'Oferty na braki', rest, !good.length)}${alerts}`;
 }
 
 /** The form of a new collection: a ready list or a pasted one. Pure (tested). */

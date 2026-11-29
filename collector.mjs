@@ -1526,6 +1526,67 @@ export function markVolumesOrdered(repository, volumeIds, { now = () => new Date
  * biggest saving, then the lowest price.
  * @param {Repo} repository
  */
+/** How many missing volumes still count as „blisko mety”. */
+export const FINISH_LINE_MAX = 3;
+
+/**
+ * „Blisko mety”: a sub-series (or a whole collection with sub-series) the owner has started, that
+ * misses at most FINISH_LINE_MAX volumes, every one of them with an offer now (an edition reached
+ * by ISBN): what finishing it costs. Skipped volumes do not count. Pure on the detail (tested).
+ * @param {any} detail
+ */
+export function finishLineOf(detail) {
+  const sections = detail.sections ?? [];
+  const groups = [
+    {
+      section: null,
+      volumes: detail.volumes.filter(
+        (/** @type {any} */ v) => !v.section || !sections.includes(v.section),
+      ),
+    },
+  ];
+  for (const section of sections)
+    groups.push({
+      section,
+      volumes: detail.volumes.filter((/** @type {any} */ v) => v.section === section),
+    });
+  // The whole collection is its own line only when it has sub-series (else it is the first group).
+  if (sections.length) groups.push({ section: null, whole: true, volumes: detail.volumes });
+  const lines = [];
+  for (const group of groups) {
+    const counted = group.volumes.filter((/** @type {any} */ v) => v.state !== 'skipped');
+    const missing = counted.filter((/** @type {any} */ v) => v.state === 'missing');
+    const have = counted.length - missing.length;
+    if (!missing.length || missing.length > FINISH_LINE_MAX || have < 1 || counted.length < 2)
+      continue;
+    if (!missing.every((/** @type {any} */ v) => v.cheapest)) continue;
+    lines.push({
+      collectionId: detail.id,
+      collection: detail.name,
+      section: group.whole ? null : group.section,
+      whole: Boolean(group.whole) || !sections.length,
+      have,
+      total: counted.length,
+      cost: missing.reduce(
+        (/** @type {number} */ sum, /** @type {any} */ v) => sum + v.cheapest.price,
+        0,
+      ),
+      missing: missing
+        .sort((/** @type {any} */ a, /** @type {any} */ b) => a.number - b.number)
+        .map((/** @type {any} */ v) => ({
+          volumeId: v.id,
+          number: v.number,
+          title: v.title,
+          cover: v.cover ?? null,
+          price: v.cheapest.price,
+          url: v.cheapest.url,
+          source: v.cheapest.source,
+        })),
+    });
+  }
+  return lines;
+}
+
 export function collectorHunt(repository, { at = Date.now() } = {}) {
   const series = repository.database
     .prepare('SELECT id FROM collector_series ORDER BY position, name')
@@ -1534,11 +1595,14 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
   let missing = 0;
   /** @type {import('./collector-sellers.mjs').MissingVolume[]} */
   const wanted = [];
+  /** @type {any[]} */
+  const finishLine = [];
   for (const row of series) {
     const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), {
       at,
       withUnassigned: false,
     });
+    finishLine.push(...finishLineOf(detail));
     for (const volume of detail.volumes) {
       if (volume.state !== 'missing') continue;
       missing += 1;
@@ -1615,6 +1679,10 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
       // Each book once, though it fills a volume in two collections.
       cost: merged.reduce((sum, item) => sum + item.cheapest.price, 0),
     },
+    // „Blisko mety”: the fewest volumes to buy first, then the cheapest.
+    finishLine: finishLine
+      .sort((a, b) => a.missing.length - b.missing.length || a.cost - b.cost)
+      .slice(0, 6),
     // „Od jednego sprzedawcy”: sellers with several missing volumes now (collector-sellers.mjs).
     sellers: collectorSellers(repository, wanted),
   };

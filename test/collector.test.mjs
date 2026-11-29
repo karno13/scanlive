@@ -34,6 +34,7 @@ import {
   collectorFitsOfWork,
   adoptWork,
   shelfSpines,
+  finishLineOf,
 } from '../collector.mjs';
 import { setReading } from '../collector-reading.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
@@ -1223,4 +1224,59 @@ test('„Regał”: a spine per volume in the collection order, skipped left out
     ],
   );
   assert.equal(spines.at(-1).read, 'read');
+});
+
+test('„Blisko mety”: a started sub-series 1–3 offers from complete; the whole collection too; never one without offers', () => {
+  const offer = (price) => ({
+    price,
+    url: `https://www.vinted.pl/items/${price}`,
+    source: 'Vinted',
+  });
+  const v = (id, number, section, state, cheapest = null) => ({
+    id,
+    number,
+    title: `T${number}`,
+    section,
+    state,
+    cover: null,
+    cheapest,
+  });
+  const lines = finishLineOf({
+    id: 's',
+    name: 'WH',
+    sections: ['A', 'B', 'C'],
+    volumes: [
+      v('a1', 1, 'A', 'owned'),
+      v('a2', 2, 'A', 'missing', offer(2000)),
+      v('a3', 3, 'A', 'skipped'),
+      v('b1', 1, 'B', 'owned'),
+      v('b2', 2, 'B', 'missing', null),
+      v('c1', 1, 'C', 'missing', offer(1000)),
+      v('c2', 2, 'C', 'missing', offer(1000)),
+    ],
+  });
+  assert.deepEqual(
+    lines.map((line) => [
+      line.section,
+      line.have,
+      line.total,
+      line.cost,
+      line.missing.map((item) => item.volumeId),
+    ]),
+    [['A', 1, 2, 2000, ['a2']]],
+    'B has a volume without an offer, C is not started, the whole misses 4',
+  );
+  const whole = finishLineOf({
+    id: 's',
+    name: 'Mała',
+    volumes: [
+      v('x1', 1, null, 'owned'),
+      v('x2', 2, null, 'ordered'),
+      v('x3', 3, null, 'missing', offer(500)),
+    ],
+  });
+  assert.deepEqual(
+    whole.map((line) => [line.section, line.whole, line.have, line.total]),
+    [[null, true, 2, 3]],
+  );
 });

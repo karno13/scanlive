@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (343) — Braki: witryna z okładkami i „Blisko mety”
+
+- **Oferty teraz** to siatka kart jak witryna księgarni: okładka z ceną na niej (zielona, gdy okazja albo w Twojej cenie), kolekcja i tom, odznaki, a pod spodem od razu **Kup od …**, **Kupiłem** (w drodze) i **W kolekcji** — bez rozwijania „Więcej”. Na telefonie dwie karty obok siebie.
+- **Blisko mety** (nad ofertami): rozpoczęte podserie albo kolekcje, które domkniesz 1–3 zakupami, a każdy brakujący tom ma teraz ofertę (wydanie przez ISBN). Karta pokazuje „5 z 7 → 7 z 7 za 60 zł”, brakujące tomy z okładką, ceną i linkiem do ogłoszenia oraz **Kupiłem wszystkie** (jedno żądanie, tom z egzemplarzem jest pomijany). Najpierw najmniej brakujących, potem najtaniej; do 6 kart. Na kopii danych: 1 podseria (Błogosławieni Rycerze, 1 z 2, brakuje t. 6 za 40,51 zł).
+- Sprawdzone w Edge (1440 i 390 px, jasny i ciemny motyw): 0 błędów strony.
+
 ## 2026-11-29 (342) — Szuflada tomu: przeglądanie kolekcji bez zamykania
 
 - Pod nagłówkiem szuflady są przyciski **← t. 8 Bitwa o Otchłań** i **t. 10 Z dziejów Herezji →**: następny i poprzedni tom w kolejności ściany (bez podserii, potem podserie po numerach). Na komputerze to samo robią strzałki ← i → (nie podczas pisania w polu).
