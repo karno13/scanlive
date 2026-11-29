@@ -43,7 +43,7 @@ export function validateBookflipRequest(request, access = null) {
     const localOrigin =
       local && parsed.protocol === 'http:' && localHosts.has(parsed.host.toLowerCase());
     const remoteOrigin = viaServe && parsed.origin === `https://${access.host}`;
-    // Optional private extension pairing, only for the two read-only lookups it needs.
+    // Optional private extension pairing, only for the read-only lookups it needs.
     const extensionId = String(process.env.BOOKFLIP_EXTENSION_ID || '');
     const extensionOrigin =
       local &&
@@ -51,7 +51,7 @@ export function validateBookflipRequest(request, access = null) {
       /^[a-p]{32}$/.test(extensionId) &&
       origin === `chrome-extension://${extensionId}` &&
       request.method === 'GET' &&
-      /^\/api\/(?:hunter(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
+      /^\/api\/(?:hunter(?:\?|$)|extension\/cards(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
         String(request.url || ''),
       );
     if (!localOrigin && !remoteOrigin && !extensionOrigin)
