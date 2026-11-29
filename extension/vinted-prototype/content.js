@@ -115,7 +115,7 @@
         .value { font-weight:650; overflow-wrap:anywhere; }
         .status { border-top:1px solid #e8eeea; margin-top:10px; padding-top:9px; color:#53645a; font-size:11px; }
         .actions { display:flex; gap:8px; margin-top:12px; }
-        button { border:0; border-radius:8px; padding:8px 10px; cursor:pointer; font:600 11px inherit; }
+        button { border:0; border-radius:8px; padding:8px 10px; cursor:pointer; font:600 11px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; }
         .refresh { background:#e8f1eb; color:#183d2d; }
         .close { background:#f1f3f2; color:#53645a; }
         .error { color:#9b3b32; }
