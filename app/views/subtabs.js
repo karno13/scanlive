@@ -1,4 +1,4 @@
-// Tab bar of the active navigation group (Okazje: Okazje / Paczki / Kupuję do / Indeks rynku / Snajper;
+// Tab bar of the active navigation group (Okazje: Okazje / Paczki / Kupuję do / Rynek / Snajper;
 // Książki: Książki / Oferty; Skan: Źródła / Frazy). One shared bar sits under the heading of the
 // shown section; the sections themselves stay where they are. Groups with one tab show no bar, and
 // Kolejka keeps its own bar (queue.js). Model and order: core/nav-groups.js.
@@ -29,7 +29,11 @@ export function installSubtabs({ $, escapeHtml, onSelect, allowed = () => true }
     else section.prepend(bar);
     // The row scrolls sideways on a phone: keep the pressed tab in sight.
     const pressed = bar.querySelector('.is-active');
-    if (pressed) bar.scrollLeft = Math.max(0, pressed.offsetLeft - (bar.clientWidth - pressed.offsetWidth) / 2);
+    // Measured from the bar's own box, so it holds whatever the offsetParent of the tab is.
+    if (pressed) {
+      const tabLeft = pressed.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft;
+      bar.scrollLeft = Math.max(0, tabLeft - (bar.clientWidth - pressed.offsetWidth) / 2);
+    }
   }
 
   bar.addEventListener('click', (event) => {
