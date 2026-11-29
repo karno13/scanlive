@@ -110,13 +110,16 @@ test('a collection: ring, numbers, filter, sections with their own count, the co
   assert.match(collectionMarkup({ ...detail, totals: totals({ complete: true, volumes: 4 }) }, 'all', escapeHtml), /Seria skompletowana — 4 z 4!/);
   // The head has two actions; the rest is in „Więcej”; „Usuń kolekcję” is in the builder only.
   const head = html.slice(html.indexOf('<div class="collector-head-actions">'), html.indexOf('</header>'));
-  assert.match(head, /data-collector-edit>Układaj kolekcję<\/button><button[^>]*data-collector-copy>Kopiuj listę braków<\/button><details class="collector-more"><summary>Więcej<\/summary>/);
+  assert.match(head, /data-collector-edit>Edytuj kolekcję<\/button><button[^>]*data-collector-copy>Kopiuj listę braków<\/button><details class="collector-more"><summary>Więcej<\/summary>/);
   assert.match(head, /<details.*data-collector-poster>Plakat \(PNG\).*Eksport CSV.*data-collector-match>Dopasuj do katalogu/);
   assert.doesNotMatch(html, /data-collector-delete|Usuń kolekcję/);
   const edit = collectionMarkup(detail, 'all', escapeHtml, { edit: true });
   assert.match(edit, /data-collector-edit>Gotowe<\/button>/);
   assert.doesNotMatch(edit.slice(0, edit.indexOf('</header>')), /Więcej|data-collector-copy/);
   assert.match(edit, /<section class="collector-danger"><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję<\/button>/);
+  // Rename and delete sit at the top of the builder, before the wall of volumes (not under it).
+  assert.ok(edit.indexOf('data-collection-rename') < edit.indexOf('data-collector-delete'));
+  assert.ok(edit.indexOf('data-collector-delete') < edit.indexOf('collector-walls is-edit'));
 });
 
 test('the drawer: quick actions, the offer to buy, copies, catalogue books, the form of a copy', () => {

@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (339) — Edycja i usuwanie kolekcji łatwe do znalezienia
+
+- **Błąd:** zmiany nazwy i usunięcia kolekcji nie dało się znaleźć: przycisk nazywał się „Układaj kolekcję”, a „Usuń kolekcję” stało pod całą ścianą tomów (przy 47 tomach daleko w dół). Teraz przycisk w kolekcji to „Edytuj kolekcję”, a pod polami nazwy, opisu i „Gdzie szukać książek” od razu jest „Usuń kolekcję” (z potwierdzeniem, jak dotąd). Sprawdzone w Edge na 1366 i 390 px: zmiana nazwy i usunięcie działają.
+
 ## 2026-11-29 (338) — Mniej klikania, runda 4
 
 - **Kolekcja (telefon):** „Szukaj tomu” i filtry stanu są jednym blokiem (węższe odstępy, pole 40 px), więc ściana okładek zaczyna się wyżej; pasek filtrów jest zanikany przy prawej krawędzi, żeby było widać, że przewija się dalej. Trzy widoki „Braków” (Oferty teraz / Na kiermasz / Lepszy egzemplarz) zawijają się zamiast być ucięte.
