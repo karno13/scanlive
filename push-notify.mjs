@@ -93,18 +93,18 @@ const byteLength = (/** @type {unknown} */ value) => Buffer.byteLength(JSON.stri
 /** A title cut to `max` characters (code points, never half an emoji) with an ellipsis, on a word edge when one is near. */
 function clip(/** @type {unknown} */ text, max) {
   const clean = String(text ?? '')
-    .replace(/s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
   const chars = Array.from(clean);
   if (chars.length <= max) return clean;
   const cut = chars.slice(0, max - 1).join('');
   const space = cut.lastIndexOf(' ');
-  return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[s,;:.-]+$/, '') + '…';
+  return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '') + '…';
 }
 
 /** Hosts of the sources the app reads (a listing opens only there); the service worker keeps the same list. */
 const SOURCE_DOMAINS = [
-  ...new Set(Object.values(localSourceHosts).map((host) => host.replace(/^www./, ''))),
+  ...new Set(Object.values(localSourceHosts).map((host) => host.replace(/^www\./, ''))),
 ];
 export const sourceDomains = () => [...SOURCE_DOMAINS];
 
@@ -145,10 +145,13 @@ export const dealCardUrl = (/** @type {string} */ offerId) =>
  * valuation and source, a tap opens its card, with the actions „Otwórz ogłoszenie” and „Pokaż w
  * Okazjach”. Several: one summary listing the best ones, a tap opens the list. The payload is
  * trimmed to fit MAX_PAYLOAD_BYTES (the cover, then the listing address, then listed lines go first).
- * @param {{ offerId: string, title: string, workTitle?: string, source: string, price: number, worth: number, saving: number, discount?: number, url?: string, image?: string|null }[]} deals
+ * @param {{ offerId: string, title: string, workTitle?: string, source: string, price: number, worth: number, saving: number, discount?: number, url?: string, image?: string|null, alarm?: { maxPrice: number, label: string }|null }[]} deals
  */
 export function dealMessage(deals) {
-  const sorted = [...deals].sort((a, b) => b.saving - a.saving);
+  // A volume at the owner's price (collector-alarm.mjs) goes first, then the biggest saving.
+  const sorted = [...deals].sort(
+    (a, b) => Number(Boolean(b.alarm)) - Number(Boolean(a.alarm)) || b.saving - a.saving,
+  );
   const top = sorted[0];
   const nameOf = (/** @type {any} */ deal, max) =>
     clip(deal.workTitle || deal.title || 'Książka', max);
@@ -163,11 +166,21 @@ export function dealMessage(deals) {
   const single = sorted.length === 1;
   const lines = sorted
     .slice(0, MAX_LISTED)
-    .map((deal) => `${nameOf(deal, 50)} — ${zl(deal.price)} (−${percent(deal)}%)`);
+    .map((deal) =>
+      deal.alarm
+        ? `★ ${clip(deal.alarm.label, 50)} — ${zl(deal.price)} (do ${zl(deal.alarm.maxPrice)})`
+        : `${nameOf(deal, 50)} — ${zl(deal.price)} (−${percent(deal)}%)`,
+    );
   const message = /** @type {Record<string, any>} */ ({
-    title: single ? `Okazja: ${nameOf(top, 60)}` : `${sorted.length} nowe okazje`,
+    title: single
+      ? top.alarm
+        ? `★ ${clip(top.alarm.label, 60)} za ${zl(top.price)}`
+        : `Okazja: ${nameOf(top, 60)}`
+      : `${sorted.length} nowe okazje`,
     body: single
-      ? `za ${zl(top.price)} · warta ~${zl(top.worth)} (−${percent(top)}%) · ${clip(top.source, 30)}`
+      ? top.alarm
+        ? `Twoja cena do ${zl(top.alarm.maxPrice)} · ${clip(top.source, 30)}`
+        : `za ${zl(top.price)} · warta ~${zl(top.worth)} (−${percent(top)}%) · ${clip(top.source, 30)}`
       : [
           ...lines,
           ...(sorted.length > MAX_LISTED ? [`i ${sorted.length - MAX_LISTED} więcej`] : []),

@@ -9,6 +9,7 @@ import { checkOffersNow } from './offer-lifecycle.mjs';
 import { sharedMarketplaceGate } from './marketplace-gate.mjs';
 import { alertsOnlyMine, mySeriesWantedIds, mySeriesWorkIds } from './my-series.mjs';
 import { collectorWantedWorkIds, collectorWorkIds } from './collector.mjs';
+import { collectorAlarms } from './collector-alarm.mjs';
 
 const HOUR = 3_600_000;
 /** Only offers first seen this recently are news. */
@@ -132,14 +133,24 @@ export function listDealAlerts(repository, { limit = 20 } = {}) {
     .prepare(
       `SELECT a.offer_id AS offerId, a.price, a.worth, a.saving, a.chance, a.alerted_at AS alertedAt,
          a.seen_at AS seenAt, o.original_title AS title, o.source, o.normalized_url AS url,
-         o.current_price AS currentPrice, o.availability
+         o.current_price AS currentPrice, o.availability, e.id AS editionId, e.work_id AS workId
        FROM deal_alerts a JOIN offers o ON o.id=a.offer_id
+         LEFT JOIN editions e ON e.id=(SELECT m.edition_id FROM offer_matches m
+                                        WHERE m.offer_id=a.offer_id AND m.status='active' LIMIT 1)
        ORDER BY a.alerted_at DESC, a.saving DESC LIMIT ?`,
     )
     .all(Math.max(1, Math.min(100, Number(limit) || 20)));
+  const alarmFor = collectorAlarms(repository);
   return {
     unseen: unseenDealAlerts(repository),
     items: rows.map((row) => ({
+      // „Alarm ceny tomu”: the offer was at the owner's „Kupuję do” of a still missing volume.
+      alarm: row.editionId
+        ? (() => {
+            const alarm = alarmFor(String(row.editionId), String(row.workId), Number(row.price));
+            return alarm ? { maxPrice: alarm.maxPrice, label: alarm.label } : null;
+          })()
+        : null,
       offerId: String(row.offerId),
       title: String(row.title),
       source: String(row.source),

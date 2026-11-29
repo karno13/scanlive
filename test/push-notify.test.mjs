@@ -333,3 +333,22 @@ test('titles are cut by characters, never through an emoji or a multi-byte lette
   ]);
   assert.ok(polish.title.endsWith('…') && Array.from(polish.title).length <= 70);
 });
+
+test('a title keeps its letter „s” and its spacing: the clip trims white space, not the letter', () => {
+  const deal = (title) => ({
+    offerId: 'o',
+    title,
+    source: 'Vinted',
+    price: 2000,
+    worth: 4000,
+    saving: 2000,
+  });
+  assert.equal(dealMessage([deal('Nemezis   Horus')]).title, 'Okazja: Nemezis Horus');
+  // A long title cut on a word edge does not lose a final „s”.
+  const long = dealMessage([
+    deal('Ksiegi Krwi tomy wszystkie razem jako zestaw kolekcjonerski dla fanów horroru Barkers'),
+  ]).title;
+  assert.match(long, /…$/);
+  assert.doesNotMatch(long, / {2}/);
+  assert.ok(!/ …$/.test(long));
+});

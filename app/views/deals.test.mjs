@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dealMarkup, dealsCountLabel, demandLabel, openListingMarkup, triageCountsLabel, triageMarkup, visibleDeals } from './deals.js';
+import { alarmMarkup, dealMarkup, dealsCountLabel, demandLabel, openListingMarkup, triageCountsLabel, triageMarkup, visibleDeals } from './deals.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const money = (grosze) => `${grosze / 100} zł`;
@@ -184,4 +184,13 @@ test('the ranking number is not called profit and explains itself', () => {
   assert.match(row, /class="deal-expected"[^>]*>wartość okazji ~20 zł</);
   assert.match(row, /nie zysk/);
   assert.doesNotMatch(row, /oczekiwany zysk/);
+});
+
+test('a price alarm of a collection volume is badged „w Twojej cenie”; no alarm, no badge', () => {
+  const alarm = { maxPrice: 2500, label: 't. 13 Nemezis <x>' };
+  const html = alarmMarkup({ alarm }, { escapeHtml, money });
+  assert.match(html, /★ t\. 13 Nemezis &#60;x&#62; · w Twojej cenie \(do 25 zł\)/);
+  assert.equal(alarmMarkup({}, { escapeHtml, money }), '');
+  assert.match(dealMarkup(deal({ alarm }), { escapeHtml, money }), /deal-alarm/);
+  assert.doesNotMatch(dealMarkup(deal(), { escapeHtml, money }), /deal-alarm/);
 });

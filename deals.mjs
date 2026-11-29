@@ -16,6 +16,7 @@ import { proxiedImage } from './offer-images.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
 import { reactionMedianMinutes, triageRows, triageView } from './deal-triage.mjs';
 import { activeTargets } from './price-targets.mjs';
+import { collectorAlarms } from './collector-alarm.mjs';
 import { priceDrops, suggestedPrice } from './price-drops.mjs';
 import { rejectionHabits } from './triage-learning.mjs';
 import { watchedKeys, watchKey } from './watched-sellers.mjs';
@@ -448,14 +449,20 @@ export function listDeals(
   // "Kupuję do … zł" (price-targets.mjs): an offer at or below the owner's price is a deal whatever
   // the valuation says. An offer that is already a deal only gets the mark; one that is not is added,
   // with the owner's price as its worth.
+  // The same for „Kupuję do” of a collection volume still missing (collector-alarm.mjs, „alarm ceny
+  // tomu”): only through the edition (ISBN) of a linked book; `alarm` carries „t. 13 Nemezis (seria)”.
+  const alarmFor = collectorAlarms(repository);
   const known = new Map(items.map((item) => [item.offerId, item]));
   for (const row of rows) {
     const price = Number(row.price);
-    const target = targetFor(String(row.editionId), String(row.workId), price);
-    if (!target) continue;
+    const own = targetFor(String(row.editionId), String(row.workId), price);
+    const alarm = alarmFor(String(row.editionId), String(row.workId), price);
+    if (!own && !alarm) continue;
+    const target = { maxPrice: Math.max(own?.maxPrice ?? 0, alarm?.maxPrice ?? 0) };
     const existing = known.get(String(row.id));
     if (existing) {
-      existing.target = { maxPrice: target.maxPrice };
+      if (own) existing.target = { maxPrice: own.maxPrice };
+      if (alarm) existing.alarm = { maxPrice: alarm.maxPrice, label: alarm.label };
       continue;
     }
     const saving = target.maxPrice - price;
@@ -484,10 +491,10 @@ export function listDeals(
       sellerId: row.sellerId ?? null,
       watched: isWatched(row),
       confidence: 'high',
-      confidenceLabel: 'Twoja cena (cel z ustawień)',
+      confidenceLabel: alarm && !own ? 'Twoja cena (alarm tomu)' : 'Twoja cena (cel z ustawień)',
       sold: 0,
       live: 0,
-      reasons: ['owner_target'],
+      reasons: [alarm && !own ? 'collector_alarm' : 'owner_target'],
       favourites: row.favourites == null ? null : Number(row.favourites),
       demand: null,
       priceDrop: priceBefore.has(String(row.id))
@@ -503,7 +510,8 @@ export function listDeals(
       verdict: verdicts.get(String(row.id)) ?? null,
       triage: triageView(triage.get(String(row.id)), price, at),
       habit: null,
-      target: { maxPrice: target.maxPrice },
+      ...(own ? { target: { maxPrice: own.maxPrice } } : {}),
+      ...(alarm ? { alarm: { maxPrice: alarm.maxPrice, label: alarm.label } } : {}),
       newCheaper: newCheaper(row),
       cheapestLive: cheapestLive(row),
       ...dealLiquidity(liquidity, String(row.editionId), saving),

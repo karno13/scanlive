@@ -1303,7 +1303,7 @@ export function collectorWorkSeries(/** @type {Repo} */ repository) {
 /**
  * Sniper phrases of the missing volumes: the words sellers write for its catalogue book, or the
  * volume's title when it has no book yet (with the collection's name when it is one word). Wanted
- * most first.
+ * most first, then the volumes with a „Kupuję do” price (the price alarm), then the rest.
  * @param {Repo} repository
  */
 export function collectorPhrases(repository) {
@@ -1316,7 +1316,7 @@ export function collectorPhrases(repository) {
                 WHERE l.volume_id = v.id AND l.match_by <> 'excluded' LIMIT 1) AS authors
          FROM collector_volumes v JOIN collector_series s ON s.id = v.series_id
         WHERE ${MISSING}
-        ORDER BY v.priority DESC, s.position, v.number`,
+        ORDER BY v.priority DESC, (v.max_price IS NOT NULL) DESC, s.position, v.number`,
     )
     .all();
   /** @type {Map<string, string>} */

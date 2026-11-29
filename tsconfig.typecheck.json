@@ -84,6 +84,7 @@
     "collector-export.mjs",
     "collector-photos.mjs",
     "collector-upgrade.mjs",
+    "collector-alarm.mjs",
     "routes/collector-photo-routes.mjs",
     "collector-reading.mjs",
     "collector-reading-year.mjs",

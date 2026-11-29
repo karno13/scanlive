@@ -42,6 +42,13 @@ test('an alert shows the saving, price, worth and sale chance; a gone offer says
   assert.match(alertMarkup({ ...item, currentPrice: 3000 }, { escapeHtml, money, now }), /teraz 30,00 zł/);
 });
 
+test('a price alarm of a collection volume shows the volume and the owner’s price instead of the valuation', () => {
+  const item = { offerId: 'o2', title: 'Nemezis', source: 'Vinted', url: 'https://example.test/o2', price: 2200, worth: 2500, saving: 300, chance: 0.3, alertedAt: '2026-11-20T11:00:00Z', seen: false, gone: false, currentPrice: 2200, alarm: { maxPrice: 2500, label: 't. 13 Nemezis <Horus>' } };
+  const html = alertMarkup(item, { escapeHtml, money, now });
+  assert.match(html, /<strong>★ t\. 13 Nemezis &#60;Horus&#62;<\/strong> za 22,00 zł · Twoja cena do 25,00 zł/);
+  assert.doesNotMatch(html, /warta/);
+});
+
 test('liquidity reads as words, a share and the usual time to a sale', () => {
   assert.equal(liquidityLabel({ level: 'fast', chance: 0.312, medianDays: 57 }), 'schodzi szybko · 31% szans na sprzedaż w 30 dni · zwykle ~57 dni');
   assert.equal(liquidityLabel({ level: 'slow', chance: 0.05, medianDays: 365 }), 'schodzi wolno · 5% szans na sprzedaż w 30 dni · zwykle ponad rok');

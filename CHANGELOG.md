@@ -7,6 +7,17 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 - W szufladzie tomu, który masz, jest wybór **Szukam lepszego egzemplarza**: co najmniej dobry, co najmniej bardzo dobry albo tylko nowy.
 - W **Brakach** jest trzeci przełącznik **Lepszy egzemplarz**. Pokazuje te tomy ze stanem Twojego egzemplarza i najtańszą ofertą w żądanym stanie albo lepszym, z „Kup od …”. Oferty o nieznanym stanie się nie liczą.
 - Na kopii bazy 5 tomów „Herezji Horusa” w stanie dostatecznym miało w Brakach po ofercie w lepszym stanie, od 39,90 zł.
+## 2026-11-29 (320) — Kolekcja: alarm ceny tomu
+
+„Kupuję do … zł” przy tomie przestało być tylko plakietką w Brakach: to alarm. Brakujący tom (bez egzemplarza, nieodłożony), którego przypięta książka ma ofertę **w tej cenie lub taniej**, jest okazją niezależnie od wyceny.
+
+- **Skąd oferta:** wyłącznie przez wydanie (ISBN) przypiętej książki, nigdy po tytule; jak cele „Kupuję do” dla dzieł liczą się polskie wydania (albo bez podanego języka). Tom, który masz (też „w drodze”) albo którego nie zbierasz, nie dzwoni.
+- **Nowe okazje i telefon:** alarm jest zwykłą okazją, więc trafia do „Nowych okazji” i do Web Push raz na ogłoszenie (ta sama deduplikacja co dotąd). Treść: „★ t. 13 Nemezis (Herezja Horusa) za 22 zł” i „Twoja cena do 25 zł”; w paczce alarmy idą pierwsze. Na liście „Nowych okazji” wiersz pokazuje tom i Twoją cenę zamiast wyceny.
+- **„Okazje” trybu „Mój”:** oferta w cenie tomu jest na liście, nawet gdy nie jest poniżej wyceny, z plakietką „★ t. 13 … · w Twojej cenie (do 25 zł)”.
+- **Snajper:** tomy z ceną „Kupuję do” dostają pierwszeństwo we frazach, zaraz po „★ Najbardziej chcę”.
+- **Szuflada tomu:** pod „Kupuję do” krótka informacja, że cena włącza powiadomienie.
+- **Błąd:** powiadomienie o okazji gubiło literę „s” w tytule („Nemezis” → „Nemezi”), bo czyszczenie odstępów w `push-notify.mjs` miało `/s+/` zamiast `/\s+/`. Ten sam błąd obcinał „s” na końcu skróconego tytułu.
+- Bez migracji i bez nowych żądań (okazje liczą się z ofert, które już są w bazie).
 
 ## 2026-11-28 (319) — Kolekcja: porządek w interfejsie, cztery zakładki
 
