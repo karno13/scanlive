@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (329) — Kolekcja: na kiermasz książka raz
+
+- **Na kiermasz** (druk, tekst i ściąga w Łowcy, także offline): książka, która jest tomem dwóch kolekcji, to jedna linijka w pierwszej kolekcji z dopiskiem „też: Warhammer – polska bibliografia t. 5”; „★” i Twoja cena „Kupuję do” z drugiej kolekcji przechodzą na nią. Nagłówek „brakuje X z Y” każdej kolekcji liczy dalej wszystkie jej braki.
+- Na kopii bazy (6 kolekcji z gotowych list): 291 → 232 linijki, 51 z dopiskiem „też”.
+- **Braki:** „Kupiłem — w drodze” przy takiej książce zapisuje egzemplarz w drodze w obu kolekcjach jednym żądaniem; drugie kliknięcie niczego nie dubluje. Pod nagłówkiem, gdy wierszy jest mniej niż tomów: „117 książek: część jest tomem dwóch kolekcji”.
+
 ## 2026-11-29 (328) — Kolekcja: książka z dwóch kolekcji liczy się raz
 
 - **Braki → Oferty teraz:** książka, która jest tomem dwóch kolekcji (np. gotowe listy „Warhammer Fantasy i Age of Sigmar” i „Warhammer – polska bibliografia”), to teraz jeden wiersz z dopiskiem „też: Warhammer – polska bibliografia t. 5”, a nie dwa. „Kupiłem — w drodze” zapisuje egzemplarz w drodze w obu kolekcjach.

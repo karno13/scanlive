@@ -30,6 +30,7 @@ import {
   workOffers,
   volumeState,
   refreshCollectorLinks,
+  markVolumesOrdered,
 } from '../collector.mjs';
 import { setReading } from '../collector-reading.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
@@ -1034,6 +1035,31 @@ test('Braki: a book that is a volume of two collections is one row with the othe
     assert.equal(hunt.summary.cost, 2500);
     const shelf = collectorShelf(repository, { at: AT });
     assert.equal(shelf.finishAll, 2500);
+    // On the fair list the book is one line in the first collection, the second still counts it.
+    const fair = collectorFairList(repository, { at: AT });
+    const duchy = fair.collections.find((item) => item.name === 'Duchy');
+    assert.deepEqual(
+      duchy.volumes.filter((volume) => volume.number === 2).map((volume) => volume.also),
+      [['Abnett t. 7']],
+    );
+    assert.equal(
+      fair.collections.find((item) => item.name === 'Abnett'),
+      undefined,
+    );
+    assert.equal(fair.summary.missing, duchy.volumes.length);
+    // „Kupiłem — w drodze” on the row: both volumes get a copy on its way, a second click adds none.
+    const ids = [rows[0].volumeId, ...rows[0].also.map((other) => other.volumeId)];
+    assert.deepEqual(markVolumesOrdered(repository, ids), { ordered: 2 });
+    assert.deepEqual(markVolumesOrdered(repository, ids), { ordered: 0 });
+    assert.equal(
+      Number(
+        repository.database
+          .prepare("SELECT count(*) AS n FROM collector_copies WHERE status='ordered'")
+          .get().n,
+      ),
+      2,
+    );
+    assert.throws(() => markVolumesOrdered(repository, []), /NO_VOLUMES/);
     assert.equal(
       shelf.collections.reduce((sum, item) => sum + item.totals.finishCost, 0),
       5000,

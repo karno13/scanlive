@@ -465,12 +465,12 @@ export function fairMarkup(fair, escapeHtml, { onlyPriority = false } = {}) {
             `${group.section ? `<h4 class="collector-fair-section">${escapeHtml(group.section)}</h4>` : ''}<ul class="collector-fair-list">${group.volumes
               .map(
                 (volume) =>
-                  `<li class="collector-fair-row${volume.priority ? ' is-priority' : ''}"><span class="collector-fair-box" aria-hidden="true"></span><span class="collector-fair-number">${volume.number}</span><span class="collector-fair-title"><b>${volume.priority ? '★ ' : ''}${escapeHtml(volume.title)}</b>${volume.originalTitle ? `<small>${escapeHtml(volume.originalTitle)}</small>` : ''}${volume.rare ? '<small class="collector-fair-rare">rzadki — bierz, gdy go zobaczysz</small>' : ''}</span><span class="collector-fair-price">${volume.payUpTo != null ? `<b>${escapeHtml(payUpToText(volume))}</b>` : ''}${volume.cheapest != null ? `<small>teraz od ${escapeHtml(money(volume.cheapest))}</small>` : ''}${volume.payUpTo == null && volume.cheapest == null ? '<small class="collector-fair-none">brak ofert</small>' : ''}</span></li>`,
+                  `<li class="collector-fair-row${volume.priority ? ' is-priority' : ''}"><span class="collector-fair-box" aria-hidden="true"></span><span class="collector-fair-number">${volume.number}</span><span class="collector-fair-title"><b>${volume.priority ? '★ ' : ''}${escapeHtml(volume.title)}</b>${volume.originalTitle ? `<small>${escapeHtml(volume.originalTitle)}</small>` : ''}${volume.also?.length ? `<small>też: ${escapeHtml(volume.also.join(' · '))}</small>` : ''}${volume.rare ? '<small class="collector-fair-rare">rzadki — bierz, gdy go zobaczysz</small>' : ''}</span><span class="collector-fair-price">${volume.payUpTo != null ? `<b>${escapeHtml(payUpToText(volume))}</b>` : ''}${volume.cheapest != null ? `<small>teraz od ${escapeHtml(money(volume.cheapest))}</small>` : ''}${volume.payUpTo == null && volume.cheapest == null ? '<small class="collector-fair-none">brak ofert</small>' : ''}</span></li>`,
               )
               .join('')}</ul>`,
         )
         .join('');
-      return `<section class="collector-panel collector-fair"><h3 class="collector-section">${escapeHtml(collection.name)} <small>brakuje ${collection.volumes.length} z ${collection.total}</small></h3>${groups}</section>`;
+      return `<section class="collector-panel collector-fair"><h3 class="collector-section">${escapeHtml(collection.name)} <small>brakuje ${collection.missing ?? collection.volumes.length} z ${collection.total}</small></h3>${groups}</section>`;
     })
     .join('');
   return `${head}<div class="collector-fair-sheet">${blocks || '<p class="collector-empty-state">Żaden brakujący tom nie ma ★.</p>'}</div>`;
@@ -483,12 +483,12 @@ export function fairText(fair, { onlyPriority = false } = {}) {
     const volumes = collection.volumes.filter((volume) => !onlyPriority || volume.priority);
     if (!volumes.length) continue;
     if (lines.length) lines.push('');
-    lines.push(`${collection.name} (brakuje ${collection.volumes.length} z ${collection.total})`);
+    lines.push(`${collection.name} (brakuje ${collection.missing ?? collection.volumes.length} z ${collection.total})`);
     for (const group of fairGroups({ volumes })) {
       if (group.section) lines.push(`  ${group.section}`);
       for (const volume of group.volumes) {
         const price = payUpToText(volume);
-        lines.push(`  [ ] t. ${volume.number} ${volume.priority ? '★ ' : ''}${volume.title}${volume.originalTitle ? ` (${volume.originalTitle})` : ''}${price ? ` — ${price}` : ''}${volume.rare ? ' — rzadki' : ''}`);
+        lines.push(`  [ ] t. ${volume.number} ${volume.priority ? '★ ' : ''}${volume.title}${volume.originalTitle ? ` (${volume.originalTitle})` : ''}${price ? ` — ${price}` : ''}${volume.also?.length ? ` (też: ${volume.also.join(', ')})` : ''}${volume.rare ? ' — rzadki' : ''}`);
       }
     }
   }
@@ -588,7 +588,7 @@ export function sellersMarkup(sellers, escapeHtml) {
  */
 export function huntMarkup(hunt, alertsOnlyMine, escapeHtml, { limit = HUNT_PAGE } = {}) {
   const s = hunt.summary;
-  const head = `<section class="collector-hero collector-hunt-hero"><div><p class="collector-kicker">Oferty teraz</p><h2>${s.withOffer} ${plural(s.withOffer, 'brak ma', 'braki mają', 'braków ma')} teraz ofertę</h2><p class="collector-sub">z ${s.missing} ${plural(s.missing, 'brakującego tomu', 'brakujących tomów', 'brakujących tomów')} we wszystkich kolekcjach${s.belowWorth ? ` · <b>${s.belowWorth} poniżej wyceny</b>` : ''}${s.inBudget ? ` · <b>${s.inBudget} w Twojej cenie</b>` : ''}${s.rare ? ` · <b>${s.rare} ${plural(s.rare, 'rzadki', 'rzadkie', 'rzadkich')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wszystkie najtańsze razem</dt><dd>${money(s.cost)}</dd></div></dl></section>`;
+  const head = `<section class="collector-hero collector-hunt-hero"><div><p class="collector-kicker">Oferty teraz</p><h2>${s.withOffer} ${plural(s.withOffer, 'brak ma', 'braki mają', 'braków ma')} teraz ofertę</h2>${s.books != null && s.books < s.withOffer ? `<p class="collector-sub">${s.books} ${plural(s.books, 'książka', 'książki', 'książek')}: część jest tomem dwóch kolekcji</p>` : ''}<p class="collector-sub">z ${s.missing} ${plural(s.missing, 'brakującego tomu', 'brakujących tomów', 'brakujących tomów')} we wszystkich kolekcjach${s.belowWorth ? ` · <b>${s.belowWorth} poniżej wyceny</b>` : ''}${s.inBudget ? ` · <b>${s.inBudget} w Twojej cenie</b>` : ''}${s.rare ? ` · <b>${s.rare} ${plural(s.rare, 'rzadki', 'rzadkie', 'rzadkich')}</b>` : ''}</p></div><dl class="collector-stats"><div><dt>Wszystkie najtańsze razem</dt><dd>${money(s.cost)}</dd></div></dl></section>`;
   const alerts = `<label class="check-row collector-alerts is-quiet"><input type="checkbox" data-collector-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach na braki z moich kolekcji</span></label>`;
   if (!hunt.items.length) return `${head}<p class="collector-empty-state">Teraz żaden brakujący tom nie ma oferty. Snajper ich szuka; nowe pojawią się tutaj.</p>${alerts}`;
   const good = hunt.items.filter((item) => item.inBudget || item.rare || item.cheapest.saving > 0);
@@ -1056,8 +1056,9 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       return;
     }
     if (target.dataset.huntOrdered)
-      // One book can be a volume of two collections: each of them gets the copy on its way.
-      return act(() => Promise.all(target.dataset.huntOrdered.split(',').map((id) => send(`/api/collector/volumes/${encodeURIComponent(id)}/copies`, 'POST', { status: 'ordered' }))), 'Zapisano: w drodze.');
+      // One book can be a volume of two collections: each of them gets the copy on its way, in one
+      // request that skips a volume already having a copy (a second click adds nothing).
+      return act(() => send('/api/collector/ordered', 'POST', { volumeIds: target.dataset.huntOrdered.split(',') }), 'Zapisano: w drodze.');
     if (target.dataset.huntOpen) {
       state = { view: 'series', id: target.dataset.huntOpen, edit: false };
       detail = null;

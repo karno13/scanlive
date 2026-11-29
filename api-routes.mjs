@@ -29,6 +29,7 @@ import {
   collectorHistory,
   collectorFairList,
   collectorHunt,
+  markVolumesOrdered,
   collectorMarkOrdered,
   collectorWantedWorkIds,
   collectorWorkSeries,
@@ -689,6 +690,9 @@ export const apiRoutes = createRouter()
   }))
   .add('PUT', '/api/collector/digest/seen', ({ repo }) => markDigestSeen(repo))
   .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
+  .add('POST', '/api/collector/ordered', ({ repo, input }) =>
+    markVolumesOrdered(repo, input?.volumeIds),
+  )
   .add('GET', '/api/collector/upgrades', ({ repo }) => collectorUpgrades(repo))
   .add('GET', '/api/collector/upgrade-wishes', ({ repo }) => upgradeWishes(repo))
   .add('PUT', '/api/collector/volumes/:id/upgrade', ({ repo, input, params }) =>

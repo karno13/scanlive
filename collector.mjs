@@ -1446,6 +1446,28 @@ export function collectorMarkOrdered(repository, editionIds, { now = () => new D
 }
 
 /**
+ * „Kupiłem — w drodze” in „Braki”: one book can be a volume of two collections, so a copy on its way
+ * goes to each given volume that is still missing, in one transaction; a volume that already has a
+ * copy (a second click, or one already done) is left alone. Returns how many got one.
+ * @param {Repo} repository @param {unknown} volumeIds
+ */
+export function markVolumesOrdered(repository, volumeIds, { now = () => new Date() } = {}) {
+  const ids = [...new Set(Array.isArray(volumeIds) ? volumeIds.map(String) : [])].slice(0, 20);
+  if (!ids.length) fail('NO_VOLUMES');
+  return atomic(repository, () => {
+    const missing = repository.database
+      .prepare(
+        `SELECT v.id FROM collector_volumes v WHERE v.id IN (SELECT value FROM json_each(?))
+           AND NOT EXISTS (SELECT 1 FROM collector_copies c WHERE c.volume_id = v.id)`,
+      )
+      .all(JSON.stringify(ids))
+      .map((/** @type {any} */ row) => String(row.id));
+    for (const id of missing) addCopy(repository, id, { status: 'ordered' }, { now });
+    return { ordered: missing.length };
+  });
+}
+
+/**
  * „Polowanie”: every missing volume of every collection that has an offer now: wanted most first,
  * then the ones at or under the owner's price, then the rare ones (collector-rarity.mjs), then the
  * biggest saving, then the lowest price.
@@ -1495,8 +1517,8 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
       });
     }
   }
-  // One row per book: a book that is a volume of two collections (overlapping ready lists) is one
-  // row whose cheapest offer buys both; the other volumes go to `also`, their flags join the row.
+  // One row per offer (not per book): a book that is a volume of two collections (overlapping ready
+  // lists) is one row whose cheapest offer buys both; the other volumes go to `also`, their flags join the row.
   /** @type {Map<string, any>} */
   const rows = new Map();
   for (const item of items) {
@@ -1718,14 +1740,33 @@ export function collectorFairList(repository, { at = Date.now() } = {}) {
     .prepare('SELECT id FROM collector_series ORDER BY position, name')
     .all();
   const collections = [];
+  // One line per book on paper: a book that is a volume of two collections (overlapping ready
+  // lists) stays in the first one with `also`; the later one drops it (its „brakuje” still counts it).
+  /** @type {Map<string, any>} */
+  const firstByWork = new Map();
   for (const row of series) {
     const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), {
       at,
       withUnassigned: false,
     });
-    const volumes = detail.volumes
-      .filter((volume) => volume.state === 'missing')
+    const missing = detail.volumes.filter((volume) => volume.state === 'missing');
+    const volumes = missing
+      .filter((volume) => {
+        const workIds = volume.works.map((/** @type {any} */ work) => String(work.workId));
+        const first = workIds.map((id) => firstByWork.get(id)).find(Boolean);
+        if (!first) return true;
+        first.also.push(`${detail.name} t. ${volume.number}`);
+        first.priority ||= volume.priority;
+        first.rare ||= volume.pulse?.level === 'rare' || volume.pulse?.level === 'unseen';
+        if (first.payUpTo == null && volume.maxPrice != null) {
+          first.payUpTo = volume.maxPrice;
+          first.payUpToFrom = 'own';
+        }
+        return false;
+      })
       .map((volume) => ({
+        also: /** @type {string[]} */ ([]),
+        workIds: volume.works.map((/** @type {any} */ work) => String(work.workId)),
         id: volume.id,
         number: volume.number,
         title: volume.title,
@@ -1738,9 +1779,20 @@ export function collectorFairList(repository, { at = Date.now() } = {}) {
         cover: volume.cover,
         rare: volume.pulse?.level === 'rare' || volume.pulse?.level === 'unseen',
       }));
+    for (const volume of volumes)
+      for (const workId of volume.workIds)
+        if (!firstByWork.has(workId)) firstByWork.set(workId, volume);
     if (volumes.length)
-      collections.push({ id: detail.id, name: detail.name, volumes, total: detail.volumes.length });
+      collections.push({
+        id: detail.id,
+        name: detail.name,
+        volumes,
+        missing: missing.length,
+        total: detail.volumes.length,
+      });
   }
+  for (const collection of collections)
+    for (const volume of collection.volumes) delete (/** @type {any} */ (volume).workIds);
   const all = collections.flatMap((item) => item.volumes);
   return {
     collections,
