@@ -28,7 +28,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       respond({
         ok: true,
         data:
-          message.type === 'bookflip:cards'
+          ['bookflip:cards', 'bookflip:identify'].includes(message.type)
             ? data
             : message.type === 'bookflip:offer'
               ? summarizeOffer(data)
