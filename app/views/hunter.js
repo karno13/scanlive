@@ -188,8 +188,10 @@ export function emptyTally() {
 export function inventoryTally(tally, result, isbn) {
   const key = String(isbn ?? '').replace(/[^0-9Xx]/g, '').toUpperCase();
   if (!key || !result || result.found === undefined || result.offline || tally.isbns.includes(key)) return tally;
-  const next = { isbns: [...tally.isbns, key], added: [...tally.added], already: [...tally.already], outside: [...tally.outside] };
   const links = result.found ? result.collector ?? [] : [];
+  // A missing volume whose save failed: not counted, so scanning the book again counts it.
+  if (links.some((link) => link.state === 'missing' && link.volumeId && !link.savedCopy)) return tally;
+  const next = { isbns: [...tally.isbns, key], added: [...tally.added], already: [...tally.already], outside: [...tally.outside] };
   const title = result.edition?.title ?? key;
   if (!links.length) next.outside.push({ isbn: key, title });
   for (const link of links) {
@@ -788,7 +790,9 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
       box.className = 'hunter-message is-warn hunter-collection';
       box.innerHTML = '<p><b>Cofnięto:</b> tom znowu brakuje.</p>';
       const copyId = undo.dataset.collectorUndo;
-      if (tally.added.some((row) => row.copyId === copyId)) setTally({ ...tally, added: tally.added.filter((row) => row.copyId !== copyId) });
+      // Undone: off the tally, and its ISBN too, so a scan of it again counts it.
+      const undone = tally.added.find((row) => row.copyId === copyId);
+      if (undone) setTally({ ...tally, isbns: tally.isbns.filter((isbn) => isbn !== undone.isbn), added: tally.added.filter((row) => row.copyId !== copyId) });
     } catch (error) {
       undo.disabled = false;
       toast('Nie udało się cofnąć: ' + error.message);

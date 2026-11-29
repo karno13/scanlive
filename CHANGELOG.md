@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (352) — Poprawki z przeglądu cykli 346–350
+
+- **Błąd:** licznik inwentaryzacji w Łowcy liczył książkę, której zapis na półkę się nie udał, a ponowny skan jej już nie liczył; to samo po „Cofnij”. Teraz nieudany zapis nie jest liczony, a „Cofnij” zdejmuje książkę z licznika razem z jej ISBN.
+- **Błąd:** powiadomienie o okazji, która w trybie „Mój” była złożona pod lepszą ofertą tej samej książki, mówiło „ukryta przez filtry”; teraz książka się rozwija i karta jest pokazana.
+- **Błąd:** po wizycie w „Mój” Piaskownica traciła wybrane sortowanie („Wartość okazji” albo „Popyt”); teraz wraca.
+- Licznik okazji w „Mój” mówi też, ilu książek dotyczą karty („5 okazji · 2 książki”).
+
 ## 2026-11-29 (351) — Półka: krótsze „Od ostatniej wizyty”
 
 - Karta „Od ostatniej wizyty” rozwija „Szczegóły” sama tylko wtedy, gdy są oferty (w Twojej cenie albo 1–3 nowe/tańsze). Same książki przypięte przez katalog (na kopii: 88) zostają w zwiniętej liście, a linia nad nią je liczy — regał z grzbietami jest od razu pod nagłówkiem, bez przewijania przez listę.

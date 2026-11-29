@@ -325,3 +325,11 @@ test('„Inwentaryzacja” as a session: each ISBN once, added, already there, o
   assert.match(html, /data-inventory-reset/);
   assert.match(inventorySummaryMarkup(emptyTally(), escape), /skanuj książki z półki/);
 });
+
+test('„Inwentaryzacja”: a volume whose save failed is not counted, so scanning the book again counts it', () => {
+  const failed = { found: true, edition: { title: 'Nemezis' }, collector: [{ volumeId: 'v13', number: 13, title: 'Nemezis', collection: 'Herezja', state: 'missing' }] };
+  const tally = inventoryTally(emptyTally(), failed, '9781');
+  assert.deepEqual(tally, emptyTally());
+  const saved = { ...failed, collector: [{ ...failed.collector[0], state: 'owned', savedCopy: 'c1' }] };
+  assert.deepEqual(inventoryTally(tally, saved, '9781').added.map((row) => row.copyId), ['c1']);
+});

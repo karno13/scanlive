@@ -288,7 +288,14 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     if (!select) return;
     const mine = document.body.dataset.mode === 'mine';
     for (const option of select.options) if (option.value === 'expected' || option.value === 'demand') option.hidden = mine;
-    if (mine && (select.value === 'expected' || select.value === 'demand')) select.value = 'saving';
+    if (mine && (select.value === 'expected' || select.value === 'demand')) {
+      select.dataset.sandboxSort = select.value;
+      select.value = 'saving';
+    } else if (!mine && select.dataset.sandboxSort) {
+      // Back in the sandbox: its own order again, unless the owner picked another one in „Mój”.
+      if (select.value === 'saving') select.value = select.dataset.sandboxSort;
+      delete select.dataset.sandboxSort;
+    }
   }
   let restoreKeyFocus = () => {};
   /** Books whose every deal the owner opened in „Mój”. */
@@ -311,6 +318,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     if (nav) nav.textContent = dealsCountLabel(items, visibleDeals(items)).split(' · ')[0];
     // „Mój”: the best deal of each book, the rest behind „jeszcze N ofert tej książki”.
     const listed = document.body.dataset.mode === 'mine' ? oneBestPerBook(shown, openBooks) : shown;
+    if (!nearOn && listed.length < shown.length) $('#dealsCount').textContent += ` · ${listed.length} ${plural(listed.length, 'książka', 'książki', 'książek')}`;
     list.innerHTML = shown.length
       ? listed.map((item) => dealMarkup(item, { escapeHtml, money })).join('')
       : `<p class="inline-note">${nearOn ? 'Brak „prawie okazji”: potrzeba co najmniej 30 zaobserwowanych obniżek cen i ofert wiszących 14 dni lub już obniżanych.' : items.length && $('#dealsOnlyCheapest')?.checked && items.some((item) => !item.cheapestLive) ? 'Pozostałe okazje są ukryte przez „Tylko najtańsze w wydaniu” (inna oferta tego wydania jest tańsza lub tej samej ceny) — wyłącz przełącznik, aby je zobaczyć.' : items.length ? 'Pozostałe okazje są ukryte (niska wiarygodność wyceny, już ocenione albo odłożone) — zaznacz pole powyżej, aby je zobaczyć.' : 'Brak okazji: żadna dostępna oferta nie jest wyraźnie poniżej wyceny swojego wydania. Wycena potrzebuje co najmniej dwóch innych cen tego samego wydania.'}</p>`;
@@ -439,7 +447,15 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   let pendingDeal = dealFromSearch(location.search);
   function showPendingDeal() {
     if (!pendingDeal || !list.offsetParent) return;
-    const card = [...list.querySelectorAll('[data-deal-offer]')].find((element) => element.dataset.dealOffer === pendingDeal);
+    const findCard = () => [...list.querySelectorAll('[data-deal-offer]')].find((element) => element.dataset.dealOffer === pendingDeal);
+    let card = findCard();
+    // „Mój” folds the other deals of a book under its best one: open that book and look again.
+    const folded = !card && items.find((item) => item.offerId === pendingDeal && item.workId && !openBooks.has(item.workId));
+    if (folded && document.body.dataset.mode === 'mine') {
+      openBooks.add(folded.workId);
+      render();
+      card = findCard();
+    }
     if (card) {
       card.classList.add('is-targeted');
       card.scrollIntoView({ block: 'center' });
