@@ -1627,10 +1627,17 @@ export function collectorVolumesOfWork(repository, workId) {
  * @param {Repo} repository @param {string} workId
  */
 export function collectorFitsOfWork(repository, workId) {
-  // A book that already is a volume somewhere has its place: no second collection by a shared universe.
+  // A book that already is a volume somewhere (linked, or its ISBN on a volume's list) has its place:
+  // no second collection by a shared universe; nor a book the owner removed from the catalogue.
   if (
     repository.database
-      .prepare("SELECT 1 FROM collector_volume_works WHERE work_id = ? AND match_by <> 'excluded'")
+      .prepare(
+        `SELECT 1 WHERE EXISTS (SELECT 1 FROM collector_volume_works WHERE work_id = ?1 AND match_by <> 'excluded')
+            OR EXISTS (SELECT 1 FROM removed_works WHERE work_id = ?1)
+            OR EXISTS (SELECT 1 FROM edition_identifiers i JOIN editions e ON e.id = i.edition_id
+                        JOIN collector_volumes v ON 1 JOIN json_each(v.isbns_json) j ON j.value = i.normalized_value
+                        WHERE e.work_id = ?1 AND i.scheme = 'isbn13')`,
+      )
       .get(String(workId))
   )
     return [];
@@ -1699,38 +1706,81 @@ export function collectorFitsOfWork(repository, workId) {
  */
 export function adoptWork(repository, seriesId, input = {}, { now = () => new Date() } = {}) {
   const series = needSeries(repository, seriesId);
+  const database = repository.database;
   const workId = String(input.workId ?? '');
   const work = /** @type {any} */ (
-    repository.database.prepare('SELECT id, title FROM works WHERE id=?').get(workId)
+    database.prepare('SELECT id, title FROM works WHERE id=?').get(workId)
   );
   if (!work) fail('WORK_NOT_FOUND', 404);
+  if (database.prepare('SELECT 1 FROM removed_works WHERE work_id=?').get(workId))
+    fail('WORK_REMOVED', 409);
   const editionId =
     input.editionId == null || input.editionId === '' ? null : String(input.editionId);
-  const isbn = editionId
-    ? /** @type {any} */ (
-        repository.database
+  if (
+    editionId &&
+    !database.prepare('SELECT 1 FROM editions WHERE id=? AND work_id=?').get(editionId, workId)
+  )
+    fail('EDITION_NOT_OF_WORK');
+  const status = input.status === 'owned' || input.status === 'ordered' ? input.status : null;
+  const copyInput = { status, editionId, pricePaid: input.pricePaid, source: 'Łowca' };
+  // Every input checked before anything is written: a bad price never leaves an orphan volume.
+  if (status) copyFields(repository, copyInput);
+  const isbnRow = /** @type {any} */ (
+    editionId
+      ? database
           .prepare(
             "SELECT normalized_value AS v FROM edition_identifiers WHERE edition_id=? AND scheme='isbn13' LIMIT 1",
           )
           .get(editionId)
-      )?.v
-    : null;
-  const volume = addVolume(
-    repository,
-    series.id,
-    { title: String(work.title).slice(0, 300), ...(isbn ? { isbns: String(isbn) } : {}) },
-    { now },
+      : null
   );
-  linkWork(repository, volume.id, { workId }, { now });
-  let copy = null;
-  if (input.status === 'owned' || input.status === 'ordered')
-    copy = addCopy(
+  const isbn = isbnRow && /^97[89]\d{10}$/.test(String(isbnRow.v)) ? String(isbnRow.v) : null;
+  // Already a volume of this collection (a second click, another tab), or a volume of it lists the
+  // edition's ISBN: that volume, never a second one; it gets the copy only when it has none.
+  const existing = /** @type {any} */ (
+    database
+      .prepare(
+        `SELECT v.id, v.number FROM collector_volumes v
+          WHERE v.series_id = ?1 AND (
+            EXISTS (SELECT 1 FROM collector_volume_works l WHERE l.volume_id = v.id AND l.work_id = ?2 AND l.match_by <> 'excluded')
+            OR (?3 IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(v.isbns_json) j WHERE j.value = ?3)))
+          ORDER BY v.number LIMIT 1`,
+      )
+      .get(series.id, workId, isbn)
+  );
+  let volumeId;
+  let number;
+  let added = false;
+  if (existing) {
+    volumeId = String(existing.id);
+    number = Number(existing.number);
+    if (
+      !database
+        .prepare(
+          "SELECT 1 FROM collector_volume_works WHERE volume_id=? AND work_id=? AND match_by <> 'excluded'",
+        )
+        .get(volumeId, workId)
+    )
+      linkWork(repository, volumeId, { workId }, { now });
+  } else {
+    const volume = addVolume(
       repository,
-      volume.id,
-      { status: input.status, editionId, pricePaid: input.pricePaid, source: 'Łowca' },
+      series.id,
+      { title: String(work.title).slice(0, 300), ...(isbn ? { isbns: isbn } : {}) },
       { now },
     );
-  return { collectionId: series.id, volumeId: volume.id, number: volume.number, copy };
+    linkWork(repository, volume.id, { workId }, { now });
+    volumeId = volume.id;
+    number = volume.number;
+    added = true;
+  }
+  database
+    .prepare('DELETE FROM collector_ignored WHERE series_id=? AND work_id=?')
+    .run(series.id, workId);
+  let copy = null;
+  if (status && !database.prepare('SELECT 1 FROM collector_copies WHERE volume_id=?').get(volumeId))
+    copy = addCopy(repository, volumeId, copyInput, { now });
+  return { collectionId: series.id, volumeId, number, added, copy };
 }
 
 /** Łowca bez sieci: ISBN-13 work ids → their collection volumes, for the pack (hunter-pack.mjs). */

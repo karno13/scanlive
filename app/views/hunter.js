@@ -727,7 +727,8 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
         body: JSON.stringify({ workId: adopt.dataset.work, editionId: adopt.dataset.edition || null, status: adopt.dataset.status, pricePaid: adopt.dataset.price ? Number(adopt.dataset.price) : null }),
       });
       box.className = 'hunter-message is-warn hunter-collection';
-      box.innerHTML = `<p><b>Dodano jako t. ${Number(done.number)}</b> i zapisano: ${adopt.dataset.status === 'owned' ? 'masz' : 'w drodze'}.</p>`;
+      const saved = done.copy ? ` i zapisano: ${adopt.dataset.status === 'owned' ? 'masz' : 'w drodze'}` : '';
+      box.innerHTML = done.added ? `<p><b>Dodano jako t. ${Number(done.number)}</b>${saved}.</p>` : `<p><b>Jest już w kolekcji jako t. ${Number(done.number)}</b>${saved}.</p>`;
     } catch (error) {
       for (const other of box.querySelectorAll('button')) other.disabled = false;
       toast('Nie udało się dodać: ' + error.message);

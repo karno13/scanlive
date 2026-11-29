@@ -1132,3 +1132,58 @@ test('Łowca: a book of the collection universe that no volume is fits it; adopt
     repository.close();
   }
 });
+
+test('adopting is safe: a second click, a volume listing the same ISBN, a bad price, a removed book or an edition of another book', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    const count = () =>
+      Number(
+        repository.database
+          .prepare('SELECT count(*) AS n FROM collector_volumes WHERE series_id=?')
+          .get(id).n,
+      );
+    const before = count();
+    // A bad price: nothing written.
+    assert.throws(
+      () => adoptWork(repository, id, { workId: 'other', status: 'owned', pricePaid: -5 }),
+      /INVALID/,
+    );
+    assert.equal(count(), before);
+    assert.throws(
+      () => adoptWork(repository, id, { workId: 'other', editionId: 'e_gaunt' }),
+      /EDITION_NOT_OF_WORK/,
+    );
+    const first = adoptWork(repository, id, { workId: 'other', status: 'ordered' });
+    const again = adoptWork(repository, id, { workId: 'other', status: 'ordered' });
+    assert.deepEqual(
+      [first.added, again.added, again.volumeId === first.volumeId, again.copy, count()],
+      [true, false, true, null, before + 1],
+    );
+    // A volume of the list already has the edition's ISBN: the book goes there, no new volume.
+    repository.createWork({ id: 'necro', title: 'Nekropolia (wyd. 2)', authors: ['Abnett, Dan'] });
+    repository.createEdition({ id: 'e_necro', workId: 'necro', title: 'Nekropolia' });
+    repository.attachIdentifier('e_necro', 'isbn13', '9788373196032');
+    const necropolis = collectionDetail(repository, id, { at: AT }).volumes.find(
+      (volume) => volume.number === 3,
+    );
+    editVolume(repository, necropolis.id, { isbns: '978-83-7319-603-2' });
+    assert.deepEqual(collectorFitsOfWork(repository, 'necro'), []);
+    const into = adoptWork(repository, id, { workId: 'necro', editionId: 'e_necro' });
+    assert.deepEqual([into.added, into.number, count()], [false, 3, before + 1]);
+    // A book removed from the catalogue is neither suggested nor adopted.
+    repository.createWork({ id: 'gone', title: 'Usunięta', authors: ['X'] });
+    repository.database
+      .prepare(
+        "INSERT INTO removed_works(work_id, title, removed_at) VALUES ('gone', 'Usunięta', 'x')",
+      )
+      .run();
+    assert.throws(() => adoptWork(repository, id, { workId: 'gone' }), /WORK_REMOVED/);
+  } finally {
+    repository.close();
+  }
+});

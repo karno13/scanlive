@@ -7,6 +7,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 - Gdy w Łowcy skanujesz książkę, która nie jest tomem żadnej Twojej kolekcji, ale jej metadane (seria wydawnicza, uniwersum albo Twoja etykieta) pasują do kolekcji, Łowca mówi „Pasuje do kolekcji „Warhammer Fantasy i Age of Sigmar”, ale nie ma jej na liście tomów” i daje **Biorę — dodaj jako t. 79 za 15 zł** albo **Mam — dodaj**.
 - Kliknięcie dodaje książkę jako następny tom (jej tytuł, ISBN zeskanowanego wydania), przypina ją ręcznie i zapisuje egzemplarz (w drodze albo masz, z ceną z półki, źródło „Łowca”). Tom możesz potem przenumerować w kreatorze.
 - Gdy pasuje nazwą kolekcji, pokazuje te kolekcje; inaczej jedną, z najwęższym wspólnym kluczem (gotowe listy dzielą szerokie uniwersa). Książki oznaczone „Nie należy” nie są podpowiadane. Tylko z siecią.
+- Bezpieczne powtórzenie: drugie kliknięcie (albo druga karta) nie tworzy drugiego tomu, tylko mówi „Jest już w kolekcji jako t. N”. Gdy tom z listy ma już ISBN zeskanowanego wydania, książka trafia do tego tomu zamiast tworzyć nowy. Błędna cena niczego nie zapisuje. Książka usunięta z katalogu nie jest podpowiadana.
 - Na kopii bazy (6 kolekcji z gotowych list): 48 z 1 346 książek w katalogu dostałoby taką podpowiedź (np. „Łowca czarownic”, „Zabójca krasnoludów”); 0,2 ms na skan. Bez migracji.
 
 ## 2026-11-29 (331) — Kolekcja: wartość półki w czasie
