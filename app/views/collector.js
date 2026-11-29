@@ -157,8 +157,9 @@ export function digestMarkup(digest, escapeHtml, at = Date.now()) {
   const linked = digest.linked.length
     ? `<div class="collector-digest-group"><h4>Nowe w katalogu</h4><ul>${digest.linked.map((item) => `<li><span class="collector-digest-what"><button type="button" class="link-button" data-read-open="${escapeHtml(item.volumeId)}" data-collection="${escapeHtml(item.collectionId)}">t. ${item.number} ${escapeHtml(item.title)}</button><small>${escapeHtml(item.collection)} · ${escapeHtml(item.work)}</small></span></li>`).join('')}</ul></div>`
     : '';
+  // Only offers open the details by themselves; books the catalogue linked wait folded (the line counts them).
   const body = list('Nowe oferty', digest.newOffers, c.newOffers) + list('Tańsze niż były', digest.priceDrops, c.priceDrops) + linked;
-  return `<section class="collector-digest" aria-label="Od ostatniej wizyty"><header><div><p class="collector-kicker">Od ostatniej wizyty · ${escapeHtml(digestSinceText(digest, at))}</p><p class="collector-digest-line">${parts.join(' · ')}</p></div><button type="button" class="button ghost compact" data-digest-seen>Przejrzane</button></header>${body ? `<details class="collector-fold"${c.inBudget || c.newOffers + c.priceDrops <= 3 ? ' open' : ''}><summary>Szczegóły</summary><div class="collector-digest-body">${body}</div></details>` : ''}</section>`;
+  return `<section class="collector-digest" aria-label="Od ostatniej wizyty"><header><div><p class="collector-kicker">Od ostatniej wizyty · ${escapeHtml(digestSinceText(digest, at))}</p><p class="collector-digest-line">${parts.join(' · ')}</p></div><button type="button" class="button ghost compact" data-digest-seen>Przejrzane</button></header>${body ? `<details class="collector-fold"${c.inBudget || (c.newOffers + c.priceDrops > 0 && c.newOffers + c.priceDrops <= 3) ? ' open' : ''}><summary>Szczegóły</summary><div class="collector-digest-body">${body}</div></details>` : ''}</section>`;
 }
 
 /** „+56 zł w 30 dni” under the shelf's value; nothing without a change. Pure (tested). */

@@ -807,3 +807,10 @@ test('confetti: SVG attributes only, the same every time; a complete collection 
   assert.match(collectionMarkup(detail, 'all', escapeHtml), /<p class="collector-complete" role="status"><svg class="collector-confetti"/);
   assert.match(collectionCaseMarkup(detail, escapeHtml), /<section class="collector-case is-complete">/);
 });
+
+test('„Od ostatniej wizyty”: books the catalogue linked alone keep the details folded', () => {
+  const digest = { since: '2026-11-22T00:00:00Z', seenAt: null, counts: { newOffers: 0, priceDrops: 0, inBudget: 0, linked: 88 }, copies: { owned: 0, ordered: 0 }, newOffers: [], priceDrops: [], linked: [{ volumeId: 'v', collectionId: 's', number: 1, title: 'T', collection: 'WH', work: 'W' }] };
+  const html = digestMarkup(digest, escapeHtml, Date.parse('2026-11-29T00:00:00Z'));
+  assert.match(html, /katalog przypiął <b>88<\/b> książek/);
+  assert.match(html, /<details class="collector-fold"><summary>Szczegóły/);
+});

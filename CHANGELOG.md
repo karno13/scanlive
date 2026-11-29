@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (351) — Półka: krótsze „Od ostatniej wizyty”
+
+- Karta „Od ostatniej wizyty” rozwija „Szczegóły” sama tylko wtedy, gdy są oferty (w Twojej cenie albo 1–3 nowe/tańsze). Same książki przypięte przez katalog (na kopii: 88) zostają w zwiniętej liście, a linia nad nią je liczy — regał z grzbietami jest od razu pod nagłówkiem, bez przewijania przez listę.
+
 ## 2026-11-29 (350) — Okazje w „Mój”: jedna karta na książkę
 
 - W trybie **Mój** kilka okazji tej samej książki to jedna karta — najlepsza w wybranej kolejności — z linkiem **„+ jeszcze 2 oferty tej książki”**, który rozwija resztę. Na kopii danych: 2 karty zamiast 5 (Zabójca ludzi ×3, Zabójca bestii ×2). Licznik okazji nadal liczy wszystkie oferty. Piaskownica bez zmian.
