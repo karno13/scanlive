@@ -13,7 +13,8 @@ export function extensionIds(value) {
 
 export function classifyCard(row, worth, at = Date.now()) {
   const price = row.current_price;
-  const seen = typeof row.last_seen_at === 'number' ? row.last_seen_at : Date.parse(row.last_seen_at);
+  const seen =
+    typeof row.last_seen_at === 'number' ? row.last_seen_at : Date.parse(row.last_seen_at);
   const recent = Number.isFinite(seen) && seen <= at && at - seen <= 86_400_000;
   const active = ['available', 'unconfirmed'].includes(row.availability);
   const estimate = worth?.worth;
@@ -34,8 +35,15 @@ export function extensionTitles(raw, ids) {
     if (!Array.isArray(entries) || entries.length > 8) return null;
     const out = new Map();
     for (const pair of entries) {
-      if (!Array.isArray(pair) || pair.length !== 2 || !ids.includes(pair[0]) ||
-          typeof pair[1] !== 'string' || pair[1].length > 120 || out.has(pair[0])) return null;
+      if (
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        !ids.includes(pair[0]) ||
+        typeof pair[1] !== 'string' ||
+        pair[1].length > 120 ||
+        out.has(pair[0])
+      )
+        return null;
       out.set(pair[0], pair[1].trim());
     }
     return out;
@@ -60,12 +68,19 @@ export function extensionCards(repository, ids, at = Date.now(), titles = new Ma
       const title = titles.get(id);
       if (!title) return { id, status: 'missing' };
       const result = identifyListing(repository, { id, title, isbnText: '' }, at);
-      const match = result.candidates?.length === 1 && result.status === 'title_suggestion'
-        ? result.candidates[0] : null;
+      const match =
+        result.candidates?.length === 1 && result.status === 'title_suggestion'
+          ? result.candidates[0]
+          : null;
       return {
         id,
-        status: match ? 'suggestion' : result.status === 'bundle' ? 'bundle' :
-          result.status === 'ambiguous' ? 'ambiguous' : 'missing',
+        status: match
+          ? 'suggestion'
+          : result.status === 'bundle'
+            ? 'bundle'
+            : result.status === 'ambiguous'
+              ? 'ambiguous'
+              : 'missing',
         suggestedTitle: match?.title ?? null,
         estimate: match?.value?.estimate ?? null,
       };
