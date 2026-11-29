@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "BookFlip – Vinted Enhanced",
+  "version": "0.1.0",
+  "description": "Prywatna nakładka z wycenami lokalnego BookFlip.",
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.vinted.pl/*",
+        "https://vinted.pl/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
