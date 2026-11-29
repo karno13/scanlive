@@ -65,7 +65,12 @@ test('works outside fantasy and SF are removed the reversible way; unknown, prot
       worksOutsideFocus(repository).map((item) => item.workId),
       ['b-school', 'c-crime', 'e-exam'],
     );
-    assert.deepEqual(applyGenreFocus(repository, { now }), { removedNow: 3, removed: 3, kept: 0 });
+    assert.deepEqual(applyGenreFocus(repository, { now }), {
+      removedNow: 3,
+      removed: 3,
+      kept: 0,
+      queueRejected: 0,
+    });
     assert.deepEqual(visible(repository), ['a-fantasy', 'd-unknown', 'f-author', 'g-label']);
     assert.deepEqual(
       applyGenreFocus(repository, { now }).removedNow,
@@ -74,7 +79,12 @@ test('works outside fantasy and SF are removed the reversible way; unknown, prot
     );
     // The owner restores one: it is never removed again.
     restoreCatalogWork(repository, 'c-crime', { now });
-    assert.deepEqual(applyGenreFocus(repository, { now }), { removedNow: 0, removed: 2, kept: 1 });
+    assert.deepEqual(applyGenreFocus(repository, { now }), {
+      removedNow: 0,
+      removed: 2,
+      kept: 1,
+      queueRejected: 0,
+    });
     assert.ok(visible(repository).includes('c-crime'));
     // Tests run with BOOKFLIP_GENRE_FOCUS=0 (isolated-runtime.mjs): the status says so.
     assert.deepEqual(genreFocusStatus(repository), { enabled: false, removed: 2, kept: 1 });
@@ -100,4 +110,68 @@ test('the card in Ustawienia says what the focus hid', () => {
     genreFocusText({ enabled: false, removed: 0, kept: 0 }),
     /Teraz nic nie jest ukryte\. Fokus jest wyłączony/,
   );
+});
+
+test('the queue: school offers waiting for a decision are rejected once; a reopened one stays in the queue', async () => {
+  const { createProductionCatalog } = await import('../catalog-production.mjs');
+  const { reopenReviewDecision } = await import('../api-routes.mjs');
+  const { QUEUE_AUTHOR, rejectSchoolOffers } = await import('../genre-focus.mjs');
+  const at = new Date('2026-11-29T10:00:00Z');
+  const catalog = createProductionCatalog({
+    databasePath: ':memory:',
+    fetcher: async () => {
+      throw new Error('NETWORK_NOT_EXPECTED');
+    },
+    now: () => at,
+  });
+  const repo = catalog.repository;
+  try {
+    catalog.ingestOffers(
+      [
+        {
+          source: 'Vinted',
+          url: 'https://www.vinted.pl/items/1-a',
+          title: 'Zbiór zadań maturalnych Matematyka',
+          price: 2000,
+        },
+        {
+          source: 'Vinted',
+          url: 'https://www.vinted.pl/items/2-b',
+          title: 'Wilkołak: Podręcznik Gracza',
+          price: 4000,
+        },
+        {
+          source: 'Vinted',
+          url: 'https://www.vinted.pl/items/3-c',
+          title: 'Krew elfów',
+          price: 2500,
+        },
+      ],
+      at,
+    );
+    repo.database
+      .prepare("UPDATE identification_jobs SET status='review_required', result_json='{}'")
+      .run();
+    const waiting = () =>
+      repo.database
+        .prepare(
+          "SELECT o.original_title AS t FROM identification_jobs j JOIN offers o ON o.id=j.offer_id WHERE j.status='review_required' ORDER BY t",
+        )
+        .all()
+        .map((row) => row.t);
+    assert.deepEqual(rejectSchoolOffers(repo, { now: () => at }), { rejected: 1 });
+    assert.deepEqual(waiting(), ['Krew elfów', 'Wilkołak: Podręcznik Gracza']);
+    const decision = repo.database
+      .prepare('SELECT id FROM review_decisions WHERE created_by=?')
+      .get(QUEUE_AUTHOR);
+    reopenReviewDecision(repo, decision.id);
+    assert.equal(waiting().length, 3);
+    assert.deepEqual(
+      rejectSchoolOffers(repo, { now: () => at }),
+      { rejected: 0 },
+      'a reopened one is not rejected again',
+    );
+  } finally {
+    repo.close();
+  }
 });

@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (354) — Fokus czyści też kolejkę do weryfikacji
+
+- Oferty czekające w **kolejce do weryfikacji**, których tytuł jest szkolny, egzaminacyjny albo słownikowy (zbiory zadań, repetytoria, „Teraz matura”, „Biologia na czasie”, encyklopedie dla dzieci, słowniki…), są odrzucane automatycznie — po jednej decyzji na ofertę z powodem „Fokus: fantastyka i SF”. Każdą cofniesz w „Ostatnich decyzjach”; cofnięta nie zostanie odrzucona ponownie. Ręczne przypisania i zestawy są pomijane.
+- Podręczniki do gier fabularnych („Wilkołak: Podręcznik Gracza”, „Podręcznik Badacza Tajemnic”) zostają — reguła tytułu ich nie rusza.
+- Na kopii Twojej bazy z dziś: kolejka **5166 → 4659** (507 odrzuconych, ok. 0,2 s). Reszta kolejki to w większości frazy fantastyki (Warhammer, Wiedźmin, Pratchett), więc zostaje do zwykłej weryfikacji.
+
 ## 2026-11-29 (353) — Fokus: fantastyka i SF
 
 - Katalog trzyma się **fantastyki i science fiction**. Dzieła, których gatunki z BN są inne (podręczniki, repetytoria maturalne i ósmoklasisty, zbiory zadań, kryminały, romanse, encyklopedie, poradniki…), oraz dzieła bez gatunku z tytułem szkolnym znikają z Okazji, Rynku, katalogu i snajpera; ich oferty są odrzucone. Nic nie jest kasowane: każde wraca w „Usuniętych”, a **Ustawienia → Fokus: fantastyka i SF → Przywróć wszystkie ukryte** oddaje wszystkie naraz. Raz przywrócone dzieło nie jest już ukrywane.

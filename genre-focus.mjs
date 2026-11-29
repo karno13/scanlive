@@ -25,7 +25,7 @@ export const FOCUS_GENRES =
 export const SCHOOL_TITLE =
   /podręcznik|podrecznik|matur|repetytor|zbiór zadań|zbior zadan|egzamin|ósmoklasist|osmoklasist|arkusz|zeszyt ćwiczeń|karty pracy|słownik|slownik|vademecum|\bklas[aye]? \d|liceum|technikum|szkoły podstawowej|szkół ponadpodstawowych|ortograf|rachunkowo|encyklopedi|ludzkie ciało|ciało człowieka/i;
 export const FOCUS_TITLE =
-  /star wars|gwiezdn|warhammer|wiedźmin|wiedzmin|tolkien|śródziem|pratchett|świat dysku|harry potter|dragonlance|forgotten|zapomniane krainy|warcraft|diablo|dune|diuna|lovecraft|conan/i;
+  /star wars|gwiezdn|warhammer|wiedźmin|wiedzmin|tolkien|śródziem|pratchett|świat dysku|harry potter|dragonlance|forgotten|zapomniane krainy|warcraft|diablo|dune|diuna|lovecraft|conan|gracza|mistrza gry|badacza|do systemu|gry fabularn|\brpg\b/i;
 
 /** @param {string} title */
 export function schoolTitle(title) {
@@ -158,7 +158,65 @@ export function applyGenreFocus(repository, { now = () => new Date() } = {}) {
     }
   }
   writeFocus(repository, { removed, kept: [...kept] }, now());
-  return { removedNow: count, removed: removed.length, kept: kept.size };
+  const queue = rejectSchoolOffers(repository, { now });
+  return {
+    removedNow: count,
+    removed: removed.length,
+    kept: kept.size,
+    queueRejected: queue.rejected,
+  };
+}
+
+/** created_by of the queue rejections of the focus („Ostatnie decyzje” can reopen each). */
+export const QUEUE_AUTHOR = 'genre_focus:queue';
+
+/**
+ * The review queue: an offer waiting for a decision whose title is a school, exam or reference
+ * book (schoolTitle) is rejected the way the rejection rules do it — one decision each, reversible
+ * in „Ostatnie decyzje”, never again once the owner reopened it. Skipped: manual assignments, sets.
+ * @param {Repo} repository
+ */
+export function rejectSchoolOffers(repository, { now = () => new Date() } = {}) {
+  const db = repository.database;
+  const rows = /** @type {any[]} */ (
+    db
+      .prepare(
+        `SELECT j.id AS job_id, o.id AS offer_id, o.original_title AS title
+           FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
+          WHERE j.status='review_required'
+            AND NOT EXISTS (SELECT 1 FROM offer_matches m WHERE m.offer_id=o.id AND m.status='active' AND m.method IN ('manual','legacy_manual'))
+            AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id)
+            AND NOT EXISTS (SELECT 1 FROM review_decisions d JOIN review_revisions r ON r.decision_id=d.id
+                            WHERE d.offer_id=o.id AND d.created_by=?)`,
+      )
+      .all(QUEUE_AUTHOR)
+  ).filter((row) => schoolTitle(String(row.title)));
+  if (!rows.length) return { rejected: 0 };
+  const at = now().toISOString();
+  const reason = 'Fokus: fantastyka i SF — tytuł szkolny, egzaminacyjny albo słownik.';
+  const insert = db.prepare(
+    `INSERT INTO review_decisions(id,job_id,offer_id,edition_id,action,reason,created_by,created_at) VALUES(?,?,?,NULL,'excluded',?,?,?)`,
+  );
+  const close = db.prepare(
+    `UPDATE identification_jobs SET status='completed', run_after=NULL, lease_token=NULL, lease_expires_at=NULL,
+       last_error=NULL, result_json=?, updated_at=? WHERE id=? AND status='review_required'`,
+  );
+  let rejected = 0;
+  repository.transaction(() => {
+    for (const row of rows) {
+      const result = JSON.stringify({
+        manualDecision: 'excluded',
+        automatic: true,
+        genreFocus: true,
+        reason,
+        decidedAt: at,
+      });
+      if (!close.run(result, at, row.job_id).changes) continue;
+      insert.run(`focus_${row.job_id}_${at}`, row.job_id, row.offer_id, reason, QUEUE_AUTHOR, at);
+      rejected += 1;
+    }
+  });
+  return { rejected };
 }
 
 /** What the focus did, for Ustawienia. @param {Repo} repository */
