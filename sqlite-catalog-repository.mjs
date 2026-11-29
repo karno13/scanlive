@@ -10,6 +10,7 @@ import { isbnKeys, normalizeISBN } from './isbn-normalization.mjs';
 import { safeImageUrl } from './offer-images.mjs';
 import { normalizePublisher } from './publisher-names.mjs';
 import { recordOfferStatus } from './offer-status.mjs';
+import { supportNumberedParameters } from './sqlite-numbered-params.mjs';
 
 const MANUAL_METHODS = ['manual', 'legacy_manual'];
 
@@ -50,7 +51,8 @@ export class SqliteCatalogRepository extends CatalogRepository {
     this.depth = 0;
     if (path !== ':memory:') mkdirSync(dirname(resolve(path)), { recursive: true });
     backupBeforeMigrations(path);
-    this.database = new DatabaseSync(path);
+    // ?1, ?2 … with positional values also on Node 22 (sqlite-numbered-params.mjs).
+    this.database = supportNumberedParameters(new DatabaseSync(path));
     this.database.function('bookflip_fold', { deterministic: true }, (value) =>
       String(value ?? '')
         .normalize('NFC')

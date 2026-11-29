@@ -90,6 +90,7 @@
     "collector-value.mjs",
     "collector-budget.mjs",
     "genre-focus.mjs",
+    "sqlite-numbered-params.mjs",
     "collector-alarm.mjs",
     "routes/collector-photo-routes.mjs",
     "collector-reading.mjs",
