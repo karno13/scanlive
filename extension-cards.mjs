@@ -1,5 +1,6 @@
 // Compact, read-only view for visible Vinted cards. Prices are stored grosze, not live quotes.
 import { offerWorth } from './offer-worth.mjs';
+import { identifyListing } from './extension-identification.mjs';
 
 export const MAX_EXTENSION_BATCH = 20;
 
@@ -25,7 +26,25 @@ export function classifyCard(row, worth, at = Date.now()) {
   return 'fair';
 }
 
-export function extensionCards(repository, ids, at = Date.now()) {
+export function extensionTitles(raw, ids) {
+  if (raw == null) return new Map();
+  if (typeof raw !== 'string' || raw.length > 2000) return null;
+  try {
+    const entries = JSON.parse(raw);
+    if (!Array.isArray(entries) || entries.length > 8) return null;
+    const out = new Map();
+    for (const pair of entries) {
+      if (!Array.isArray(pair) || pair.length !== 2 || !ids.includes(pair[0]) ||
+          typeof pair[1] !== 'string' || pair[1].length > 120 || out.has(pair[0])) return null;
+      out.set(pair[0], pair[1].trim());
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+export function extensionCards(repository, ids, at = Date.now(), titles = new Map()) {
   const { database } = repository;
   const rows = database
     .prepare(
@@ -37,7 +56,20 @@ export function extensionCards(repository, ids, at = Date.now()) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   return ids.map((id) => {
     const row = byId.get('Vinted:' + id);
-    if (!row) return { id, status: 'missing' };
+    if (!row) {
+      const title = titles.get(id);
+      if (!title) return { id, status: 'missing' };
+      const result = identifyListing(repository, { id, title, isbnText: '' }, at);
+      const match = result.candidates?.length === 1 && result.status === 'title_suggestion'
+        ? result.candidates[0] : null;
+      return {
+        id,
+        status: match ? 'suggestion' : result.status === 'bundle' ? 'bundle' :
+          result.status === 'ambiguous' ? 'ambiguous' : 'missing',
+        suggestedTitle: match?.title ?? null,
+        estimate: match?.value?.estimate ?? null,
+      };
+    }
     const worth = row.isSet ? null : offerWorth(repository, row.id, { at });
     return {
       id,
