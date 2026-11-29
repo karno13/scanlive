@@ -12,6 +12,12 @@
 export const VALUE_KEY = 'collector_value_days';
 export const VALUE_DAYS = 400;
 const DAY = 24 * 60 * 60 * 1000;
+const WARSAW = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' });
+
+/** The calendar day in Poland (YYYY-MM-DD): a visit at 00:30 belongs to the new day. Pure. */
+export function warsawDay(/** @type {Date} */ date) {
+  return WARSAW.format(date);
+}
 
 /** @param {Repo} repository @returns {Record<string, number[]>} */
 function readDays(repository) {
@@ -50,8 +56,11 @@ export function valuePoints(days) {
  */
 export function recordShelfValue(repository, point, { now = () => new Date() } = {}) {
   const at = now();
-  const day = at.toISOString().slice(0, 10);
-  const oldest = new Date(at.getTime() - VALUE_DAYS * DAY).toISOString().slice(0, 10);
+  const day = warsawDay(at);
+  const oldest = warsawDay(new Date(at.getTime() - VALUE_DAYS * DAY));
+  // Owned volumes with no valuation at all for a moment (offers gone, a short window) is not a
+  // shelf worth 0 zł: no point that day rather than a false drop.
+  if (point.owned > 0 && !(point.value > 0)) return;
   const days = readDays(repository);
   const row = [point.value, point.owned, point.spent, point.finish].map((n) =>
     Math.max(0, Math.round(Number(n) || 0)),

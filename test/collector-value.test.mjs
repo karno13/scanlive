@@ -85,19 +85,47 @@ test('the change is against the last point at least 30 days old, else the first;
   assert.deepEqual(valueTrend([]), { points: [], change: null, since: null });
 });
 
-test('opening the shelf records the day; an empty shelf records nothing', () => {
+test('opening the shelf records the day; no point for an empty shelf or owned volumes without a valuation', () => {
   const repository = new SqliteCatalogRepository(':memory:');
   try {
     assert.equal(collectorShelf(repository, { at: AT }).valueTrend.points.length, 0);
     repository.createWork({ id: 'w1', title: 'Tom 1', authors: ['A'] });
     const { id } = createCollection(repository, { name: 'Seria', text: '1. Tom 1\n2. Tom 2' });
+    assert.deepEqual(
+      collectorShelf(repository, { at: AT }).valueTrend.points.map((point) => [
+        point.day,
+        point.owned,
+        point.finish,
+      ]),
+      [['2026-11-29', 0, 0]],
+    );
     const [first] = collectionDetail(repository, id, { at: AT }).volumes;
     linkWork(repository, first.id, { workId: 'w1' });
     addCopy(repository, first.id, { status: 'owned', pricePaid: 2000 });
-    const shelf = collectorShelf(repository, { at: AT });
+    // The owned volume has no offers, so no valuation: the next day records nothing.
+    assert.equal(collectorShelf(repository, { at: AT + DAY }).valueTrend.points.length, 1);
+  } finally {
+    repository.close();
+  }
+});
+
+test('the day is the Polish calendar day; owned volumes valued at 0 zł make no point', () => {
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    // 23:30 UTC on 29 Nov is 00:30 on 30 Nov in Warsaw.
+    recordShelfValue(
+      repository,
+      { value: 100, owned: 1, spent: 0, finish: 0 },
+      { now: () => new Date('2026-11-29T23:30:00Z') },
+    );
+    recordShelfValue(
+      repository,
+      { value: 0, owned: 2, spent: 0, finish: 0 },
+      { now: () => new Date('2026-12-01T10:00:00Z') },
+    );
     assert.deepEqual(
-      shelf.valueTrend.points.map((point) => [point.day, point.owned, point.spent]),
-      [['2026-11-29', 1, 2000]],
+      shelfValueTrend(repository).points.map((point) => [point.day, point.value]),
+      [['2026-11-30', 100]],
     );
   } finally {
     repository.close();

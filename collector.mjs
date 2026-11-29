@@ -832,18 +832,22 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
   });
   let finishAll = 0;
   for (const price of finishOffers.values()) finishAll += price;
-  // „Wartość półki w czasie”: one point a day, written when the shelf is opened.
+  // „Wartość półki w czasie”: one point a day, written when the shelf is opened. The value is the
+  // sum of the collections, as „Wartość półki” above it (an owned book in two collections is two
+  // volumes the owner marked). A failed write never breaks the shelf.
   if (collections.length)
-    recordShelfValue(
-      repository,
-      {
-        value: collections.reduce((sum, item) => sum + Number(item.totals.shelfValue ?? 0), 0),
-        owned: collections.reduce((sum, item) => sum + Number(item.totals.owned ?? 0), 0),
-        spent: collections.reduce((sum, item) => sum + Number(item.totals.spent ?? 0), 0),
-        finish: finishAll,
-      },
-      { now: () => new Date(at) },
-    );
+    try {
+      recordShelfValue(
+        repository,
+        {
+          value: collections.reduce((sum, item) => sum + Number(item.totals.shelfValue ?? 0), 0),
+          owned: collections.reduce((sum, item) => sum + Number(item.totals.owned ?? 0), 0),
+          spent: collections.reduce((sum, item) => sum + Number(item.totals.spent ?? 0), 0),
+          finish: finishAll,
+        },
+        { now: () => new Date(at) },
+      );
+    } catch {}
   return {
     collections,
     finishAll,

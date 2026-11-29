@@ -7,6 +7,7 @@ Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; lic
 - Każde otwarcie Półki zapisuje jeden punkt dziennie: wartość półki (wyceny tomów, które masz), liczbę tomów, wydane i koszt dokończenia wszystkich kolekcji. Niczego nie trzeba wpisywać; punkty z ostatnich 400 dni.
 - **Półka** i **Historia:** pod „Wartość półki” zmiana, np. „+160,00 zł w 35 dni” (wobec ostatniego punktu sprzed co najmniej 30 dni, a przy krótszej historii wobec pierwszego).
 - **Historia:** wykres „Wartość półki w czasie” z pierwszym i ostatnim punktem w słowach. Wycena idzie za rynkiem, więc to wartość według ofert, nie cena, którą byś dostał.
+- Dzień liczy się według czasu polskiego. Gdy tomy, które masz, chwilowo nie mają żadnej wyceny (oferty zniknęły), punkt tego dnia się nie zapisuje, zamiast pokazać fałszywy spadek do 0 zł. Błąd zapisu nigdy nie blokuje Półki.
 - Historia zaczyna się od dziś (wcześniejszych dni aplikacja nie zapisywała). Bez migracji i bez nowych żądań.
 - Testy: jeden test „Od ostatniej wizyty” zależał od godziny uruchomienia; teraz ma stały zegar.
 
