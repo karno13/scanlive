@@ -50,6 +50,7 @@ import {
   workOffers,
 } from './collector.mjs';
 import { setReading } from './collector-reading.mjs';
+import { collectorDigest, markDigestSeen } from './collector-digest.mjs';
 import { readingYear, setReadingGoal } from './collector-reading-year.mjs';
 import {
   applyCanon,
@@ -682,7 +683,11 @@ export const apiRoutes = createRouter()
     return dealsForWorks(deals, wanted, series, priority);
   })
   // „Kolekcja” (collector.mjs): the collector module of the „Mój” mode.
-  .add('GET', '/api/collector', ({ repo }) => collectorShelf(repo))
+  .add('GET', '/api/collector', ({ repo }) => ({
+    ...collectorShelf(repo),
+    digest: collectorDigest(repo),
+  }))
+  .add('PUT', '/api/collector/digest/seen', ({ repo }) => markDigestSeen(repo))
   .add('GET', '/api/collector/hunt', ({ repo }) => collectorHunt(repo))
   .add('GET', '/api/collector/upgrades', ({ repo }) => collectorUpgrades(repo))
   .add('GET', '/api/collector/upgrade-wishes', ({ repo }) => upgradeWishes(repo))

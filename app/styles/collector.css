@@ -1931,3 +1931,72 @@
     animation: none;
   }
 }
+/* „Od ostatniej wizyty” (collector-digest.mjs): what the rest of the app brought since „Przejrzane”. */
+.collector-digest {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--card-line);
+  border-left: 4px solid var(--brand-fill);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.collector-digest > header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.collector-digest-line {
+  margin: 2px 0 0;
+  color: var(--text);
+}
+.collector-digest-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.collector-digest-group h4 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+}
+.collector-digest-group ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-digest-group li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+.collector-digest-what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+.collector-digest-what .link-button {
+  min-height: 0;
+  padding: 0;
+  text-align: left;
+}
+.collector-digest-group small {
+  color: var(--muted);
+}
+.collector-digest-price {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.collector-digest-price s {
+  color: var(--faint);
+  font-weight: 400;
+}

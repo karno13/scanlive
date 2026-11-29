@@ -119,6 +119,48 @@ export function coverTile(cover, number, escapeHtml) {
     : `<span class="collector-cover-blank" aria-hidden="true">${escapeHtml(String(number ?? ''))}</span>`;
 }
 
+/** „Od ostatniej wizyty” in words: „od 2 dni”, „od wczoraj”, „z ostatnich 7 dni”. Pure (tested). */
+export function digestSinceText(digest, at = Date.now()) {
+  if (!digest.seenAt) return 'z ostatnich 7 dni';
+  const days = Math.floor((at - Date.parse(digest.since)) / 86400000);
+  if (days <= 0) return 'od dziś';
+  if (days === 1) return 'od wczoraj';
+  return `od ${days} ${plural(days, 'dnia', 'dni', 'dni')}`;
+}
+
+function digestRowMarkup(item, escapeHtml) {
+  const where = [item.collection, ...(item.also ?? [])].map(escapeHtml).join(' · ');
+  const volume = `<button type="button" class="link-button" data-read-open="${escapeHtml(item.volumeId)}" data-collection="${escapeHtml(item.collectionId)}">${item.priority ? '★ ' : ''}t. ${item.number} ${escapeHtml(item.title)}</button>`;
+  const price = item.before ? `<s>${escapeHtml(money(item.before))}</s> ${escapeHtml(money(item.price))}` : escapeHtml(money(item.price));
+  const budget = item.inBudget ? ' <span class="collector-hunt-badge is-budget">w Twojej cenie</span>' : '';
+  return `<li><span class="collector-digest-what">${volume}${budget}<small>${where}</small></span><a class="collector-digest-price" href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">${price}</a></li>`;
+}
+
+/**
+ * „Od ostatniej wizyty” (collector-digest.mjs): what the scanner, the sniper, the catalogue and Łowca
+ * brought to the collections since „Przejrzane”. Nothing when nothing happened. Pure (tested).
+ */
+export function digestMarkup(digest, escapeHtml, at = Date.now()) {
+  if (!digest) return '';
+  const c = digest.counts;
+  const copies = digest.copies.owned + digest.copies.ordered;
+  if (!c.newOffers && !c.priceDrops && !c.linked && !copies) return '';
+  const parts = [
+    c.newOffers ? `<b>${c.newOffers}</b> ${plural(c.newOffers, 'brak ma nową ofertę', 'braki mają nowe oferty', 'braków ma nowe oferty')}` : '',
+    c.priceDrops ? `<b>${c.priceDrops}</b> ${plural(c.priceDrops, 'tańsza oferta', 'tańsze oferty', 'tańszych ofert')}` : '',
+    c.inBudget ? `<b>${c.inBudget}</b> w Twojej cenie` : '',
+    c.linked ? `katalog przypiął <b>${c.linked}</b> ${plural(c.linked, 'książkę', 'książki', 'książek')}` : '',
+    copies ? `<b>${copies}</b> ${plural(copies, 'nowy egzemplarz', 'nowe egzemplarze', 'nowych egzemplarzy')}${digest.copies.ordered ? ` (${digest.copies.ordered} w drodze)` : ''}` : '',
+  ].filter(Boolean);
+  const list = (title, items, total) =>
+    items.length ? `<div class="collector-digest-group"><h4>${title}${total > items.length ? ` <small>${items.length} z ${total}</small>` : ''}</h4><ul>${items.map((item) => digestRowMarkup(item, escapeHtml)).join('')}</ul></div>` : '';
+  const linked = digest.linked.length
+    ? `<div class="collector-digest-group"><h4>Nowe w katalogu</h4><ul>${digest.linked.map((item) => `<li><span class="collector-digest-what"><button type="button" class="link-button" data-read-open="${escapeHtml(item.volumeId)}" data-collection="${escapeHtml(item.collectionId)}">t. ${item.number} ${escapeHtml(item.title)}</button><small>${escapeHtml(item.collection)} · ${escapeHtml(item.work)}</small></span></li>`).join('')}</ul></div>`
+    : '';
+  const body = list('Nowe oferty', digest.newOffers, c.newOffers) + list('Tańsze niż były', digest.priceDrops, c.priceDrops) + linked;
+  return `<section class="collector-digest" aria-label="Od ostatniej wizyty"><header><div><p class="collector-kicker">Od ostatniej wizyty · ${escapeHtml(digestSinceText(digest, at))}</p><p class="collector-digest-line">${parts.join(' · ')}</p></div><button type="button" class="button ghost compact" data-digest-seen>Przejrzane</button></header>${body ? `<details class="collector-fold"${c.inBudget || c.newOffers + c.priceDrops <= 3 ? ' open' : ''}><summary>Szczegóły</summary><div class="collector-digest-body">${body}</div></details>` : ''}</section>`;
+}
+
 /** The shelf: totals of everything, a card per collection and the „new collection” card. Pure (tested). */
 export function shelfMarkup(shelf, escapeHtml) {
   const all = shelf.collections;
@@ -142,7 +184,7 @@ export function shelfMarkup(shelf, escapeHtml) {
     .join('');
   const add = `<button type="button" class="collector-card collector-card-new" data-collector-new><span class="collector-new-plus" aria-hidden="true">+</span><span>Nowa kolekcja</span><small>z gotowej listy albo wklejonej</small></button>`;
   const hunt = all.reduce((sum, item) => sum + Number(item.hunt ?? 0), 0);
-  return `${tabsMarkup('shelf', hunt)}${hero}${readingNowMarkup(shelf.reading, escapeHtml)}<div class="collector-shelf">${cards}${add}</div><details class="collector-more collector-shelf-more"><summary>Więcej</summary><div class="collector-more-menu"><a class="button ghost compact" href="/api/export/collector.csv" download>Eksport CSV (wszystkie kolekcje)</a></div></details>`;
+  return `${tabsMarkup('shelf', hunt)}${hero}${digestMarkup(shelf.digest, escapeHtml)}${readingNowMarkup(shelf.reading, escapeHtml)}<div class="collector-shelf">${cards}${add}</div><details class="collector-more collector-shelf-more"><summary>Więcej</summary><div class="collector-more-menu"><a class="button ghost compact" href="/api/export/collector.csv" download>Eksport CSV (wszystkie kolekcje)</a></div></details>`;
 }
 
 /** One book being read or next to read: cover, title (opens the volume) and the action. Pure. */
@@ -948,6 +990,18 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       if (tab === 'hunt' || tab === 'fair') gapsMode = tab === 'fair' ? 'fair' : 'now';
       state = { view: tab === 'hunt' || tab === 'fair' ? 'gaps' : tab, id: null, edit: false };
       await refresh();
+      return;
+    }
+    if ('digestSeen' in target.dataset) {
+      target.disabled = true;
+      try {
+        await send('/api/collector/digest/seen', 'PUT');
+        root.querySelector('.collector-digest')?.remove();
+        toast('Przejrzane. Następne zmiany pokażą się tutaj.');
+      } catch (error) {
+        target.disabled = false;
+        toast(`Nie udało się: ${error.message}`);
+      }
       return;
     }
     if (target.dataset.gapsMode) {

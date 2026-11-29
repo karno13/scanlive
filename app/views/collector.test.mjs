@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  digestMarkup,
+  digestSinceText,
   isRare,
   rareShort,
   sellersMarkup,
@@ -579,4 +581,24 @@ test('one seller, several missing volumes: a section above the hunt with the vol
   hunt.items[0].inBudget = true;
   const order = huntMarkup(hunt, false, escapeHtml);
   assert.ok(order.indexOf('W Twojej cenie') < order.indexOf('collector-sellers-section') && order.indexOf('collector-sellers-section') < order.indexOf('Pozostałe'), 'between the good offers and the rest');
+});
+
+test('„Od ostatniej wizyty”: nothing when nothing happened; counts, a price drop, the budget badge and links otherwise', () => {
+  const at = Date.parse('2026-11-29T12:00:00Z');
+  const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const empty = { seenAt: null, since: '2026-11-22T12:00:00.000Z', newOffers: [], priceDrops: [], linked: [], copies: { owned: 0, ordered: 0 }, counts: { newOffers: 0, priceDrops: 0, linked: 0, inBudget: 0 } };
+  assert.equal(digestMarkup(empty, esc, at), '');
+  assert.equal(digestMarkup(null, esc, at), '');
+  assert.equal(digestSinceText(empty, at), 'z ostatnich 7 dni');
+  assert.equal(digestSinceText({ seenAt: 'x', since: '2026-11-28T10:00:00.000Z' }, at), 'od wczoraj');
+  assert.equal(digestSinceText({ seenAt: 'x', since: '2026-11-26T10:00:00.000Z' }, at), 'od 3 dni');
+  const item = { volumeId: 'v<1', collectionId: 'c1', collection: 'Herezja', number: 13, title: 'Nemezis', priority: true, price: 2200, before: 2900, inBudget: true, url: 'https://www.vinted.pl/items/1' };
+  const html = digestMarkup({ ...empty, seenAt: 'x', since: '2026-11-27T12:00:00.000Z', priceDrops: [item], linked: [{ volumeId: 'v2', collectionId: 'c1', collection: 'Herezja', number: 2, title: 'Fałszywi bogowie', work: 'Fałszywi bogowie' }], copies: { owned: 1, ordered: 1 }, counts: { newOffers: 0, priceDrops: 1, linked: 1, inBudget: 1 } }, esc, at);
+  assert.match(html, /Od ostatniej wizyty · od 2 dni/);
+  assert.ok(html.includes('<b>1</b> tańsza oferta · <b>1</b> w Twojej cenie · katalog przypiął <b>1</b> książkę · <b>2</b> nowe egzemplarze (1 w drodze)'), html);
+  assert.match(html, /<s>29,00\szł<\/s> 22,00\szł/);
+  assert.ok(html.includes('data-read-open="v&#60;1" data-collection="c1">★ t. 13 Nemezis'), html);
+  assert.ok(html.includes('w Twojej cenie</span>'), html);
+  assert.match(html, /data-digest-seen/);
+  assert.match(html, /<details class="collector-fold" open>/);
 });

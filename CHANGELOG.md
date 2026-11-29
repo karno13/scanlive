@@ -2,6 +2,17 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (324) — Kolekcja: od ostatniej wizyty
+
+Na górze **Półki** jest karta **Od ostatniej wizyty**: co reszta aplikacji (skaner, snajper, katalog, Łowca) przyniosła kolekcjom, odkąd ostatnio kliknąłeś **Przejrzane**. Niczego nie trzeba wpisywać; gdy nic się nie stało, karty nie ma.
+
+- **Nowe oferty** brakujących tomów (najtańsza na tom) i **Tańsze niż były**: oferty znane już wcześniej, które teraz kosztują mniej („~~40 zł~~ 35 zł”). Najpierw „★”, potem te w Twojej cenie, potem najtańsze; po 6 w każdej grupie, cena prowadzi do ogłoszenia, tytuł tomu otwiera jego szufladę.
+- **Nowe w katalogu**: książki, które dopasowanie przypięło do tomu już po założeniu kolekcji. **Błąd:** ponowne dopasowanie zapisywało stare powiązania z nową datą; teraz zachowuje dzień pierwszego przypięcia.
+- Liczba nowych egzemplarzy (też z Łowcy i „Kupiłem”, z podziałem na „w drodze”).
+- Oferta trafia do tomu tylko przez wydanie (ISBN) przypiętej książki i tylko polskie wydania; książka, która jest tomem dwóch kolekcji, to jeden wiersz z obiema kolekcjami.
+- Moment „Przejrzane” zapisuje się w bazie, więc komputer i telefon widzą to samo. Bez zapisanego momentu karta pokazuje ostatnie 7 dni, nigdy więcej niż 60.
+- Na kopii bazy (6 kolekcji z gotowych list, oferty do 21.11) przy oknie 10 dni: 78 braków z nową ofertą i 16 tańszych ofert; liczenie trwa 9–13 ms. Edge 1440 i 390 px: 0 błędów strony, bez przewijania w bok. Bez migracji i bez nowych żądań.
+
 ## 2026-11-29 (323) — Kolekcja: od jednego sprzedawcy
 
 - W **Brakach → Oferty teraz** nowa sekcja **Od jednego sprzedawcy**: sprzedawcy, którzy mają teraz co najmniej 2 Twoje brakujące książki naraz, czyli jedna przesyłka zamiast kilku. Najpierw ci z największą liczbą braków, potem z „★”, potem najtańsi (najwyżej 10).

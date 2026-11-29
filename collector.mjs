@@ -324,6 +324,21 @@ export function matchCollection(repository, seriesId, { now = () => new Date() }
   const at = nowIso(now);
   atomic(repository, () => {
     const ids = JSON.stringify(volumes.map((volume) => volume.id));
+    // When each automatic link was first made survives the rematch (the shelf's „Od ostatniej
+    // wizyty” reads it as „the catalogue linked this book”).
+    /** @type {Map<string, string>} */
+    const since = new Map(
+      database
+        .prepare(
+          `SELECT volume_id, work_id, created_at FROM collector_volume_works
+            WHERE volume_id IN (SELECT value FROM json_each(?)) AND match_by IN ('isbn','original','title')`,
+        )
+        .all(ids)
+        .map((/** @type {any} */ row) => [
+          `${row.volume_id}|${row.work_id}`,
+          String(row.created_at),
+        ]),
+    );
     // The owner's links and removals stay; every automatic link is worked out again.
     database
       .prepare(
@@ -343,7 +358,13 @@ export function matchCollection(repository, seriesId, { now = () => new Date() }
       'INSERT OR IGNORE INTO collector_volume_works(volume_id, work_id, match_by, created_at) VALUES (?,?,?,?)',
     );
     for (const [workId, match] of best)
-      if (!fixed.has(workId)) insert.run(match.volumeId, workId, match.by, at);
+      if (!fixed.has(workId))
+        insert.run(
+          match.volumeId,
+          workId,
+          match.by,
+          since.get(`${match.volumeId}|${workId}`) ?? at,
+        );
   });
   return Number(
     database
