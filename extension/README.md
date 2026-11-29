@@ -32,9 +32,20 @@ Linux/macOS: `BOOKFLIP_EXTENSION_ID=IDENTYFIKATOR_ROZSZERZENIA npm start`.
 Wtyczka nie wykonuje własnych zapytań do Vinted, nie kupuje, nie wysyła
 wiadomości i nie zapisuje danych w bazie. ID oferty jest przekazywane wyłącznie
 do lokalnego BookFlip. Pierwsza wersja obsługuje tylko lokalny port 4317,
-nie Tailscale, listy wyników ani automatyczne dopasowanie nieznanego wydania.
+nie Tailscale ani automatyczne dopasowanie nieznanego wydania.
 Wycena ISBN dotyczy wskazanego wydania, nie gwarantuje identyfikacji oferty.
 Prywatne użycie nie zwalnia z przestrzegania warunków Vinted.
+
+## Listy ofert (0.2)
+
+Na stronach katalogu, profilu i ulubionych widoczne karty otrzymują wycenę
+z lokalnej bazy. Zapytania obejmują maksymalnie 20 ID, cache trwa 2 minuty,
+a po błędzie obowiązuje 30 sekund przerwy. Nie ma dodatkowych zapytań do Vinted.
+Filtr wyróżnia, ale nie ukrywa kart, aby nie utracić nieznanych ofert.
+Okazja oznacza zapisaną cenę do 75% wyceny i co najmniej 10 zł różnicy,
+przy średniej/wysokiej pewności oraz obserwacji nie starszej niż 24 godziny.
+Zawsze porównaj zapisaną cenę z aktualną ceną Vinted. Zestawy nie są
+wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i kartę.
 
 ## Testy
 
