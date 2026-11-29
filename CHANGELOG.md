@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (342) — Szuflada tomu: przeglądanie kolekcji bez zamykania
+
+- Pod nagłówkiem szuflady są przyciski **← t. 8 Bitwa o Otchłań** i **t. 10 Z dziejów Herezji →**: następny i poprzedni tom w kolejności ściany (bez podserii, potem podserie po numerach). Na komputerze to samo robią strzałki ← i → (nie podczas pisania w polu).
+- Nagłówek szuflady leży na rozmytej okładce tomu, jak nagłówek kolekcji.
+- Sprawdzone w Edge (1440 i 390 px, jasny i ciemny motyw): 0 błędów strony.
+
 ## 2026-11-29 (341) — Kolekcja: „Teraz w tej kolekcji”, widok Regał, nagłówek na okładce
 
 - **Teraz w tej kolekcji** (nad ścianą tomów): karta **najlepszego zakupu** — najpierw ★ „Najbardziej chcę”, potem okazja (poniżej wyceny albo w Twojej cenie „Kupuję do”), największa oszczędność, najniższa cena — z okładką, ceną, źródłem i przyciskiem **Otwórz ogłoszenie** (jedno kliknięcie do oferty); książki **w drodze** z przyciskiem **Doszła** (od razu na półkę); liczba tomów, które nie mają jeszcze książki w katalogu. Gdy nie ma nic do zrobienia, karty nie ma.

@@ -918,7 +918,25 @@ export function volumeFormMarkup(volume, { sections = [], section = null, number
 }
 
 /** The drawer of one volume: the state first, then reading, the market and the copies; the rest folds. Pure (tested). */
-export function drawerMarkup(volume, escapeHtml) {
+/** The volumes before and after one in the collection order (sub-series as on the wall). Pure (tested). */
+export function neighboursOf(detail, volumeId) {
+  const order = groupsOf(detail).flatMap((group) => group.volumes);
+  const at = order.findIndex((volume) => volume.id === volumeId);
+  if (at < 0) return { prev: null, next: null };
+  return { prev: order[at - 1] ?? null, next: order[at + 1] ?? null };
+}
+
+/** „← t. 7” and „t. 9 →” under the drawer's head: browse a collection without closing it. Pure. */
+export function drawerNavMarkup({ prev = null, next = null } = {}, escapeHtml) {
+  if (!prev && !next) return '';
+  const link = (volume, dir) =>
+    volume
+      ? `<button type="button" class="collector-drawer-step is-${dir}" data-volume-open="${escapeHtml(volume.id)}" data-step-dir="${dir}" title="${escapeHtml(`t. ${volume.number} ${volume.title}`)}">${dir === 'prev' ? '← ' : ''}t. ${volume.number} <span>${escapeHtml(volume.title)}</span>${dir === 'next' ? ' →' : ''}</button>`
+      : '<span></span>';
+  return `<nav class="collector-drawer-nav" aria-label="Inne tomy">${link(prev, 'prev')}${link(next, 'next')}</nav>`;
+}
+
+export function drawerMarkup(volume, escapeHtml, neighbours = {}) {
   const copies = volume.copies.length
     ? `<ul class="collector-copies">${volume.copies
         .map(
@@ -951,7 +969,8 @@ export function drawerMarkup(volume, escapeHtml) {
   const marketClose = volume.state === 'owned' ? '</details></section>' : '</section>';
   const marketSection = `${marketOpen}${offer}${pulseText(volume.pulse) ? `<p class="collector-pulse${isRare(volume.pulse) ? ' is-rare' : ''}">${escapeHtml(pulseText(volume.pulse))}<small> (z ofert, które widziała aplikacja)</small></p>` : ''}<details class="collector-fold"${volume.maxPrice != null ? ' open' : ''}><summary>Kupuję do … zł${maxText}</summary><form class="collector-inline" data-volume-max><label class="field"><span class="sr-only">Kupuję do … zł</span><input name="max" type="number" min="0.01" step="0.01" inputmode="decimal" value="${volume.maxPrice != null ? (volume.maxPrice / 100).toFixed(2) : ''}" placeholder="np. 25,00"></label><button type="submit" class="button secondary compact">Zapisz</button></form><p class="inline-note" title="Oferta przypiętej książki (przez ISBN) w tej cenie lub tańsza trafia do „Nowych okazji” i na telefon, niezależnie od wyceny. Dotyczy tomów, których nie masz.">Oferta w tej cenie lub tańsza da powiadomienie.</p></details>${marketClose}`;
   const copiesSection = `<section><h4>Twoje egzemplarze</h4>${copies}<details class="collector-add-copy"><summary>${volume.copies.length ? 'Dodaj kolejny egzemplarz' : 'Dodaj ze szczegółami (cena, data, stan)'}</summary><form class="collector-copy-form" data-copy-add><label class="field"><span>Stan</span><select name="status"><option value="owned">Mam</option><option value="ordered">W drodze</option></select></label><label class="field"><span>Kondycja</span><select name="condition"><option value="">—</option>${conditions}</select></label><label class="field"><span>Cena zakupu, zł</span><input name="price" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field"><span>Data</span><input name="date" type="date"></label><label class="field"><span>Skąd</span><input name="source" maxlength="120" placeholder="Vinted, kiermasz…"></label><label class="field"><span>Notatka</span><input name="note" maxlength="500" placeholder="wydanie, okładka…"></label><button type="submit" class="button primary compact">Dodaj</button></form></details></section>`;
-  return `<div class="collector-drawer-head"><span class="collector-drawer-cover">${coverTile(volume.cover, volume.number, escapeHtml)}</span><div><p class="collector-kicker">Tom ${volume.number}${volume.section ? ` · ${escapeHtml(volume.section)}` : ''}</p><h3>${escapeHtml(volume.title)}</h3>${volume.originalTitle ? `<p class="collector-sub">${escapeHtml(volume.originalTitle)}</p>` : ''}${volume.aliases?.length ? `<p class="collector-sub">też: ${volume.aliases.map(escapeHtml).join(', ')}</p>` : ''}${volume.state === 'skipped' ? `<p class="collector-state is-skipped">${STATE_TEXT.skipped}</p>` : ''}</div><button type="button" class="button ghost compact collector-drawer-close" data-drawer-close aria-label="Zamknij">✕</button></div>
+  return `<div class="collector-drawer-head${volume.cover ? ' has-backdrop' : ''}">${volume.cover ? `<img class="collector-head-backdrop" src="${escapeHtml(volume.cover)}" alt="" aria-hidden="true">` : ''}<span class="collector-drawer-cover">${coverTile(volume.cover, volume.number, escapeHtml)}</span><div><p class="collector-kicker">Tom ${volume.number}${volume.section ? ` · ${escapeHtml(volume.section)}` : ''}</p><h3>${escapeHtml(volume.title)}</h3>${volume.originalTitle ? `<p class="collector-sub">${escapeHtml(volume.originalTitle)}</p>` : ''}${volume.aliases?.length ? `<p class="collector-sub">też: ${volume.aliases.map(escapeHtml).join(', ')}</p>` : ''}${volume.state === 'skipped' ? `<p class="collector-state is-skipped">${STATE_TEXT.skipped}</p>` : ''}</div><button type="button" class="button ghost compact collector-drawer-close" data-drawer-close aria-label="Zamknij">✕</button></div>
+${drawerNavMarkup(neighbours, escapeHtml)}
 <div class="collector-quick"><div class="collector-segment" role="group" aria-label="Stan tomu">${segment}</div><div class="collector-quick-minor"><button type="button" class="link-button" data-volume-toggle="priority" aria-pressed="${volume.priority}">★ Najbardziej chcę</button><button type="button" class="link-button" data-volume-toggle="skipped" aria-pressed="${volume.skipped}">Nie zbieram</button></div></div>
 ${volume.state === 'owned' ? `${copiesSection}
 ${marketSection}` : `${marketSection}
@@ -1162,7 +1181,8 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     const volume = detail?.volumes.find((item) => item.id === volumeId);
     if (!volume) return closeDrawer();
     openVolume = volumeId;
-    drawerBody.innerHTML = drawerMarkup(volume, escapeHtml);
+    drawerBody.innerHTML = drawerMarkup(volume, escapeHtml, neighboursOf(detail, volumeId));
+    drawer.scrollTop = 0;
     void loadUpgradeWish(volume);
     if (!drawer.open) drawer.showModal();
     void loadOffers(volumeId);
@@ -1203,6 +1223,16 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     editing = null;
     if (drawer.open) drawer.close();
   }
+  // ← and → browse the volumes of the collection while the drawer is open (not while typing).
+  drawer.addEventListener('keydown', (event) => {
+    if (!openVolume || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    if (event.target.closest?.('input, select, textarea, [contenteditable]')) return;
+    const step = drawerBody.querySelector(`[data-step-dir="${event.key === 'ArrowLeft' ? 'prev' : 'next'}"]`);
+    if (!step) return;
+    event.preventDefault();
+    renderDrawer(step.dataset.volumeOpen);
+    drawerBody.querySelector(`[data-step-dir="${event.key === 'ArrowLeft' ? 'prev' : 'next'}"]`)?.focus();
+  });
   drawer.addEventListener('close', () => {
     openVolume = null;
     editing = null;
@@ -1525,6 +1555,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     const volume = detail?.volumes.find((item) => item.id === openVolume);
     if (!volume) return;
     if (target.dataset.drawerClose !== undefined) return closeDrawer();
+    if (target.dataset.volumeOpen) return renderDrawer(target.dataset.volumeOpen);
     if (target.dataset.quick) {
       const status = target.dataset.quick;
       if (volume.state === status || (status === 'missing' && !volume.copies.length)) return;

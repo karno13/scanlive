@@ -1901,6 +1901,69 @@
   height: 100%;
   object-fit: cover;
 }
+/* The drawer's head over the volume's own cover, blurred (shares the backdrop rule of a collection). */
+.collector-drawer-head.has-backdrop {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: -20px -20px 0;
+  padding: 20px;
+  color: var(--hero-text);
+}
+.collector-drawer-head.has-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--scrim);
+}
+.collector-drawer-head.has-backdrop .collector-kicker,
+.collector-drawer-head.has-backdrop .collector-sub {
+  color: var(--hero-text);
+  opacity: 0.85;
+}
+.collector-drawer-head.has-backdrop h3 {
+  text-shadow: 0 2px 10px var(--cover-ink);
+}
+.collector-drawer-head.has-backdrop .collector-drawer-close {
+  border-color: var(--hero-soft);
+  color: var(--hero-text);
+}
+.collector-drawer-head.has-backdrop .collector-drawer-cover {
+  box-shadow: var(--shadow-lift);
+}
+.collector-drawer-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: -8px;
+}
+.collector-drawer-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 48%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.collector-drawer-step span {
+  overflow: hidden;
+  color: var(--muted);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.collector-drawer-step:hover {
+  background: var(--surface-2);
+}
 .collector-state {
   display: inline-block;
   margin: 8px 0 0;
@@ -2515,6 +2578,10 @@
   }
   #collectorDrawerBody {
     gap: 12px;
+    padding: 14px;
+  }
+  .collector-drawer-head.has-backdrop {
+    margin: -14px -14px 0;
     padding: 14px;
   }
   .collector-head-main {

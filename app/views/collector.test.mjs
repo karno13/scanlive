@@ -43,6 +43,8 @@ import {
   collectionCaseMarkup,
   wallSwitchMarkup,
   nextStepsMarkup,
+  neighboursOf,
+  drawerNavMarkup,
   tabsMarkup,
   tileMarkup,
   unassignedMarkup,
@@ -719,4 +721,30 @@ test('„Regał” in a collection: a plank per sub-series, spines from the volu
   const full = collectionMarkup({ ...detail, totals: totals(), reading: null, unassigned: [] }, 'all', escapeHtml, { wall: 'case' });
   assert.match(full, /collector-walls is-case/);
   assert.doesNotMatch(full, /data-volume-search/);
+});
+
+test('the drawer browses the collection: the volumes before and after in the wall order, a head over the cover', () => {
+  const detail = {
+    sections: ['B'],
+    volumes: [volume({ id: 'b1', number: 1, section: 'B' }), volume({ id: 'x2', number: 2, section: null }), volume({ id: 'x1', number: 1, section: null })],
+  };
+  assert.deepEqual(
+    ['x1', 'x2', 'b1'].map((id) => {
+      const { prev, next } = neighboursOf(detail, id);
+      return [prev?.id ?? null, next?.id ?? null];
+    }),
+    [
+      [null, 'x2'],
+      ['x1', 'b1'],
+      ['x2', null],
+    ],
+  );
+  assert.deepEqual(neighboursOf(detail, 'nope'), { prev: null, next: null });
+  const nav = drawerNavMarkup(neighboursOf(detail, 'x2'), escapeHtml);
+  assert.match(nav, /data-volume-open="x1" data-step-dir="prev"[^>]*>← t\. 1 <span>Nekropolia<\/span>/);
+  assert.match(nav, /data-volume-open="b1" data-step-dir="next"/);
+  assert.equal(drawerNavMarkup({}, escapeHtml), '');
+  const html = drawerMarkup(volume({ cover: '/api/image?u=9' }), escapeHtml, neighboursOf(detail, 'x2'));
+  assert.match(html, /collector-drawer-head has-backdrop"><img class="collector-head-backdrop" src="\/api\/image\?u=9"/);
+  assert.match(html, /collector-drawer-nav/);
 });
