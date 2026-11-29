@@ -26,6 +26,8 @@ import { getScanSchedule, saveScanSchedule, nextRunAt, nextQuickRunAt } from './
 import { getPolishOnly, setPolishOnly } from './language-policy.mjs';
 import { listNames, mergeNames, removeNameAlias } from './name-aliases.mjs';
 import { listRemovedWorks, removeCatalogWork, restoreCatalogWork } from './catalog-removal.mjs';
+import { listCatalogWorks } from './catalog-api.mjs';
+import { marketValuations } from './market-valuation.mjs';
 function fail(code, statusCode = 400) {
   throw Object.assign(Error(code), { statusCode });
 }
@@ -420,6 +422,28 @@ export async function dataOverview(repo) {
 // The routes of this module, as a table (router.mjs). local-app.mjs forwards a request here when
 // this table knows its path, so a new route needs no change there.
 export const apiRoutes = createRouter()
+  // Read-only lookup for the Vinted extension. Returns candidate editions, never guesses a match.
+  .add('POST', '/api/extension/valuation', ({ repo, input }) => {
+    const title = text(input?.title, 300, true);
+    if (title.length < 3) fail('TITLE_TOO_SHORT');
+    const works = listCatalogWorks(repo, { query: title, limit: 8 }).items;
+    const editionIds = works.flatMap((work) => work.editions.map((edition) => edition.id));
+    const valuations = marketValuations(repo.database, 'edition', editionIds);
+    return {
+      query: title,
+      matches: works.flatMap((work) => work.editions.map((edition) => ({
+        workId: work.id,
+        workTitle: work.title,
+        authors: work.authors,
+        editionId: edition.id,
+        editionTitle: edition.title,
+        publisher: edition.publisher,
+        publicationYear: edition.publicationYear,
+        identifiers: edition.identifiers,
+        valuation: valuations.get(edition.id) ?? null,
+      }))),
+    };
+  })
   .add('GET', '/api/trading-summary', ({ repo }) => {
     const summary = repo.database
       .prepare(
