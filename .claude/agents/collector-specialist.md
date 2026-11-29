@@ -34,6 +34,8 @@ Zasady niepodlegające negocjacji:
 - Każde żądanie do serwisów idzie przez `marketplace-gate.mjs`. Nie obchodź CAPTCHA.
 - CSP nie pozwala na style inline: wykresy i pierścienie rób w SVG z atrybutami, a kolory bierz tylko z tokenów `tokens.css`. `collector.css` jest ostatnim arkuszem.
 - Tekst w interfejsie jest po polsku, a cały zewnętrzny tekst przechodzi przez `escapeHtml`.
+- Zapis z przycisku jest idempotentny: wejście sprawdzone przed pierwszym zapisem, powtórzone kliknięcie niczego nie dubluje (jedno żądanie na akcję, a nie kilka z klienta).
+- Książka może być tomem dwóch kolekcji (nakładające się gotowe listy): sumy i listy liczą ją raz.
 
 Gotowe znaczy:
 - `npm run verify` przechodzi;

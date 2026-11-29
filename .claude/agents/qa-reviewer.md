@@ -23,7 +23,8 @@ Przejrzyj:
 - czy rozwiązanie nie wprowadza niepotrzebnej złożoności i czy rozważono realne alternatywy;
 - długoterminowe konsekwencje architektoniczne, koszt utrzymania i możliwość wycofania zmiany;
 - czy zmiana rzeczywiście rozwiązuje problem, zamiast tylko zwiększać ilość kodu;
-- gdy logika opiera się na znaczniku czasu (`created_at`, `updated_at`), odcisku albo pamięci podręcznej: wyszukaj (`rg`) wszystkie zapisy tabel źródłowych i sprawdź, czy każdy z nich zmienia ten znacznik (retrospektywa 2026-11-29: oba majory z dwóch przeglądów były tego typu).
+- gdy logika opiera się na znaczniku czasu (`created_at`, `updated_at`), odcisku albo pamięci podręcznej: wyszukaj (`rg`) wszystkie zapisy tabel źródłowych i sprawdź, czy każdy z nich zmienia ten znacznik (retrospektywa 2026-11-29: oba majory z dwóch przeglądów były tego typu);
+- każdy zapis wywoływany przyciskiem: co się stanie przy podwójnym kliknięciu, drugiej karcie i błędzie w połowie (czy wejście jest sprawdzone przed pierwszym zapisem, czy powtórzenie nie dubluje danych) — retrospektywa 2 (2026-11-29): oba majory cykli 327–332 były tego typu.
 
 Uruchamiaj tylko bezpieczne, lokalne komendy testowe. Nie uruchamiaj skanowania sieciowego ani aplikacji na prawdziwej bazie.
 
