@@ -1,11 +1,11 @@
 # Najnowszy raport BookFlip
 
-**Data:** 28.11.2026
+**Data:** 29.11.2026
 
-Najważniejsze ustalenia: bookflip/main nie zmienił się od importu 24.11, a scanlive pozostaje starszym drzewem kodu — raporty są publikowane w scanlive, lecz kod należy weryfikować w bookflip. Korekta audytu wykazała 275 ścieżek data/image-cache (136 payloadów), nie 114 jak podano 27.11. Nadal otwarte są ryzyka image-cache i obejścia NO_LEGAL_ACCESS przez local-scan/ręczny workflow. Nowe kandydatury: Antykwariat Authentic (tylko po uzyskaniu zgody), AbeBooks przez oficjalne API oraz BN /networks jako test metadanych. Raport zawiera 10 zweryfikowanych ISBN-ów i plan audytu cache jako następny krok.
+Najważniejsze ustalenia: od poprzedniej analizy nie ma nowego commitu kodu w bookflip/main, Issues ani PR-ów. Potwierdzono, że NO_LEGAL_ACCESS jest egzekwowane w głównej ścieżce skanu, ale nadal można ominąć filtr przez local-scan i ręczny workflow; readSourceHtml nie sprawdza tej polityki. Potwierdzono też zależność image-cache od katalogu wskazanego przez BOOKFLIP_CATALOG_DB oraz brak wykluczenia data/image-cache w .gitignore. CI pomija typecheck. Nowy kandydat źródłowy Antykwariat Hobbit ma używane polskie książki i kompletne karty, lecz kategoria odpowiedziała 429, a automatyczny dostęp nie jest potwierdzony. Raport zawiera 10 zweryfikowanych ISBN-ów z Warhammera i Warcrafta oraz plan testu fraz serii.
 
-[Pełny raport z 28.11.2026](archive/2026-11-28.md)
+[Pełny raport z 29.11.2026](archive/2026-11-29.md)
 
-[Poprzedni raport z 27.11.2026](archive/2026-11-27.md)
+[Raport z 28.11.2026](archive/2026-11-28.md)
 
 [Archiwum raportów](archive/)
