@@ -27,7 +27,12 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       const data = await response.json();
       respond({
         ok: true,
-        data: message.type === 'bookflip:offer' ? summarizeOffer(data) : summarizeHunter(data),
+        data:
+          message.type === 'bookflip:cards'
+            ? data
+            : message.type === 'bookflip:offer'
+              ? summarizeOffer(data)
+              : summarizeHunter(data),
       });
     } catch {
       respond({ ok: false, error: 'Brak połączenia z BookFlip (127.0.0.1:4317).' });
