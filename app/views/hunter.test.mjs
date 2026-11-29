@@ -288,3 +288,16 @@ test('inventory: only missing volumes with an id, online; a saved one says so wi
   assert.match(collectorMarkup(saved, escapeHtml, money), /<b>✓ Zapisano: masz<\/b> t\. 4 „Mort” w kolekcji „ŚD”\.<\/p><p class="hunter-collection-actions"><button type="button" class="button ghost compact" data-collector-undo="c&#60;1&#62;">Cofnij<\/button>/);
   assert.match(scanStripMarkup(saved, { escapeHtml, money }), / · ✓ zapisano t\. 4 w ŚD<\/p>$/);
 });
+
+test('a book that fits a collection by its metadata but is no volume: add it with the copy; nothing offline or when it is a volume', async () => {
+  const { collectorFitsMarkup } = await import('./hunter.js');
+  const esc = (value) => String(value).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const money = (grosze) => `${(grosze / 100).toFixed(2)} zł`;
+  const result = { price: 1500, edition: { id: 'e1', workId: 'w<1' }, collector: [], collectorFits: [{ collectionId: 'c1', collection: 'Herezja Horusa', byName: true, number: 48 }] };
+  const html = collectorFitsMarkup(result, esc, money);
+  assert.match(html, /Pasuje do kolekcji<\/b> „Herezja Horusa”/);
+  assert.match(html, /data-collector-adopt="c1" data-work="w&#60;1" data-edition="e1" data-status="ordered" data-price="1500">Biorę — dodaj jako t\. 48 za 15\.00 zł/);
+  assert.match(html, /data-status="owned">Mam — dodaj/);
+  assert.equal(collectorFitsMarkup({ ...result, offline: true }, esc, money), '');
+  assert.equal(collectorFitsMarkup({ ...result, collector: [{ volumeId: 'v' }] }, esc, money), '');
+});

@@ -1618,6 +1618,121 @@ export function collectorVolumesOfWork(repository, workId) {
     }));
 }
 
+/**
+ * Łowca: collections the scanned book belongs to by its metadata (an edition series or universe, or
+ * a label, named like the collection or one of its universes) while no volume of them is this book
+ * — a ready list that misses a title, a new release; only for a book that is no volume of any collection. The owner may add it as a volume in one click
+ * (`adoptWork`). Books the owner marked as not belonging are left out. At most 3, the closest
+ * first (the collection's own name before a shared universe). Read only.
+ * @param {Repo} repository @param {string} workId
+ */
+export function collectorFitsOfWork(repository, workId) {
+  // A book that already is a volume somewhere has its place: no second collection by a shared universe.
+  if (
+    repository.database
+      .prepare("SELECT 1 FROM collector_volume_works WHERE work_id = ? AND match_by <> 'excluded'")
+      .get(String(workId))
+  )
+    return [];
+  const keys = new Set(
+    repository.database
+      .prepare(
+        `SELECT es.normalized_name AS key FROM edition_series es JOIN editions e ON e.id = es.edition_id
+          WHERE e.work_id = ?1
+         UNION SELECT normalized_label FROM work_labels WHERE work_id = ?1`,
+      )
+      .all(String(workId))
+      .map((/** @type {any} */ row) => String(row.key)),
+  );
+  if (!keys.size) return [];
+  // How many catalogue books carry a key: the narrower the key, the closer the collection.
+  const sizeOf = repository.database.prepare(
+    `SELECT count(*) AS n FROM (
+       SELECT e.work_id FROM edition_series es JOIN editions e ON e.id = es.edition_id WHERE es.normalized_name = ?1
+       UNION SELECT work_id FROM work_labels WHERE normalized_label = ?1)`,
+  );
+  /** @type {Map<string, number>} */
+  const sizes = new Map();
+  const size = (/** @type {string} */ key) => {
+    if (!sizes.has(key)) sizes.set(key, Number(/** @type {any} */ (sizeOf.get(key)).n));
+    return /** @type {number} */ (sizes.get(key));
+  };
+  const fits = [];
+  for (const series of /** @type {any[]} */ (
+    repository.database
+      .prepare(
+        `SELECT s.id, s.name, s.universes_json FROM collector_series s
+          WHERE NOT EXISTS (SELECT 1 FROM collector_ignored i WHERE i.series_id = s.id AND i.work_id = ?1)
+            AND NOT EXISTS (SELECT 1 FROM collector_volume_works l JOIN collector_volumes v ON v.id = l.volume_id
+                             WHERE v.series_id = s.id AND l.work_id = ?1)
+          ORDER BY s.position, s.name`,
+      )
+      .all(String(workId))
+  )) {
+    const own = fold(String(series.name));
+    const matched = [
+      own,
+      ...JSON.parse(String(series.universes_json)).map((/** @type {string} */ name) => fold(name)),
+    ].filter((key) => keys.has(key));
+    if (!matched.length) continue;
+    fits.push({
+      collectionId: String(series.id),
+      collection: String(series.name),
+      byName: keys.has(own),
+      narrowest: Math.min(...matched.map(size)),
+      number: nextNumber(repository, String(series.id)),
+    });
+  }
+  // Named like the collection: those. Otherwise only the collection with the narrowest shared key
+  // (ready lists share broad universes such as „Warhammer 40 000”).
+  const named = fits.filter((fit) => fit.byName);
+  const chosen = named.length ? named : fits.sort((x, y) => x.narrowest - y.narrowest).slice(0, 1);
+  return chosen.slice(0, 3).map(({ narrowest, ...fit }) => fit);
+}
+
+/**
+ * „Dodaj do kolekcji” from Łowca: the scanned book becomes the next volume of the collection (its
+ * title, the edition's ISBN when it has one), linked by hand; with `status` the owner's copy too
+ * („Biorę” = on its way, „Mam” = owned), with the shelf price and the edition.
+ * @param {Repo} repository @param {string} seriesId
+ * @param {{ workId?: unknown, editionId?: unknown, status?: unknown, pricePaid?: unknown }} input
+ */
+export function adoptWork(repository, seriesId, input = {}, { now = () => new Date() } = {}) {
+  const series = needSeries(repository, seriesId);
+  const workId = String(input.workId ?? '');
+  const work = /** @type {any} */ (
+    repository.database.prepare('SELECT id, title FROM works WHERE id=?').get(workId)
+  );
+  if (!work) fail('WORK_NOT_FOUND', 404);
+  const editionId =
+    input.editionId == null || input.editionId === '' ? null : String(input.editionId);
+  const isbn = editionId
+    ? /** @type {any} */ (
+        repository.database
+          .prepare(
+            "SELECT normalized_value AS v FROM edition_identifiers WHERE edition_id=? AND scheme='isbn13' LIMIT 1",
+          )
+          .get(editionId)
+      )?.v
+    : null;
+  const volume = addVolume(
+    repository,
+    series.id,
+    { title: String(work.title).slice(0, 300), ...(isbn ? { isbns: String(isbn) } : {}) },
+    { now },
+  );
+  linkWork(repository, volume.id, { workId }, { now });
+  let copy = null;
+  if (input.status === 'owned' || input.status === 'ordered')
+    copy = addCopy(
+      repository,
+      volume.id,
+      { status: input.status, editionId, pricePaid: input.pricePaid, source: 'Łowca' },
+      { now },
+    );
+  return { collectionId: series.id, volumeId: volume.id, number: volume.number, copy };
+}
+
 /** Łowca bez sieci: ISBN-13 work ids → their collection volumes, for the pack (hunter-pack.mjs). */
 export function collectorWorkVolumes(/** @type {Repo} */ repository) {
   /** @type {Map<string, ReturnType<typeof collectorVolumesOfWork>>} */

@@ -31,6 +31,8 @@ import {
   volumeState,
   refreshCollectorLinks,
   markVolumesOrdered,
+  collectorFitsOfWork,
+  adoptWork,
 } from '../collector.mjs';
 import { setReading } from '../collector-reading.mjs';
 import { createLocalAppServer } from '../local-app.mjs';
@@ -1064,6 +1066,68 @@ test('Braki: a book that is a volume of two collections is one row with the othe
       shelf.collections.reduce((sum, item) => sum + item.totals.finishCost, 0),
       5000,
     );
+  } finally {
+    repository.close();
+  }
+});
+
+test('Łowca: a book of the collection universe that no volume is fits it; adopting makes it the next volume with the copy', () => {
+  const repository = world();
+  try {
+    const { id } = createCollection(repository, {
+      name: 'WH',
+      text: LIST,
+      universes: ['Warhammer 40.000'],
+    });
+    createCollection(repository, { name: 'Inna', text: '1. Coś innego' });
+    // „Legion nieśmiertelnych” is of the universe but no volume of the list.
+    assert.deepEqual(
+      collectorFitsOfWork(repository, 'other').map((fit) => [
+        fit.collection,
+        fit.byName,
+        fit.number,
+      ]),
+      [['WH', false, 6]],
+    );
+    // A volume already: no fit.
+    assert.deepEqual(collectorFitsOfWork(repository, 'gaunt'), []);
+    repository.attachIdentifier('e_other', 'isbn13', '9788373196032');
+    const adopted = adoptWork(repository, id, {
+      workId: 'other',
+      editionId: 'e_other',
+      status: 'ordered',
+      pricePaid: 1500,
+    });
+    assert.equal(adopted.number, 6);
+    const volume = collectionDetail(repository, id, { at: AT }).volumes.find(
+      (item) => item.id === adopted.volumeId,
+    );
+    assert.deepEqual(
+      [
+        volume.title,
+        JSON.parse(
+          repository.database
+            .prepare('SELECT isbns_json FROM collector_volumes WHERE id=?')
+            .get(volume.id).isbns_json,
+        ),
+        volume.state,
+        volume.works.map((work) => [work.workId, work.by]),
+      ],
+      ['Legion nieśmiertelnych', ['9788373196032'], 'ordered', [['other', 'manual']]],
+    );
+    assert.deepEqual(collectorFitsOfWork(repository, 'other'), []);
+    // Marked as not belonging: no fit either.
+    repository.createWork({ id: 'more', title: 'Ksenos', authors: ['Abnett, Dan'] });
+    repository.createEdition({ id: 'e_more', workId: 'more', title: 'Ksenos' });
+    repository.database
+      .prepare(
+        "INSERT INTO edition_series(edition_id, name, normalized_name, kind, source) VALUES ('e_more', 'Warhammer 40.000', 'warhammer 40 000', 'universe', 'test')",
+      )
+      .run();
+    assert.equal(collectorFitsOfWork(repository, 'more').length, 1);
+    ignoreWork(repository, id, { workId: 'more' });
+    assert.deepEqual(collectorFitsOfWork(repository, 'more'), []);
+    assert.throws(() => adoptWork(repository, id, { workId: 'nope' }), /WORK_NOT_FOUND/);
   } finally {
     repository.close();
   }

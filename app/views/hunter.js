@@ -131,6 +131,26 @@ export function collectorMarkup(result, escapeHtml, money) {
 }
 
 /**
+ * „Kolekcja” at the fair, a book no collection has as a volume but whose metadata (series, universe,
+ * label) fits one: „Biorę — dodaj jako t. N” / „Mam — dodaj” add it as the next volume with the
+ * owner's copy. Online only; nothing when the book already is a volume. Pure (tested).
+ */
+export function collectorFitsMarkup(result, escapeHtml, money) {
+  const fits = result?.collectorFits ?? [];
+  const workId = result?.edition?.workId;
+  if (!fits.length || result.collector?.length || result.offline || !workId) return '';
+  const price = result.price != null ? ` data-price="${Number(result.price)}"` : '';
+  const edition = result.edition?.id ? ` data-edition="${escapeHtml(result.edition.id)}"` : '';
+  const paid = result.price != null ? ` za ${escapeHtml(money(result.price))}` : '';
+  return fits
+    .map((fit) => {
+      const data = `data-collector-adopt="${escapeHtml(fit.collectionId)}" data-work="${escapeHtml(workId)}"${edition}`;
+      return `<div class="hunter-message is-good hunter-collection" role="status"><p><b>Pasuje do kolekcji</b> „${escapeHtml(fit.collection)}”, ale nie ma jej na liście tomów.</p><p class="hunter-collection-actions"><button type="button" class="button primary compact" ${data} data-status="ordered"${price}>Biorę — dodaj jako t. ${fit.number}${paid}</button> <button type="button" class="button secondary compact" ${data} data-status="owned">Mam — dodaj</button></p></div>`;
+    })
+    .join('');
+}
+
+/**
  * „Płać do” of a missing volume: the owner's „Kupuję do”, else the valuation of the scanned edition,
  * and whether the shelf price is within it. Pure (tested).
  */
@@ -179,6 +199,7 @@ function resultMarkup(result, { escapeHtml, money }) {
     result.inStock > 0 ? `<p class="hunter-message is-warn">Masz już ${result.inStock} ${plural(result.inStock, 'sztukę', 'sztuki', 'sztuk')} w zapasie.</p>` : '',
     result.removed ? '<p class="hunter-message is-warn">Usunąłeś to dzieło z katalogu.</p>' : '',
     collectorMarkup(result, escapeHtml, money),
+    collectorFitsMarkup(result, escapeHtml, money),
     // The labels of „my series” only when no collection knows the book.
     result.collector?.length ? '' : collectionMarkup(result, escapeHtml),
   ].join('');
@@ -692,6 +713,24 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
     } catch (error) {
       undo.disabled = false;
       toast('Nie udało się cofnąć: ' + error.message);
+    }
+  });
+  out.addEventListener('click', async (event) => {
+    const adopt = event.target.closest?.('[data-collector-adopt]');
+    if (!adopt) return;
+    const box = adopt.closest('.hunter-collection');
+    for (const other of box.querySelectorAll('button')) other.disabled = true;
+    try {
+      const done = await json(`/api/collector/series/${encodeURIComponent(adopt.dataset.collectorAdopt)}/adopt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workId: adopt.dataset.work, editionId: adopt.dataset.edition || null, status: adopt.dataset.status, pricePaid: adopt.dataset.price ? Number(adopt.dataset.price) : null }),
+      });
+      box.className = 'hunter-message is-warn hunter-collection';
+      box.innerHTML = `<p><b>Dodano jako t. ${Number(done.number)}</b> i zapisano: ${adopt.dataset.status === 'owned' ? 'masz' : 'w drodze'}.</p>`;
+    } catch (error) {
+      for (const other of box.querySelectorAll('button')) other.disabled = false;
+      toast('Nie udało się dodać: ' + error.message);
     }
   });
   out.addEventListener('click', async (event) => {

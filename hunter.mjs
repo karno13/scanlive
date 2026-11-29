@@ -7,7 +7,7 @@
 // carries that ISBN (ISBN evidence, nothing is assigned): on saved data 97% of the unassigned Vinted
 // offers have one, mostly books outside the owner's collection.
 import { workInMySeries } from './my-series.mjs';
-import { collectorVolumesOfWork } from './collector.mjs';
+import { collectorFitsOfWork, collectorVolumesOfWork } from './collector.mjs';
 import { editionCovers } from './catalog-api.mjs';
 import { isbnKeys, normalizeISBN } from './isbn-normalization.mjs';
 import { editionLiquidity, liquidityModel } from './market-index.mjs';
@@ -278,5 +278,7 @@ export function hunterLookup(repository, isbnInput, { price = null, at = Date.no
     collection: workInMySeries(repository, String(row.workId)),
     // „Kolekcja”: the volumes of the owner's collections this book is.
     collector: collectorVolumesOfWork(repository, String(row.workId)),
+    // „Kolekcja”: collections the book fits by its metadata but is no volume of (one-click add).
+    collectorFits: collectorFitsOfWork(repository, String(row.workId)),
   };
 }
