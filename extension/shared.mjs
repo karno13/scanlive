@@ -28,6 +28,13 @@ export function requestPath(message, senderUrl) {
   const id = listingId(senderUrl);
   if (!id || !message || message.id !== id) return null;
   if (message.type === 'bookflip:offer') return '/api/offers/' + encodeURIComponent('Vinted:' + id);
+  if (message.type === 'bookflip:identify') {
+    const title = message.title ?? '';
+    const isbnText = message.isbnText ?? '';
+    if (typeof title !== 'string' || title.length > 250 ||
+        typeof isbnText !== 'string' || isbnText.length > 180) return null;
+    return '/api/extension/identify?' + new URLSearchParams({ id, title, isbnText });
+  }
   if (message.type !== 'bookflip:isbn') return null;
   const isbn = String(message.isbn ?? '').trim().replace(/[-\s]/g, '').toUpperCase();
   if (!/^(?:97[89]\d{10}|\d{9}[\dX])$/.test(isbn)) return null;
