@@ -327,6 +327,15 @@ export function readingStripMarkup(reading, escapeHtml) {
   return `<section class="collector-panel collector-reading-strip${reading.allRead ? ' is-complete' : ''}"><h3 class="collector-section">Czytanie <small>${reading.read} z ${reading.base} przeczytane${reading.average != null ? ` · średnia ocena ${decimal(reading.average)}` : ''}</small></h3>${progressBar(reading.percent, `${reading.percent}% przeczytane`)}${done}${readThroughStripMarkup(reading, escapeHtml)}${fold}</section>`;
 }
 
+/**
+ * A long list of rows: the first `shown` stay in sight, the rest fold into „Pokaż pozostałe N”.
+ * `rows` are ready markup strings of one `<ol>`. Pure.
+ */
+export function foldedRowsMarkup(rows, shown, listClass) {
+  if (rows.length <= shown + 1) return `<ol class="${listClass}">${rows.join('')}</ol>`;
+  return `<ol class="${listClass}">${rows.slice(0, shown).join('')}</ol><details class="collector-rows-fold"><summary>Pokaż pozostałe ${rows.length - shown}</summary><ol class="${listClass}">${rows.slice(shown).join('')}</ol></details>`;
+}
+
 /** „Czytanie” in the history: the numbers, the 12 months, the stars and the latest reads. Pure (tested). */
 export function readingHistoryMarkup(reading, escapeHtml) {
   if (!reading) return '';
@@ -347,12 +356,17 @@ export function readingHistoryMarkup(reading, escapeHtml) {
   const bars = (reading.collections ?? []).filter((item) => item.base)
     .map((item) => `<li class="collector-read-progress"><span>${escapeHtml(item.name)} <small>${item.read} z ${item.base}</small></span>${progressBar(item.percent, escapeHtml(`${item.name}: ${item.percent}% przeczytane`))}</li>`)
     .join('');
+  // One collection repeats the bar of the „Czytanie” panel above, so it folds; several stay open.
+  const barRows = (reading.collections ?? []).filter((item) => item.base).length;
+  const barsMarkup = !bars ? '' : barRows > 1 ? `<ul class="collector-read-progress-list">${bars}</ul>` : `<details class="collector-rows-fold"><summary>Postęp w kolekcji</summary><ul class="collector-read-progress-list">${bars}</ul></details>`;
   const recent = reading.recent.length
-    ? `<ol class="collector-timeline">${reading.recent
-        .map((item) => `<li class="collector-timeline-row"><span class="collector-timeline-date">${escapeHtml(item.finishedOn ?? '—')}</span><span class="collector-timeline-text"><b>t. ${item.number} ${escapeHtml(item.title)}</b><small>${escapeHtml(item.collection)}${item.note ? ` · ${escapeHtml(item.note)}` : ''}</small></span><span class="collector-timeline-meta">${starsMarkup(item.rating)}</span></li>`)
-        .join('')}</ol>`
+    ? foldedRowsMarkup(
+        reading.recent.map((item) => `<li class="collector-timeline-row"><span class="collector-timeline-date">${escapeHtml(item.finishedOn ?? '—')}</span><span class="collector-timeline-text"><b>t. ${item.number} ${escapeHtml(item.title)}</b><small>${escapeHtml(item.collection)}${item.note ? ` · ${escapeHtml(item.note)}` : ''}</small></span><span class="collector-timeline-meta">${starsMarkup(item.rating)}</span></li>`),
+        5,
+        'collector-timeline',
+      )
     : '';
-  return `<section class="collector-panel collector-reading-history"><h3 class="collector-section">Lektury${reading.reading ? ` <small>teraz czytasz: ${reading.reading}</small>` : ''}</h3>${stats}${streakTiles}${spread ? `<div class="collector-reading-charts">${spread}</div>` : ''}${bars ? `<ul class="collector-read-progress-list">${bars}</ul>` : ''}${recent}</section>`;
+  return `<section class="collector-panel collector-reading-history"><h3 class="collector-section">Lektury${reading.reading ? ` <small>teraz czytasz: ${reading.reading}</small>` : ''}</h3>${stats}${streakTiles}${spread ? `<div class="collector-reading-charts">${spread}</div>` : ''}${barsMarkup}${recent}</section>`;
 }
 
 /** The line under the goal: the pace and the forecast of the current year, the result of a past one. Pure (tested). */
@@ -555,12 +569,14 @@ export function historyMarkup(history, escapeHtml) {
         .join('')}</ul></section>`
     : '';
   const recent = history.recent.length
-    ? `<section class="collector-panel"><h3 class="collector-section">Ostatnie nabytki</h3><ol class="collector-timeline">${history.recent
-        .map(
+    ? `<section class="collector-panel"><h3 class="collector-section">Ostatnie nabytki</h3>${foldedRowsMarkup(
+        history.recent.map(
           (copy) =>
             `<li class="collector-timeline-row has-thumb is-${copy.status}"><span class="collector-timeline-thumb">${coverTile(copy.cover, copy.number, escapeHtml)}</span><span class="collector-timeline-date">${escapeHtml(copy.acquiredOn ?? '—')}</span><span class="collector-timeline-text"><b>t. ${copy.number} ${escapeHtml(copy.title)}</b><small>${escapeHtml(copy.collection)}${copy.section ? ` · ${escapeHtml(copy.section)}` : ''}</small></span><span class="collector-timeline-meta">${copy.status === 'ordered' ? '<span class="collector-badge-inline">w drodze</span>' : ''}${copy.pricePaid != null ? `<b>${escapeHtml(money(copy.pricePaid))}</b>` : ''}${copy.source ? `<small>${escapeHtml(copy.source)}</small>` : ''}</span></li>`,
-        )
-        .join('')}</ol></section>`
+        ),
+        8,
+        'collector-timeline',
+      )}</section>`
     : '<p class="collector-empty-state">Nie ma jeszcze egzemplarzy. Oznacz tom „Mam” albo „Kupiłem — w drodze”, a pojawi się tutaj.</p>';
   return `${hero}${value}${chart}${complete}${recent}`;
 }

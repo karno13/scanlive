@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (333) — Kolekcja: krótsze Czytanie i Historia
+
+Przegląd UX z danymi (kopia bazy: 15 tomów „Mam”, 10 przeczytanych z ocenami, cel roku; Edge 390 i 1440 px, 0 błędów strony):
+
+- **Lektury** i **Ostatnie nabytki** pokazują pierwsze 5 i 8 pozycji, resztę zwija „Pokaż pozostałe N”.
+- Pasek postępu czytania przy jednej kolekcji jest zwinięty („Postęp w kolekcji”), bo powtarzał pasek z panelu wyżej; przy kilku kolekcjach zostaje otwarty.
+- Na telefonie większe litery na wykresach i 5 okładek w rzędzie na ścianie „Rok w książkach”.
+- Wysokość strony: Historia 2 575 → 1 661 px (telefon) i 2 320 → 1 562 px (komputer); Czytanie 3 626 → 2 917 px i 2 623 → 2 368 px. Kliknięte po zmianie: „Zacznij czytać”, „Skończyłem”, cel roku, wybór roku, plakat roku.
+
 ## 2026-11-29 (332) — Łowca: dodaj książkę do kolekcji jednym kliknięciem
 
 - Gdy w Łowcy skanujesz książkę, która nie jest tomem żadnej Twojej kolekcji, ale jej metadane (seria wydawnicza, uniwersum albo Twoja etykieta) pasują do kolekcji, Łowca mówi „Pasuje do kolekcji „Warhammer Fantasy i Age of Sigmar”, ale nie ma jej na liście tomów” i daje **Biorę — dodaj jako t. 79 za 15 zł** albo **Mam — dodaj**.

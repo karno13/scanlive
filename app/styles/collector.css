@@ -1147,6 +1147,16 @@
 .collector-reading-fold[open] > summary {
   margin-bottom: 8px;
 }
+.collector-rows-fold > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+.collector-rows-fold[open] > summary {
+  margin-bottom: 4px;
+}
 .collector-reading-now {
   display: grid;
   grid-template-columns: 44px 1fr auto auto;
@@ -1858,6 +1868,17 @@
   box-shadow: var(--shadow);
 }
 @media (max-width: 600px) {
+  /* The 12 months are 398 units wide: on a phone the labels came out at 8px, so they are drawn larger. */
+  .collector-bar-value {
+    font-size: 14px;
+  }
+  .collector-bar-label {
+    font-size: 13px;
+  }
+  .collector-year-wall {
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+    gap: 10px 8px;
+  }
   /* Four tabs at 18px of padding were 386px wide and pushed the page 8px sideways on a phone. */
   .collector-tabs {
     justify-self: stretch;

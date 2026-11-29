@@ -620,3 +620,11 @@ test('shelf value over time: the change in words, the line from two days, nothin
   assert.match(chart, /2026-10-29: 100,00\szł \(2 tomy\) → 2026-11-29: <b>156,00\szł<\/b> \(3 tomy\)/);
   assert.doesNotMatch(chart, /style=/);
 });
+
+test('long lists fold after the first rows; one row over the limit is shown, not folded', async () => {
+  const { foldedRowsMarkup } = await import('./collector.js');
+  const rows = (n) => Array.from({ length: n }, (_, i) => `<li>${i}</li>`);
+  assert.equal(foldedRowsMarkup(rows(6), 5, 'x'), `<ol class="x">${rows(6).join('')}</ol>`);
+  const html = foldedRowsMarkup(rows(9), 5, 'x');
+  assert.match(html, /^<ol class="x">(<li>\d<\/li>){5}<\/ol><details class="collector-rows-fold"><summary>Pokaż pozostałe 4<\/summary><ol class="x">(<li>\d<\/li>){4}<\/ol><\/details>$/);
+});
