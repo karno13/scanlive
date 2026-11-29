@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   isRare,
   rareShort,
+  sellersMarkup,
   pulseText,
   collectionMarkup,
   drawerMarkup,
@@ -554,4 +555,28 @@ test('a rare volume: marked on the wall for the „Rzadkie” filter, a badge in
   const fair = { summary: { missing: 1, priority: 0, withPrice: 0 }, collections: [{ id: 's', name: 'WH', total: 5, volumes: [{ id: 'v', number: 4, title: 'Bitwa', originalTitle: null, section: null, priority: false, payUpTo: null, cheapest: null, rare: true }] }] };
   assert.match(fairMarkup(fair, escapeHtml), /<small class="collector-fair-rare">rzadki — bierz, gdy go zobaczysz<\/small>/);
   assert.match(fairText(fair), /\[ \] t\. 4 Bitwa — rzadki$/);
+});
+
+test('one seller, several missing volumes: a section above the hunt with the volumes, the total and the shipping saved', () => {
+  const volume = (number, title, collection = 'WH', priority = false) => ({ volumeId: `v${number}`, collectionId: 's', collection, number, title, priority });
+  const sellers = [{ source: 'Vinted', sellerId: 'a', sellerName: 'Książki <Ani>', sellerUrl: null, priority: 1, total: 6500, shipping: 1099, books: [{ offerId: 'o1', price: 2500, url: 'https://www.vinted.pl/items/2', volumes: [volume(7, 'Tom 1', 'Bibliografia'), volume(1, 'Tom 1')] }, { offerId: 'o2', price: 4000, url: 'https://www.vinted.pl/items/3', volumes: [volume(2, 'Tom 2', 'WH', true)] }] }];
+  const html = sellersMarkup(sellers, escapeHtml);
+  assert.match(html, /Od jednego sprzedawcy <small>1<\/small>/);
+  assert.match(html, /<b>Książki &#60;Ani&#62;<\/b> <small>Vinted<\/small>/);
+  assert.match(html, /2 brakujące książki w jednej paczce · razem 65,00\s?zł · wysyłka od 10,99\s?zł raz, nie 2 razy<\/p>/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/2"[^>]*>Tom 1<\/a> <small>Bibliografia t\. 7 · WH t\. 1<\/small>/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/3"[^>]*>★ Tom 2<\/a>/);
+  assert.doesNotMatch(sellersMarkup([{ ...sellers[0], shipping: null }], escapeHtml), /wysyłka/);
+  assert.equal(sellersMarkup([], escapeHtml), '');
+  const nameless = sellersMarkup([{ ...sellers[0], sellerName: null, sellerId: '123', sellerUrl: 'https://www.vinted.pl/member/123' }], escapeHtml);
+  assert.match(nameless, /<b><a href="https:\/\/www\.vinted\.pl\/member\/123"[^>]*>profil sprzedawcy \(nr 123\)<\/a><\/b>/);
+  const many = sellersMarkup([{ ...sellers[0], books: Array.from({ length: 9 }, (_, index) => ({ offerId: `o${index}`, price: 1000, url: 'https://www.vinted.pl/items/9', volumes: [volume(index + 1, `Tom ${index + 1}`)] })) }], escapeHtml);
+  assert.match(many, /<details class="collector-seller-more"><summary>i jeszcze 3<\/summary>/);
+  const hunt = { summary: { missing: 2, withOffer: 2, belowWorth: 0, inBudget: 0, rare: 0, cost: 6500 }, items: [], sellers };
+  hunt.items = sellers[0].books.map((book) => ({ ...book.volumes[0], section: null, cover: null, maxPrice: null, inBudget: false, rare: false, cheapest: { price: book.price, saving: 0, worth: null, source: 'Vinted', url: book.url }, liveOffers: 1 }));
+  const page = huntMarkup(hunt, false, escapeHtml);
+  assert.ok(page.indexOf('collector-sellers-section') > 0 && page.indexOf('collector-sellers-section') < page.indexOf('Oferty na braki'), 'nothing good: the sellers come first');
+  hunt.items[0].inBudget = true;
+  const order = huntMarkup(hunt, false, escapeHtml);
+  assert.ok(order.indexOf('W Twojej cenie') < order.indexOf('collector-sellers-section') && order.indexOf('collector-sellers-section') < order.indexOf('Pozostałe'), 'between the good offers and the rest');
 });

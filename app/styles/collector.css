@@ -170,6 +170,43 @@
   background: var(--brand-soft);
   color: var(--brand-fill);
 }
+.collector-sellers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-seller {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.collector-seller-head {
+  margin: 0;
+}
+.collector-seller-head small,
+.collector-seller-volumes small {
+  color: var(--muted);
+}
+.collector-seller-volumes {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-seller-volumes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.collector-seller-price {
+  margin-left: auto;
+  font-weight: 700;
+}
 .collector-hunt-badge.is-rare {
   background: var(--accent-blue-soft);
   color: var(--accent-blue);

@@ -23,6 +23,7 @@ import {
 } from './collector-reading.mjs';
 import { photosOfCopies } from './collector-photos.mjs';
 import { volumePulses } from './collector-rarity.mjs';
+import { collectorSellers } from './collector-sellers.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
 
@@ -1382,11 +1383,22 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
     .all();
   const items = [];
   let missing = 0;
+  /** @type {import('./collector-sellers.mjs').MissingVolume[]} */
+  const wanted = [];
   for (const row of series) {
     const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
     for (const volume of detail.volumes) {
       if (volume.state !== 'missing') continue;
       missing += 1;
+      wanted.push({
+        volumeId: volume.id,
+        collectionId: detail.id,
+        collection: detail.name,
+        number: volume.number,
+        title: volume.title,
+        priority: volume.priority,
+        workIds: volume.works.map((/** @type {any} */ work) => work.workId),
+      });
       if (!volume.cheapest) continue;
       items.push({
         collectionId: detail.id,
@@ -1424,6 +1436,8 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
       rare: items.filter((item) => item.rare).length,
       cost: items.reduce((sum, item) => sum + item.cheapest.price, 0),
     },
+    // „Od jednego sprzedawcy”: sellers with several missing volumes now (collector-sellers.mjs).
+    sellers: collectorSellers(repository, wanted),
   };
 }
 

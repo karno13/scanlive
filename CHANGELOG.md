@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (323) — Kolekcja: od jednego sprzedawcy
+
+- W **Brakach → Oferty teraz** nowa sekcja **Od jednego sprzedawcy**: sprzedawcy, którzy mają teraz co najmniej 2 Twoje brakujące książki naraz, czyli jedna przesyłka zamiast kilku. Najpierw ci z największą liczbą braków, potem z „★”, potem najtańsi (najwyżej 10).
+- Przy każdym: liczba książek, suma i, gdy ogłoszenia ją podają, „wysyłka od 7,05 zł raz, nie 30 razy”. Każda książka prowadzi do ogłoszenia tego sprzedawcy (najtańszego na tom) i mówi, którym tomem jest; książka będąca tomem dwóch kolekcji liczy się raz. Dłuższa lista zwija się po 6 pozycjach („i jeszcze 24”).
+- Vinted nie podaje nazw sprzedawców, więc jest link „profil sprzedawcy (nr …)” do jego strony na Vinted, gdzie zobaczysz resztę jego ofert.
+- Oferta trafia do tomu tylko przez wydanie (ISBN) przypiętej książki. Sekcja stoi między „W Twojej cenie, poniżej wyceny albo rzadkie” a „Pozostałymi”.
+- Na kopii bazy (6 kolekcji z gotowych list): 10 sprzedawców, największy z 30 brakującymi książkami (2700 zł). Zakładka Braki liczy się tyle samo co wcześniej (~590 ms), bo zapytanie o sprzedawców trwa 4 ms (pierwsza wersja 200 ms, poprawiony plan zapytania). Bez migracji i bez nowych żądań.
+
 ## 2026-11-29 (322) — Kolekcja: rzadkość tomu
 
 Aplikacja sama liczy, jak często tom pojawia się na rynku, z ofert, które już widziała (oferty wydań przypiętych książek, czyli po ISBN, nigdy po tytule). Niczego nie trzeba wpisywać.

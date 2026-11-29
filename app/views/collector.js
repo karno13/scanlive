@@ -510,6 +510,34 @@ function huntRowMarkup(item, escapeHtml) {
 /** How many rows a section of „Braki” shows at first and per „Pokaż więcej”. */
 export const HUNT_PAGE = 20;
 
+const SELLER_BOOKS_SHOWN = 6;
+
+/**
+ * „Od jednego sprzedawcy”: sellers with two or more missing volumes now (collector-sellers.mjs),
+ * one parcel instead of several; each book links to the seller's offer and lists the volumes it is
+ * (one book can be a volume of two collections); a long list folds after SELLER_BOOKS_SHOWN. Pure (tested).
+ */
+export function sellersMarkup(sellers, escapeHtml) {
+  if (!sellers?.length) return '';
+  const rows = sellers
+    .map((seller) => {
+      const name = seller.sellerName || (seller.sellerUrl ? `profil sprzedawcy (nr ${seller.sellerId})` : 'sprzedawca bez nazwy');
+      const saved = seller.shipping > 0 ? ` · wysyłka od ${escapeHtml(money(seller.shipping))} raz, nie ${seller.books.length} razy` : '';
+      const book = (item) => {
+        const [first, ...also] = item.volumes;
+        const where = [first, ...also].map((volume) => `${volume.collection} t. ${volume.number}`).join(' · ');
+        return `<li><a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer">${item.volumes.some((volume) => volume.priority) ? '★ ' : ''}${escapeHtml(first.title)}</a> <small>${escapeHtml(where)}</small> <span class="collector-seller-price">${escapeHtml(money(item.price))}</span></li>`;
+      };
+      const shown = seller.books.slice(0, SELLER_BOOKS_SHOWN).map(book).join('');
+      const more = seller.books.length - SELLER_BOOKS_SHOWN;
+      const rest = more > 0 ? `<details class="collector-seller-more"><summary>i jeszcze ${more}</summary><ul class="collector-seller-volumes">${seller.books.slice(SELLER_BOOKS_SHOWN).map(book).join('')}</ul></details>` : '';
+      const who = seller.sellerUrl ? `<a href="${escapeHtml(safeOfferHref(seller.sellerUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(name)}</a>` : escapeHtml(name);
+      return `<li class="collector-seller"><p class="collector-seller-head"><b>${who}</b> <small>${escapeHtml(seller.source)}</small></p><p class="collector-sub">${seller.books.length} ${plural(seller.books.length, 'brakująca książka', 'brakujące książki', 'brakujących książek')} w jednej paczce · razem ${escapeHtml(money(seller.total))}${saved}</p><ul class="collector-seller-volumes">${shown}</ul>${rest}</li>`;
+    })
+    .join('');
+  return `<details class="collector-hunt-section collector-sellers-section" open><summary><h3 class="collector-section">Od jednego sprzedawcy <small>${sellers.length}</small></h3></summary><p class="inline-note">Ci sprzedawcy mają teraz kilka Twoich braków naraz: jedna przesyłka zamiast kilku.</p><ul class="collector-sellers">${rows}</ul></details>`;
+}
+
 /**
  * „Braki — oferty teraz”: the missing volumes with an offer now in two sections, „W Twojej cenie /
  * poniżej wyceny” (open) and „Pozostałe” (folded), each limited to `limit` rows. Pure (tested).
@@ -527,7 +555,7 @@ export function huntMarkup(hunt, alertsOnlyMine, escapeHtml, { limit = HUNT_PAGE
     const more = items.length - shown.length;
     return `<details class="collector-hunt-section"${open ? ' open' : ''}><summary><h3 class="collector-section">${title} <small>${items.length}</small></h3></summary><ul class="collector-hunt">${shown.map((item) => huntRowMarkup(item, escapeHtml)).join('')}</ul>${more > 0 ? `<button type="button" class="button ghost compact collector-hunt-more" data-hunt-more>Pokaż więcej (jeszcze ${more})</button>` : ''}</details>`;
   };
-  return `${head}${section('W Twojej cenie, poniżej wyceny albo rzadkie', good, true)}${section(good.length ? 'Pozostałe' : 'Oferty na braki', rest, !good.length)}${alerts}`;
+  return `${head}${section('W Twojej cenie, poniżej wyceny albo rzadkie', good, true)}${sellersMarkup(hunt.sellers, escapeHtml)}${section(good.length ? 'Pozostałe' : 'Oferty na braki', rest, !good.length)}${alerts}`;
 }
 
 /** The form of a new collection: a ready list or a pasted one. Pure (tested). */
