@@ -980,6 +980,12 @@ body.density-compact .work-row .cover-md {
 .deal-copy .deal-liquidity.is-slow {
   color: var(--warn);
 }
+/* „Mój” (collector mode): no chance to sell, no „deal value” built on it, no likes as demand. */
+body[data-mode='mine'] .deal-numbers .deal-expected,
+body[data-mode='mine'] .deal-copy .deal-liquidity,
+body[data-mode='mine'] .deal-demand {
+  display: none;
+}
 .deal-row.is-suspicious .deal-saving {
   color: var(--warn);
 }

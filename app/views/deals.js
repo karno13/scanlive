@@ -251,9 +251,21 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   const keep = new Set();
   let abortSwipe = () => {}; // set by installSwipe: a render drops a gesture in progress
   const pendingTriage = new Set(); // deals with a triage call in flight: gesture, keys and buttons skip them
+  /**
+   * „Mój” is a collector's mode: the chance to sell and the „deal value” built on it mean nothing
+   * there, so that order is not offered and the biggest saving in złoty comes first.
+   */
+  function mineSort() {
+    const select = $('#dealsSort');
+    if (!select) return;
+    const mine = document.body.dataset.mode === 'mine';
+    for (const option of select.options) if (option.value === 'expected' || option.value === 'demand') option.hidden = mine;
+    if (mine && (select.value === 'expected' || select.value === 'demand')) select.value = 'saving';
+  }
   let restoreKeyFocus = () => {}; // set by installKeys: after every render the keyboard cursor comes back
   function render() {
     abortSwipe();
+    mineSort();
     const nearOn = Boolean($('#dealsShowNear')?.checked);
     const shown = visibleDeals(nearOn ? nearItems : items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, onlyCheapest: $('#dealsOnlyCheapest')?.checked, sort: $('#dealsSort').value, keep });
     const folded = ['#dealsShowRated', '#dealsOnlyWatched', '#dealsOnlyCheapest', '#dealsHideHabit', '#dealsShowHidden'].filter((id) => $(id)?.checked).length;

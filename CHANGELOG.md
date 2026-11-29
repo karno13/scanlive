@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (349) — Okazje w trybie „Mój” bez liczb sprzedawcy
+
+- W trybie **Mój** karty okazji nie pokazują już „schodzi wolno · 4% szans na sprzedaż w 30 dni”, „wartość okazji ~1 zł” ani polubień jako popytu — to miary odsprzedaży, bez znaczenia przy kompletowaniu kolekcji. Kolejność to **największa różnica w zł**; sortowania „Wartość okazji” i „Największy popyt” nie ma w tym trybie na liście.
+- **Piaskownica** bez zmian (sprawdzone w Edge: 63 okazje, sortowanie i wskaźniki jak dotąd). Pełny test przeglądarkowy (browser-smoke) przeszedł.
+
 ## 2026-11-29 (348) — Łowca: podsumowanie inwentaryzacji
 
 - Przy włączonej **Inwentaryzacji** nad wynikiem jest licznik sesji: ile książek zeskanowano (każdy ISBN raz), ile tomów **dodano na półkę**, ile **już było** (masz albo w drodze — może drugi egzemplarz?) i ile jest **spoza kolekcji**, z rozwijanymi listami. „Od nowa” zeruje licznik; „Cofnij” przy zapisanym tomie zdejmuje go też z licznika. Licznik trzyma karta przeglądarki (do jej zamknięcia). Odpowiedzi bez sieci nie są liczone (wtedy nic się nie zapisuje).
