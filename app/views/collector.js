@@ -659,6 +659,25 @@ export function newCollectionMarkup(presets, escapeHtml, labels = []) {
 }
 
 /** One volume as a tile of the wall. Pure (tested). */
+/** Lower case without Polish marks, for „Szukaj tomu”. Pure. */
+export function foldSearch(text) {
+  return String(text ?? '').toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** What „Szukaj tomu” looks in: the titles, the other translations and the sub-series. Pure (tested). */
+export function volumeSearchText(volume) {
+  return foldSearch([volume.title, volume.originalTitle, ...(volume.aliases ?? []), volume.section].filter(Boolean).join(' '));
+}
+
+/**
+ * Whether a tile (its data-search and data-number) matches the typed words: every word is in the
+ * titles, and a word that is a number is the volume number („13”, „t. 13”). Pure (tested).
+ */
+export function volumeMatches({ search = '', number = '' }, query) {
+  const words = foldSearch(query).split(' ').filter((word) => word && word !== 't');
+  return words.every((word) => (/^\d+$/.test(word) ? String(number) === String(Number(word)) : ` ${search} `.includes(word)));
+}
+
 export function tileMarkup(volume, escapeHtml, { edit = false } = {}) {
   const badges = [
     volume.state === 'owned' ? '<span class="collector-badge is-owned" aria-hidden="true">✓</span>' : '',
@@ -677,11 +696,11 @@ export function tileMarkup(volume, escapeHtml, { edit = false } = {}) {
           : '<span class="collector-tile-price is-none">szukam</span>'
       : '';
   const label = `t. ${volume.number} ${volume.title}, ${STATE_TEXT[volume.state]}${volume.state === 'missing' && volume.cheapest ? `, od ${money(volume.cheapest.price)}` : ''}${volume.reading ? `, ${READ_TEXT[volume.reading.status].toLowerCase()}` : ''}`;
-  return `<li class="collector-tile is-${volume.state}" data-state="${volume.state}"${volume.priority && volume.state === 'missing' ? ' data-priority' : ''}${isRare(volume.pulse) ? ' data-rare' : ''} data-reading="${readState}"><button type="button" class="collector-tile-button" ${edit ? 'data-volume-edit' : 'data-volume-open'}="${escapeHtml(volume.id)}" aria-label="${escapeHtml(edit ? `Edytuj: t. ${volume.number} ${volume.title}` : label)}"><span class="collector-cover">${coverTile(volume.cover, volume.number, escapeHtml)}${badges}<span class="collector-number">${volume.number}</span></span><span class="collector-tile-title">${escapeHtml(volume.title)}</span>${price}</button></li>`;
+  return `<li class="collector-tile is-${volume.state}" data-state="${volume.state}"${volume.priority && volume.state === 'missing' ? ' data-priority' : ''}${isRare(volume.pulse) ? ' data-rare' : ''} data-reading="${readState}" data-number="${volume.number}" data-search="${escapeHtml(volumeSearchText(volume))}"><button type="button" class="collector-tile-button" ${edit ? 'data-volume-edit' : 'data-volume-open'}="${escapeHtml(volume.id)}" aria-label="${escapeHtml(edit ? `Edytuj: t. ${volume.number} ${volume.title}` : label)}"><span class="collector-cover">${coverTile(volume.cover, volume.number, escapeHtml)}${badges}<span class="collector-number">${volume.number}</span></span><span class="collector-tile-title">${escapeHtml(volume.title)}</span>${price}</button></li>`;
 }
 
 /** A collection: head with ring and numbers, filter, the wall grouped by sections. Pure (tested). */
-export function collectionMarkup(detail, filter, escapeHtml, { edit = false } = {}) {
+export function collectionMarkup(detail, filter, escapeHtml, { edit = false, query = '' } = {}) {
   const t = detail.totals;
   const chips = [
     `<span><b>${t.owned}</b> masz</span>`,
@@ -693,6 +712,9 @@ export function collectionMarkup(detail, filter, escapeHtml, { edit = false } = 
     detail.reading?.base ? `<span><b>${detail.reading.read}</b> z ${detail.reading.base} przeczytane</span>` : '',
   ].join('');
   const head = `<header class="collector-head"><button type="button" class="button ghost compact" data-collector-back>← Półka</button><div class="collector-head-main">${ringMarkup(t.percent, { size: 84 })}<div><h2>${escapeHtml(detail.name)}</h2><p class="collector-sub">${t.owned + t.ordered} z ${t.volumes} ${plural(t.volumes, 'tomu', 'tomów', 'tomów')}${t.complete ? ' · <b>Komplet!</b>' : ''}</p><p class="collector-chips">${chips}</p></div></div><div class="collector-head-actions"><button type="button" class="button primary compact" data-collector-edit>${edit ? 'Gotowe' : 'Układaj kolekcję'}</button>${edit ? '' : `<button type="button" class="button secondary compact" data-collector-copy>Kopiuj listę braków</button><details class="collector-more"><summary>Więcej</summary><div class="collector-more-menu"><button type="button" class="button ghost compact" data-collector-poster>Plakat (PNG)</button><a class="button ghost compact" href="/api/export/collector.csv?collection=${encodeURIComponent(detail.id)}" download>Eksport CSV</a><button type="button" class="button ghost compact" data-collector-match>Dopasuj do katalogu</button></div></details>`}</div></header>`;
+  // „Szukaj tomu”: narrows the wall while typing (title, original, other translations, sub-series; a
+  // number is the volume number), together with the state filters.
+  const search = `<label class="collector-search"><span class="sr-only">Szukaj tomu</span><input type="search" data-volume-search value="${escapeHtml(query)}" placeholder="Szukaj tomu: tytuł albo numer" autocomplete="off" spellcheck="false"></label>`;
   const tabs = `<div class="collector-filter" role="group" aria-label="Pokaż tomy">${FILTERS.map(
     ([value, text]) => `<button type="button" class="collector-filter-button" data-collector-filter="${value}" aria-pressed="${value === filter}">${text}</button>`,
   ).join('')}</div>`;
@@ -724,7 +746,7 @@ export function collectionMarkup(detail, filter, escapeHtml, { edit = false } = 
     return `${head}<section class="collector-builder"><p class="collector-kicker">Układasz kolekcję</p><p class="collector-sub">Dodawaj podserie i tomy, zmieniaj ich kolejność i nazwy. Kliknij tom, żeby zmienić jego dane. Po każdej zmianie tomy łączą się z katalogiem.</p>${rename}</section><div class="collector-walls is-edit">${wall}</div>${addSection}<section class="collector-danger"><button type="button" class="button ghost compact" data-collector-delete>Usuń kolekcję</button><small>Zniknie razem z zapisanymi egzemplarzami (${t.copies}); książki w katalogu zostają.</small></section>`;
   }
   const empty = detail.volumes.length ? '' : '<p class="collector-empty-state">Ta kolekcja jest jeszcze pusta. Kliknij <b>Układaj kolekcję</b>, żeby dodać podserie i tomy.</p>';
-  return `${head}${celebrate}${readingStripMarkup(detail.reading, escapeHtml)}${detail.volumes.length ? tabs : ''}${empty}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
+  return `${head}${celebrate}${readingStripMarkup(detail.reading, escapeHtml)}${detail.volumes.length ? search + tabs : ''}${empty}<div class="collector-walls" data-filter="${filter}">${wall}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p><p class="inline-note collector-search-empty" hidden>Żaden tom nie pasuje do wpisanej nazwy.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
 }
 
 /** The sub-series of a collection: saved order, else the order the volumes name them. Pure. */
@@ -870,6 +892,31 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   let gapsCount = 0;
   let huntCache = null;
   let huntLimit = HUNT_PAGE;
+  /** „Szukaj tomu” in a collection: kept while the collection is re-rendered. */
+  let volumeQuery = '';
+
+  /** Hides the tiles that do not match the typed name, then the empty groups; the state filter stays. */
+  function applyVolumeSearch() {
+    const walls = root.querySelector('.collector-walls');
+    if (!walls || walls.classList.contains('is-edit')) return;
+    const tiles = [...walls.querySelectorAll('.collector-tile')];
+    for (const tile of tiles) tile.classList.toggle('is-search-hidden', !volumeMatches(tile.dataset, volumeQuery));
+    for (const group of walls.querySelectorAll('.collector-group'))
+      group.classList.toggle('is-search-hidden', Boolean(volumeQuery.trim()) && ![...group.querySelectorAll('.collector-tile')].some((tile) => tile.getClientRects().length));
+    const note = walls.querySelector('.collector-search-empty');
+    if (note) note.hidden = !volumeQuery.trim() || tiles.some((tile) => tile.getClientRects().length);
+  }
+  root.addEventListener('input', (event) => {
+    if (!event.target.matches?.('[data-volume-search]')) return;
+    volumeQuery = event.target.value;
+    applyVolumeSearch();
+  });
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !event.target.matches?.('[data-volume-search]') || !event.target.value) return;
+    event.target.value = '';
+    volumeQuery = '';
+    applyVolumeSearch();
+  });
 
   /** Sets the HTML of „Braki — oferty teraz” and keeps open or folded what the owner left so. */
   function renderHunt() {
@@ -896,7 +943,8 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         const next = await json(`/api/collector/series/${encodeURIComponent(state.id)}`);
         if (request !== serial) return;
         detail = next;
-        root.innerHTML = collectionMarkup(detail, filter, escapeHtml, { edit: state.edit });
+        root.innerHTML = collectionMarkup(detail, filter, escapeHtml, { edit: state.edit, query: volumeQuery });
+        applyVolumeSearch();
         // The moment a collection becomes complete.
         if (before === false && detail.totals.complete) root.querySelector('.collector-complete')?.classList.add('is-new');
         if (openVolume) renderDrawer(openVolume);
@@ -1031,6 +1079,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     const target = event.target.closest?.('button');
     if (!target || !root.contains(target)) return;
     if (target.dataset.collectorOpen) {
+      if (state.id !== target.dataset.collectorOpen) volumeQuery = '';
       state = { view: 'series', id: target.dataset.collectorOpen, edit: false };
       detail = null;
       root.innerHTML = '<p class="inline-note">Wczytywanie…</p>';
@@ -1164,6 +1213,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       filter = target.dataset.collectorFilter;
       root.querySelector('.collector-walls')?.setAttribute('data-filter', filter);
       for (const button of root.querySelectorAll('[data-collector-filter]')) button.setAttribute('aria-pressed', String(button === target));
+      applyVolumeSearch();
       try {
         localStorage.setItem(FILTER_KEY, filter);
       } catch {}

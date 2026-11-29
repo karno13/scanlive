@@ -632,3 +632,18 @@ test('long lists fold after the first rows; one row over the limit is shown, not
   const html = foldedRowsMarkup(rows(9), 5, 'x');
   assert.match(html, /^<ol class="x">(<li>\d<\/li>){5}<\/ol><details class="collector-rows-fold"><summary>Pokaż pozostałe 4<\/summary><ol class="x">(<li>\d<\/li>){4}<\/ol><\/details>$/);
 });
+
+test('„Szukaj tomu”: titles without Polish marks, other translations and sub-series; a number is the volume number', async () => {
+  const { volumeSearchText, volumeMatches, foldSearch } = await import('./collector.js');
+  assert.equal(foldSearch('Łowca  Czarownic: Tom I'), 'lowca czarownic tom i');
+  const search = volumeSearchText({ title: 'Fałszywi bogowie', originalTitle: 'False Gods', aliases: ['Fałszywi Bogowie (wyd. 2)'], section: 'Herezja' });
+  const tile = { search, number: '2' };
+  assert.equal(volumeMatches(tile, ''), true);
+  assert.equal(volumeMatches(tile, 'falszyw'), true);
+  assert.equal(volumeMatches(tile, 'false gods'), true);
+  assert.equal(volumeMatches(tile, 'FAŁSZYWI 2'), true);
+  assert.equal(volumeMatches(tile, 't. 2'), true);
+  assert.equal(volumeMatches(tile, '12'), false);
+  assert.equal(volumeMatches(tile, 'nemezis'), false);
+  assert.equal(volumeMatches(tile, 'herezja'), true);
+});

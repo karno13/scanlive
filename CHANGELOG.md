@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (334) — Kolekcja: szukaj tomu po nazwie
+
+- W widoku kolekcji, nad filtrami, jest pole **Szukaj tomu**: ściana okładek zawęża się na bieżąco podczas pisania.
+- Szuka w polskim tytule, tytule oryginalnym, innych przekładach i nazwie podserii; wielkość liter i polskie znaki nie mają znaczenia („falszyw” znajdzie „Fałszywi bogowie”, „false gods” też). Kilka słów musi pasować wszystkie. Liczba to numer tomu („13” albo „t. 13”).
+- Działa razem z filtrami stanu (np. „horus” + „Brakuje”); podserie bez pasującego tomu znikają, a gdy nic nie pasuje, jest napis „Żaden tom nie pasuje do wpisanej nazwy”. Esc czyści pole. Wpisana nazwa zostaje po zmianie w szufladzie tomu i znika po przejściu do innej kolekcji.
+- Sprawdzone w Edge (390 i 1440 px, kolekcja 47 tomów): 0 błędów strony, bez przewijania w bok.
+
 ## 2026-11-29 (333) — Kolekcja: krótsze Czytanie i Historia
 
 Przegląd UX z danymi (kopia bazy: 15 tomów „Mam”, 10 przeczytanych z ocenami, cel roku; Edge 390 i 1440 px, 0 błędów strony):

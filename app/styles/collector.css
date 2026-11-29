@@ -2067,3 +2067,16 @@
   fill: var(--brand-soft);
   stroke: none;
 }
+/* „Szukaj tomu” in a collection: narrows the wall while typing, together with the state filters. */
+.collector-search {
+  display: block;
+  margin: 0 0 8px;
+}
+.collector-search input {
+  width: 100%;
+  max-width: 420px;
+}
+.collector-tile.is-search-hidden,
+.collector-group.is-search-hidden {
+  display: none;
+}
