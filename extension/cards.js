@@ -9,7 +9,7 @@
   const labels = {
     deal: 'Okazja', fair: 'Cena zbliżona', expensive: 'Powyżej wyceny',
     stale: 'Nieaktualne dane', uncertain: 'Niska pewność', unknown: 'Brak wyceny',
-    missing: 'Poza bazą',
+    missing: 'Poza bazą', suggestion: 'Sugestia wydania', ambiguous: 'Kilka wydań', bundle: 'Możliwy zestaw',
   };
   const money = (n) => Number.isFinite(n) ? (n / 100).toFixed(2).replace('.', ',') + ' zł' : '—';
   const idOf = (anchor) => {
@@ -68,6 +68,7 @@
     const text = item
       ? 'BF: ' + (labels[state] || 'Brak danych') +
         (item.estimate != null ? ' · ~' + money(item.estimate) : '') +
+        (item.suggestedTitle ? ' · ' + item.suggestedTitle : '') +
         (item.price != null ? ' · baza ' + money(item.price) : '')
       : 'BF: oczekuje';
     if (card.badge.textContent !== text) card.badge.textContent = text;
@@ -76,7 +77,9 @@
     card.badge.style.outline = filter.value !== 'all' &&
       (filter.value === 'deal' ? state === 'deal' : item?.estimate != null)
       ? '3px solid #008b70' : 'none';
-    card.badge.title = 'Cena z lokalnej bazy, nie cena bieżąca. Ostatnia obserwacja: ' +
+    card.badge.title = state === 'suggestion' || state === 'ambiguous'
+      ? 'Sugestia katalogowa, niepotwierdzone wydanie. Otwórz ofertę, aby sprawdzić.'
+      : 'Cena z lokalnej bazy, nie cena bieżąca. Ostatnia obserwacja: ' +
       (item?.lastSeenAt ?? 'brak') + '. Porównaj z ceną na Vinted przed zakupem.';
   }
 
@@ -101,13 +104,17 @@
     if (busy || Date.now() < pausedUntil) return;
     const now = Date.now();
     const ids = [...new Set([...visible].map((anchor) => cards.get(anchor)?.id).filter(Boolean))]
-      .filter((id) => !pending.has(id) && now - (cache.get(id)?.at ?? 0) > ttl).slice(0, 20);
+      .filter((id) => !pending.has(id) && now - (cache.get(id)?.at ?? 0) > ttl).slice(0, 8);
     if (!ids.length) return;
     busy = true;
     const run = epoch;
     for (const id of ids) pending.add(id);
     try {
-      const response = await chrome.runtime.sendMessage({ type: 'bookflip:cards', ids });
+      const titles = ids.flatMap((id) => {
+        const card = [...cards.values()].find((item) => item.id === id);
+        return card?.title ? [[id, card.title]] : [];
+      });
+      const response = await chrome.runtime.sendMessage({ type: 'bookflip:cards', ids, titles });
       if (run !== epoch) return;
       if (!response?.ok || !Array.isArray(response.data?.items))
         throw Error(response?.error || 'Brak odpowiedzi BookFlip');
@@ -157,7 +164,10 @@
       badge.style.cssText = 'display:block;padding:4px 6px;border-radius:5px;font:11px/1.4 system-ui;pointer-events:none;overflow-wrap:anywhere';
       // Adjacent to the link, never nested in a clickable Vinted control.
       anchor.after(badge);
-      cards.set(anchor, { id, badge });
+      const alt = anchor.querySelector('img')?.getAttribute('alt')?.trim() || '';
+      const title = alt.length >= 4 && alt.length <= 120 && !/^(?:zdjęcie|image|photo|item|produkt)\b/i.test(alt)
+        ? alt : '';
+      cards.set(anchor, { id, badge, title });
       observer.observe(anchor);
       paint(anchor, cards.get(anchor));
     }
