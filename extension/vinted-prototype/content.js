@@ -218,7 +218,7 @@
           const confidence = document.createElement("div");
           confidence.className = "match-meta";
           confidence.textContent = v
-            ? "Wiarygodność: " + (v.confidenceLabel || "nieznana") + " · ofert: " + (v.live || 0) + " · sprzedaże: " + (v.sold || 0)
+            ? "Wiarygodność: " + (v.confidenceLabel || "nieznana") + " · ofert: " + (v.live || 0) + " · oznaczone jako sprzedane: " + (v.sold || 0)
             : "";
           card.append(heading, meta, value, confidence);
           results.appendChild(card);
