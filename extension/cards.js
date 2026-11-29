@@ -62,9 +62,11 @@
     cards.delete(anchor);
   }
 
-  function paint(anchor, card) {
-    const item = cache.get(card.id)?.item;
-    const state = item?.status;
+  function paint(card) {
+    const cached = cache.get(card.id);
+    const item = cached?.item;
+    const state = item && (Date.now() - cached.at > ttl || error) && item.status === 'deal'
+      ? 'stale' : item?.status;
     const text = item
       ? 'BF: ' + (labels[state] || 'Brak danych') +
         (item.estimate != null ? ' · ~' + money(item.estimate) : '') +
@@ -89,10 +91,10 @@
     for (const id of ids) {
       const item = cache.get(id)?.item;
       if (item?.estimate != null) known++;
-      if (item?.status === 'deal') deals++;
+      if (item?.status === 'deal' && !error && Date.now() - cache.get(id).at <= ttl) deals++;
     }
     status.textContent = error || ('BookFlip · ' + known + '/' + ids.size + ' wycen · ' + deals + ' okazji z bazy');
-    for (const [anchor, card] of cards) paint(anchor, card);
+    for (const card of cards.values()) paint(card);
   }
 
   function schedule() {
@@ -169,7 +171,7 @@
         ? alt : '';
       cards.set(anchor, { id, badge, title });
       observer.observe(anchor);
-      paint(anchor, cards.get(anchor));
+      paint(cards.get(anchor));
     }
     if (cards.size && !host.isConnected) document.documentElement.append(host);
     if (!cards.size) host.remove();
@@ -197,6 +199,12 @@
     if (page !== location.pathname + location.search) scan();
     if (error && Date.now() >= pausedUntil) {
       error = '';
+      schedule();
+    } else if (!error && !busy && [...visible].some((anchor) => {
+      const id = cards.get(anchor)?.id;
+      return id && Date.now() - (cache.get(id)?.at ?? 0) > ttl;
+    })) {
+      update();
       schedule();
     }
   }, 1000);
