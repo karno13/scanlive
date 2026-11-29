@@ -14,11 +14,17 @@ test('extension only recognizes Polish Vinted listing URLs', () => {
 });
 
 test('extension worker can only construct read-only BookFlip paths for current listing', () => {
-  assert.equal(requestPath({ type: 'bookflip:offer', id: '12345' }, url), '/api/offers/Vinted%3A12345');
+  assert.equal(
+    requestPath({ type: 'bookflip:offer', id: '12345' }, url),
+    '/api/offers/Vinted%3A12345',
+  );
   assert.equal(requestPath({ type: 'bookflip:offer', id: '999' }, url), null);
   assert.equal(requestPath({ type: 'fetch', id: '12345', url: '/api/stock' }, url), null);
   assert.equal(
-    requestPath({ type: 'bookflip:isbn', id: '12345', isbn: '978-0-306-40615-7', price: '15,50' }, url),
+    requestPath(
+      { type: 'bookflip:isbn', id: '12345', isbn: '978-0-306-40615-7', price: '15,50' },
+      url,
+    ),
     '/api/hunter?isbn=9780306406157&price=15.50',
   );
   assert.equal(requestPath({ type: 'bookflip:isbn', id: '12345', isbn: '../api' }, url), null);
@@ -51,8 +57,14 @@ test('extension pairing is scoped to local read-only routes', () => {
     };
     assert.equal(validateBookflipRequest(request), null);
     assert.equal(validateBookflipRequest({ ...request, url: '/api/hunter?isbn=123' }), null);
-    assert.equal(validateBookflipRequest({ ...request, url: '/api/extension/cards?ids=123' }), null);
-    assert.equal(validateBookflipRequest({ ...request, url: '/api/stock' }).error, 'INVALID_ORIGIN');
+    assert.equal(
+      validateBookflipRequest({ ...request, url: '/api/extension/cards?ids=123' }),
+      null,
+    );
+    assert.equal(
+      validateBookflipRequest({ ...request, url: '/api/stock' }).error,
+      'INVALID_ORIGIN',
+    );
     assert.equal(validateBookflipRequest({ ...request, method: 'POST' }).error, 'INVALID_ORIGIN');
     assert.equal(
       validateBookflipRequest({
@@ -69,7 +81,10 @@ test('extension pairing is scoped to local read-only routes', () => {
 
 test('visible cards requests are bounded and restricted to Vinted', () => {
   const request = { type: 'bookflip:cards', ids: ['123', '456', '123'] };
-  assert.equal(requestPath(request, 'https://www.vinted.pl/catalog'), '/api/extension/cards?ids=123%2C456');
+  assert.equal(
+    requestPath(request, 'https://www.vinted.pl/catalog'),
+    '/api/extension/cards?ids=123%2C456',
+  );
   assert.equal(requestPath(request, 'https://example.com/catalog'), null);
   assert.equal(requestPath({ ...request, ids: Array(21).fill('1') }, url), null);
   assert.equal(requestPath({ ...request, ids: ['../api'] }, url), null);
@@ -80,11 +95,19 @@ test('visible cards requests are bounded and restricted to Vinted', () => {
 
 test('deal labels require fresh prices and adequate confidence', () => {
   const at = Date.UTC(2026, 10, 29);
-  const row = { current_price: 1500, currency: 'PLN', last_seen_at: new Date(at).toISOString(), availability: 'available' };
+  const row = {
+    current_price: 1500,
+    currency: 'PLN',
+    last_seen_at: new Date(at).toISOString(),
+    availability: 'available',
+  };
   const worth = { worth: 4000, confidence: 'high' };
   assert.equal(classifyCard(row, worth, at), 'deal');
   assert.equal(classifyCard(row, { ...worth, confidence: 'low' }, at), 'uncertain');
-  assert.equal(classifyCard({ ...row, last_seen_at: new Date(at - 90000000).toISOString() }, worth, at), 'stale');
+  assert.equal(
+    classifyCard({ ...row, last_seen_at: new Date(at - 90000000).toISOString() }, worth, at),
+    'stale',
+  );
   assert.equal(classifyCard({ ...row, availability: 'sold' }, worth, at), 'stale');
   assert.equal(classifyCard({ ...row, currency: 'EUR' }, worth, at), 'unknown');
   assert.equal(classifyCard(row, null, at), 'unknown');
