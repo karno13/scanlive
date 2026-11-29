@@ -6,7 +6,8 @@ on:
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    # Playwright 1.55.1 cannot install Chromium on ubuntu-latest (26.04); 24.04 until it is upgraded.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
