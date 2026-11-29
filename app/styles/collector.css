@@ -1912,8 +1912,14 @@
     font-size: 14px;
   }
   .collector-wall {
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    gap: 12px 10px;
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    gap: 12px 8px;
+  }
+  .collector-mosaic {
+    aspect-ratio: 4 / 1;
+  }
+  .collector-card-body {
+    padding: 10px 12px 12px;
   }
   .collector-drawer-head {
     grid-template-columns: 84px 1fr auto;

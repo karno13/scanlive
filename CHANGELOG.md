@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (327) — Kolekcja: krótsze ekrany na telefonie
+
+Przegląd UX (Edge, 390 i 1440 px, kopia bazy z 6 kolekcjami z gotowych list, 0 błędów strony, 0 przewijania w bok):
+
+- **Braki:** „Od jednego sprzedawcy” jest zwinięte, gdy sprzedawców jest więcej niż 3 (nagłówek z liczbą zostaje). Wysokość zakładki: 10 126 → 5 783 px (telefon), 5 945 → 3 475 px (komputer).
+- **Ściana okładek na telefonie:** 4 okładki w rzędzie zamiast 3. Widok kolekcji „Herezja Horusa”: 5 038 → 3 624 px.
+- **Półka na telefonie:** niższe karty kolekcji (węższa mozaika okładek): 2 641 → 2 320 px.
+- Pierwsza okładka na każdym ekranie stoi tam, gdzie stała.
+
 ## 2026-11-29 (326) — Kolekcja 12× szybsza
 
 - **Półka, Braki, Historia i Na kiermasz** otwierają się w ok. 45 ms zamiast ok. 570 ms (kopia bazy, 6 kolekcji z gotowych list, 291 tomów); widok jednej kolekcji ok. 14 ms zamiast ok. 95 ms. Etykiety z rynkiem („Rynek w etykiecie”) korzystają z tego samego przyspieszenia.

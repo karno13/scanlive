@@ -577,7 +577,7 @@ export function sellersMarkup(sellers, escapeHtml) {
       return `<li class="collector-seller"><p class="collector-seller-head"><b>${who}</b> <small>${escapeHtml(seller.source)}</small></p><p class="collector-sub">${seller.books.length} ${plural(seller.books.length, 'brakująca książka', 'brakujące książki', 'brakujących książek')} w jednej paczce · razem ${escapeHtml(money(seller.total))}${saved}</p><ul class="collector-seller-volumes">${shown}</ul>${rest}</li>`;
     })
     .join('');
-  return `<details class="collector-hunt-section collector-sellers-section" open><summary><h3 class="collector-section">Od jednego sprzedawcy <small>${sellers.length}</small></h3></summary><p class="inline-note">Ci sprzedawcy mają teraz kilka Twoich braków naraz: jedna przesyłka zamiast kilku.</p><ul class="collector-sellers">${rows}</ul></details>`;
+  return `<details class="collector-hunt-section collector-sellers-section"${sellers.length <= 3 ? ' open' : ''}><summary><h3 class="collector-section">Od jednego sprzedawcy <small>${sellers.length}</small></h3></summary><p class="inline-note">Ci sprzedawcy mają teraz kilka Twoich braków naraz: jedna przesyłka zamiast kilku.</p><ul class="collector-sellers">${rows}</ul></details>`;
 }
 
 /**
