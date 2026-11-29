@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "BookFlip for Vinted — Prototype",
+  "version": "0.1.0",
+  "description": "Testowy panel BookFlip wykrywający oferty książek na Vinted.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.vinted.pl/*",
+        "https://vinted.pl/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
