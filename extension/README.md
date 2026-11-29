@@ -32,14 +32,14 @@ Linux/macOS: `BOOKFLIP_EXTENSION_ID=IDENTYFIKATOR_ROZSZERZENIA npm start`.
 Wtyczka nie wykonuje własnych zapytań do Vinted, nie kupuje, nie wysyła
 wiadomości i nie zapisuje danych w bazie. ID oferty jest przekazywane wyłącznie
 do lokalnego BookFlip. Pierwsza wersja obsługuje tylko lokalny port 4317,
-nie Tailscale ani automatyczne dopasowanie nieznanego wydania.
+nie Tailscale. Nie przypisuje automatycznie ofert do wydań.
 Wycena ISBN dotyczy wskazanego wydania, nie gwarantuje identyfikacji oferty.
 Prywatne użycie nie zwalnia z przestrzegania warunków Vinted.
 
 ## Listy ofert (0.2)
 
 Na stronach katalogu, profilu i ulubionych widoczne karty otrzymują wycenę
-z lokalnej bazy. Zapytania obejmują maksymalnie 20 ID, cache trwa 2 minuty,
+z lokalnej bazy. Przeglądarka wysyła partie do 8 ID (API przyjmuje do 20), cache trwa 2 minuty,
 a po błędzie obowiązuje 30 sekund przerwy. Nie ma dodatkowych zapytań do Vinted.
 Filtr wyróżnia, ale nie ukrywa kart, aby nie utracić nieznanych ofert.
 Okazja oznacza zapisaną cenę do 75% wyceny i co najmniej 10 zł różnicy,
@@ -47,10 +47,28 @@ przy średniej/wysokiej pewności oraz obserwacji nie starszej niż 24 godziny.
 Zawsze porównaj zapisaną cenę z aktualną ceną Vinted. Zestawy nie są
 wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i kartę.
 
+## Identyfikacja nowych ofert (0.3)
+
+- Przy braku oferty lub jej przypisania panel sprawdza widoczny tytuł i
+  oznaczone ISBN w opisie. ISBN jest weryfikowany sumą kontrolną.
+- Sprzeczne numery, niezgodność tytułu oraz podejrzenie zestawu nie dają
+  pewnego dopasowania. Tytuł bez ISBN daje wyłącznie sugestie katalogowe.
+- Wyświetlane są maksymalnie 5 możliwych wydań z danymi bibliograficznymi
+  i dostępnymi wycenami. Duża lub niejednoznaczna grupa nie dostaje
+  automatycznej wyceny na karcie.
+- Karty nowych ofert mogą pokazać orientacyjną wartość sugestii wydania,
+  jeśli opis alternatywny zdjęcia dostarcza użyteczny tytuł. Taka karta
+  nigdy nie dostaje zielonego oznaczenia okazji na podstawie sugestii.
+- Dopasowanie używa lokalnego indeksu tytułów (cache 60 s), bez połączeń
+  z zewnętrznymi katalogami, bez zapisu i bez pobierania dodatkowych stron.
+- Aktualna cena oferty nie jest jeszcze automatycznie odczytywana.
+  Selektory Vinted wymagają sprawdzenia na żywo; przy braku danych pozostaje
+  ręczny ISBN. Zawsze sprawdź konkretny egzemplarz przed zakupem.
+
 ## Testy
 
 ```sh
-node --test test/extension-mvp.test.mjs
+node --test test/extension-mvp.test.mjs test/extension-identification.test.mjs
 npm run verify
 ```
 
