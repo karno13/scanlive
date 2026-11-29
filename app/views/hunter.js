@@ -425,11 +425,15 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   let packFailed = false;
   const packStatus = $('#hunterPackStatus');
   const packButton = $('#hunterPackRefresh');
+  let packWasStale = false;
   const showPack = (state = {}) => {
     if (packStatus) packStatus.textContent = packStatusText(pack, state);
     if (packButton) packButton.textContent = pack ? 'Odśwież dane bez sieci' : 'Pobierz dane do pracy bez sieci';
     // Folded in „Ustawienia skanu”; an old pack is worth seeing at once.
-    if (pack && packIsStale(pack)) $('#hunterSettings')?.setAttribute('open', '');
+    // Once per stale spell: the owner may close it again (offline in the field all day).
+    const stale = Boolean(pack && packIsStale(pack));
+    if (stale && !packWasStale) $('#hunterSettings')?.setAttribute('open', '');
+    packWasStale = stale;
   };
   const refreshPack = () =>
     (packRefreshing ??= (async () => {
@@ -650,7 +654,13 @@ export function installHunter({ $, json, escapeHtml, money, toast = () => {} }) 
   } catch {
     // No storage (private window): the switch starts off.
   }
+  const inventoryFlag = $('#hunterInventoryFlag');
+  const showInventoryFlag = () => {
+    if (inventoryFlag) inventoryFlag.hidden = !inventory?.checked;
+  };
+  showInventoryFlag();
   inventory?.addEventListener('change', () => {
+    showInventoryFlag();
     try {
       localStorage.setItem('bookflip.hunterInventory', inventory.checked ? '1' : '0');
     } catch {

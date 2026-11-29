@@ -176,6 +176,10 @@ export function installMarket({ $, json, escapeHtml, openWork }) {
       body.innerHTML = discoveryMarkup(data, { escapeHtml });
       // Nothing to show yet: the panel folds instead of taking a screen for one sentence.
       if (!data?.clusters?.length) $('#discoveryPanel')?.removeAttribute('open');
+      else {
+        const summary = $('#discoveryPanel > summary');
+        if (summary) summary.textContent = `Na rynku, a nie w katalogu · ${data.clusters.length}`;
+      }
     } catch {
       discoveryLoaded = false;
       body.innerHTML = discoveryMarkup(null, { escapeHtml });

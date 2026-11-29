@@ -250,11 +250,9 @@
   font-weight: 600;
   cursor: pointer;
 }
-.hunter-settings:has(#hunterInventory:checked) > summary {
+.hunter-inventory-flag {
+  margin-left: 6px;
   color: var(--warn-text);
-}
-.hunter-settings:has(#hunterInventory:checked) > summary::after {
-  content: ' · inwentaryzacja włączona';
 }
 .hunter-video-wrap {
   position: relative;
