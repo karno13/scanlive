@@ -98,6 +98,53 @@
       return { ok: false, error: 'Rozszerzenie wymaga odświeżenia karty.' };
     }
   }
+  function pageEvidence() {
+    const title = (document.querySelector('main h1')?.textContent ||
+      document.querySelector('h1')?.textContent || '').trim().slice(0, 250);
+    // Only ISBN-labelled fragments of the listing description, not other page text or seller data.
+    const description = document.querySelector(
+      '[data-testid="item-description"], [data-testid="item-description-text"], [itemprop="description"]',
+    )?.textContent || '';
+    const evidence = [...description.matchAll(
+      /\bISBN(?:-1[03])?\s*:?\s*[0-9Xx](?:[\s\-‐–—]?[0-9Xx]){9,12}(?![0-9Xx])/gi,
+    )].map((match) => match[0]);
+    const isbnText = evidence.join(' ; ');
+    return { title, isbnText: isbnText.length <= 180 ? isbnText : '' };
+  }
+  async function suggest(id, run) {
+    const evidence = pageEvidence();
+    line(info, 'Szukam dopasowań w katalogu…');
+    const result = await send({ type: 'bookflip:identify', id, ...evidence });
+    if (run !== generation || currentId !== id) return;
+    if (!result.ok) return line(info, result.error);
+    const data = result.data;
+    const messages = {
+      bundle: 'Możliwy zestaw – nie wyceniam jako pojedynczej książki.',
+      isbn_review: 'ISBN wymaga sprawdzenia (niezgodność, konflikt lub niepewny odczyt).',
+      isbn_evidence: 'Wydanie zgodne z ISBN podanym w ogłoszeniu – sprawdź egzemplarz.',
+      isbn_unknown: 'ISBN spoza katalogu.',
+      title_suggestion: 'Sugestia wydania na podstawie tytułu – niepotwierdzona.',
+      ambiguous: 'Niejednoznaczne dopasowanie – porównaj wydania.',
+      missing: 'Brak wiarygodnych dopasowań w lokalnym katalogu.',
+      already_matched: 'Oferta ma już przypisanie w katalogu.',
+    };
+    line(info, messages[data.status] || 'Brak dopasowania.');
+    if (data.isbn) {
+      line(info, 'ISBN: ' + data.isbn);
+      if (!isbn.value) isbn.value = data.isbn;
+    }
+    if (data.value) displayValue(info, data.value);
+    for (const candidate of data.candidates || []) {
+      info.append(node('hr'));
+      line(info, candidate.title || 'Wydanie');
+      if (candidate.authors?.length) line(info, candidate.authors.join(', '));
+      const details = [candidate.publisher, candidate.publicationYear, candidate.language]
+        .filter(Boolean).join(' · ');
+      if (details) line(info, details);
+      if (candidate.value) displayValue(info, candidate.value);
+    }
+    if (data.more) line(info, 'Pozostałe podobne wydania: ' + data.more);
+  }
   async function analyze() {
     const id = currentId;
     if (!id) return;
@@ -109,7 +156,10 @@
     refresh.disabled = false;
     info.replaceChildren();
     if (!result.ok) return line(info, result.error);
-    if (result.missing) return line(info, 'Nie ma tej oferty w bazie. Możesz sprawdzić ISBN poniżej.');
+    if (result.missing) {
+      line(info, 'Nie ma tej oferty w bazie.');
+      return suggest(id, run);
+    }
     const data = result.data;
     line(info, data.title ?? 'Oferta zapisana w BookFlip');
     line(info, 'Cena zapisana w bazie: ' + money(data.storedPrice));
@@ -118,6 +168,7 @@
     line(info, 'Dopasowanie w katalogu: ' + (data.matched ? 'tak' : 'brak'));
     displayValue(info, data.worth);
     if (data.isbn && !isbn.value) isbn.value = data.isbn;
+    if (!data.matched) await suggest(id, run);
   }
   refresh.addEventListener('click', analyze);
   form.addEventListener('submit', async (event) => {
