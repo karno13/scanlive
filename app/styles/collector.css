@@ -2887,3 +2887,17 @@
 .collector-group.is-search-hidden {
   display: none;
 }
+/* „Podpowiedź ceny” in the drawer of a missing volume. */
+.collector-price-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.collector-price-hint small {
+  color: var(--muted);
+}

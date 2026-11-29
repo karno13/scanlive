@@ -46,6 +46,8 @@ import {
   neighboursOf,
   drawerNavMarkup,
   finishLineMarkup,
+  priceHint,
+  priceHintMarkup,
   tabsMarkup,
   tileMarkup,
   unassignedMarkup,
@@ -763,4 +765,17 @@ test('„Blisko mety”: the covers of the last volumes with their offers, the c
   assert.match(html, /data-hunt-ordered="a,b">Kupiłem wszystkie/);
   assert.doesNotMatch(html, /style=/);
   assert.equal(finishLineMarkup([], escapeHtml), '');
+});
+
+test('„Podpowiedź ceny”: the median and the lower quarter of the offers seen, each once; a suggestion in whole złoty; nothing from few', () => {
+  const item = (offerId, price, buyable = false) => ({ offerId, price, buyable });
+  const hint = priceHint([item('a', 3000), item('b', 4590), item('c', 5000), item('d', 6000), item('e', 9000), item('e', 9000), item('f', null), item('g', 4400, true)]);
+  assert.deepEqual(hint, { count: 6, median: 4590, low: 4400, suggest: 4400, cheapestNow: 4400 });
+  assert.equal(priceHint([item('a', 3000), item('b', 4000), item('c', 5000), item('d', 6000)]), null);
+  const html = priceHintMarkup(hint, escapeHtml);
+  assert.match(html, /Zwykle <b>45,90\s?zł<\/b>; co czwarta oferta za <b>44,00\s?zł<\/b> lub mniej <small>\(z 6 ofert/);
+  assert.match(html, /Teraz jest oferta w tej cenie/);
+  assert.match(html, /data-price-set="4400">Kupuję do 44,00\s?zł/);
+  assert.equal(priceHintMarkup(null, escapeHtml), '');
+  assert.equal(priceHint([item('a', 1250), item('b', 1250), item('c', 1300), item('d', 1400), item('e', 1500)]).suggest, 1200);
 });

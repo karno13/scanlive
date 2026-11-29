@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (344) — Szuflada tomu: podpowiedź ceny „Kupuję do”
+
+- Brakujący tom bez własnej ceny ma pod „Na rynku” podpowiedź z ofert jego książek, które widziała aplikacja (także sprzedanych i zniknionych, każda raz): „Zwykle 67,38 zł; co czwarta oferta za 45,00 zł lub mniej (z 9 ofert)” i przycisk **Kupuję do 45,00 zł** — jedno kliknięcie ustawia alarm ceny tomu (nowe oferty w tej cenie trafią do „Nowych okazji” i na telefon). Gdy taka oferta jest już teraz, podpowiedź to mówi.
+- Podpowiedź pojawia się dopiero od 5 ofert z ceną (okno obserwacji to dziś ok. 4 tygodnie). Na kopii danych: 20 z 73 brakujących tomów z książką w katalogu, przy 15 z nich jest teraz oferta w podpowiadanej cenie.
+
 ## 2026-11-29 (343) — Braki: witryna z okładkami i „Blisko mety”
 
 - **Oferty teraz** to siatka kart jak witryna księgarni: okładka z ceną na niej (zielona, gdy okazja albo w Twojej cenie), kolekcja i tom, odznaki, a pod spodem od razu **Kup od …**, **Kupiłem** (w drodze) i **W kolekcji** — bez rozwijania „Więcej”. Na telefonie dwie karty obok siebie.

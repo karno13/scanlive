@@ -990,7 +990,8 @@ export function drawerMarkup(volume, escapeHtml, neighbours = {}) {
   // A volume the owner has: the market is folded (a better copy has its own place above).
   const marketOpen = volume.state === 'owned' ? `<section><details class="collector-fold"><summary><h4>Na rynku</h4></summary>` : '<section><h4>Na rynku</h4>';
   const marketClose = volume.state === 'owned' ? '</details></section>' : '</section>';
-  const marketSection = `${marketOpen}${offer}${pulseText(volume.pulse) ? `<p class="collector-pulse${isRare(volume.pulse) ? ' is-rare' : ''}">${escapeHtml(pulseText(volume.pulse))}<small> (z ofert, które widziała aplikacja)</small></p>` : ''}<details class="collector-fold"${volume.maxPrice != null ? ' open' : ''}><summary>Kupuję do … zł${maxText}</summary><form class="collector-inline" data-volume-max><label class="field"><span class="sr-only">Kupuję do … zł</span><input name="max" type="number" min="0.01" step="0.01" inputmode="decimal" value="${volume.maxPrice != null ? (volume.maxPrice / 100).toFixed(2) : ''}" placeholder="np. 25,00"></label><button type="submit" class="button secondary compact">Zapisz</button></form><p class="inline-note" title="Oferta przypiętej książki (przez ISBN) w tej cenie lub tańsza trafia do „Nowych okazji” i na telefon, niezależnie od wyceny. Dotyczy tomów, których nie masz.">Oferta w tej cenie lub tańsza da powiadomienie.</p></details>${marketClose}`;
+  const hintBox = volume.state === 'missing' && volume.maxPrice == null && volume.works.length ? '<div data-price-hint></div>' : '';
+  const marketSection = `${marketOpen}${offer}${hintBox}${pulseText(volume.pulse) ? `<p class="collector-pulse${isRare(volume.pulse) ? ' is-rare' : ''}">${escapeHtml(pulseText(volume.pulse))}<small> (z ofert, które widziała aplikacja)</small></p>` : ''}<details class="collector-fold"${volume.maxPrice != null ? ' open' : ''}><summary>Kupuję do … zł${maxText}</summary><form class="collector-inline" data-volume-max><label class="field"><span class="sr-only">Kupuję do … zł</span><input name="max" type="number" min="0.01" step="0.01" inputmode="decimal" value="${volume.maxPrice != null ? (volume.maxPrice / 100).toFixed(2) : ''}" placeholder="np. 25,00"></label><button type="submit" class="button secondary compact">Zapisz</button></form><p class="inline-note" title="Oferta przypiętej książki (przez ISBN) w tej cenie lub tańsza trafia do „Nowych okazji” i na telefon, niezależnie od wyceny. Dotyczy tomów, których nie masz.">Oferta w tej cenie lub tańsza da powiadomienie.</p></details>${marketClose}`;
   const copiesSection = `<section><h4>Twoje egzemplarze</h4>${copies}<details class="collector-add-copy"><summary>${volume.copies.length ? 'Dodaj kolejny egzemplarz' : 'Dodaj ze szczegółami (cena, data, stan)'}</summary><form class="collector-copy-form" data-copy-add><label class="field"><span>Stan</span><select name="status"><option value="owned">Mam</option><option value="ordered">W drodze</option></select></label><label class="field"><span>Kondycja</span><select name="condition"><option value="">—</option>${conditions}</select></label><label class="field"><span>Cena zakupu, zł</span><input name="price" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="field"><span>Data</span><input name="date" type="date"></label><label class="field"><span>Skąd</span><input name="source" maxlength="120" placeholder="Vinted, kiermasz…"></label><label class="field"><span>Notatka</span><input name="note" maxlength="500" placeholder="wydanie, okładka…"></label><button type="submit" class="button primary compact">Dodaj</button></form></details></section>`;
   return `<div class="collector-drawer-head${volume.cover ? ' has-backdrop' : ''}">${volume.cover ? `<img class="collector-head-backdrop" src="${escapeHtml(volume.cover)}" alt="" aria-hidden="true">` : ''}<span class="collector-drawer-cover">${coverTile(volume.cover, volume.number, escapeHtml)}</span><div><p class="collector-kicker">Tom ${volume.number}${volume.section ? ` · ${escapeHtml(volume.section)}` : ''}</p><h3>${escapeHtml(volume.title)}</h3>${volume.originalTitle ? `<p class="collector-sub">${escapeHtml(volume.originalTitle)}</p>` : ''}${volume.aliases?.length ? `<p class="collector-sub">też: ${volume.aliases.map(escapeHtml).join(', ')}</p>` : ''}${volume.state === 'skipped' ? `<p class="collector-state is-skipped">${STATE_TEXT.skipped}</p>` : ''}</div><button type="button" class="button ghost compact collector-drawer-close" data-drawer-close aria-label="Zamknij">✕</button></div>
 ${drawerNavMarkup(neighbours, escapeHtml)}
@@ -1004,6 +1005,38 @@ ${readingSectionMarkup(volume, escapeHtml)}
 <section><details class="collector-fold"${volume.note ? ' open' : ''}><summary><h4>Notatka${volume.note ? ' <small>jest</small>' : ''}</h4></summary><form class="collector-inline" data-volume-note><label class="field"><span class="sr-only">Notatka</span><input name="note" maxlength="500" value="${escapeHtml(volume.note ?? '')}"></label><button type="submit" class="button ghost compact">Zapisz</button></form></details></section>`;
 }
 
+
+/** Fewest offers with a price before „Podpowiedź ceny” says anything. */
+export const PRICE_HINT_MIN = 5;
+
+/**
+ * „Podpowiedź ceny”: what the volume's books went for in every offer the app has seen (sold and
+ * gone ones too, each once): the median, the lower quarter, and a „Kupuję do” suggestion = the lower
+ * quarter rounded down to whole złoty. Nothing from fewer than PRICE_HINT_MIN prices. Pure (tested).
+ */
+export function priceHint(items) {
+  const seen = new Map();
+  for (const item of items ?? []) if (item.price != null && item.price > 0) seen.set(item.offerId, item.price);
+  const prices = [...seen.values()].sort((a, b) => a - b);
+  if (prices.length < PRICE_HINT_MIN) return null;
+  const at = (share) => prices[Math.floor((prices.length - 1) * share)];
+  const low = at(0.25);
+  const buyable = (items ?? []).filter((item) => item.buyable && item.price != null).map((item) => item.price);
+  return {
+    count: prices.length,
+    median: at(0.5),
+    low,
+    suggest: Math.max(100, Math.floor(low / 100) * 100),
+    cheapestNow: buyable.length ? Math.min(...buyable) : null,
+  };
+}
+
+/** The hint under „Na rynku” of a missing volume without its own price, with one click to set it. Pure (tested). */
+export function priceHintMarkup(hint, escapeHtml) {
+  if (!hint) return '';
+  const now = hint.cheapestNow != null && hint.cheapestNow <= hint.suggest ? ' <b class="collector-saving">Teraz jest oferta w tej cenie.</b>' : '';
+  return `<p class="collector-price-hint"><span>Zwykle <b>${escapeHtml(money(hint.median))}</b>; co czwarta oferta za <b>${escapeHtml(money(hint.low))}</b> lub mniej <small>(z ${hint.count} ofert, które widziała aplikacja)</small>.${now}</span><button type="button" class="button secondary compact" data-price-set="${hint.suggest}">Kupuję do ${escapeHtml(money(hint.suggest))}</button></p>`;
+}
 
 const AVAILABILITY = { available: 'dostępna', unconfirmed: 'dostępna?', reserved: 'zarezerwowana', sold: 'sprzedana', hidden: 'ukryta', not_seen: 'zniknęła', unknown: 'nieznana' };
 
@@ -1227,6 +1260,8 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     try {
       const answer = await json(`/api/collector/volumes/${encodeURIComponent(volumeId)}/offers`);
       if (openVolume === volumeId && box.isConnected) box.innerHTML = offersMarkup(answer, escapeHtml);
+      const hint = drawerBody.querySelector('[data-price-hint]');
+      if (openVolume === volumeId && hint) hint.innerHTML = priceHintMarkup(priceHint(answer.items), escapeHtml);
     } catch (error) {
       if (box.isConnected) box.innerHTML = `<p class="inline-note">Nie udało się wczytać ofert: ${escapeHtml(error.message)}</p>`;
     }
@@ -1579,6 +1614,10 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     if (!volume) return;
     if (target.dataset.drawerClose !== undefined) return closeDrawer();
     if (target.dataset.volumeOpen) return renderDrawer(target.dataset.volumeOpen);
+    if (target.dataset.priceSet) {
+      const grosze = Number(target.dataset.priceSet);
+      return act(() => send(`/api/collector/volumes/${encodeURIComponent(volume.id)}`, 'PUT', { maxPrice: grosze }), `Kupujesz do ${money(grosze)}.`);
+    }
     if (target.dataset.quick) {
       const status = target.dataset.quick;
       if (volume.state === status || (status === 'missing' && !volume.copies.length)) return;
