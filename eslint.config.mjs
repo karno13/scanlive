@@ -92,6 +92,7 @@ const browserGlobals = readonly([
 
 // Node scripts that drive Chromium: their page.evaluate callbacks use browser globals.
 const playwrightScripts = [
+  'scripts/extension-smoke.mjs',
   'scripts/browser-smoke.mjs',
   'scripts/css-snapshot.mjs',
   'scripts/measure-network.mjs',

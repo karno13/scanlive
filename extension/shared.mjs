@@ -2,8 +2,7 @@
 export function listingId(raw) {
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || !['www.vinted.pl', 'vinted.pl'].includes(url.hostname))
-      return null;
+    if (!['https://www.vinted.pl', 'https://vinted.pl'].includes(url.origin)) return null;
     return url.pathname.match(/^\/items\/(\d{1,20})(?:-|\/|$)/)?.[1] ?? null;
   } catch {
     return null;
@@ -11,11 +10,20 @@ export function listingId(raw) {
 }
 
 export function requestPath(message, senderUrl) {
+  if (message?.type === 'bookflip:wardrobe') {
+    try {
+      const url = new URL(senderUrl);
+      if (!['https://vinted.pl', 'https://www.vinted.pl'].includes(url.origin)) return null;
+      const id = url.pathname.match(/^\/member\/(\d{1,20})(?:-|\/|$)/)?.[1];
+      return id ? '/api/extension/wardrobe?' + new URLSearchParams({ id }) : null;
+    } catch {
+      return null;
+    }
+  }
   if (message?.type === 'bookflip:cards') {
     try {
       const sender = new URL(senderUrl);
-      if (sender.protocol !== 'https:' || !['vinted.pl', 'www.vinted.pl'].includes(sender.hostname))
-        return null;
+      if (!['https://vinted.pl', 'https://www.vinted.pl'].includes(sender.origin)) return null;
       if (!Array.isArray(message.ids) || !message.ids.length || message.ids.length > 20)
         return null;
       if (message.ids.some((id) => typeof id !== 'string' || !/^\d{1,20}$/.test(id))) return null;
@@ -56,7 +64,9 @@ export function requestPath(message, senderUrl) {
       isbnText.length > 180
     )
       return null;
-    return '/api/extension/identify?' + new URLSearchParams({ id, title, isbnText });
+    const query = new URLSearchParams({ id, title, isbnText });
+    if (message.cover === true) query.set('cover', '1');
+    return '/api/extension/identify?' + query;
   }
   if (message.type !== 'bookflip:isbn') return null;
   const isbn = String(message.isbn ?? '')

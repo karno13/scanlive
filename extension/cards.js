@@ -50,7 +50,42 @@
   const retry = document.createElement('button');
   retry.textContent = 'Odśwież';
   retry.type = 'button';
-  bar.append(status, filter, retry);
+  const maxPrice = document.createElement('input');
+  maxPrice.type = 'number';
+  maxPrice.min = '0';
+  maxPrice.step = '0.01';
+  maxPrice.placeholder = 'Cena do (zł)';
+  maxPrice.setAttribute('aria-label', maxPrice.placeholder);
+  const minGain = maxPrice.cloneNode();
+  minGain.placeholder = 'Różnica od (zł)';
+  minGain.setAttribute('aria-label', minGain.placeholder);
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Ranking okazji';
+  const ranking = document.createElement('ol');
+  details.append(summary, ranking);
+  const wardrobe = document.createElement('button');
+  wardrobe.type = 'button';
+  wardrobe.textContent = 'Analizuj szafę';
+  const report = document.createElement('div');
+  report.setAttribute('aria-live', 'polite');
+  bar.append(status, filter, maxPrice, minGain, retry, details, wardrobe, report);
+  const { grosze, visiblePrice } = globalThis.bookflipPurchase;
+  let rankingKey = '';
+  function meetsFilters(price, estimate) {
+    const max = grosze(maxPrice.value);
+    const min = grosze(minGain.value);
+    return (
+      (max == null || (price != null && price <= max)) &&
+      (min == null || (price != null && estimate != null && estimate - price >= min))
+    );
+  }
+  function cardPrice(anchor) {
+    const card = anchor.closest('[data-testid$="-item"]');
+    if (!card || card.querySelectorAll(selector).length !== 1) return null;
+    const element = card.querySelector('[data-testid$="--price"], [data-testid="item-price"]');
+    return element?.getClientRects().length ? visiblePrice(element.innerText || '') : null;
+  }
   shadow.append(bar);
   let page = '';
   let epoch = 0;
@@ -82,24 +117,33 @@
   function paint(card) {
     const cached = cache.get(card.id);
     const item = cached?.item;
+    const pagePrice = cardPrice(card.anchor);
     const state =
       item && (Date.now() - cached.at > ttl || error) && item.status === 'deal'
         ? 'stale'
-        : item?.status;
+        : item?.status === 'deal' && pagePrice != null && pagePrice !== item.price
+          ? 'stale'
+          : item?.status;
     const text = item
       ? 'BF: ' +
         (labels[state] || 'Brak danych') +
         (item.estimate != null ? ' · ~' + money(item.estimate) : '') +
         (item.suggestedTitle ? ' · ' + item.suggestedTitle : '') +
-        (item.price != null ? ' · baza ' + money(item.price) : '')
+        (pagePrice != null
+          ? ' · Vinted ' + money(pagePrice)
+          : item.price != null
+            ? ' · baza ' + money(item.price)
+            : '')
       : 'BF: oczekuje';
     if (card.badge.textContent !== text) card.badge.textContent = text;
     card.badge.style.background =
       state === 'deal' ? '#d9f5e5' : state === 'expensive' ? '#ffe5df' : '#f0f3f3';
     card.badge.style.color = '#173335';
     card.badge.style.outline =
-      filter.value !== 'all' &&
-      (filter.value === 'deal' ? state === 'deal' : item?.estimate != null)
+      (filter.value !== 'all' || maxPrice.value || minGain.value) &&
+      (filter.value === 'all' ||
+        (filter.value === 'deal' ? state === 'deal' : item?.estimate != null)) &&
+      meetsFilters(pagePrice ?? item?.price, item?.estimate)
         ? '3px solid #008b70'
         : 'none';
     card.badge.title =
@@ -108,6 +152,9 @@
         : 'Cena z lokalnej bazy, nie cena bieżąca. Ostatnia obserwacja: ' +
           (item?.lastSeenAt ?? 'brak') +
           '. Porównaj z ceną na Vinted przed zakupem.';
+    return state === 'deal' && meetsFilters(pagePrice ?? item.price, item.estimate)
+      ? { card, gain: item.estimate - item.price }
+      : null;
   }
 
   function update() {
@@ -121,7 +168,26 @@
     }
     status.textContent =
       error || 'BookFlip · ' + known + '/' + ids.size + ' wycen · ' + deals + ' okazji z bazy';
-    for (const card of cards.values()) paint(card);
+    const rows = [...cards.values()]
+      .map(paint)
+      .filter(Boolean)
+      .sort((a, b) => b.gain - a.gain)
+      .slice(0, 10);
+    const nextKey = JSON.stringify(
+      rows.map(({ card, gain }) => [card.anchor.href, card.title, gain]),
+    );
+    if (nextKey === rankingKey) return;
+    rankingKey = nextKey;
+    ranking.replaceChildren(
+      ...rows.map(({ card, gain }) => {
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = card.anchor.href;
+        link.textContent = (card.title || 'Oferta ' + card.id) + ' · ' + money(gain);
+        row.append(link);
+        return row;
+      }),
+    );
   }
 
   function schedule() {
@@ -148,10 +214,11 @@
       if (run !== epoch) return;
       if (!response?.ok || !Array.isArray(response.data?.items))
         throw Error(response?.error || 'Brak odpowiedzi BookFlip');
+      const returned = new Set(response.data.items.map((item) => item.id));
+      if (ids.some((id) => !returned.has(id))) throw Error('Niepełna odpowiedź BookFlip');
       for (const item of response.data.items) {
         if (ids.includes(item.id)) cache.set(item.id, { item, at: Date.now() });
       }
-      if (ids.some((id) => !cache.has(id))) throw Error('Niepełna odpowiedź BookFlip');
       while (cache.size > 1000) cache.delete(cache.keys().next().value);
       error = '';
     } catch (e) {
@@ -175,7 +242,9 @@
       for (const anchor of cards.keys()) remove(anchor);
       error = '';
       pausedUntil = 0;
+      report.textContent = '';
     }
+    wardrobe.hidden = !/^\/member\/\d/.test(location.pathname);
     for (const [anchor, card] of cards) {
       if (!anchor.isConnected || idOf(anchor) !== card.id || !card.badge.isConnected)
         remove(anchor);
@@ -203,16 +272,84 @@
         !/^(?:zdjęcie|image|photo|item|produkt)\b/i.test(alt)
           ? alt
           : '';
-      cards.set(anchor, { id, badge, title });
+      cards.set(anchor, { id, badge, title, anchor });
       observer.observe(anchor);
       paint(cards.get(anchor));
     }
-    if (cards.size && !host.isConnected) document.documentElement.append(host);
-    if (!cards.size) host.remove();
+    const showBar = cards.size > 0 || !wardrobe.hidden;
+    if (showBar && !host.isConnected) document.documentElement.append(host);
+    if (!showBar) host.remove();
     update();
     schedule();
   }
   filter.addEventListener('change', update);
+  maxPrice.addEventListener('input', update);
+  minGain.addEventListener('input', update);
+  const storage = chrome.storage?.local;
+  const preferences = 'vintedCardFilters';
+  let changed = false;
+  for (const input of [filter, maxPrice, minGain]) {
+    input.addEventListener('input', () => {
+      changed = true;
+    });
+    input.addEventListener('change', () => {
+      changed = true;
+      storage
+        ?.set({
+          [preferences]: { mode: filter.value, maxPrice: maxPrice.value, minGain: minGain.value },
+        })
+        .catch(() => {});
+    });
+  }
+  storage
+    ?.get(preferences)
+    .then((values) => {
+      const saved = values[preferences];
+      if (changed || !saved) return;
+      if (['all', 'deal', 'known'].includes(saved.mode)) filter.value = saved.mode;
+      if (grosze(saved.maxPrice) != null) maxPrice.value = saved.maxPrice;
+      if (grosze(saved.minGain) != null) minGain.value = saved.minGain;
+      update();
+    })
+    .catch(() => {});
+  wardrobe.addEventListener('click', async () => {
+    const run = epoch;
+    const url = location.href;
+    wardrobe.disabled = true;
+    report.textContent = 'Sprawdzam oferty sprzedawcy zapisane w BookFlip…';
+    try {
+      const answer = await chrome.runtime.sendMessage({ type: 'bookflip:wardrobe' });
+      if (run !== epoch || url !== location.href) return;
+      if (!answer?.ok) throw Error(answer?.error || 'Brak odpowiedzi BookFlip');
+      const { count, offers, bundle, bundlePrice, bundleWorth } = answer.data;
+      report.textContent =
+        'Wycenione oferty w bazie: ' +
+        count +
+        ' · Zestaw: ' +
+        bundle.length +
+        ' · Suma cen: ' +
+        money(bundlePrice) +
+        ' · Wycena: ' +
+        money(bundleWorth);
+      const list = document.createElement('ul');
+      list.style.cssText = 'max-height:180px;overflow:auto';
+      for (const offer of offers) {
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        const id = /^Vinted:(\d{1,20})$/.exec(offer.offerId)?.[1];
+        if (id) link.href = location.origin + '/items/' + id;
+        link.textContent = offer.title + ' · ' + money(offer.price) + ' / ' + money(offer.worth);
+        if (bundle.includes(offer.offerId)) link.textContent += ' · w zestawie';
+        row.append(link);
+        list.append(row);
+      }
+      report.append(list);
+    } catch (failure) {
+      if (run === epoch) report.textContent = failure.message;
+    } finally {
+      wardrobe.disabled = false;
+    }
+  });
   retry.addEventListener('click', () => {
     cache.clear();
     pausedUntil = 0;

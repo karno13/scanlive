@@ -62,7 +62,155 @@
   const hunterInfo = node('div');
   hunterInfo.setAttribute('aria-live', 'polite');
   form.append(isbnLabel, isbn, priceLabel, price, submit, hunterInfo);
-  panel.append(header, info, refresh, node('hr'), form);
+  const { grosze, visiblePrice, purchase } = globalThis.bookflipPurchase;
+  const live = node('p');
+  const tools = node('details');
+  tools.append(node('summary', 'Kalkulator i szkic ogłoszenia'));
+  const fields = [
+    'Cena zakupu (zł)',
+    'Dostawa i ochrona (zł)',
+    'Koszty sprzedaży (zł)',
+    'Cena odsprzedaży (zł)',
+  ].map((name, index) => {
+    const label = node('label', name);
+    const input = node('input');
+    input.inputMode = 'decimal';
+    input.maxLength = 10;
+    input.defaultValue = index === 1 || index === 2 ? '0' : '';
+    label.append(input);
+    tools.append(label);
+    return input;
+  });
+  const totals = node('p');
+  const condition = node('label', 'Stan egzemplarza i ewentualne wady');
+  const conditionText = node('input');
+  conditionText.maxLength = 250;
+  condition.append(conditionText);
+  const draft = node('textarea');
+  draft.rows = 6;
+  draft.setAttribute('aria-label', 'Szkic ogłoszenia do skopiowania');
+  const createDraft = node('button', 'Przygotuj szkic');
+  createDraft.type = 'button';
+  tools.append(totals, condition, createDraft, draft);
+  let bookTitle = '';
+  let previousPrice = null;
+  function calculate() {
+    const amounts = fields.map(({ value }) => grosze(value));
+    const result = purchase(amounts.slice(0, 3), amounts[3]);
+    totals.textContent = result
+      ? 'Koszt: ' +
+        money(result.total) +
+        ' · Zysk: ' +
+        money(result.profit) +
+        ' · ROI: ' +
+        (result.roi == null ? '—' : result.roi.toFixed(1) + '%')
+      : 'Uzupełnij ceny i koszty w zł.';
+  }
+  function syncPrice() {
+    const candidates = document.querySelectorAll(
+      'main [data-testid="item-price"], main [data-testid="item-price-value"], main [itemprop="price"]',
+    );
+    const amounts = new Set(
+      [...candidates]
+        .filter((element) => element.getClientRects().length)
+        .map((element) => visiblePrice(element.innerText || ''))
+        .filter((amount) => amount > 0),
+    );
+    const current = amounts.size === 1 ? [...amounts][0] : null;
+    const label =
+      current == null
+        ? 'Cena na stronie: wpisz ręcznie'
+        : 'Cena widoczna na Vinted: ' + money(current);
+    if (live.textContent !== label) live.textContent = label;
+    if (current !== previousPrice) {
+      const old = previousPrice == null ? '' : (previousPrice / 100).toFixed(2);
+      const next = current == null ? '' : (current / 100).toFixed(2);
+      if (fields[0].value === old) fields[0].value = next;
+      if (price.value === old) price.value = next;
+      previousPrice = current;
+      calculate();
+    }
+  }
+  for (const input of fields) input.addEventListener('input', calculate);
+  createDraft.addEventListener('click', () => {
+    draft.value = [
+      bookTitle || pageEvidence().title,
+      isbn.value ? 'ISBN do potwierdzenia: ' + isbn.value : '',
+      'Stan: ' + (conditionText.value.trim() || '[uzupełnij]'),
+      fields[3].value ? 'Cena proponowana: ' + money(grosze(fields[3].value)) : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  });
+  const cover = node('details');
+  cover.append(node('summary', 'Odczytaj okładkę lub kod kreskowy'));
+  const coverFile = node('input');
+  coverFile.type = 'file';
+  coverFile.accept = 'image/*';
+  coverFile.setAttribute('aria-label', 'Zdjęcie okładki lub kodu kreskowego');
+  const coverText = node('input');
+  coverText.placeholder = 'Wklej tekst OCR lub ISBN z okładki';
+  coverText.setAttribute('aria-label', coverText.placeholder);
+  coverText.maxLength = 250;
+  const lookup = node('button', 'Szukaj w katalogu');
+  lookup.type = 'button';
+  const coverResult = node('p');
+  coverResult.setAttribute('aria-live', 'polite');
+  cover.append(coverFile, coverText, lookup, coverResult);
+  let coverRun = 0;
+  coverFile.addEventListener('change', async () => {
+    const run = ++coverRun;
+    const file = coverFile.files[0];
+    if (!file) return;
+    if (file.size > 12 * 1024 * 1024) {
+      coverResult.textContent = 'Wybierz obraz do 12 MB.';
+      return;
+    }
+    let bitmap;
+    try {
+      bitmap = await globalThis.createImageBitmap(file, { resizeWidth: 1600 });
+      const Barcode = globalThis.BarcodeDetector;
+      const Text = globalThis.TextDetector;
+      const barcode =
+        Barcode &&
+        (await new Barcode({ formats: ['ean_13'] }).detect(bitmap)).find(({ rawValue }) =>
+          /^97[89]\d{10}$/.test(rawValue),
+        );
+      const value =
+        barcode?.rawValue ||
+        (Text && (await new Text().detect(bitmap)).map(({ rawValue }) => rawValue).join(' '));
+      if (run !== coverRun) return;
+      if (value) coverText.value = value.slice(0, 250);
+      coverResult.textContent = value
+        ? 'Sprawdź odczyt i wyszukaj.'
+        : 'Wklej tekst OCR lub wpisz ISBN ręcznie.';
+    } catch {
+      if (run === coverRun)
+        coverResult.textContent = 'Odczyt niedostępny. Wklej tekst OCR lub wpisz ISBN.';
+    } finally {
+      bitmap?.close();
+    }
+  });
+  lookup.addEventListener('click', async () => {
+    const id = currentId;
+    const text = coverText.value.trim();
+    const run = ++coverRun;
+    if (!id || !text) return;
+    const number = text.match(/(?:^|\b)(97[89]\d{10}|\d{9}[\dX])\b/i)?.[1];
+    if (number) {
+      isbn.value = number;
+      form.requestSubmit();
+      coverResult.textContent = 'Sprawdź wynik w sekcji ISBN.';
+      return;
+    }
+    coverResult.textContent = 'Szukam w lokalnym katalogu…';
+    const result = await send({ type: 'bookflip:identify', id, title: text, cover: true });
+    if (run !== coverRun || id !== currentId) return;
+    coverResult.textContent = !result.ok
+      ? result.error
+      : (result.data.candidates || []).map((item) => item.title).join(' · ') || 'Brak dopasowania.';
+  });
+  panel.append(header, live, info, refresh, node('hr'), form, tools, cover);
   const open = node('button', 'BookFlip');
   open.type = 'button';
   open.hidden = true;
@@ -172,6 +320,12 @@
       return suggest(id, run);
     }
     const data = result.data;
+    bookTitle = data.title ?? '';
+    const estimate = data.worth?.estimate ?? null;
+    if (estimate != null && !fields[3].value) {
+      fields[3].value = (estimate / 100).toFixed(2);
+      calculate();
+    }
     line(info, data.title ?? 'Oferta zapisana w BookFlip');
     line(info, 'Cena zapisana w bazie: ' + money(data.storedPrice));
     if (Number.isFinite(data.lastSeenAt))
@@ -206,10 +360,23 @@
 
   function navigate() {
     const id = location.pathname.match(/^\/items\/(\d{1,20})(?:-|\/|$)/)?.[1] ?? null;
-    if (id === currentId) return;
+    if (id === currentId) {
+      if (id) syncPrice();
+      return;
+    }
     currentId = id;
     generation++;
     hunterGeneration++;
+    coverRun++;
+    bookTitle = '';
+    previousPrice = null;
+    for (const input of fields) input.value = input.defaultValue;
+    draft.value =
+      conditionText.value =
+      coverText.value =
+      coverFile.value =
+      coverResult.textContent =
+        '';
     isbn.value = '';
     price.value = '';
     hunterInfo.replaceChildren();
@@ -221,6 +388,8 @@
     if (!host.isConnected) document.documentElement.append(host);
     panel.hidden = false;
     open.hidden = true;
+    syncPrice();
+    calculate();
     analyze();
   }
   navigate();

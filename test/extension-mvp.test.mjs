@@ -10,6 +10,7 @@ test('extension only recognizes Polish Vinted listing URLs', () => {
   assert.equal(listingId(url), '12345');
   assert.equal(listingId('https://vinted.pl/items/12345'), '12345');
   assert.equal(listingId('https://vinted.pl.example/items/12345'), null);
+  assert.equal(listingId('https://vinted.pl:8443/items/12345'), null);
   assert.equal(listingId('https://www.vinted.pl/catalog'), null);
 });
 
@@ -60,6 +61,13 @@ test('extension pairing is scoped to local read-only routes', () => {
     assert.equal(
       validateBookflipRequest({ ...request, url: '/api/extension/cards?ids=123' }),
       null,
+    );
+    const wardrobe = { ...request, url: '/api/extension/wardrobe?id=123' };
+    assert.equal(validateBookflipRequest(wardrobe), null);
+    assert.equal(validateBookflipRequest({ ...wardrobe, method: 'POST' }).error, 'INVALID_ORIGIN');
+    assert.equal(
+      validateBookflipRequest({ ...wardrobe, url: '/api/extension/wardrobe/private' }).error,
+      'INVALID_ORIGIN',
     );
     assert.equal(
       validateBookflipRequest({ ...request, url: '/api/stock' }).error,

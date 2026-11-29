@@ -101,12 +101,12 @@ export function identifyListing(repository, input, at = Date.now()) {
     .get(offerId);
   if (existing?.isSet || looksLikeBundle(title) || looksLikeBundle(existing?.original_title))
     return { status: 'bundle', candidates: [] };
-  if (existing?.matched) return { status: 'already_matched', candidates: [] };
+  if (existing?.matched && !input.cover) return { status: 'already_matched', candidates: [] };
   const effectiveTitle = title || existing?.original_title || '';
   const isbnEvidence = extractOfferISBN({
     title: effectiveTitle,
     description: input.isbnText || '',
-    ...(existing?.observed_isbn ? { isbn: existing.observed_isbn } : {}),
+    ...(existing?.observed_isbn && !input.cover ? { isbn: existing.observed_isbn } : {}),
   });
   if (isbnEvidence.reviewRequired || isbnEvidence.status === 'invalid')
     return { status: 'isbn_review', candidates: [], isbn: isbnEvidence.candidateIsbn };
@@ -146,10 +146,14 @@ export function identifyListing(repository, input, at = Date.now()) {
     return { status: 'missing', candidates: [] };
   const index = titleDirectory(database, at);
   const hits = new Map();
-  for (const word of tokens) for (const item of index.get(word) ?? []) hits.set(item.id, item);
-  if (hits.size > 300) return { status: 'ambiguous', candidates: [] };
+  for (const word of tokens) {
+    for (const item of index.get(word) ?? []) {
+      hits.set(item.id, item);
+      if (hits.size > 300) return { status: 'ambiguous', candidates: [] };
+    }
+  }
+  const wanted = extractVolume(effectiveTitle);
   const pool = [...hits.values()].filter((item) => {
-    const wanted = extractVolume(effectiveTitle);
     const found = extractVolume(item.title);
     return (
       !derivativeMarker(effectiveTitle, item.title) &&

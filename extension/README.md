@@ -22,10 +22,10 @@ npm start
 
 Linux/macOS: `BOOKFLIP_EXTENSION_ID=IDENTYFIKATOR_ROZSZERZENIA npm start`.
 
-## Zakres MVP
+## Panel oferty
 
 - Rozpoznanie ID oferty z adresu strony, odczyt istniejącej wyceny BookFlip.
-- Cena zapisana w bazie i czas ostatniej obserwacji (nie cena na żywo).
+- Cena z widocznego pola Vinted, osobno cena zapisana i czas obserwacji BookFlip.
 - Ręczna analiza ISBN i opcjonalnie ceny poprzez istniejący endpoint Łowcy.
 - Obsługa nieznanej oferty, niedostępnego silnika i nawigacji bez przeładowania.
 
@@ -61,16 +61,61 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
   nigdy nie dostaje zielonego oznaczenia okazji na podstawie sugestii.
 - Dopasowanie używa lokalnego indeksu tytułów (cache 60 s), bez połączeń
   z zewnętrznymi katalogami, bez zapisu i bez pobierania dodatkowych stron.
-- Aktualna cena oferty nie jest jeszcze automatycznie odczytywana.
-  Selektory Vinted wymagają sprawdzenia na żywo; przy braku danych pozostaje
-  ręczny ISBN. Zawsze sprawdź konkretny egzemplarz przed zakupem.
+- Zawsze sprawdź konkretny egzemplarz przed zakupem.
+
+## Analiza zakupu i sprzedaży (0.4)
+
+- Panel odczytuje jednoznaczną widoczną cenę w PLN. Gdy pole jest niedostępne albo
+  występują sprzeczne ceny, wpisz kwotę ręcznie. Cena z Vinted zasila kalkulator,
+  a zapis BookFlip pozostaje dostępny obok wyceny.
+- Kalkulator odejmuje cenę zakupu, dostawę i ochronę oraz koszty sprzedaży od
+  oczekiwanej ceny odsprzedaży. ROI to zysk podzielony przez całkowity koszt.
+  Wycena BookFlip jest edytowalną propozycją ceny odsprzedaży.
+- Na listach można wyróżniać oferty według ceny maksymalnej i minimalnej
+  różnicy względem wyceny. Ustawienia zapisują się lokalnie w rozszerzeniu.
+  Ranking pokazuje do 10 okazji na załadowanych
+  kartach, według różnicy ceny i wyceny, przed kosztami. Niezgodność odczytanej
+  ceny ze stanem BookFlip wyklucza kartę z rankingu do aktualizacji danych.
+- Przycisk **Analizuj szafę** działa na profilu sprzedawcy. BookFlip analizuje
+  do 500 ostatnio widzianych kwalifikujących się ofert tego sprzedawcy,
+  pokazuje 20 najlepszych i proponuje do 10 różnych wydań o największej
+  dodatniej różnicy względem wyceny. Suma nie uwzględnia rabatów ani wysyłki.
+- Wybierz lokalne zdjęcie okładki lub kodu kreskowego. Odczyt odbywa się
+  w przeglądarce. Detektory kodów i OCR zależą od wersji przeglądarki
+  oraz systemu. Przy braku detektora można wkleić wynik OCR albo wpisać ISBN.
+  Do BookFlip trafia tekst po kliknięciu wyszukiwania. Sprawdź sugestię w katalogu.
+- Asystent tworzy edytowalny szkic do skopiowania z tytułem, ISBN, stanem
+  i proponowaną ceną. Uzupełnij stan egzemplarza i sprawdź ISBN przed użyciem.
 
 ## Testy
 
 ```sh
-node --test test/extension-mvp.test.mjs test/extension-identification.test.mjs
+node --test test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
 npm run verify
+node scripts/extension-smoke.mjs
 ```
+
+Smoke rozszerzenia wymaga Playwright i zainstalowanego Chrome. Symuluje stronę
+Vinted oraz odpowiedzi BookFlip. Dla Edge ustaw `BOOKFLIP_SMOKE_CHANNEL=msedge`.
 
 Test ręczny: znana oferta, nieznana oferta, błędny ISBN, wyłączony serwer,
 przejście na kolejne ogłoszenie, przejście na stronę główną i zwinięcie panelu.
+Sprawdź też aktualizację ceny po nawigacji, zachowanie ręcznej korekty,
+rozbieżność ceny na karcie, ranking po zmianie filtrów, profil sprzedawcy,
+odczyt okładki oraz skopiowanie szkicu. Uruchamiaj testy na bazie tymczasowej.
+
+## Przegląd implementacji PR #5
+
+- Cache kart mógł zamaskować niepełną odpowiedź, gdy zawierał wpis z poprzedniej
+  partii. Kompletność jest teraz sprawdzana przed aktualizacją cache.
+- Nieaktualna cena mogła premiować kartę mimo innej ceny widocznej na stronie.
+  Jawna rozbieżność wstrzymuje oznaczenie okazji i udział w rankingu.
+- Szerokie dopasowanie tytułu budowało pełną mapę trafień przed sprawdzeniem
+  limitu. Przerywa po 301 różnych wydaniach, a numer tomu jest liczony raz.
+- Zapytanie szafy ogranicza sprzedawcę w SQL, korzysta z indeksu
+  `(source, seller_id)` i zwraca wyłącznie pola wykorzystywane przez panel.
+  Worker wyprowadza ID sprzedawcy z adresu karty i kieruje żądanie GET do
+  stałego adresu loopback. Limit czasu zapytania wynosi 10 s.
+- Selektory zależą od HTML Vinted. Zmiany w rzeczywistym układzie ofert,
+  kompletność domyślnego OCR i czas zapytań na dużej bazie wymagają
+  weryfikacji na konkretnym środowisku.
