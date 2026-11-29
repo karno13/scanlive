@@ -48,6 +48,7 @@ import {
   finishLineMarkup,
   priceHint,
   priceHintMarkup,
+  budgetMarkup,
   tabsMarkup,
   tileMarkup,
   unassignedMarkup,
@@ -778,4 +779,16 @@ test('„Podpowiedź ceny”: the median and the lower quarter of the offers see
   assert.match(html, /data-price-set="4400">Kupuję do 44,00\s?zł/);
   assert.equal(priceHintMarkup(null, escapeHtml), '');
   assert.equal(priceHint([item('a', 1250), item('b', 1250), item('c', 1300), item('d', 1400), item('e', 1500)]).suggest, 1200);
+});
+
+test('„Budżet miesiąca”: a quiet form without a budget; the month, what is left and the plan with a budget; over budget', () => {
+  assert.match(budgetMarkup(null, escapeHtml), /<details class="collector-budget is-empty"><summary>Ustaw budżet miesiąca/);
+  const budget = { monthly: 20000, month: '2026-11', spent: 5000, copies: 2, left: 15000, total: 7000, plan: [{ volumeId: 'v', collectionId: 's', collection: 'WH <1>', number: 6, title: 'Ogród', price: 4000, url: 'https://www.vinted.pl/items/6', deal: true }, { volumeId: 'w', collectionId: 's', collection: 'WH', number: 7, title: 'Siódmy', price: 3000, url: 'https://www.vinted.pl/items/7', deal: false }] };
+  const html = budgetMarkup(budget, escapeHtml);
+  assert.match(html, /Budżet: listopad<\/span><b>50,00\s?zł<\/b> z 200,00\s?zł · zostało <b>150,00\s?zł<\/b>/);
+  assert.match(html, /W reszcie zmieścisz \(70,00\s?zł\)/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/6"[^>]*><b>40,00\s?zł<\/b> t\. 6 Ogród<small>WH &#60;1&#62;<\/small>/);
+  assert.match(html, /name="monthly"[^>]*value="200"/);
+  assert.doesNotMatch(html, /style=/);
+  assert.match(budgetMarkup({ ...budget, spent: 25000, left: 0, plan: [], total: 0 }, escapeHtml), /is-over.*ponad o 50,00\s?zł.*Budżet tego miesiąca jest wykorzystany/);
 });

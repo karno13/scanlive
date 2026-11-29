@@ -25,6 +25,7 @@ import { photosOfCopies } from './collector-photos.mjs';
 import { volumePulses } from './collector-rarity.mjs';
 import { collectorSellers } from './collector-sellers.mjs';
 import { recordShelfValue, shelfValueTrend } from './collector-value.mjs';
+import { collectorBudget } from './collector-budget.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction?: (work: () => any) => any }} Repo */
 
@@ -1560,12 +1561,25 @@ export function finishLineOf(detail) {
     if (!missing.length || missing.length > FINISH_LINE_MAX || have < 1 || counted.length < 2)
       continue;
     if (!missing.every((/** @type {any} */ v) => v.cheapest)) continue;
+    // One line per set of volumes to buy: a sub-series holding every missing volume of the whole
+    // collection gives way to the collection (finishing it is the bigger step).
+    const key = missing
+      .map((/** @type {any} */ v) => v.id)
+      .sort()
+      .join(',');
+    const same = lines.findIndex((line) => line.key === key);
+    if (same >= 0 && !group.whole) continue;
+    if (same >= 0) lines.splice(same, 1);
     lines.push({
+      key,
       collectionId: detail.id,
       collection: detail.name,
       section: group.whole ? null : group.section,
       whole: Boolean(group.whole) || !sections.length,
+      // The volumes without a sub-series of a collection that has sub-series.
+      loose: !group.whole && !group.section && sections.length > 0,
       have,
+      owned: counted.filter((/** @type {any} */ v) => v.state === 'owned').length,
       total: counted.length,
       cost: missing.reduce(
         (/** @type {number} */ sum, /** @type {any} */ v) => sum + v.cheapest.price,
@@ -1679,6 +1693,8 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
       // Each book once, though it fills a volume in two collections.
       cost: merged.reduce((sum, item) => sum + item.cheapest.price, 0),
     },
+    // „Budżet miesiąca”: what this month cost and what still fits (collector-budget.mjs).
+    budget: collectorBudget(repository, merged, { at }),
     // „Blisko mety”: the fewest volumes to buy first, then the cheapest.
     finishLine: finishLine
       .sort((a, b) => a.missing.length - b.missing.length || a.cost - b.cost)

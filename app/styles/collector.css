@@ -2901,3 +2901,82 @@
 .collector-price-hint small {
   color: var(--muted);
 }
+/* „Budżet miesiąca” at the top of „Oferty teraz”. */
+.collector-budget {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.collector-budget.is-empty {
+  display: block;
+  padding: 10px 16px;
+  box-shadow: none;
+}
+.collector-budget.is-empty > summary,
+.collector-budget-edit > summary {
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.collector-budget.is-empty small {
+  font-weight: 400;
+}
+.collector-budget.is-over {
+  border-color: var(--warn-line);
+}
+.collector-budget-head {
+  display: grid;
+  gap: 6px;
+}
+.collector-budget-head p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+}
+.collector-budget-head b {
+  font-size: 18px;
+}
+.collector-budget-over {
+  color: var(--warn-text);
+}
+.collector-budget .collector-kicker {
+  margin: 0;
+}
+.collector-budget-plan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-budget-plan a {
+  display: grid;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--good);
+  border-radius: var(--radius-sm);
+  background: var(--good-soft);
+  color: var(--text);
+  text-decoration: none;
+}
+.collector-budget-plan b {
+  color: var(--good);
+}
+.collector-budget-plan small {
+  color: var(--muted);
+}
+.collector-budget-edit small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.collector-budget-form {
+  margin-top: 8px;
+}

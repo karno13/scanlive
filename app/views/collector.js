@@ -643,6 +643,23 @@ function huntRowMarkup(item, escapeHtml) {
 }
 
 /**
+ * „Budżet miesiąca” at the top of „Oferty teraz”: without a budget a small form; with one the bar of
+ * this month, what is left and the missing volumes that fit the rest, each offer one click away. Pure (tested).
+ */
+export function budgetMarkup(budget, escapeHtml) {
+  const form = (value) => `<form class="collector-inline collector-budget-form" data-budget-form><label class="field"><span>Budżet na miesiąc, zł</span><input name="monthly" type="number" min="0" step="1" inputmode="numeric" value="${value ? Math.round(value / 100) : ''}" placeholder="np. 200"></label><button type="submit" class="button secondary compact">${value ? 'Zmień' : 'Ustaw'}</button></form>`;
+  if (!budget) return `<details class="collector-budget is-empty"><summary>Ustaw budżet miesiąca <small>— podpowiem, co zmieści się w reszcie</small></summary>${form(null)}</details>`;
+  const over = budget.spent > budget.monthly;
+  const percent = Math.min(100, Math.round((budget.spent / budget.monthly) * 100));
+  const plan = budget.plan.length
+    ? `<p class="collector-kicker">W reszcie zmieścisz${budget.plan.length > 1 ? ` (${escapeHtml(money(budget.total))})` : ''}</p><ul class="collector-budget-plan">${budget.plan
+        .map((item) => `<li><a href="${escapeHtml(safeOfferHref(item.url))}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(money(item.price))}</b> t. ${item.number} ${escapeHtml(item.title)}<small>${escapeHtml(item.collection)}</small></a></li>`)
+        .join('')}</ul>`
+    : `<p class="collector-sub">${budget.left ? 'Żadna oferta na brak nie mieści się w reszcie budżetu.' : 'Budżet tego miesiąca jest wykorzystany.'}</p>`;
+  return `<section class="collector-budget${over ? ' is-over' : ''}"><div class="collector-budget-head"><p><span class="collector-kicker">Budżet: ${escapeHtml(MONTH_NAMES[Number(budget.month.slice(5, 7)) - 1] ?? budget.month)}</span><b>${escapeHtml(money(budget.spent))}</b> z ${escapeHtml(money(budget.monthly))} · ${over ? `<b class="collector-budget-over">ponad o ${escapeHtml(money(budget.spent - budget.monthly))}</b>` : `zostało <b>${escapeHtml(money(budget.left))}</b>`}</p>${progressBar(percent, `wydane ${percent}% budżetu`)}</div>${plan}<details class="collector-budget-edit"><summary>Zmień budżet</summary>${form(budget.monthly)}<small>Wydane = ceny zakupu egzemplarzy z tego miesiąca (data egzemplarza, inaczej dzień zapisu). Puste pole albo 0 wyłącza budżet.</small></details></section>`;
+}
+
+/**
  * „Blisko mety”: started sub-series (or collections) that 1–3 purchases finish, every missing
  * volume with an offer now: the covers in a row, the cost of finishing, each offer one click away
  * and „Kupiłem wszystkie” (one request that skips a volume already having a copy). Pure (tested).
@@ -651,13 +668,13 @@ export function finishLineMarkup(lines, escapeHtml) {
   if (!lines?.length) return '';
   const cards = lines
     .map((line) => {
-      const name = line.section ? `${line.collection} · ${line.section}` : line.collection;
+      const name = line.section ? `${line.collection} · ${line.section}` : line.loose ? `${line.collection} · bez podserii` : line.collection;
       const slots = line.missing
         .map((volume) => `<li><a class="collector-finish-slot" href="${escapeHtml(safeOfferHref(volume.url))}" target="_blank" rel="noopener noreferrer"><span class="collector-finish-cover">${coverTile(volume.cover, volume.number, escapeHtml)}</span><span><b>t. ${volume.number}</b> ${escapeHtml(volume.title)}<small>${escapeHtml(money(volume.price))} · ${escapeHtml(volume.source ?? '')}</small></span></a></li>`)
         .join('');
       const ids = line.missing.map((volume) => volume.volumeId).join(',');
       const count = line.missing.length;
-      return `<article class="collector-finish"><header><p class="collector-kicker">${count === 1 ? 'Brakuje 1 tomu' : `Brakuje ${count} tomów`}</p><h4>${escapeHtml(name)}</h4><p class="collector-finish-bar">${progressBar(Math.round((line.have / line.total) * 100), `masz ${line.have} z ${line.total}`)}<small>${line.have} z ${line.total} → ${line.total} z ${line.total} za <b>${escapeHtml(money(line.cost))}</b></small></p></header><ul class="collector-finish-slots">${slots}</ul><button type="button" class="button ghost compact" data-hunt-ordered="${escapeHtml(ids)}">Kupiłem ${count === 1 ? 'ten tom' : 'wszystkie'}</button></article>`;
+      return `<article class="collector-finish"><header><p class="collector-kicker">${count === 1 ? 'Brakuje 1 tomu' : `Brakuje ${count} tomów`}</p><h4>${escapeHtml(name)}</h4><p class="collector-finish-bar">${progressBar(Math.round((line.have / line.total) * 100), `masz lub w drodze ${line.have} z ${line.total}`)}<small>${line.have} z ${line.total}${line.owned != null && line.owned < line.have ? ` (${line.have - line.owned} w drodze)` : ''} → ${line.total} z ${line.total} za <b>${escapeHtml(money(line.cost))}</b></small></p></header><ul class="collector-finish-slots">${slots}</ul><button type="button" class="button ghost compact" data-hunt-ordered="${escapeHtml(ids)}">Kupiłem ${count === 1 ? 'ten tom' : 'wszystkie'}</button></article>`;
     })
     .join('');
   return `<section class="collector-finish-line"><h3 class="collector-section">Blisko mety <small>domknij serię 1–3 zakupami</small></h3><div class="collector-finish-grid">${cards}</div></section>`;
@@ -702,7 +719,7 @@ export function huntMarkup(hunt, alertsOnlyMine, escapeHtml, { limit = HUNT_PAGE
   const s = hunt.summary;
   const head = `<section class="collector-hero collector-hunt-hero"><div><p class="collector-kicker">Oferty teraz</p><h2>${s.withOffer} ${plural(s.withOffer, 'brak ma', 'braki mają', 'braków ma')} teraz ofertę</h2><p class="collector-sub">z ${s.missing} ${plural(s.missing, 'brakującego tomu', 'brakujących tomów', 'brakujących tomów')}${s.belowWorth ? ` · <b>${s.belowWorth} poniżej wyceny</b>` : ''}${s.inBudget ? ` · <b>${s.inBudget} w Twojej cenie</b>` : ''}${s.rare ? ` · <b>${s.rare} ${plural(s.rare, 'rzadki', 'rzadkie', 'rzadkich')}</b>` : ''}${s.books != null && s.books < s.withOffer ? ` · ${s.books} ${plural(s.books, 'książka', 'książki', 'książek')} (część tomów jest w 2 kolekcjach)` : ''}</p></div><dl class="collector-stats"><div><dt>Wszystkie najtańsze razem</dt><dd>${money(s.cost)}</dd></div></dl></section>`;
   const alerts = `<label class="check-row collector-alerts is-quiet"><input type="checkbox" data-collector-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach na braki z moich kolekcji</span></label>`;
-  if (!hunt.items.length) return `${head}<p class="collector-empty-state">Teraz żaden brakujący tom nie ma oferty. Snajper ich szuka; nowe pojawią się tutaj.</p>${alerts}`;
+  if (!hunt.items.length) return `${head}${budgetMarkup(hunt.budget, escapeHtml)}<p class="collector-empty-state">Teraz żaden brakujący tom nie ma oferty. Snajper ich szuka; nowe pojawią się tutaj.</p>${alerts}`;
   const good = hunt.items.filter((item) => item.inBudget || item.rare || item.cheapest.saving > 0);
   const rest = hunt.items.filter((item) => !(item.inBudget || item.rare || item.cheapest.saving > 0));
   const section = (title, items, open) => {
@@ -711,7 +728,7 @@ export function huntMarkup(hunt, alertsOnlyMine, escapeHtml, { limit = HUNT_PAGE
     const more = items.length - shown.length;
     return `<details class="collector-hunt-section"${open ? ' open' : ''}><summary><h3 class="collector-section">${title} <small>${items.length}</small></h3></summary><ul class="collector-hunt is-cards">${shown.map((item) => huntRowMarkup(item, escapeHtml)).join('')}</ul>${more > 0 ? `<button type="button" class="button ghost compact collector-hunt-more" data-hunt-more>Pokaż więcej (jeszcze ${more})</button>` : ''}</details>`;
   };
-  return `${head}${finishLineMarkup(hunt.finishLine, escapeHtml)}${section('W Twojej cenie, poniżej wyceny albo rzadkie', good, true)}${sellersMarkup(hunt.sellers, escapeHtml)}${section(good.length ? 'Pozostałe' : 'Oferty na braki', rest, !good.length)}${alerts}`;
+  return `${head}${budgetMarkup(hunt.budget, escapeHtml)}${finishLineMarkup(hunt.finishLine, escapeHtml)}${section('W Twojej cenie, poniżej wyceny albo rzadkie', good, true)}${sellersMarkup(hunt.sellers, escapeHtml)}${section(good.length ? 'Pozostałe' : 'Oferty na braki', rest, !good.length)}${alerts}`;
 }
 
 /** The form of a new collection: a ready list or a pasted one. Pure (tested). */
@@ -1284,12 +1301,14 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   // ← and → browse the volumes of the collection while the drawer is open (not while typing).
   drawer.addEventListener('keydown', (event) => {
     if (!openVolume || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    // Alt+← is the browser's back; a held key would load the offers of every volume on the way.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
     if (event.target.closest?.('input, select, textarea, [contenteditable]')) return;
     const step = drawerBody.querySelector(`[data-step-dir="${event.key === 'ArrowLeft' ? 'prev' : 'next'}"]`);
     if (!step) return;
     event.preventDefault();
     renderDrawer(step.dataset.volumeOpen);
-    drawerBody.querySelector(`[data-step-dir="${event.key === 'ArrowLeft' ? 'prev' : 'next'}"]`)?.focus();
+    (drawerBody.querySelector(`[data-step-dir="${event.key === 'ArrowLeft' ? 'prev' : 'next'}"]`) ?? drawerBody.querySelector('[data-step-dir]'))?.focus();
   });
   drawer.addEventListener('close', () => {
     openVolume = null;
@@ -1571,6 +1590,14 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       if (builder.matches('[data-section-add]'))
         return act(() => send(`${base}/sections`, 'POST', { action: 'add', name: data.get('name') }), `Dodano podserię „${data.get('name')}”.`);
       return act(() => send(`${base}/sections`, 'POST', { action: 'rename', name: builder.dataset.sectionRename, to: data.get('to') }), 'Zmieniono nazwę podserii.');
+    }
+    const budgetForm = event.target.closest?.('[data-budget-form]');
+    if (budgetForm) {
+      event.preventDefault();
+      const raw = String(new FormData(budgetForm).get('monthly') ?? '').trim();
+      const monthly = raw === '' ? null : Math.round(Number(raw.replace(',', '.')) * 100);
+      if (monthly != null && !(monthly >= 0)) return toast('Wpisz kwotę w złotych.');
+      return act(() => send('/api/collector/budget', 'PUT', { monthly }), monthly ? `Budżet: ${money(monthly)} na miesiąc.` : 'Wyłączono budżet.');
     }
     const goalForm = event.target.closest?.('[data-goal-form]');
     if (goalForm) {

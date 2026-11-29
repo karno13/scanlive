@@ -1280,3 +1280,122 @@ test('„Blisko mety”: a started sub-series 1–3 offers from complete; the wh
     [[null, true, 2, 3]],
   );
 });
+
+test('„Blisko mety”: one line per set of volumes to buy; the volumes without a sub-series are named so', () => {
+  const offer = (price) => ({
+    price,
+    url: `https://www.vinted.pl/items/${price}`,
+    source: 'Vinted',
+  });
+  const v = (id, number, section, state, cheapest = null) => ({
+    id,
+    number,
+    title: `T${number}`,
+    section,
+    state,
+    cover: null,
+    cheapest,
+  });
+  // One sub-series holds every volume: the sub-series and the whole are the same purchase.
+  const one = finishLineOf({
+    id: 's',
+    name: 'WH',
+    sections: ['A'],
+    volumes: [v('a1', 1, 'A', 'owned'), v('a2', 2, 'A', 'missing', offer(100))],
+  });
+  assert.deepEqual(
+    one.map((line) => [line.section, line.whole]),
+    [[null, true]],
+  );
+  // Only one sub-series misses anything: the collection line, not both.
+  const two = finishLineOf({
+    id: 's',
+    name: 'WH',
+    sections: ['A', 'B'],
+    volumes: [
+      v('a1', 1, 'A', 'owned'),
+      v('a2', 2, 'A', 'missing', offer(100)),
+      v('b1', 1, 'B', 'owned'),
+      v('b2', 2, 'B', 'ordered'),
+    ],
+  });
+  assert.equal(two.length, 1);
+  assert.equal(two[0].whole, true);
+  assert.equal(two[0].owned, 2);
+  assert.equal(two[0].have, 3);
+  const loose = finishLineOf({
+    id: 's',
+    name: 'WH',
+    sections: ['A'],
+    volumes: [
+      v('x1', 1, null, 'owned'),
+      v('x2', 2, null, 'missing', offer(100)),
+      v('a1', 1, 'A', 'missing'),
+      v('a2', 2, 'A', 'missing'),
+      v('a3', 3, 'A', 'missing'),
+    ],
+  });
+  assert.deepEqual(
+    loose.map((line) => [line.loose, line.whole]),
+    [[true, false]],
+  );
+});
+
+test('„Budżet miesiąca”: what this Polish month cost, the plan that fits the rest, set and cleared over HTTP', async () => {
+  const { budgetPlan, collectorBudget, setBudget, spentInMonth } =
+    await import('../collector-budget.mjs');
+  const item = (n, price, extra = {}) => ({
+    volumeId: `v${n}`,
+    collectionId: 's',
+    collection: 'WH',
+    number: n,
+    title: `T${n}`,
+    cheapest: { price, url: `https://www.vinted.pl/items/${n}`, saving: 0 },
+    ...extra,
+  });
+  const planned = budgetPlan(
+    [item(1, 3000), item(2, 9000), item(3, 2000, { inBudget: true })],
+    6000,
+  );
+  assert.deepEqual(
+    planned.plan.map((row) => [row.volumeId, row.deal]),
+    [
+      ['v1', false],
+      ['v3', true],
+    ],
+  );
+  assert.equal(planned.total, 5000);
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    const now = () => new Date('2026-11-29T10:00:00Z');
+    assert.equal(collectorBudget(repository, [], { at: now().getTime() }), null);
+    const created = createCollection(repository, { name: 'WH', text: 'Jeden\nDwa' }, { now });
+    const detail = collectionDetail(repository, created.id);
+    addCopy(
+      repository,
+      detail.volumes[0].id,
+      { status: 'owned', pricePaid: 2500, acquiredOn: '2026-11-03' },
+      { now },
+    );
+    addCopy(
+      repository,
+      detail.volumes[1].id,
+      { status: 'owned', pricePaid: 9900, acquiredOn: '2026-10-31' },
+      { now },
+    );
+    assert.deepEqual(spentInMonth(repository, '2026-11'), { spent: 2500, copies: 1 });
+    setBudget(repository, 10000, { now });
+    const budget = collectorBudget(repository, [item(5, 8000), item(6, 7000)], {
+      at: now().getTime(),
+    });
+    assert.deepEqual(
+      [budget.month, budget.spent, budget.left, budget.plan.map((row) => row.volumeId)],
+      ['2026-11', 2500, 7500, ['v6']],
+    );
+    assert.throws(() => setBudget(repository, 1.5), /INVALID_BUDGET/);
+    setBudget(repository, null);
+    assert.equal(collectorBudget(repository, [], { at: now().getTime() }), null);
+  } finally {
+    repository.close?.();
+  }
+});

@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (345) — Braki: budżet miesiąca
+
+- Na górze „Oferty teraz” można ustawić **budżet na miesiąc** (zł). Pasek pokazuje, ile kosztowały egzemplarze z tego miesiąca (ceny zakupu; data egzemplarza, inaczej dzień zapisu) i ile zostało, a pod nim **W reszcie zmieścisz**: braki z ofertą, które mieszczą się w reszcie, w kolejności „Ofert teraz” (★, Twoja cena, rzadkie, okazje), każdy z linkiem do ogłoszenia. Przekroczenie budżetu jest oznaczone. Puste pole albo 0 wyłącza budżet. Bez budżetu jest tylko mały, zwinięty formularz.
+- **Błąd (uwagi przeglądu 343):** „Blisko mety” mogło pokazać ten sam zakup dwa razy (podseria i cała kolekcja, gdy brakowało tylko w jednej podserii) — teraz jedna karta, dla całej kolekcji. Tomy bez podserii w kolekcji z podseriami mają nazwę „… · bez podserii”, a pasek mówi „masz lub w drodze” z liczbą tomów w drodze.
+- **Błąd (uwagi przeglądu 342):** strzałki w szufladzie nie przejmują już Alt+← (wstecz w przeglądarce) ani skrótów z Ctrl/Shift, a przytrzymany klawisz nie wczytuje ofert każdego mijanego tomu.
+
 ## 2026-11-29 (344) — Szuflada tomu: podpowiedź ceny „Kupuję do”
 
 - Brakujący tom bez własnej ceny ma pod „Na rynku” podpowiedź z ofert jego książek, które widziała aplikacja (także sprzedanych i zniknionych, każda raz): „Zwykle 67,38 zł; co czwarta oferta za 45,00 zł lub mniej (z 9 ofert)” i przycisk **Kupuję do 45,00 zł** — jedno kliknięcie ustawia alarm ceny tomu (nowe oferty w tej cenie trafią do „Nowych okazji” i na telefon). Gdy taka oferta jest już teraz, podpowiedź to mówi.
