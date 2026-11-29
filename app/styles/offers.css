@@ -762,11 +762,10 @@ body.density-compact .work-row .cover-md {
   font-size: 13px;
   font-weight: 600;
 }
-.deals-more-filters[open] {
+.deals-more-filters[open] .check-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
 }
 /* Keyboard hint of the deal list: a computer only, a phone has no use for it. */
 .deals-keys {
@@ -809,6 +808,18 @@ body.density-compact .work-row .cover-md {
   .deals-toolbar > * {
     flex: none;
     white-space: nowrap;
+  }
+  /* The opened fold turns the bar into a wrapped block, so no filter is off-screen. */
+  .deals-toolbar:has(.deals-more-filters[open]) {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .deals-toolbar > .deals-more-filters[open] {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .deals-toolbar .deals-more-filters[open] .check-row {
+    white-space: normal;
   }
   .deals-toolbar > .search-field {
     flex: 1 0 220px;

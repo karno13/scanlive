@@ -245,6 +245,7 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
   if (!list) return { refresh: async () => {} };
   let items = [];
   let nearItems = [];
+  let hadShown = false;
   let summary = null;
   let triage = null;
   const keep = new Set();
@@ -257,7 +258,9 @@ export function installDeals({ $, json, escapeHtml, money, openOfferDrawer, open
     const shown = visibleDeals(nearOn ? nearItems : items, { includeLow: $('#dealsIncludeLow').checked, showRated: $('#dealsShowRated').checked, showHidden: $('#dealsShowHidden').checked, onlyWatched: $('#dealsOnlyWatched')?.checked, hideHabit: $('#dealsHideHabit')?.checked, onlyCheapest: $('#dealsOnlyCheapest')?.checked, sort: $('#dealsSort').value, keep });
     const folded = ['#dealsShowRated', '#dealsOnlyWatched', '#dealsOnlyCheapest', '#dealsHideHabit', '#dealsShowHidden'].filter((id) => $(id)?.checked).length;
     $('#dealsMoreSummary').textContent = folded ? `Więcej filtrów (włączone: ${folded})` : 'Więcej filtrów';
-    if (!shown.length && items.length) $('#dealsMoreFilters').open = true; // the hint below names a folded filter
+    // Once, when the list turns empty because a folded filter hides the deals: the hint below names it.
+    if (!shown.length && hadShown && !nearOn && folded > 0 && items.length) $('#dealsMoreFilters').open = true;
+    hadShown = shown.length > 0;
     $('#dealsCount').textContent = nearOn ? `${shown.length} prawie okazji (podpowiedź z historii obniżek)` : dealsCountLabel(items, shown, { onlyCheapest: Boolean($('#dealsOnlyCheapest')?.checked) });
     $('#dealsVerdicts').textContent = verdictSummaryLabel(summary);
     $('#dealsVerdicts').hidden = !summary?.total;
