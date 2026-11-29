@@ -2,6 +2,10 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (346) — Regał: filtry i szukanie podświetlają tomy
+
+- W widoku **Regał** kolekcji są te same „Szukaj tomu” i filtry stanu co przy Okładkach (Brakuje, ★, W drodze, Mam, Do przeczytania, Przeczytane, Rzadkie). Na regale nic nie znika z półki: tomy, które nie pasują, są przygaszone, więc widać, gdzie w serii stoją te pasujące (np. „Brakuje” pokazuje luki na tle posiadanych grzbietów).
+
 ## 2026-11-29 (345) — Braki: budżet miesiąca
 
 - Na górze „Oferty teraz” można ustawić **budżet na miesiąc** (zł). Pasek pokazuje, ile kosztowały egzemplarze z tego miesiąca (ceny zakupu; data egzemplarza, inaczej dzień zapisu) i ile zostało, a pod nim **W reszcie zmieścisz**: braki z ofertą, które mieszczą się w reszcie, w kolejności „Ofert teraz” (★, Twoja cena, rzadkie, okazje), każdy z linkiem do ogłoszenia. Przekroczenie budżetu jest oznaczone. Puste pole albo 0 wyłącza budżet. Bez budżetu jest tylko mały, zwinięty formularz.

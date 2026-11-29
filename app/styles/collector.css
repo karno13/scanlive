@@ -2980,3 +2980,16 @@
 .collector-budget-form {
   margin-top: 8px;
 }
+/* „Regał” in a collection: the state filters and „Szukaj tomu” dim the spines that do not match. */
+.collector-walls.is-case[data-filter='missing'] .collector-spine:not([data-state='missing']),
+.collector-walls.is-case[data-filter='owned'] .collector-spine:not([data-state='owned']),
+.collector-walls.is-case[data-filter='ordered'] .collector-spine:not([data-state='ordered']),
+.collector-walls.is-case[data-filter='priority'] .collector-spine:not([data-priority]),
+.collector-walls.is-case[data-filter='rare'] .collector-spine:not([data-rare]),
+.collector-walls.is-case[data-filter='read'] .collector-spine:not([data-reading='read']),
+.collector-walls.is-case[data-filter='unread'] .collector-spine:not([data-state='owned']),
+.collector-walls.is-case[data-filter='unread'] .collector-spine[data-reading='read'],
+.collector-spine.is-search-dim {
+  opacity: 0.18;
+  filter: grayscale(1);
+}

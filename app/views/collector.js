@@ -203,7 +203,12 @@ export function spineMarkup(spine, collectionId, escapeHtml) {
   const image = !missing && spine.cover ? `<img class="collector-spine-img" src="${escapeHtml(spine.cover)}" alt="" loading="lazy" decoding="async">` : '';
   const dot = offer ? `<span class="collector-spine-dot${spine.deal ? ' is-deal' : ''}" aria-hidden="true"></span>` : '';
   const mark = spine.read === 'reading' ? '<span class="collector-spine-ribbon" aria-hidden="true"></span>' : spine.priority && missing ? '<span class="collector-spine-star" aria-hidden="true">★</span>' : '';
-  return `<li class="collector-spine is-${spine.state}${spine.cover && !missing ? ' has-cover' : ''}" data-h="${spineHeight(spine)}"${!missing && !spine.cover ? ` data-hue="${(spine.number * 5 + (spine.title ?? '').length) % 12}"` : ''}${spine.read ? ` data-read="${spine.read}"` : ''}><button type="button" class="collector-spine-button" data-read-open="${escapeHtml(spine.id)}" data-collection="${escapeHtml(collectionId)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${image}<span class="collector-spine-title">${escapeHtml(spine.title)}</span><span class="collector-spine-number">${spine.number}</span>${dot}${mark}</button></li>`;
+  // In a collection the spines carry what the state filters and „Szukaj tomu” read (as the tiles do).
+  const filterable =
+    spine.search != null
+      ? ` data-state="${spine.state}"${spine.priority && missing ? ' data-priority' : ''}${spine.rare ? ' data-rare' : ''} data-reading="${spine.read ?? 'none'}" data-number="${spine.number}" data-search="${escapeHtml(spine.search)}"`
+      : '';
+  return `<li class="collector-spine is-${spine.state}${spine.cover && !missing ? ' has-cover' : ''}" data-h="${spineHeight(spine)}"${!missing && !spine.cover ? ` data-hue="${(spine.number * 5 + (spine.title ?? '').length) % 12}"` : ''}${spine.read ? ` data-read="${spine.read}"` : ''}${filterable}><button type="button" class="collector-spine-button" data-read-open="${escapeHtml(spine.id)}" data-collection="${escapeHtml(collectionId)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${image}<span class="collector-spine-title">${escapeHtml(spine.title)}</span><span class="collector-spine-number">${spine.number}</span>${dot}${mark}</button></li>`;
 }
 
 /** One collection as a bookcase shelf: a head (name, ring, counts, the next missing volume) and its spines. Pure (tested). */
@@ -799,6 +804,8 @@ export function spineOf(volume) {
     priority: Boolean(volume.priority),
     price: offer ? offer.price : null,
     deal: Boolean(offer) && (Number(offer.saving) > 0 || (volume.maxPrice != null && offer.price <= volume.maxPrice)),
+    rare: isRare(volume.pulse),
+    search: volumeSearchText(volume),
   };
 }
 
@@ -930,7 +937,7 @@ export function collectionMarkup(detail, filter, escapeHtml, { edit = false, que
   }
   const empty = detail.volumes.length ? '' : '<p class="collector-empty-state">Ta kolekcja jest jeszcze pusta. Kliknij <b>Edytuj kolekcję</b>, żeby dodać podserie i tomy.</p>';
   if (wall === 'case' && detail.volumes.length)
-    return `${head}${celebrate}${nextStepsMarkup(detail, escapeHtml)}${readingStripMarkup(detail.reading, escapeHtml)}<div class="collector-find">${wallSwitchMarkup(wall)}</div><div class="collector-bookcase collector-walls is-case">${collectionCaseMarkup(detail, escapeHtml)}</div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
+    return `${head}${celebrate}${nextStepsMarkup(detail, escapeHtml)}${readingStripMarkup(detail.reading, escapeHtml)}<div class="collector-find">${wallSwitchMarkup(wall)}${search}${tabs}</div><div class="collector-bookcase collector-walls is-case" data-filter="${filter}">${collectionCaseMarkup(detail, escapeHtml)}</div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
   return `${head}${celebrate}${nextStepsMarkup(detail, escapeHtml)}${readingStripMarkup(detail.reading, escapeHtml)}${detail.volumes.length ? `<div class="collector-find">${wallSwitchMarkup(wall)}${search}${tabs}</div>` : ''}${empty}<div class="collector-walls" data-filter="${filter}">${walls}<p class="inline-note collector-empty">Nic do pokazania w tym filtrze.</p><p class="inline-note collector-search-empty" hidden>Żaden tom nie pasuje do wpisanej nazwy.</p></div>${unassignedMarkup(detail.unassigned, detail.volumes, escapeHtml)}`;
 }
 
@@ -1143,7 +1150,12 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   /** Hides the tiles that do not match the typed name, then the empty groups; the state filter stays. */
   function applyVolumeSearch() {
     const walls = root.querySelector('.collector-walls');
-    if (!walls || walls.classList.contains('is-edit') || walls.classList.contains('is-case')) return;
+    if (!walls || walls.classList.contains('is-edit')) return;
+    // On the bookcase a spine that does not match is dimmed, never taken off the plank.
+    if (walls.classList.contains('is-case')) {
+      for (const spine of walls.querySelectorAll('.collector-spine')) spine.classList.toggle('is-search-dim', !volumeMatches(spine.dataset, volumeQuery));
+      return;
+    }
     const tiles = [...walls.querySelectorAll('.collector-tile')];
     for (const tile of tiles) tile.classList.toggle('is-search-hidden', !volumeMatches(tile.dataset, volumeQuery));
     for (const group of walls.querySelectorAll('.collector-group'))

@@ -717,7 +717,9 @@ test('„Regał” in a collection: a plank per sub-series, spines from the volu
       volume({ id: 'c', number: 3, title: 'Pominięty', section: 'Gaunt', state: 'skipped' }),
     ],
   };
-  assert.deepEqual(spineOf(detail.volumes[1]), { id: 'b', number: 2, title: 'Drugi', section: 'Gaunt', state: 'missing', cover: null, read: null, priority: false, price: 2000, deal: true });
+  const { search, ...spine } = spineOf(detail.volumes[1]);
+  assert.deepEqual(spine, { id: 'b', number: 2, title: 'Drugi', section: 'Gaunt', state: 'missing', cover: null, read: null, priority: false, price: 2000, deal: true, rare: false });
+  assert.match(search, /drugi/);
   const html = collectionCaseMarkup(detail, escapeHtml);
   assert.equal((html.match(/<ol class="collector-case-row"/g) ?? []).length, 2);
   assert.match(html, /<h3 class="collector-section">Gaunt <small>0 z 1<\/small><\/h3>/);
@@ -725,8 +727,10 @@ test('„Regał” in a collection: a plank per sub-series, spines from the volu
   assert.match(html, /data-read-open="a" data-collection="s"/);
   assert.match(wallSwitchMarkup('case'), /data-wall-mode="case" aria-pressed="true">Regał/);
   const full = collectionMarkup({ ...detail, totals: totals(), reading: null, unassigned: [] }, 'all', escapeHtml, { wall: 'case' });
-  assert.match(full, /collector-walls is-case/);
-  assert.doesNotMatch(full, /data-volume-search/);
+  assert.match(full, /collector-walls is-case" data-filter="all"/);
+  // The filters and „Szukaj tomu” stay on the bookcase; the spines carry what they read.
+  assert.match(full, /data-volume-search/);
+  assert.match(full, /<li class="collector-spine is-missing"[^>]* data-state="missing" data-reading="none" data-number="2" data-search="[^"]*drugi/);
 });
 
 test('the drawer browses the collection: the volumes before and after in the wall order, a head over the cover', () => {
