@@ -68,14 +68,20 @@ export function worksMarket(repository, works, { at = Date.now() } = {}) {
   const rows = ids.length
     ? database
         .prepare(
-          `SELECT e.work_id AS workId, o.id AS offerId, o.source, o.original_title AS title,
+          // MATERIALIZED + CROSS JOIN: the given books first, then their editions, matches and offers
+          // by index. Left to the planner it walks every buyable offer (41 → 1 ms for 60 books on the
+          // copy of the owner's database; „Kolekcja” calls this once per collection).
+          `WITH w(id) AS MATERIALIZED (SELECT value FROM json_each(?))
+           SELECT e.work_id AS workId, o.id AS offerId, o.source, o.original_title AS title,
              o.normalized_url AS url, o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
              m.edition_id AS editionId, e.title AS editionTitle, e.language
-           FROM offer_matches m JOIN offers o ON o.id=m.offer_id JOIN editions e ON e.id=m.edition_id
-           WHERE m.status='active' AND e.is_unknown=0 AND o.currency='PLN'
+           FROM w
+           CROSS JOIN editions e ON e.work_id = w.id AND e.is_unknown=0
+           CROSS JOIN offer_matches m ON m.edition_id=e.id AND m.status='active'
+           CROSS JOIN offers o ON o.id=m.offer_id
+           WHERE o.currency='PLN'
              AND o.current_price>0 AND o.current_price<${PRICE_LIMIT}
              AND o.availability IN ('available','unconfirmed')
-             AND e.work_id IN (SELECT value FROM json_each(?))
              AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)`,
         )
         .all(JSON.stringify(ids))
@@ -102,7 +108,13 @@ export function worksMarket(repository, works, { at = Date.now() } = {}) {
   const books = works.map((work) => {
     const offers = byWork.get(work.id) ?? [];
     const cheapest = offers.reduce(
-      (best, row) => (!best || Number(row.price) < Number(best.price) ? row : best),
+      // Equal prices: the lower offer id, so the pick does not depend on the row order.
+      (best, row) =>
+        !best ||
+        Number(row.price) < Number(best.price) ||
+        (Number(row.price) === Number(best.price) && String(row.offerId) < String(best.offerId))
+          ? row
+          : best,
       null,
     );
     let offer = null;

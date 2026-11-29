@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (326) — Kolekcja 12× szybsza
+
+- **Półka, Braki, Historia i Na kiermasz** otwierają się w ok. 45 ms zamiast ok. 570 ms (kopia bazy, 6 kolekcji z gotowych list, 291 tomów); widok jednej kolekcji ok. 14 ms zamiast ok. 95 ms. Etykiety z rynkiem („Rynek w etykiecie”) korzystają z tego samego przyspieszenia.
+- Skąd: zapytanie o oferty książek przechodziło przez wszystkie oferty do kupienia zamiast zacząć od kilku książek (41 → 1 ms na 60 książek), a lista „Z etykiety, bez tomu” liczyła się też tam, gdzie jej nie widać (była połową czasu).
+- Przy dwóch ofertach w tej samej najniższej cenie wybór nie zależy już od kolejności w bazie (zawsze ta sama). Poza takimi remisami wyniki są identyczne jak wcześniej (porównanie na kopii bazy).
+
 ## 2026-11-29 (325) — Kolekcja: nowe książki same trafiają do tomów
 
 Dotąd kolekcja łączyła się z katalogiem tylko wtedy, gdy coś w niej zmieniłeś (nowa kolekcja, kreator, „Dopasuj do katalogu”). Książka, którą snajper znalazł po tytule brakującego tomu i którą identyfikacja rozpoznała po ISBN, czekała więc na Twoje kliknięcie, a tom dalej był „szukam”.

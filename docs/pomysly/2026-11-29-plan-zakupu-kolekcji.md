@@ -11,4 +11,4 @@
 
 Na kolekcję: od 0 zł (Prymarchowie, Age of Sigmar) do 91 zł (Bibliografia). 93 paczki na 116 książek: Vinted ma dużo sprzedawców z jedną książką, a sklepy bez numeru sprzedawcy nie dają się łączyć bez zgadywania. Pierwszy wynik (44%) był złudzeniem: Allegro Lokalnie i Tezeusz liczone jako jeden sprzedawca, a ta sama książka z dwóch kolekcji kupowana dwa razy w wariancie „bez planu”.
 
-**Decyzja:** nie wdrażać jako osobnej zakładki; „Od jednego sprzedawcy” (Braki) pokazuje już te paczki, które coś dają. Wrócić, gdy: (a) kolekcje właściciela będą miały wiele braków u tych samych sprzedawców, (b) sklepy dostaną numer sprzedawcy albo stałą stawkę wysyłki w danych ofert. Kod szkicu (`collector-plan.mjs`, algorytm `planPurchase`) jest w historii tej notatki — do odtworzenia w ~1 h.
+**Decyzja:** nie wdrażać jako osobnej zakładki; „Od jednego sprzedawcy” (Braki) pokazuje już te paczki, które coś dają. Wrócić, gdy: (a) kolekcje właściciela będą miały wiele braków u tych samych sprzedawców, (b) sklepy dostaną numer sprzedawcy albo stałą stawkę wysyłki w danych ofert. Kod szkicu nie został zachowany; algorytm opisany wyżej odtwarza się w ok. 1 h.

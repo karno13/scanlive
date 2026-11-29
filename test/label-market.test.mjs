@@ -171,3 +171,32 @@ test('HTTP: market and target routes do not collide with the other label routes'
     catalog.close?.();
   }
 });
+
+test('books market: two offers at the same lowest price, the lower offer id is the cheapest whatever the row order', async () => {
+  const { worksMarket } = await import('../label-market.mjs');
+  const repository = new SqliteCatalogRepository(':memory:');
+  try {
+    repository.createWork({ id: 'w', title: 'Zabójca szamanów', authors: ['Long'] });
+    repository.createEdition({ id: 'e', workId: 'w', title: 'Zabójca szamanów' });
+    for (const id of ['Vinted:9', 'Vinted:10', 'Vinted:8']) {
+      repository.upsertOffer({
+        id,
+        source: 'Vinted',
+        normalizedUrl: `https://www.vinted.pl/items/${id.slice(7)}`,
+        originalTitle: 'Zabójca szamanów',
+        currentPrice: id === 'Vinted:8' ? 6000 : 5000,
+        availability: 'available',
+      });
+      repository.assignOfferToEdition(id, 'e', {
+        id: `m${id}`,
+        method: 'manual',
+        status: 'active',
+      });
+    }
+    const [book] = worksMarket(repository, [{ id: 'w', title: 'Zabójca szamanów' }]);
+    assert.equal(book.liveOffers, 3);
+    assert.deepEqual([book.cheapest.offerId, book.cheapest.price], ['Vinted:10', 5000]);
+  } finally {
+    repository.close();
+  }
+});

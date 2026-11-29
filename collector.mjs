@@ -506,7 +506,7 @@ export function volumeState(
  * books with worth and saving; and the totals (progress, cost to finish, value of the shelf).
  * @param {Repo} repository @param {string} id
  */
-export function collectionDetail(repository, id, { at = Date.now() } = {}) {
+export function collectionDetail(repository, id, { at = Date.now(), withUnassigned = true } = {}) {
   const series = needSeries(repository, id);
   const volumes = volumesOf(repository, series.id);
   const ids = volumes.map((volume) => volume.id);
@@ -585,7 +585,9 @@ export function collectionDetail(repository, id, { at = Date.now() } = {}) {
     volumes: rows,
     totals: totals(rows),
     reading: readingSummary(rows, sections),
-    unassigned: unassignedLabelBooks(repository, series),
+    // „Z etykiety, bez tomu” is for the collection view only; the shelf, „Braki”, „Historia” and
+    // the fair list skip it (it was half of their time).
+    unassigned: withUnassigned ? unassignedLabelBooks(repository, series) : [],
     sections,
   };
 }
@@ -784,7 +786,10 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
     .prepare('SELECT * FROM collector_series ORDER BY position, name')
     .all();
   const collections = series.map((row) => {
-    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
+    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), {
+      at,
+      withUnassigned: false,
+    });
     const covers = [
       ...detail.volumes.filter((volume) => volume.state === 'owned' && volume.cover),
       ...detail.volumes.filter((volume) => volume.state !== 'owned' && volume.cover),
@@ -1444,7 +1449,10 @@ export function collectorHunt(repository, { at = Date.now() } = {}) {
   /** @type {import('./collector-sellers.mjs').MissingVolume[]} */
   const wanted = [];
   for (const row of series) {
-    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
+    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), {
+      at,
+      withUnassigned: false,
+    });
     for (const volume of detail.volumes) {
       if (volume.state !== 'missing') continue;
       missing += 1;
@@ -1602,7 +1610,10 @@ export function collectorHistory(repository, { at = Date.now(), limit = 40 } = {
   for (const series of database
     .prepare('SELECT id FROM collector_series ORDER BY position, name')
     .all()) {
-    const detail = collectionDetail(repository, String(/** @type {any} */ (series).id), { at });
+    const detail = collectionDetail(repository, String(/** @type {any} */ (series).id), {
+      at,
+      withUnassigned: false,
+    });
     shelfValue += detail.totals.shelfValue;
     for (const volume of detail.volumes) coverOf.set(volume.id, volume.cover ?? null);
     readingByCollection.push({
@@ -1670,7 +1681,10 @@ export function collectorFairList(repository, { at = Date.now() } = {}) {
     .all();
   const collections = [];
   for (const row of series) {
-    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), { at });
+    const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), {
+      at,
+      withUnassigned: false,
+    });
     const volumes = detail.volumes
       .filter((volume) => volume.state === 'missing')
       .map((volume) => ({

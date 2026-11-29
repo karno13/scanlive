@@ -92,7 +92,9 @@ export function collectorUpgrades(repository, { at = Date.now() } = {}) {
     .map((/** @type {any} */ row) => String(row.id));
   const items = [];
   for (const seriesId of seriesIds) {
-    const detail = /** @type {any} */ (collectionDetail(repository, seriesId, { at }));
+    const detail = /** @type {any} */ (
+      collectionDetail(repository, seriesId, { at, withUnassigned: false })
+    );
     for (const volume of detail.volumes) {
       const wanted = wishes[volume.id];
       if (!wanted) continue;

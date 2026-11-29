@@ -59,7 +59,9 @@ export function collectorRows(repository, { collectionId = null, at = Date.now()
         .map((/** @type {any} */ row) => String(row.id));
   const rows = [];
   for (const id of ids) {
-    const detail = /** @type {any} */ (collectionDetail(repository, id, { at }));
+    const detail = /** @type {any} */ (
+      collectionDetail(repository, id, { at, withUnassigned: false })
+    );
     for (const volume of detail.volumes) {
       const copies = /** @type {any[]} */ (volume.copies ?? []);
       const paid = copies.filter((copy) => copy.pricePaid != null);

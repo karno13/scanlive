@@ -136,7 +136,10 @@ export function readingYear(
     covers.set(
       id,
       new Map(
-        collectionDetail(repository, id, { at }).volumes.map((volume) => [volume.id, volume.cover]),
+        collectionDetail(repository, id, { at, withUnassigned: false }).volumes.map((volume) => [
+          volume.id,
+          volume.cover,
+        ]),
       ),
     );
   const books = rows.map((row) => ({
