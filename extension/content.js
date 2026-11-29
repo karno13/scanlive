@@ -90,24 +90,34 @@
   }
   async function send(message) {
     try {
-      return (await chrome.runtime.sendMessage(message)) ?? {
-        ok: false,
-        error: 'Brak odpowiedzi rozszerzenia.',
-      };
+      return (
+        (await chrome.runtime.sendMessage(message)) ?? {
+          ok: false,
+          error: 'Brak odpowiedzi rozszerzenia.',
+        }
+      );
     } catch {
       return { ok: false, error: 'Rozszerzenie wymaga odświeżenia karty.' };
     }
   }
   function pageEvidence() {
-    const title = (document.querySelector('main h1')?.textContent ||
-      document.querySelector('h1')?.textContent || '').trim().slice(0, 250);
+    const title = (
+      document.querySelector('main h1')?.textContent ||
+      document.querySelector('h1')?.textContent ||
+      ''
+    )
+      .trim()
+      .slice(0, 250);
     // Only ISBN-labelled fragments of the listing description, not other page text or seller data.
-    const description = document.querySelector(
-      '[data-testid="item-description"], [data-testid="item-description-text"], [itemprop="description"]',
-    )?.textContent || '';
-    const evidence = [...description.matchAll(
-      /\bISBN(?:-1[03])?\s*:?\s*[0-9Xx](?:[\s\-‐–—]?[0-9Xx]){9,12}(?![0-9Xx])/gi,
-    )].map((match) => match[0]);
+    const description =
+      document.querySelector(
+        '[data-testid="item-description"], [data-testid="item-description-text"], [itemprop="description"]',
+      )?.textContent || '';
+    const evidence = [
+      ...description.matchAll(
+        /\bISBN(?:-1[03])?\s*:?\s*[0-9Xx](?:[\s\-‐–—]?[0-9Xx]){9,12}(?![0-9Xx])/gi,
+      ),
+    ].map((match) => match[0]);
     const isbnText = evidence.join(' ; ');
     return { title, isbnText: isbnText.length <= 180 ? isbnText : '' };
   }
@@ -139,7 +149,8 @@
       line(info, candidate.title || 'Wydanie');
       if (candidate.authors?.length) line(info, candidate.authors.join(', '));
       const details = [candidate.publisher, candidate.publicationYear, candidate.language]
-        .filter(Boolean).join(' · ');
+        .filter(Boolean)
+        .join(' · ');
       if (details) line(info, details);
       if (candidate.value) displayValue(info, candidate.value);
     }
