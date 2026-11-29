@@ -1,5 +1,5 @@
 import { identificationInput, identifyListing } from './extension-identification.mjs';
-import { extensionCards, extensionIds } from './extension-cards.mjs';
+import { extensionCards, extensionIds, extensionTitles } from './extension-cards.mjs';
 import { setBudget } from './collector-budget.mjs';
 import { randomUUID } from 'node:crypto';
 import { createRouter } from './router.mjs';
@@ -595,7 +595,9 @@ export const apiRoutes = createRouter()
   .add('GET', '/api/extension/cards', ({ repo, query }) => {
     const ids = extensionIds(query?.ids);
     if (!ids) fail('INVALID_EXTENSION_IDS');
-    return { items: extensionCards(repo, ids) };
+    const titles = extensionTitles(query?.titles, ids);
+    if (!titles) fail('INVALID_EXTENSION_TITLES');
+    return { items: extensionCards(repo, ids, Date.now(), titles) };
   })
   .add('GET', '/api/trading-summary', ({ repo }) => {
     const summary = repo.database
