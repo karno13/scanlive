@@ -39,6 +39,10 @@ import {
   streakLineMarkup,
   shelfMarkup,
   spineHeight,
+  spineOf,
+  collectionCaseMarkup,
+  wallSwitchMarkup,
+  nextStepsMarkup,
   tabsMarkup,
   tileMarkup,
   unassignedMarkup,
@@ -669,4 +673,50 @@ test('„Szukaj tomu”: titles without Polish marks, other translations and sub
   assert.equal(volumeMatches(tile, '12'), false);
   assert.equal(volumeMatches(tile, 'nemezis'), false);
   assert.equal(volumeMatches(tile, 'herezja'), true);
+});
+
+test('„Teraz w tej kolekcji”: the best buy with its offer, books on their way with „Doszła”, the volumes searched for', () => {
+  const offer = (price, saving, extra = {}) => ({ price, saving, url: 'https://www.vinted.pl/items/1', source: 'Vinted', ...extra });
+  const detail = {
+    id: 's',
+    name: 'WH',
+    volumes: [
+      volume({ id: 'a', number: 1, title: 'Tani', cheapest: offer(2000, 100), priority: false }),
+      volume({ id: 'b', number: 2, title: 'Chciany', cheapest: offer(5000, -500), priority: true, maxPrice: 5000 }),
+      volume({ id: 'c', number: 3, title: 'Jedzie', state: 'ordered', cheapest: null, copies: [{ id: 'k1', status: 'ordered' }] }),
+      volume({ id: 'd', number: 4, title: 'Nieznany', cheapest: null, works: [] }),
+    ],
+  };
+  const html = nextStepsMarkup(detail, escapeHtml);
+  assert.match(html, /★ Najbardziej chcesz.*data-volume-open="b">t\. 2 Chciany/);
+  assert.match(html, /w Twojej cenie do 50,00\s?zł/);
+  assert.match(html, /href="https:\/\/www\.vinted\.pl\/items\/1" target="_blank" rel="noopener noreferrer">Otwórz ogłoszenie/);
+  assert.match(html, /1 inny brak z ofertą/);
+  assert.match(html, /data-step-arrived="k1" data-number="3">Doszła/);
+  assert.match(html, /<b>1<\/b> tom nie ma jeszcze książki/);
+  assert.doesNotMatch(html, /style=/);
+  assert.equal(nextStepsMarkup({ id: 's', name: 'X', volumes: [volume({ state: 'owned', cheapest: null })] }, escapeHtml), '');
+});
+
+test('„Regał” in a collection: a plank per sub-series, spines from the volumes, the switch remembers nothing by itself', () => {
+  const detail = {
+    id: 's',
+    name: 'WH',
+    sections: ['Gaunt'],
+    volumes: [
+      volume({ id: 'a', number: 1, title: 'Pierwszy', state: 'owned', cover: '/api/image?u=1', cheapest: null, section: null }),
+      volume({ id: 'b', number: 2, title: 'Drugi', section: 'Gaunt', cheapest: { price: 2000, saving: 300 } }),
+      volume({ id: 'c', number: 3, title: 'Pominięty', section: 'Gaunt', state: 'skipped' }),
+    ],
+  };
+  assert.deepEqual(spineOf(detail.volumes[1]), { id: 'b', number: 2, title: 'Drugi', section: 'Gaunt', state: 'missing', cover: null, read: null, priority: false, price: 2000, deal: true });
+  const html = collectionCaseMarkup(detail, escapeHtml);
+  assert.equal((html.match(/<ol class="collector-case-row"/g) ?? []).length, 2);
+  assert.match(html, /<h3 class="collector-section">Gaunt <small>0 z 1<\/small><\/h3>/);
+  assert.doesNotMatch(html, /Pominięty/);
+  assert.match(html, /data-read-open="a" data-collection="s"/);
+  assert.match(wallSwitchMarkup('case'), /data-wall-mode="case" aria-pressed="true">Regał/);
+  const full = collectionMarkup({ ...detail, totals: totals(), reading: null, unassigned: [] }, 'all', escapeHtml, { wall: 'case' });
+  assert.match(full, /collector-walls is-case/);
+  assert.doesNotMatch(full, /data-volume-search/);
 });

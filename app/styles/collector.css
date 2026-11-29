@@ -1022,6 +1022,172 @@
   height: 40px;
   font-size: 24px;
 }
+/* A collection's head over its own cover, blurred: the series' colours behind its name. */
+.collector-head.has-backdrop {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+}
+.collector-head-backdrop {
+  position: absolute;
+  inset: -40px;
+  z-index: -2;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(28px) saturate(1.3);
+  opacity: 0.9;
+}
+.collector-head.has-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--scrim);
+}
+.collector-head.has-backdrop .collector-sub,
+.collector-head.has-backdrop .collector-chips,
+.collector-head.has-backdrop .collector-chips b {
+  color: var(--hero-text);
+}
+.collector-head.has-backdrop > [data-collector-back] {
+  border-color: var(--hero-soft);
+  color: var(--hero-text);
+}
+.collector-head.has-backdrop .collector-more > summary {
+  color: var(--text);
+}
+.collector-head.has-backdrop .collector-ring text {
+  fill: var(--hero-text);
+}
+.collector-head.has-backdrop .collector-ring-track {
+  stroke: var(--hero-soft);
+}
+.collector-head.has-backdrop h2 {
+  font-family: var(--font-display);
+  font-size: 30px;
+  text-shadow: 0 2px 12px var(--cover-ink);
+}
+
+/* „Teraz w tej kolekcji”: the best buy, the books on their way, the volumes still searched for. */
+.collector-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.collector-step {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.collector-step p {
+  margin: 0;
+}
+.collector-step.is-buy {
+  grid-column: span 2;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 14px;
+  border-color: var(--good);
+  background: var(--good-soft);
+}
+.collector-step-cover {
+  display: block;
+  overflow: hidden;
+  width: 64px;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-xs);
+  background: var(--surface-3);
+  box-shadow: var(--cover-shadow);
+}
+.collector-step-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.collector-step-cover .collector-cover-blank {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--faint);
+  font-weight: 800;
+}
+.collector-step-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.collector-step h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.collector-step h3 .link-button {
+  min-height: 0;
+  padding: 0;
+  color: var(--text);
+  font-size: inherit;
+  text-align: left;
+}
+.collector-step-price b {
+  font-size: 20px;
+}
+.collector-step-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-fill);
+  color: var(--on-brand);
+  font-size: 12px;
+  font-weight: 700;
+}
+.collector-step-badge.is-price {
+  background: var(--accent-amber);
+}
+.collector-step small {
+  color: var(--muted);
+}
+.collector-step-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collector-step-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.collector-step-list .link-button {
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collector-step.is-searching p:last-child {
+  color: var(--muted);
+  font-size: 13px;
+}
+.collector-step.is-searching b {
+  color: var(--text);
+}
+.collector-wall-switch {
+  display: flex;
+  gap: 6px;
+}
+.collector-walls.is-case .collector-section {
+  margin: 0;
+}
 .collector-new-plus {
   display: grid;
   place-items: center;
@@ -2304,9 +2470,29 @@
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
+    /* Fades at the right edge, so it shows there are more books along the plank. */
+    mask-image: linear-gradient(to right, var(--text) calc(100% - 28px), transparent);
   }
   .collector-spine {
     scroll-snap-align: start;
+  }
+  /* A finger needs a wider empty slot than a mouse. */
+  .collector-spine.is-missing .collector-spine-button {
+    width: 28px;
+  }
+  .collector-step.is-buy {
+    grid-column: auto;
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .collector-step-cover {
+    width: 52px;
+  }
+  .collector-step.is-buy > .button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  .collector-head.has-backdrop h2 {
+    font-size: 23px;
   }
   .collector-spine-button {
     height: 120px;

@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-29 (341) — Kolekcja: „Teraz w tej kolekcji”, widok Regał, nagłówek na okładce
+
+- **Teraz w tej kolekcji** (nad ścianą tomów): karta **najlepszego zakupu** — najpierw ★ „Najbardziej chcę”, potem okazja (poniżej wyceny albo w Twojej cenie „Kupuję do”), największa oszczędność, najniższa cena — z okładką, ceną, źródłem i przyciskiem **Otwórz ogłoszenie** (jedno kliknięcie do oferty); książki **w drodze** z przyciskiem **Doszła** (od razu na półkę); liczba tomów, które nie mają jeszcze książki w katalogu. Gdy nie ma nic do zrobienia, karty nie ma.
+- **Okładki / Regał:** przełącznik nad ścianą; „Regał” pokazuje kolekcję jako półki z grzbietami, osobna deska na każdą podserię (z licznikiem „N z M”). Wybór pamięta przeglądarka.
+- **Nagłówek kolekcji** leży na rozmytej okładce tej serii (pierwszy posiadany tom), z białym tytułem — każda kolekcja ma swój kolor.
+- **Półka (telefon):** deska zanika przy prawej krawędzi, więc widać, że przewija się dalej; puste miejsce po brakującym tomie ma 28 px szerokości, łatwiej w nie trafić palcem (uwagi przeglądu 340).
+- Sprawdzone w Edge (1440 i 390 px, jasny i ciemny motyw) na kopii danych: 0 błędów strony.
+
 ## 2026-11-29 (340) — Półka jako regał z grzbietami książek
 
 - **Półka** w „Kolekcji” to teraz regał: każda kolekcja jest półką z drewnianą deską, na której stoją grzbiety tomów w kolejności kolekcji (bez podserii, potem podserie po numerach). Tom, który masz, ma grzbiet wycięty z okładki (bez okładki: kolorowe płótno); tom w drodze jest przygaszony z bursztynowym paskiem; brakujący to puste miejsce z numerem. Niebieska kropka = jest oferta, zielona pulsująca = okazja (poniżej wyceny albo w Twojej cenie „Kupuję do”), ★ = „Najbardziej chcę”, czerwona zakładka = czytasz teraz, ✓ przy numerze = przeczytany.
