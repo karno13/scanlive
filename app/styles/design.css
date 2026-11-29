@@ -168,28 +168,6 @@ textarea:focus {
 .check-row {
   min-height: 40px;
 }
-/* The state is a mark, not only a colour: an empty ring when off, a filled disc with ✓ when on. */
-.check-row::before {
-  content: '';
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--surface);
-  font-size: 11px;
-  line-height: 1;
-  visibility: visible;
-}
-.check-row:has(input:checked)::before {
-  content: '✓';
-  border-color: var(--brand-fill);
-  background: var(--brand-fill);
-}
 .state-badge,
 .status-pill {
   font-weight: 650;

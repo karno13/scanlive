@@ -614,14 +614,27 @@
   color: var(--brand);
   font-weight: 600;
 }
+/* The state is a mark, not only a colour: an empty ring when off, a filled disc with ✓ when on. */
 .check-row::before {
-  content: '✓';
-  width: 0.9em;
+  content: '';
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--on-brand);
+  font-size: 11px;
   font-weight: 700;
-  visibility: hidden;
+  line-height: 1;
 }
 .check-row:has(input:checked)::before {
-  visibility: visible;
+  content: '✓';
+  border-color: var(--brand-fill);
+  background: var(--brand-fill);
 }
 .check-row:has(input:focus-visible) {
   outline: 3px solid var(--focus);
