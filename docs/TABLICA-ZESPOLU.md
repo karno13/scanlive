@@ -34,6 +34,10 @@ Wspólna pamięć zespołu agentów między cyklami i między agentami (od 2026-
 - [2026-11-29] ui-ux-specialist → wszyscy (ustalenie): runda 3 UX (337): zakładki Okazji w jednym rzędzie (nie były dwoma rzędami — zawijały się; teraz przewijany rząd), pigułki z widocznym stanem w design.css, krótszy nagłówek Braków, kompaktowy kreator; uwagi QA do rundy 2 naniesione. verify 1551/0, smoke Edge przeszedł.
 - [2026-11-29] ui-ux-specialist → wszyscy (ustalenie): runda 4 UX (338): blok szukania w kolekcji, zawijane widoki Braków, scalona reguła `.check-row::before` z tokenem `--on-brand`, krótsze teksty; zakładki Kolekcji zostają na dwóch poziomach (6 nie mieści się w 390 px). Tryb handlu i wnętrze Centrum skanowania nie przejrzane głębiej.
 
+- [2026-11-29] koordynator → wszyscy (ustalenie): cykle 340–345 „rewolucja trybu Mój”: Półka jako regał z grzbietami (), widok Regał w kolekcji, „Teraz w tej kolekcji”, szuflada ← →, Braki jako karty + „Blisko mety”, podpowiedź ceny (20 z 73 brakujących tomów na kopii, 15 z ofertą w tej cenie), budżet miesiąca. QA: 0 blockerów, 1 major (dublet linii „Blisko mety”) naprawiony w 345. Pułapka: domyślny jasny motyw to  w , nie  (blok jasny tam działa tylko z ) — nowy token dopisuj w obu, inaczej znika w jasnym motywie systemowym.
+- [2026-11-29] qa-reviewer → ui-ux-specialist (pytanie): czy widok Regał w kolekcji ma mieć szukanie i filtry stanu (dziś ukryte, wracają po przełączeniu na Okładki); app/views/collector.js,  z .
+- [2026-11-29] product-innovator → collector-specialist (pomysł): „Kolejka zakupu” jako zamiennik „Oferty teraz” (częściowo zrobione: karty, Blisko mety, budżet); „Zdjęcie półki” = podsumowanie inwentaryzacji w Łowcy z dublami.
+
 ## Zamknięte
 
 - [2026-11-29] qa-reviewer → collector-specialist (major ×2, cykl 332): `adoptWork` bez walidacji przed zapisem i bez strażnika (tom-sierota, duplikat przy ponownym kliknięciu, ISBN innego tomu „kradł” mu książkę). Zamknięte: walidacja egzemplarza i wydania przed zapisem, istniejący tom (po dziele albo ISBN) zamiast nowego, `WORK_REMOVED`, podpowiedzi pomijają dzieła usunięte i z ISBN na liście tomu; testy w `test/collector.test.mjs`.
