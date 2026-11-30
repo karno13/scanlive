@@ -6,9 +6,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { importJsonV2Data, importJsonV2File } from '../import-json-v2-to-sqlite.mjs';
-import { legacySyncSlice } from '../import-json-v2-to-sqlite.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { importJsonV2Data, importJsonV2File } from '../src/import-json-v2-to-sqlite.mjs';
+import { legacySyncSlice } from '../src/import-json-v2-to-sqlite.mjs';
 
 const at = '2026-10-30T10:00:00.000Z',
   isbn = '9780306406157';
@@ -110,7 +110,7 @@ function repository(t, options = {}) {
 }
 function runWorker(database, workId) {
   return new Promise((resolve, reject) => {
-    const worker = fileURLToPath(new URL('../sqlite-concurrency-worker.mjs', import.meta.url)),
+    const worker = fileURLToPath(new URL('../src/sqlite-concurrency-worker.mjs', import.meta.url)),
       child = spawn(
         process.execPath,
         ['--no-warnings', worker, database, workId, isbn, 'Wydanie równoległe'],

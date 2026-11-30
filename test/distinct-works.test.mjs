@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { findDuplicateWorkGroups } from '../work-grouping.mjs';
-import { listDistinctDecisions, markDistinct, undoDistinct } from '../distinct-works.mjs';
-import { mergeWorkGroup, recentReviewDecisions, apiRoute } from '../api-routes.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { findDuplicateWorkGroups } from '../src/work-grouping.mjs';
+import { listDistinctDecisions, markDistinct, undoDistinct } from '../src/distinct-works.mjs';
+import { mergeWorkGroup, recentReviewDecisions, apiRoute } from '../src/api-routes.mjs';
 
 function twoWorks(repository) {
   for (const id of ['w1', 'w2']) {

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dayPlan } from '../day-plan.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { todaySummary } from '../today.mjs';
+import { dayPlan } from '../src/day-plan.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { todaySummary } from '../src/today.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');
@@ -87,7 +87,7 @@ test('an empty catalogue has an empty plan, and Dziś carries it', () => {
 });
 
 test('a catalogue with the sniper off gets one card to switch it on; switched on, the card is gone', async () => {
-  const { saveSniper } = await import('../scan-schedule.mjs');
+  const { saveSniper } = await import('../src/scan-schedule.mjs');
   const { planHtml } = await import('../app/views/today.js');
   const repository = new SqliteCatalogRepository(':memory:');
   try {

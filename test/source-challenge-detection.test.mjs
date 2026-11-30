@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { sourceChallenge } from '../marketplaces.mjs';
+import { sourceChallenge } from '../src/marketplaces.mjs';
 
 const dir = new URL('../fixtures/marketplaces/', import.meta.url);
 const prices = '<div>Książka 20,00 zł</div><div>Druga 35,50 zł</div>';

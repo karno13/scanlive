@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
-import { listCatalogWorks } from '../catalog-api.mjs';
-import { recentReviewDecisions, reopenReviewDecision } from '../api-routes.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
+import { listCatalogWorks } from '../src/catalog-api.mjs';
+import { recentReviewDecisions, reopenReviewDecision } from '../src/api-routes.mjs';
 import {
   listRemovedWorks,
   rejectOffersOfRemovedWorks,
   removeCatalogWork,
   restoreCatalogWork,
-} from '../catalog-removal.mjs';
+} from '../src/catalog-removal.mjs';
 
 const ISBN = '9788372988461';
 const catalog = () =>

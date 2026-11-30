@@ -17,5 +17,5 @@ if not errorlevel 1 (
   start "" "http://127.0.0.1:4317"
   exit /b 0
 )
-node local-app.mjs
+node src/local-app.mjs
 if errorlevel 1 pause

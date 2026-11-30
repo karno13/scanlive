@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { MIN_BOOKS, sellerBundles } from '../seller-bundles.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { MIN_BOOKS, sellerBundles } from '../src/seller-bundles.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');

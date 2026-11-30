@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { reviewQueueSummary, updateReviewSkipped } from '../review-queue.mjs';
-import { reviewUnlockPlan } from '../review-unlock.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { todaySummary } from '../today.mjs';
+import { reviewQueueSummary, updateReviewSkipped } from '../src/review-queue.mjs';
+import { reviewUnlockPlan } from '../src/review-unlock.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { todaySummary } from '../src/today.mjs';
 
 /** Offers waiting for a decision: [name, isbn, price grosze, reason, source]. */
 function queue(rows) {
@@ -155,7 +155,7 @@ test('ties go to the dearer decision, then to the key; a group is offered while 
 });
 
 test('the review list can be sorted by the decisions that clear the most offers', async () => {
-  const { listIdentificationJobs } = await import('../review-queue.mjs');
+  const { listIdentificationJobs } = await import('../src/review-queue.mjs');
   const rows = [];
   for (let i = 0; i < 3; i++) rows.push([`big${i}`, '9780306406157', 100, SAME]);
   for (let i = 0; i < 2; i++) rows.push([`mid${i}`, '9788301160425', 900, SAME]);

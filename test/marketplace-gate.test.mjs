@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarketplaceGate } from '../marketplace-gate.mjs';
-import { readSourceHtml } from '../marketplaces.mjs';
+import { createMarketplaceGate } from '../src/marketplace-gate.mjs';
+import { readSourceHtml } from '../src/marketplaces.mjs';
 
 test('concurrent requests for same source have serialized starts; other sources remain independent', async () => {
   let clock = 10000;

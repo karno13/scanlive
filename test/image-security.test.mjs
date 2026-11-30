@@ -4,10 +4,10 @@ import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { fetchCachedImage, fetchImageVariant } from '../offer-images.mjs';
-import { publicErrorCode } from '../app-runtime.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { fetchCachedImage, fetchImageVariant } from '../src/offer-images.mjs';
+import { publicErrorCode } from '../src/app-runtime.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const exists = (path) =>
   access(path).then(

@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 import {
   createScanState,
   persistSqliteScan,
   persistSqliteScanBatch,
-} from '../sqlite-single-store.mjs';
-import { createSqliteVintedDetailCache } from '../vinted-detail-sqlite-cache.mjs';
+} from '../src/sqlite-single-store.mjs';
+import { createSqliteVintedDetailCache } from '../src/vinted-detail-sqlite-cache.mjs';
 
 function catalog() {
   const directory = mkdtempSync(join(tmpdir(), 'bookflip-incremental-'));

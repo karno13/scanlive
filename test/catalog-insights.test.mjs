@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { catalogInsights } from '../catalog-insights.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { catalogInsights } from '../src/catalog-insights.mjs';
 
 test('series progress counts offers per first phrase, identified and waiting in review', () => {
   const repository = new SqliteCatalogRepository(':memory:');

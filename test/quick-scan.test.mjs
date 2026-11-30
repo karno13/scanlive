@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { searchOffers, validateSearchInput } from '../scan-engine.mjs';
-import { searchUrl } from '../marketplaces.mjs';
-import { putScanProfile } from '../scan-profiles-api.mjs';
-import { createScanScheduler, getScanSchedule, saveScanSchedule } from '../scan-schedule.mjs';
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { searchOffers, validateSearchInput } from '../src/scan-engine.mjs';
+import { searchUrl } from '../src/marketplaces.mjs';
+import { putScanProfile } from '../src/scan-profiles-api.mjs';
+import { createScanScheduler, getScanSchedule, saveScanSchedule } from '../src/scan-schedule.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('the quick scan reads one page of the newest listings, only where a source sorts by date', async () => {
   assert.throws(

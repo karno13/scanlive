@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { addStock, listEdition, moveStock } from '../stock.mjs';
-import { MIN_COPIES, stockAttribution } from '../stock-attribution.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { addStock, listEdition, moveStock } from '../src/stock.mjs';
+import { MIN_COPIES, stockAttribution } from '../src/stock-attribution.mjs';
 
 function world(copies) {
   const repository = new SqliteCatalogRepository(':memory:');

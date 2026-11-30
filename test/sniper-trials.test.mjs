@@ -8,21 +8,21 @@ import {
   recordTrialSearches,
   trialQueue,
   withTrials,
-} from '../sniper-trials.mjs';
+} from '../src/sniper-trials.mjs';
 import {
   authorPairs,
   clusterOf,
   marketDiscovery,
   reclusterListings,
-} from '../market-discovery.mjs';
-import { sniperStream } from '../vinted-stream.mjs';
-import { saveStreamListings } from '../vinted-stream.mjs';
-import { createScanScheduler, saveSniper, SNIPER_BATCH } from '../scan-schedule.mjs';
+} from '../src/market-discovery.mjs';
+import { sniperStream } from '../src/vinted-stream.mjs';
+import { saveStreamListings } from '../src/vinted-stream.mjs';
+import { createScanScheduler, saveSniper, SNIPER_BATCH } from '../src/scan-schedule.mjs';
 
 // The trial slot is off by default since 2026-11-29; these tests switch it on.
 process.env.BOOKFLIP_SNIPER_TRIALS = '1';
-import { setPhraseDisabled } from '../phrase-stats.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { setPhraseDisabled } from '../src/phrase-stats.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const HOUR = 3_600_000;
 const AT = Date.parse('2026-11-27T12:00:00Z');

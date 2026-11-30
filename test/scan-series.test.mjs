@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DISCWORLD_TITLES } from '../app/views/scan-series.js';
 import { MAX_SCAN_QUERIES } from '../app/core/scan-limits.js';
-import { searchOffers, validateSearchInput } from '../scan-engine.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { putScanProfile, listScanProfiles } from '../scan-profiles-api.mjs';
+import { searchOffers, validateSearchInput } from '../src/scan-engine.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { putScanProfile, listScanProfiles } from '../src/scan-profiles-api.mjs';
 
 test('a complete series can be saved as a profile and every title is scanned', async () => {
   const repository = new SqliteCatalogRepository(':memory:');

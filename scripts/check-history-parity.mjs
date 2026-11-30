@@ -2,7 +2,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { compareHistoryStores } from '../history-parity.mjs';
+import { compareHistoryStores } from '../src/history-parity.mjs';
 
 const jsonPath = resolve(
   process.argv[2] ||

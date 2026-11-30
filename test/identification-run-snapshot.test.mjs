@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 
 test('run snapshot tracks only its jobs and ignores later manual changes and new jobs', async () => {
   const catalog = createProductionCatalog({ databasePath: ':memory:' });

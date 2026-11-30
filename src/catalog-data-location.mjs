@@ -38,7 +38,7 @@ export function backupBeforeMigrations(path) {
     check.close();
   }
   if (!needsUpgrade) return null;
-  const backupScript = new URL('./scripts/backup-catalog.mjs', import.meta.url);
+  const backupScript = new URL('../scripts/backup-catalog.mjs', import.meta.url);
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const destination = join(
     dirname(path),

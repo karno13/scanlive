@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { hunterPack } from '../../hunter-pack.mjs';
-import { hunterLookup } from '../../hunter.mjs';
-import { setPriceTarget } from '../../price-targets.mjs';
-import { SqliteCatalogRepository } from '../../sqlite-catalog-repository.mjs';
-import { addStock } from '../../stock.mjs';
+import { hunterPack } from '../../src/hunter-pack.mjs';
+import { hunterLookup } from '../../src/hunter.mjs';
+import { setPriceTarget } from '../../src/price-targets.mjs';
+import { SqliteCatalogRepository } from '../../src/sqlite-catalog-repository.mjs';
+import { addStock } from '../../src/stock.mjs';
 import { huntLiquidityLabel, hunterResultMarkup } from './hunter.js';
 import { PACK_KEY, isConnectionError, isbn13, loadPack, packIsStale, packLookup, packStatusText, savePack, validPack } from './hunter-pack.js';
 
@@ -132,9 +132,9 @@ test('ISBN-13 from any spelling, status line, staleness and storage', () => {
   assert.match(packStatusText(pack, { unsaved: true }), /nie zapisano na tym urządzeniu/);
 });
 
-import { addToLabel, createLabel } from '../../label-collections.mjs';
-import { saveMySeries } from '../../my-series.mjs';
-import { setCollectionStatus } from '../../collection.mjs';
+import { addToLabel, createLabel } from '../../src/label-collections.mjs';
+import { saveMySeries } from '../../src/my-series.mjs';
+import { setCollectionStatus } from '../../src/collection.mjs';
 import { collectionMarkup } from './hunter.js';
 
 test('offline: the pack knows my series; a missing book says so without buttons', () => {
@@ -163,7 +163,7 @@ test('offline: the pack knows my series; a missing book says so without buttons'
 });
 
 test('offline: the pack knows the collection volumes of a book', async () => {
-  const { createCollection, collectionDetail, linkWork, updateVolume } = await import('../../collector.mjs');
+  const { createCollection, collectionDetail, linkWork, updateVolume } = await import('../../src/collector.mjs');
   const repository = catalogue();
   try {
     const { id } = createCollection(repository, { name: 'Świat Dysku', text: '4. Mort\n5. Czarodzicielstwo (Sourcery)' });

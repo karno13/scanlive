@@ -8,7 +8,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { estimateValue, marketObservations } from '../market-valuation.mjs';
+import { estimateValue, marketObservations } from '../src/market-valuation.mjs';
 
 /** Confidence under alternative thresholds, derived from an estimate (spread = high / low). */
 export const VARIANTS = {

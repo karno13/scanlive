@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { queueHistoricalReidentification } from '../historical-reidentification.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { queueHistoricalReidentification } from '../src/historical-reidentification.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('historical reidentification queues individual records only when dry-run is disabled', () => {
   const repository = new SqliteCatalogRepository(':memory:');

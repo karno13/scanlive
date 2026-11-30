@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createBnAdapter } from '../metadata-sources/bn.mjs';
-import { createOpenLibraryAdapter } from '../metadata-sources/open-library.mjs';
+import { createBnAdapter } from '../src/metadata-sources/bn.mjs';
+import { createOpenLibraryAdapter } from '../src/metadata-sources/open-library.mjs';
 
 const ISBN10 = '0306406152';
 const ISBN13 = '9780306406157';

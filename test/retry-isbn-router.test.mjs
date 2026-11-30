@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { retryIdentificationJobs } from '../identification-retry.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { retryIdentificationJobs } from '../src/identification-retry.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
 
 test('retry repository changes eligible identification jobs and rejects invalid modes', () => {
   const repository = new SqliteCatalogRepository(':memory:');

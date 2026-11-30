@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifyCard, extensionIds } from '../extension-cards.mjs';
-import { validateBookflipRequest } from '../tailscale-access.mjs';
+import { classifyCard, extensionIds } from '../src/extension-cards.mjs';
+import { validateBookflipRequest } from '../src/tailscale-access.mjs';
 import { listingId, requestPath, summarizeOffer, summarizeHunter } from '../extension/shared.mjs';
 
 const url = 'https://www.vinted.pl/items/12345-book';

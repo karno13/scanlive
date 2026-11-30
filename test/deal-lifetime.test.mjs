@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { MIN_DEALS, dealLifetime } from '../deal-lifetime.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { MIN_DEALS, dealLifetime } from '../src/deal-lifetime.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const MIN = 60_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');

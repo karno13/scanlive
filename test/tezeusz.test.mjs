@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { scanMarketplace, searchUrl, tezeuszAuthorSlug } from '../marketplaces.mjs';
+import { scanMarketplace, searchUrl, tezeuszAuthorSlug } from '../src/marketplaces.mjs';
 
 const fixture = JSON.parse(
   readFileSync(

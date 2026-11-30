@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 import {
   addCopy,
   collectorFairList,
@@ -35,11 +35,11 @@ import {
   adoptWork,
   shelfSpines,
   finishLineOf,
-} from '../collector.mjs';
-import { setReading } from '../collector-reading.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { addToLabel, createLabel } from '../label-collections.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/collector.mjs';
+import { setReading } from '../src/collector-reading.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { addToLabel, createLabel } from '../src/label-collections.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const AT = Date.parse('2026-11-28T12:00:00Z');
 const LIST = `### Duchy Gaunta
@@ -609,7 +609,7 @@ test('HTTP: „Okazje” of the Mój mode carry the collection, „Kupiłem” m
   catalog.repository.database
     .prepare('UPDATE offers SET current_price=1000 WHERE id=?')
     .run('Vinted:1');
-  const { setPriceTarget } = await import('../price-targets.mjs');
+  const { setPriceTarget } = await import('../src/price-targets.mjs');
   setPriceTarget(catalog.repository, { workId: 'gaunt', maxPrice: 5000 });
   const { id } = createCollection(catalog.repository, {
     name: 'WH',
@@ -1343,7 +1343,7 @@ test('„Blisko mety”: one line per set of volumes to buy; the volumes without
 
 test('„Budżet miesiąca”: what this Polish month cost, the plan that fits the rest, set and cleared over HTTP', async () => {
   const { budgetPlan, collectorBudget, setBudget, spentInMonth } =
-    await import('../collector-budget.mjs');
+    await import('../src/collector-budget.mjs');
   const item = (n, price, extra = {}) => ({
     volumeId: `v${n}`,
     collectionId: 's',

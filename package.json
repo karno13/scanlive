@@ -8,7 +8,7 @@
     "node": "^22.16.0 || >=24.0.0"
   },
   "scripts": {
-    "start": "node local-app.mjs",
+    "start": "node src/local-app.mjs",
     "test": "node scripts/run-tests.mjs",
     "backup": "node scripts/backup-catalog.mjs",
     "bench:scan": "node scripts/benchmark-scan.mjs",

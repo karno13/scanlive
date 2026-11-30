@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLocalAppServer } from '../local-app.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { createIdentificationScheduler } from '../identification-scheduler.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { createIdentificationScheduler } from '../src/identification-scheduler.mjs';
 
 test('HTTP start and stop control the real identification scheduler', async () => {
   const catalog = createProductionCatalog({

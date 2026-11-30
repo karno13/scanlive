@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { FLAG, hunterPack, isbn13, PACK_VERSION } from '../hunter-pack.mjs';
-import { hunterLookup } from '../hunter.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { setPriceTarget } from '../price-targets.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { FLAG, hunterPack, isbn13, PACK_VERSION } from '../src/hunter-pack.mjs';
+import { hunterLookup } from '../src/hunter.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { setPriceTarget } from '../src/price-targets.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');

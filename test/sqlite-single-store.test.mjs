@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 import {
   storageMode,
   createSqliteBook,
   linkSqliteOffer,
   persistSqliteScan,
-} from '../sqlite-single-store.mjs';
-import { sqliteHistoryModel } from '../sqlite-history-read.mjs';
-import { analyzedOffers } from '../price-analysis.mjs';
-import { sourceOfferId } from '../offer-identity.mjs';
+} from '../src/sqlite-single-store.mjs';
+import { sqliteHistoryModel } from '../src/sqlite-history-read.mjs';
+import { analyzedOffers } from '../src/price-analysis.mjs';
+import { sourceOfferId } from '../src/offer-identity.mjs';
 
 const first = '2026-10-31T12:00:00.000Z',
   second = '2026-10-31T13:00:00.000Z';

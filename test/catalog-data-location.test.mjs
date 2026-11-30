@@ -4,8 +4,8 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { defaultCatalogPath, backupBeforeMigrations } from '../catalog-data-location.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { defaultCatalogPath, backupBeforeMigrations } from '../src/catalog-data-location.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('fresh Windows installation uses persistent LocalAppData without legacy import', async () => {
   const root = await mkdtemp(join(tmpdir(), 'bookflip-fresh-'));

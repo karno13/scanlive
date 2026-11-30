@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createJsonRequester } from '../metadata-http.mjs';
+import { createJsonRequester } from '../src/metadata-http.mjs';
 import {
   compareMetadataResults,
   lookupISBN,
   persistMetadataResults,
   SqliteMetadataCache,
-} from '../metadata-lookup.mjs';
-import { buildNormalizedRecord, payloadHash } from '../metadata-record.mjs';
-import { createBnAdapter } from '../metadata-sources/bn.mjs';
-import { createOpenLibraryAdapter } from '../metadata-sources/open-library.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/metadata-lookup.mjs';
+import { buildNormalizedRecord, payloadHash } from '../src/metadata-record.mjs';
+import { createBnAdapter } from '../src/metadata-sources/bn.mjs';
+import { createOpenLibraryAdapter } from '../src/metadata-sources/open-library.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const ISBN = '9780306406157';
 const OTHER_ISBN = '9783161484100';

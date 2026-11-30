@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createIdentificationScheduler } from '../identification-scheduler.mjs';
+import { createIdentificationScheduler } from '../src/identification-scheduler.mjs';
 
 test('local identification starts every five seconds by default', async () => {
-  const script = await readFile(new URL('../local-app.mjs', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../src/local-app.mjs', import.meta.url), 'utf8');
   assert.ok(script.includes('BOOKFLIP_IDENTIFICATION_POLL_MS ?? 5_000'));
 });
 

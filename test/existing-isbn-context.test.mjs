@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { CatalogResolver } from '../catalog-resolver.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { CatalogResolver } from '../src/catalog-resolver.mjs';
 
 const isbn = '9780306406157';
 

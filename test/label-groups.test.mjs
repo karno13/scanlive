@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { listLabels, workLabels } from '../catalog-labels.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { listLabels, workLabels } from '../src/catalog-labels.mjs';
 import {
   addToLabel,
   createLabel,
@@ -13,9 +13,9 @@ import {
   renameLabel,
   reorderLabel,
   setLabelVolume,
-} from '../label-collections.mjs';
-import { assignToGroup, createGroup, deleteGroup, renameGroup } from '../label-groups.mjs';
-import { labelMarket } from '../label-market.mjs';
+} from '../src/label-collections.mjs';
+import { assignToGroup, createGroup, deleteGroup, renameGroup } from '../src/label-groups.mjs';
+import { labelMarket } from '../src/label-market.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');
@@ -197,7 +197,7 @@ test('sub-labels over HTTP', async () => {
 });
 
 test('hidden books are not counted; a work merge keeps the sub-label of copied rows', async () => {
-  const { moveLabelsOfMergedWorks } = await import('../startup-jobs.mjs');
+  const { moveLabelsOfMergedWorks } = await import('../src/startup-jobs.mjs');
   const repository = catalogue();
   try {
     const one = createGroup(repository, 'Cykl', { name: 'Jeden' });

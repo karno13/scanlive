@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseMarketplace } from '../marketplaces.mjs';
-import { ANTIQUARIAN_SOURCES } from '../antiquarian-sources.mjs';
-import { markUnseenOffers, repairEmptyCategoryNotSeen } from '../offer-availability.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { parseMarketplace } from '../src/marketplaces.mjs';
+import { ANTIQUARIAN_SOURCES } from '../src/antiquarian-sources.mjs';
+import { markUnseenOffers, repairEmptyCategoryNotSeen } from '../src/offer-availability.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const nws = (extra = {}) => ({
   source: 'Antykwariat NWS',
@@ -85,7 +85,7 @@ test('the repair returns bookshop offers marked gone by an empty read, not those
 });
 
 test('a source that keeps offering pages never ends in "end" at our page cap', async () => {
-  const { searchOffers } = await import('../scan-engine.mjs');
+  const { searchOffers } = await import('../src/scan-engine.mjs');
   let pages = 0;
   const scanner = async (task) => {
     pages++;
@@ -111,9 +111,9 @@ test('a source that keeps offering pages never ends in "end" at our page cap', a
 });
 
 // Safety net: a complete read whose card count collapsed does not conclude disappearances.
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
-import { findSuspiciousDrops } from '../offer-availability.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
+import { findSuspiciousDrops } from '../src/offer-availability.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 
 async function dropFixture() {
   const catalog = createProductionCatalog({ databasePath: ':memory:' });

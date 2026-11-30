@@ -4,7 +4,7 @@ param([ValidateSet('Status', 'Enable', 'Disable', 'Run')][string]$Action = 'Stat
 $ErrorActionPreference = 'Stop'
 $taskName = 'BookFlip Local Server'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$serverPath = Join-Path $projectRoot 'local-app.mjs'
+$serverPath = Join-Path $projectRoot 'src/local-app.mjs'
 
 if ($Action -eq 'Run') {
     $nodePath = (Get-Command node.exe -ErrorAction Stop).Source
@@ -31,7 +31,7 @@ if ($Action -eq 'Disable') {
     exit 0
 }
 if ($existing) { throw 'Zadanie juz istnieje. Najpierw sprawdz Status; aby zmienic lokalizacje, uzyj Disable i Enable.' }
-if (!(Test-Path -LiteralPath $serverPath)) { throw 'Nie znaleziono local-app.mjs.' }
+if (!(Test-Path -LiteralPath $serverPath)) { throw 'Nie znaleziono src/local-app.mjs.' }
 $null = Get-Command node.exe -ErrorAction Stop
 $userId = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Action Run'

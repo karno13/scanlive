@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { putScanProfile } from '../scan-profiles-api.mjs';
+import { putScanProfile } from '../src/scan-profiles-api.mjs';
 import {
   createScanScheduler,
   getScanSchedule,
   localScanRunner,
   nextRunAt,
   saveScanSchedule,
-} from '../scan-schedule.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { awaitScan } from '../scan-cancellation.mjs';
+} from '../src/scan-schedule.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { awaitScan } from '../src/scan-cancellation.mjs';
 
 function setup() {
   const repo = new SqliteCatalogRepository(':memory:');

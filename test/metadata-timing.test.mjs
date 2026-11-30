@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lookupISBN } from '../metadata-lookup.mjs';
+import { lookupISBN } from '../src/metadata-lookup.mjs';
 
 test('metadata lookups expose independent provider timings and cache origin', async () => {
   const result = await lookupISBN('9780306406157', {

@@ -5,13 +5,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { availableCatalogMigrations, applyCatalogMigrations } from '../catalog-migrations.mjs';
-import { listCatalogWorks, listCatalogOffers } from '../catalog-api.mjs';
-import { listIdentificationJobs } from '../review-queue.mjs';
-import { readJson, catalogHistorySnapshot } from '../app-runtime.mjs';
-import { allBookStatistics, bookStatistics } from '../price-analysis.mjs';
-import { sqliteHistoryModel } from '../sqlite-history-read.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { availableCatalogMigrations, applyCatalogMigrations } from '../src/catalog-migrations.mjs';
+import { listCatalogWorks, listCatalogOffers } from '../src/catalog-api.mjs';
+import { listIdentificationJobs } from '../src/review-queue.mjs';
+import { readJson, catalogHistorySnapshot } from '../src/app-runtime.mjs';
+import { allBookStatistics, bookStatistics } from '../src/price-analysis.mjs';
+import { sqliteHistoryModel } from '../src/sqlite-history-read.mjs';
 
 test('failed COMMIT restores depth and subsequent nested transactions remain atomic', () => {
   const repo = new SqliteCatalogRepository(':memory:');

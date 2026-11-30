@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sourceChallenge, scanMarketplace, parseMarketplace, searchUrl } from '../marketplaces.mjs';
+import {
+  sourceChallenge,
+  scanMarketplace,
+  parseMarketplace,
+  searchUrl,
+} from '../src/marketplaces.mjs';
 const task = (source) => ({
   source,
   host: source === 'Tezeusz.pl' ? 'tezeusz.pl' : 'dedalus.pl',

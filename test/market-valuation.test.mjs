@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   estimateValue,
   marketValuations,
   marketWithout,
   valuationSummary,
-} from '../market-valuation.mjs';
-import { listCatalogWorks, listCatalogOfferGroups } from '../catalog-api.mjs';
-import { workPriceOverview } from '../edition-variants.mjs';
+} from '../src/market-valuation.mjs';
+import { listCatalogWorks, listCatalogOfferGroups } from '../src/catalog-api.mjs';
+import { workPriceOverview } from '../src/edition-variants.mjs';
 
 const AT = Date.parse('2026-11-15T12:00:00Z');
 const daysAgo = (days) => new Date(AT - days * 86_400_000).toISOString();

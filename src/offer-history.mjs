@@ -10,7 +10,7 @@ import { normalizeOfferUrl, offerExternalId, sourceOfferId } from './offer-ident
 export { normalizeOfferUrl, sourceOfferId } from './offer-identity.mjs';
 
 export const defaultHistoryPath = fileURLToPath(
-  new URL('./scan-results/local-offer-history.json', import.meta.url),
+  new URL('../scan-results/local-offer-history.json', import.meta.url),
 );
 
 export function emptyOfferHistory() {

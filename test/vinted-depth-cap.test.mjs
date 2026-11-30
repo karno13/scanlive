@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { searchUrl } from '../marketplaces.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { searchUrl } from '../src/marketplaces.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 import {
   searchAndStore,
   searchOffers,
   validateSearchInput,
   VINTED_BAND_PAGES_PER_SCAN,
-} from '../scan-engine.mjs';
+} from '../src/scan-engine.mjs';
 
 const offer = (n, price = 2000) => ({
   url: `https://www.vinted.pl/items/${n}-warcraft`,

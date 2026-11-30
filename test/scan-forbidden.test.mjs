@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchOffers } from '../scan-engine.mjs';
+import { searchOffers } from '../src/scan-engine.mjs';
 
 const forbidden = () =>
   Object.assign(Error('SOURCE_HTTP_403'), { status: 403, blocked: false, retryable: true });

@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMarketplaceGate } from '../marketplace-gate.mjs';
-import { parseMarketplace, readSourceHtml, scanMarketplace } from '../marketplaces.mjs';
-import { ANTIQUARIAN_SOURCES, categoryPageInfo, categoryPageUrl } from '../antiquarian-sources.mjs';
-import { searchOffers, freshCategoryTasks } from '../scan-engine.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { offerKind } from '../offer-kinds.mjs';
-import { sourceOfferId } from '../offer-identity.mjs';
+import { createMarketplaceGate } from '../src/marketplace-gate.mjs';
+import { parseMarketplace, readSourceHtml, scanMarketplace } from '../src/marketplaces.mjs';
+import {
+  ANTIQUARIAN_SOURCES,
+  categoryPageInfo,
+  categoryPageUrl,
+} from '../src/antiquarian-sources.mjs';
+import { searchOffers, freshCategoryTasks } from '../src/scan-engine.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { offerKind } from '../src/offer-kinds.mjs';
+import { sourceOfferId } from '../src/offer-identity.mjs';
 
 const fixture = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/marketplaces/${name}`, import.meta.url), 'utf8'));

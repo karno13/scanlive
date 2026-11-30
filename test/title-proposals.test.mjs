@@ -11,8 +11,8 @@ import {
   derivativeMarker,
   rescoreStoredProposals,
   saveProposal,
-} from '../title-proposals.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/title-proposals.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 // Shapes copied from real BN title-search answers.
 const raisingSteam = {

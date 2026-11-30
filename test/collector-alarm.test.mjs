@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { collectorAlarms } from '../collector-alarm.mjs';
-import { recordDealAlerts, listDealAlerts } from '../deal-alerts.mjs';
-import { listDeals } from '../deals.mjs';
-import { dealsForWorks } from '../my-series.mjs';
-import { dealMessage } from '../push-notify.mjs';
+import { collectorAlarms } from '../src/collector-alarm.mjs';
+import { recordDealAlerts, listDealAlerts } from '../src/deal-alerts.mjs';
+import { listDeals } from '../src/deals.mjs';
+import { dealsForWorks } from '../src/my-series.mjs';
+import { dealMessage } from '../src/push-notify.mjs';
 import {
   addCopy,
   collectionDetail,
@@ -13,8 +13,8 @@ import {
   collectorWantedWorkIds,
   createCollection,
   updateVolume,
-} from '../collector.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/collector.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const AT = Date.parse('2026-11-28T12:00:00Z');
 const LIST = `### Herezja Horusa

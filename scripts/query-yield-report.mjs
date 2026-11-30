@@ -4,7 +4,7 @@
 //   node scripts/backup-catalog.mjs <tmp>/copy.sqlite
 //   node scripts/query-yield-report.mjs <tmp>/copy.sqlite [--profile "Name"] [--json]
 import { DatabaseSync } from 'node:sqlite';
-import { queryYieldReport } from '../query-yield.mjs';
+import { queryYieldReport } from '../src/query-yield.mjs';
 
 const args = process.argv.slice(2);
 const path = args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--profile');

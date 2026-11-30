@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { runAutoBackup } from '../auto-backup.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { runAutoBackup } from '../src/auto-backup.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('automatic backups are daily, rotated to seven and never touch other backups', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'bookflip-auto-backup-'));

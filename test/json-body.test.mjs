@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('a JSON body that is not an object is a 400, never a 500', async () => {
-  const { createLocalAppServer } = await import('../local-app.mjs');
+  const { createLocalAppServer } = await import('../src/local-app.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
@@ -26,7 +26,7 @@ test('a JSON body that is not an object is a 400, never a 500', async () => {
 });
 
 test('a bulk approval of 400 items is not refused as too large', async () => {
-  const { createLocalAppServer } = await import('../local-app.mjs');
+  const { createLocalAppServer } = await import('../src/local-app.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
@@ -54,7 +54,7 @@ test('a bulk approval of 400 items is not refused as too large', async () => {
 });
 
 test('a request that announces a body and never sends it does not block later scans', async () => {
-  const { createLocalAppServer } = await import('../local-app.mjs');
+  const { createLocalAppServer } = await import('../src/local-app.mjs');
   const { connect } = await import('node:net');
   const repo = new SqliteCatalogRepository(':memory:');
   const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });

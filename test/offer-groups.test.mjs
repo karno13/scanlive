@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { listCatalogOfferGroups, listCatalogOffers } from '../catalog-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { listCatalogOfferGroups, listCatalogOffers } from '../src/catalog-api.mjs';
 
 test('offers grouped by edition: count, price range, sources; filters apply; unassigned counted', () => {
   const repository = new SqliteCatalogRepository(':memory:');

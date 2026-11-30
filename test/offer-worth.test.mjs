@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { offerWorth } from '../offer-worth.mjs';
-import { listDeals } from '../deals.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { offerWorth } from '../src/offer-worth.mjs';
+import { listDeals } from '../src/deals.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');

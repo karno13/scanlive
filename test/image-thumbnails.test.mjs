@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fetchImageVariant, proxiedImage, thumbnailImageUrl } from '../offer-images.mjs';
+import { fetchImageVariant, proxiedImage, thumbnailImageUrl } from '../src/offer-images.mjs';
 import { thumbnailSrc, coverMarkup } from '../app/core/bibliography.js';
 
 // Real catalogue URLs (copy of the data, 11.11.2026).

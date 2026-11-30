@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { listScanProfiles, putScanProfile, deleteScanProfile } from '../scan-profiles-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { listScanProfiles, putScanProfile, deleteScanProfile } from '../src/scan-profiles-api.mjs';
 
 test('scan profiles are stored in SQLite and legacy import never overwrites newer profiles', () => {
   const repo = new SqliteCatalogRepository(':memory:');

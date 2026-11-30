@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { emptyOfferHistory, applyScanToHistory } from '../offer-history.mjs';
-import { rehearseHistoryMigration } from '../migration-rehearsal.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { emptyOfferHistory, applyScanToHistory } from '../src/offer-history.mjs';
+import { rehearseHistoryMigration } from '../src/migration-rehearsal.mjs';
 
 test('rehearsal imports legacy history into a copy without touching original stores', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'bookflip-rehearsal-'));

@@ -4,14 +4,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createRouter } from '../router.mjs';
-import { apiRoutes } from '../api-routes.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { listIdentificationJobs } from '../review-queue.mjs';
-import { findWorkByKey, refreshWorkKeys } from '../work-grouping.mjs';
-import { DEFAULT_UNIVERSES, saveUniverse, setUniverses } from '../universes.mjs';
-import { runOnce } from '../startup-jobs.mjs';
+import { createRouter } from '../src/router.mjs';
+import { apiRoutes } from '../src/api-routes.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { listIdentificationJobs } from '../src/review-queue.mjs';
+import { findWorkByKey, refreshWorkKeys } from '../src/work-grouping.mjs';
+import { DEFAULT_UNIVERSES, saveUniverse, setUniverses } from '../src/universes.mjs';
+import { runOnce } from '../src/startup-jobs.mjs';
 
 test('the router matches in order, decodes parameters once and tells a wrong method from an unknown path', () => {
   const calls = [];

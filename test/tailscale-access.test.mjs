@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
-import { createLocalAppServer } from '../local-app.mjs';
-import { tailscaleAccessFromEnv, validateBookflipRequest } from '../tailscale-access.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { tailscaleAccessFromEnv, validateBookflipRequest } from '../src/tailscale-access.mjs';
 
 const host = 'bookflip-pc.example-tailnet.ts.net';
 const user = 'bookflip@example.com';

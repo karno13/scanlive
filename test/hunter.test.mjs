@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { hunterLookup, priceVerdict, worthUpTo } from '../hunter.mjs';
-import { setPriceTarget } from '../price-targets.mjs';
-import { addStock } from '../stock.mjs';
-import { setCollectionStatus } from '../collection.mjs';
-import { addToLabel, createLabel } from '../label-collections.mjs';
-import { saveMySeries } from '../my-series.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { hunterLookup, priceVerdict, worthUpTo } from '../src/hunter.mjs';
+import { setPriceTarget } from '../src/price-targets.mjs';
+import { addStock } from '../src/stock.mjs';
+import { setCollectionStatus } from '../src/collection.mjs';
+import { addToLabel, createLabel } from '../src/label-collections.mjs';
+import { saveMySeries } from '../src/my-series.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');
@@ -257,7 +257,7 @@ test('a book of my series says so in Łowca: missing, then owned; none outside m
 
 test('Łowca knows the collection: the volume a scanned book is and what the owner has of it', async () => {
   const { createCollection, addCopy, collectionDetail, linkWork } =
-    await import('../collector.mjs');
+    await import('../src/collector.mjs');
   const repository = shop();
   try {
     assert.deepEqual(hunterLookup(repository, ISBN13, { at: AT }).collector, []);

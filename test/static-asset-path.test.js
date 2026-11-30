@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publicAssetPath } from '../static-asset-path.mjs';
+import { publicAssetPath } from '../src/static-asset-path.mjs';
 
 test('public assets include first-party browser modules without a manual route list', () => {
   assert.equal(publicAssetPath('/'), 'index.html');

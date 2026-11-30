@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { getPolishOnly, setPolishOnly, rejectForeignEditions } from '../language-policy.mjs';
-import { apiRoute } from '../api-routes.mjs';
-import { searchOffers } from '../scan-engine.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { getPolishOnly, setPolishOnly, rejectForeignEditions } from '../src/language-policy.mjs';
+import { apiRoute } from '../src/api-routes.mjs';
+import { searchOffers } from '../src/scan-engine.mjs';
 
 function queue(repository) {
   const db = repository.database;

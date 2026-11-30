@@ -99,7 +99,7 @@ import {
 } from './push-notify.mjs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { backupCatalog } from './scripts/backup-catalog.mjs';
+import { backupCatalog } from '../scripts/backup-catalog.mjs';
 import { verifyBackupInFolder } from './backup-verify.mjs';
 
 import { findDuplicateWorkGroups } from './work-grouping.mjs';

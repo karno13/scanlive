@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { titleConflict, findTitleConflicts, resolveTitleConflict } from '../title-consistency.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import {
+  titleConflict,
+  findTitleConflicts,
+  resolveTitleConflict,
+} from '../src/title-consistency.mjs';
 
 test('one shared word (title, series, universe or author) is enough', () => {
   assert.equal(

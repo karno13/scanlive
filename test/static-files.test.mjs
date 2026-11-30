@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { sendStaticFile } from '../static-files.mjs';
+import { sendStaticFile } from '../src/static-files.mjs';
 
 function get(port, path, headers = {}) {
   return new Promise((resolve, reject) => {

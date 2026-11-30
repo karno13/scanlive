@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVintedDetailCache } from '../vinted-detail-cache.mjs';
+import { createVintedDetailCache } from '../src/vinted-detail-cache.mjs';
 test('Vinted cache reuses known details, expires entries, and caps memory', () => {
   let time = 0;
   const cache = createVintedDetailCache({ ttlMs: 500, maxEntries: 2, now: () => time });

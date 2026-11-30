@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appStyleRules } from '../app-styles.mjs';
+import { appStyleRules } from '../src/app-styles.mjs';
 
 // Views are switched with the hidden attribute. A layout rule that sets display on a view must not
 // be able to show a hidden one; the browser smoke test checks that only one view is visible.

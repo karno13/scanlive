@@ -9,7 +9,7 @@ import {
   vintedPageInfo,
   scanMarketplace,
   retryAfterSeconds,
-} from '../marketplaces.mjs';
+} from '../src/marketplaces.mjs';
 const task = (source, mode = 'discovery', title = 'Horus Rising') => ({
   source,
   host:

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { searchOffers } from '../scan-engine.mjs';
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { searchOffers } from '../src/scan-engine.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
 
 const offer = (n) => ({
   url: `https://www.vinted.pl/items/${n}-mort`,

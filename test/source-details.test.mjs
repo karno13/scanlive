@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { DETAIL_SOURCES, parseProductDetail } from '../source-details.mjs';
+import { DETAIL_SOURCES, parseProductDetail } from '../src/source-details.mjs';
 
 const fixture = readFileSync(
   new URL('../fixtures/details/tezeusz-product.html', import.meta.url),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptsBook, retryAfterSeconds } from '../marketplaces.mjs';
-import { parseVintedDetail, enrichVintedBatch } from '../vinted-detail.mjs';
+import { acceptsBook, retryAfterSeconds } from '../src/marketplaces.mjs';
+import { parseVintedDetail, enrichVintedBatch } from '../src/vinted-detail.mjs';
 
 test('empty watchlist query cannot accept arbitrary listings', () => {
   const task = { mode: 'watchlist', title: '', source: 'Vinted' };

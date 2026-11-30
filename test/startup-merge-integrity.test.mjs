@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
-import { decideIdentificationJob } from '../review-queue.mjs';
-import { runOnce } from '../startup-jobs.mjs';
-import { mergeCatalogWorks } from '../api-routes.mjs';
-import { setWorkLabels, workLabels } from '../catalog-labels.mjs';
-import { rejectRepeatsOfRejectedOffers } from '../rejected-offers.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
+import { decideIdentificationJob } from '../src/review-queue.mjs';
+import { runOnce } from '../src/startup-jobs.mjs';
+import { mergeCatalogWorks } from '../src/api-routes.mjs';
+import { setWorkLabels, workLabels } from '../src/catalog-labels.mjs';
+import { rejectRepeatsOfRejectedOffers } from '../src/rejected-offers.mjs';
 
 test('runOnce: a job that fails after writing leaves neither its data nor the flag, and runs again', () => {
   const repository = new SqliteCatalogRepository(':memory:');
@@ -138,7 +138,7 @@ test('merging works moves labels to the target without duplicates and leaves man
 });
 
 test('labels left on works merged earlier move to the end of the alias chain', async () => {
-  const { moveLabelsOfMergedWorks } = await import('../startup-jobs.mjs');
+  const { moveLabelsOfMergedWorks } = await import('../src/startup-jobs.mjs');
   const repository = new SqliteCatalogRepository(':memory:');
   try {
     const [a, b, c] = ['A', 'B', 'C'].map((title) =>

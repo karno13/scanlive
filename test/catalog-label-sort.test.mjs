@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { NO_LABEL } from '../catalog-labels.mjs';
-import { addToLabel, createLabel, reorderLabel } from '../label-collections.mjs';
-import { listCatalogWorks } from '../catalog-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { NO_LABEL } from '../src/catalog-labels.mjs';
+import { addToLabel, createLabel, reorderLabel } from '../src/label-collections.mjs';
+import { listCatalogWorks } from '../src/catalog-api.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');

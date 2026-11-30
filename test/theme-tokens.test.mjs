@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appStyleRules } from '../app-styles.mjs';
+import { appStyleRules } from '../src/app-styles.mjs';
 
 // Colours live in custom properties; the dark theme only gives them other values. A colour
 // written into a rule is one the dark theme cannot change (white tiles under light text, 2026-11).

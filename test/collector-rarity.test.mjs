@@ -8,9 +8,9 @@ import {
   collectorHunt,
   createCollection,
   linkWork,
-} from '../collector.mjs';
-import { pulseOf, volumePulses } from '../collector-rarity.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/collector.mjs';
+import { pulseOf, volumePulses } from '../src/collector-rarity.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-29T12:00:00Z');

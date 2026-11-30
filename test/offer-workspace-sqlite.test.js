@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   listOfferWorkspace,
   setOfferWorkspace,
   importOfferWorkspace,
-} from '../offer-workspace-api.mjs';
+} from '../src/offer-workspace-api.mjs';
 test('offer workspace is persistent, validates updates and compares price to PLN threshold', () => {
   const repo = new SqliteCatalogRepository(':memory:');
   const now = new Date().toISOString();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   createScanScheduler,
   DEAD_SOURCE_PAUSE_MS,
@@ -9,9 +9,9 @@ import {
   saveSniper,
   SNIPER_BATCH,
   SNIPER_BOOST_SLOTS,
-} from '../scan-schedule.mjs';
-import { createMarketplaceGate } from '../marketplace-gate.mjs';
-import { readSourceHtml } from '../marketplaces.mjs';
+} from '../src/scan-schedule.mjs';
+import { createMarketplaceGate } from '../src/marketplace-gate.mjs';
+import { readSourceHtml } from '../src/marketplaces.mjs';
 
 const targets = Array.from({ length: 14 }, (_, i) => ({ phrase: `Tytuł ${i}` }));
 const START = Date.parse('2026-11-20T12:00:00Z');

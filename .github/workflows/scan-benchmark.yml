@@ -4,9 +4,9 @@ on:
     paths:
       - '.github/workflows/scan-benchmark.yml'
       - 'scripts/benchmark-scan.mjs'
-      - 'sqlite-single-store.mjs'
-      - 'sqlite-history-read.mjs'
-      - 'price-analysis.mjs'
+      - 'src/sqlite-single-store.mjs'
+      - 'src/sqlite-history-read.mjs'
+      - 'src/price-analysis.mjs'
   push:
     branches: [main]
     paths:

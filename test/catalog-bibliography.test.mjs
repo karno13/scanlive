@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { KINSLAYER } from '../fixtures/metadata/bn-kinslayer.mjs';
-import { reviewAutomaticBundleMatches } from '../bundle-detection.mjs';
+import { reviewAutomaticBundleMatches } from '../src/bundle-detection.mjs';
 import {
   catalogPersons,
   editionContributors,
@@ -10,12 +10,12 @@ import {
   enrichEdition,
   personWorks,
   upgradeCatalogBibliography,
-} from '../catalog-bibliography.mjs';
-import { catalogSeries } from '../catalog-series.mjs';
-import { CatalogResolver } from '../catalog-resolver.mjs';
-import { payloadHash } from '../metadata-record.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { findDuplicateWorkGroups, findWorkByKey } from '../work-grouping.mjs';
+} from '../src/catalog-bibliography.mjs';
+import { catalogSeries } from '../src/catalog-series.mjs';
+import { CatalogResolver } from '../src/catalog-resolver.mjs';
+import { payloadHash } from '../src/metadata-record.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { findDuplicateWorkGroups, findWorkByKey } from '../src/work-grouping.mjs';
 
 // An edition created before migration 112: glued BN title and authors, payload kept.
 function legacyEdition(

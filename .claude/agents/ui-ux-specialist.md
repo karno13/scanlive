@@ -36,7 +36,7 @@ Weryfikacja po zmianach UI:
 - `npm run verify` (lint, typecheck, format:check, testy);
 - `node scripts/browser-smoke.mjs` (w package.json nie ma skryptu `npm run browser-smoke`), tylko jeśli Playwright i Chromium są już zainstalowane; jeśli nie, napisz wprost, że nie uruchomiono, i nie instaluj;
 - dla CSS: `node scripts/css-snapshot.mjs <port> <dir> --verify --only <regex>` według instrukcji w CLAUDE.md, tylko dla zmienionego obszaru.
-Do testów uruchamiaj aplikację wyłącznie na pustej bazie: `node --import ./scripts/isolated-runtime.mjs local-app.mjs --no-open` z `BOOKFLIP_LOCAL_PORT` innym niż 4317. Nigdy nie dotykaj bazy ani `%LOCALAPPDATA%\BookFlip\data`.
+Do testów uruchamiaj aplikację wyłącznie na pustej bazie: `node --import ./scripts/isolated-runtime.mjs src/local-app.mjs --no-open` z `BOOKFLIP_LOCAL_PORT` innym niż 4317. Nigdy nie dotykaj bazy ani `%LOCALAPPDATA%\BookFlip\data`.
 
 Przepływ: przed implementacją przedstaw krótki plan, listę plików i kryteria akceptacji. Pracuj małymi, niezależnymi krokami. Nie edytuj równolegle tych samych plików co inny agent. Po zmianach przekaż diff do niezależnego przeglądu qa-reviewer; nie uznawaj pracy za skończoną bez jego przeglądu.
 

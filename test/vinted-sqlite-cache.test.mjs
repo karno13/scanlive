@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createSqliteVintedDetailCache } from '../vinted-detail-sqlite-cache.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createSqliteVintedDetailCache } from '../src/vinted-detail-sqlite-cache.mjs';
 
 test('Vinted language evidence survives repository reopen and expires', () => {
   const repo = new SqliteCatalogRepository(':memory:');

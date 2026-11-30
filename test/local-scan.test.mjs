@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLocalArgs, runLocalScan } from '../local-scan.mjs';
+import { parseLocalArgs, runLocalScan } from '../src/local-scan.mjs';
 
 test('local scan defaults to one read-only Empik page and accepts explicit Allegro selection', () => {
   assert.deepEqual(parseLocalArgs([]).sources, ['Empik']);

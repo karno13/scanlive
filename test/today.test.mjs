@@ -1,10 +1,10 @@
 // Stage 1 of the 11.2026 review: the "Dziś" summary and the state of every source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { sourceStatus, sourceReason } from '../source-status.mjs';
-import { todaySummary } from '../today.mjs';
-import { listCatalogOffers } from '../catalog-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { sourceStatus, sourceReason } from '../src/source-status.mjs';
+import { todaySummary } from '../src/today.mjs';
+import { listCatalogOffers } from '../src/catalog-api.mjs';
 import {
   todayTiles,
   sourceLine,

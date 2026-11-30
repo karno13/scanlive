@@ -10,7 +10,7 @@ import {
   migrateOfferHistory,
   saveOfferHistory,
   sourceOfferId,
-} from '../offer-history.mjs';
+} from '../src/offer-history.mjs';
 
 const isbn = '9788388916014';
 const offer = {

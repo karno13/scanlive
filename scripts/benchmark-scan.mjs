@@ -7,8 +7,8 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
 
 export async function benchmarkScan({ offerCount = 1000, matched = false } = {}) {
   if (!Number.isSafeInteger(offerCount) || offerCount < 1 || offerCount > 100000)

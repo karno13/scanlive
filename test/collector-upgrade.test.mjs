@@ -7,14 +7,14 @@ import {
   createCollection,
   deleteVolume,
   linkWork,
-} from '../collector.mjs';
+} from '../src/collector.mjs';
 import {
   betterOffers,
   collectorUpgrades,
   setUpgradeWish,
   upgradeWishes,
-} from '../collector-upgrade.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/collector-upgrade.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const AT = Date.parse('2026-11-29T12:00:00Z');
 

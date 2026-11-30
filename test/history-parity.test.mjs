@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { compareHistoryStores } from '../history-parity.mjs';
+import { compareHistoryStores } from '../src/history-parity.mjs';
 
 function fixture() {
   const db = new DatabaseSync(':memory:');

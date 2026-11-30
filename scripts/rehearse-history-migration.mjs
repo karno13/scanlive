@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { rehearseHistoryMigration } from '../migration-rehearsal.mjs';
+import { rehearseHistoryMigration } from '../src/migration-rehearsal.mjs';
 
 function parse(args) {
   const result = {};

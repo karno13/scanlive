@@ -7,15 +7,15 @@ import {
   readIsbnMemory,
   readIsbnRotationStatus,
   recordIsbnSearches,
-} from '../isbn-rotation.mjs';
-import { enabledPhrases, setPhraseDisabled } from '../phrase-stats.mjs';
+} from '../src/isbn-rotation.mjs';
+import { enabledPhrases, setPhraseDisabled } from '../src/phrase-stats.mjs';
 import {
   createScanScheduler,
   getScanSchedule,
   saveSniper,
   SNIPER_BATCH,
-} from '../scan-schedule.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/scan-schedule.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-26T12:00:00Z');

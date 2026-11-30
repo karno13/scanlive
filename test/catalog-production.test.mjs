@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createProductionCatalog, productionCatalogEnabled } from '../catalog-production.mjs';
+import { createProductionCatalog, productionCatalogEnabled } from '../src/catalog-production.mjs';
 
 test('production catalog activation is explicit', () => {
   assert.equal(productionCatalogEnabled({ BOOKFLIP_CATALOG_ENABLED: '1' }), true);

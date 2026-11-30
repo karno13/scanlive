@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { enrichOffers, pendingEnrichment } from '../offer-enrichment.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { enrichOffers, pendingEnrichment } from '../src/offer-enrichment.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const page = readFileSync(
   new URL('../fixtures/details/tezeusz-product.html', import.meta.url),

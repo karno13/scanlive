@@ -5,8 +5,8 @@ import {
   checkOfferLifecycle,
   parseVintedStatus,
   pendingLifecycleChecks,
-} from '../offer-lifecycle.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/offer-lifecycle.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 // Shapes of the Vinted item-page sidebar plugins (escaped inside the Next.js payload).
 const soldPage = (id) =>

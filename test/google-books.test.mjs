@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CatalogResolver } from '../catalog-resolver.mjs';
-import { lookupISBN, persistMetadataResults } from '../metadata-lookup.mjs';
-import { createGoogleBooksAdapter } from '../metadata-sources/google-books.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { CatalogResolver } from '../src/catalog-resolver.mjs';
+import { lookupISBN, persistMetadataResults } from '../src/metadata-lookup.mjs';
+import { createGoogleBooksAdapter } from '../src/metadata-sources/google-books.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const ISBN = '9788382320138';
 const volume = {

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { listNames, mergeNames, removeNameAlias, loadNameAliases } from '../name-aliases.mjs';
-import { normalizePublisher, setPublisherAliasOverrides } from '../publisher-names.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { listNames, mergeNames, removeNameAlias, loadNameAliases } from '../src/name-aliases.mjs';
+import { normalizePublisher, setPublisherAliasOverrides } from '../src/publisher-names.mjs';
 
 test('merging publisher spellings renames editions now and editions saved later', () => {
   const repository = new SqliteCatalogRepository(':memory:');

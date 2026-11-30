@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSourceHtml } from '../marketplaces.mjs';
+import { readSourceHtml } from '../src/marketplaces.mjs';
 
 test('unreadable 403 body preserves a stop and the server cooldown', async () => {
   let calls = 0;

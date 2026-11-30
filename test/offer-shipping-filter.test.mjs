@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { countCatalogOffers, listCatalogOffers } from '../catalog-api.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { countCatalogOffers, listCatalogOffers } from '../src/catalog-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('Oferty can be filtered by delivery: free, paid, unknown', () => {
   const repository = new SqliteCatalogRepository(':memory:');

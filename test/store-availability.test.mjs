@@ -6,11 +6,11 @@ import {
   LIFECYCLE_SOURCES,
   parseStoreAvailability,
   pendingConfirmations,
-} from '../offer-lifecycle.mjs';
-import { NO_LEGAL_ACCESS, hasNoLegalAccess, scannableSources } from '../source-blocks.mjs';
-import { searchOffers, validateSearchInput } from '../scan-engine.mjs';
-import { sourcesToScan } from '../scan-schedule.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/offer-lifecycle.mjs';
+import { NO_LEGAL_ACCESS, hasNoLegalAccess, scannableSources } from '../src/source-blocks.mjs';
+import { searchOffers, validateSearchInput } from '../src/scan-engine.mjs';
+import { sourcesToScan } from '../src/scan-schedule.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('store pages: Empik meta, Allegro Lokalnie microdata, JSON-LD of Tezeusz', () => {
   assert.equal(

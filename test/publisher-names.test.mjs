@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePublisher, normalizeStoredPublishers } from '../publisher-names.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { normalizePublisher, normalizeStoredPublishers } from '../src/publisher-names.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('one spelling per publisher: quotes, "Wydaw", legal forms and known variants', () => {
   const cases = {

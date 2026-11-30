@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { catalogGaps } from '../catalog-insights.mjs';
-import { listCatalogWorks } from '../catalog-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { catalogGaps } from '../src/catalog-insights.mjs';
+import { listCatalogWorks } from '../src/catalog-api.mjs';
 
 test('"Braki w katalogu" counts equal the totals of the works list filtered by gap', () => {
   const repository = new SqliteCatalogRepository(':memory:');

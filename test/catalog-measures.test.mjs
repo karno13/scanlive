@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { measureValues, todayMeasures } from '../catalog-measures.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { measureValues, todayMeasures } from '../src/catalog-measures.mjs';
 import { measureCards } from '../app/views/today.js';
 
 function seed() {

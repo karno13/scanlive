@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { historyBookLabels } from '../history-brief.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { historyBookLabels } from '../src/history-brief.mjs';
 
 test('brief history reads only labels of actively matched editions', () => {
   const repository = new SqliteCatalogRepository(':memory:');

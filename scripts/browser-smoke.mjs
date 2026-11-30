@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as pause } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import { gotoSettled, settle } from './page-settle.mjs';
 
 // Navigation groups (2026-11-21): review, sets and the catalogue checks are tabs of "Kolejka"; Oferty
@@ -176,7 +176,7 @@ try {
   } finally {
     repo.close();
   }
-  server = spawn(process.execPath, ['local-app.mjs', '--no-open'], {
+  server = spawn(process.execPath, ['src/local-app.mjs', '--no-open'], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     env: {
       ...process.env,

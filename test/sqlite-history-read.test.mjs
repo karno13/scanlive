@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { sqliteHistoryModel } from '../sqlite-history-read.mjs';
-import { analyzedOffers, bookHistory } from '../price-analysis.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { sqliteHistoryModel } from '../src/sqlite-history-read.mjs';
+import { analyzedOffers, bookHistory } from '../src/price-analysis.mjs';
 
 test('SQLite projection provides legacy history shape without modifying tables', () => {
   const catalog = createProductionCatalog({ databasePath: ':memory:' });

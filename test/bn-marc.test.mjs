@@ -8,9 +8,9 @@ import {
   seriesKind,
   seriesName,
   trimPunctuation,
-} from '../bn-marc.mjs';
-import { looksLikeBundle } from '../bundle-detection.mjs';
-import { createBnAdapter } from '../metadata-sources/bn.mjs';
+} from '../src/bn-marc.mjs';
+import { looksLikeBundle } from '../src/bundle-detection.mjs';
+import { createBnAdapter } from '../src/metadata-sources/bn.mjs';
 import { KINSLAYER } from '../fixtures/metadata/bn-kinslayer.mjs';
 
 const f = (tag, subfields, ind1 = ' ', ind2 = ' ') => ({ [tag]: { ind1, ind2, subfields } });

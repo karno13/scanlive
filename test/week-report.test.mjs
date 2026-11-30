@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { weekReport, weekWindow, warsawMidnight } from '../week-report.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { weekReport, weekWindow, warsawMidnight } from '../src/week-report.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const HOUR = 3_600_000;
 // Sunday 2026-11-22 08:00 Warsaw: the default window is Sun 15.11 - Sat 21.11.
@@ -158,7 +158,7 @@ test('a week without data is empty, not a list of zeros; the stock section needs
 });
 
 test('GET /api/report/week answers over HTTP; a bad date is a 400', async () => {
-  const { createLocalAppServer } = await import('../local-app.mjs');
+  const { createLocalAppServer } = await import('../src/local-app.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));

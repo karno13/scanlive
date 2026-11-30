@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 
-import { numberedToPositional, supportNumberedParameters } from '../sqlite-numbered-params.mjs';
+import { numberedToPositional, supportNumberedParameters } from '../src/sqlite-numbered-params.mjs';
 
 test('numbered placeholders become plain ones with the order of their values', () => {
   assert.deepEqual(numberedToPositional('SELECT * FROM t WHERE a = ?1 OR b = ?1 LIMIT ?2'), {

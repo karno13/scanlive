@@ -18,13 +18,16 @@ test('live queue status is refreshed and rendered without manual click', async (
   assert.match(app, /lastQueueListRefresh >= 12000/);
 });
 test('resolver uses single BN ISBN and retains high-confidence conflict gates', async () => {
-  const resolver = await readFile(new URL('../catalog-resolver.mjs', import.meta.url), 'utf8');
+  const resolver = await readFile(new URL('../src/catalog-resolver.mjs', import.meta.url), 'utf8');
   assert.match(resolver, /source.records.length > 1/);
   assert.doesNotMatch(resolver, /if \(!safeBnContext/);
   assert.match(resolver, /matches: \['isbn'\]/);
 });
 test('identification workers have bounded network concurrency', async () => {
-  const worker = await readFile(new URL('../identification-worker.mjs', import.meta.url), 'utf8');
+  const worker = await readFile(
+    new URL('../src/identification-worker.mjs', import.meta.url),
+    'utf8',
+  );
   assert.match(worker, /Math.min\(3, limit\)/);
   assert.match(worker, /await Promise.all\(work\)/);
 });

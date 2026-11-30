@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { authorName, catalogAuthors } from '../catalog-authors.mjs';
-import { listCatalogWorks } from '../catalog-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { authorName, catalogAuthors } from '../src/catalog-authors.mjs';
+import { listCatalogWorks } from '../src/catalog-api.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');

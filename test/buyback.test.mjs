@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createSkupksiazekClient, quoteFromCart } from '../buyback-skupksiazek.mjs';
-import { createBuybackService } from '../buyback-quotes.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createSkupksiazekClient, quoteFromCart } from '../src/buyback-skupksiazek.mjs';
+import { createBuybackService } from '../src/buyback-quotes.mjs';
 
 const ISBN = '9788361656487';
 

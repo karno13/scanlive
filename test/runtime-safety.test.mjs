@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { defaultHistoryPath } from '../offer-history.mjs';
-import { defaultCatalogPath } from '../catalog-data-location.mjs';
-import { runtimeDataDirectory } from '../app-runtime.mjs';
+import { defaultHistoryPath } from '../src/offer-history.mjs';
+import { defaultCatalogPath } from '../src/catalog-data-location.mjs';
+import { runtimeDataDirectory } from '../src/app-runtime.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (name) => readFileSync(join(root, name), 'utf8');
 test('legacy history remains stable while catalog is stored in user data directory', () => {
   assert.equal(defaultHistoryPath, join(root, 'scan-results', 'local-offer-history.json'));
-  assert.match(read('catalog-production.mjs'), /databasePath = defaultCatalogPath\(\)/);
+  assert.match(read('src/catalog-production.mjs'), /databasePath = defaultCatalogPath\(\)/);
   // The log and the scan status live next to the database, in the user's data directory.
   assert.equal(runtimeDataDirectory, dirname(defaultCatalogPath()));
 });

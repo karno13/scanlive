@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 
 test('scan center displays catalog-wide ISBN counts and review reasons', async () => {
   const html = await readFile(new URL('../app/index.html', import.meta.url), 'utf8');
@@ -23,7 +23,7 @@ test('scan center displays catalog-wide ISBN counts and review reasons', async (
   assert.doesNotMatch(ui, /json\('\/api\/catalog\/status'\)/);
 });
 test('review reasons come from actual durable decision JSON, not offer count', async () => {
-  const source = await readFile(new URL('../catalog-production.mjs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../src/catalog-production.mjs', import.meta.url), 'utf8');
   assert.match(source, /json_each\(CASE WHEN json_valid/);
   assert.match(source, /j\.status='review_required'/);
   assert.match(source, /reviewReasons/);

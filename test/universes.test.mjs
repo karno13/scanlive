@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { universeOf } from '../catalog-series.mjs';
-import { seriesKind } from '../bn-marc.mjs';
-import { matchesTopic } from '../search-policy.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { universeOf } from '../src/catalog-series.mjs';
+import { seriesKind } from '../src/bn-marc.mjs';
+import { matchesTopic } from '../src/search-policy.mjs';
 import {
   DEFAULT_UNIVERSES,
   currentUniverses,
@@ -12,8 +12,8 @@ import {
   listUniverses,
   saveUniverse,
   setUniverses,
-} from '../universes.mjs';
-import { mainTitle } from '../work-grouping.mjs';
+} from '../src/universes.mjs';
+import { mainTitle } from '../src/work-grouping.mjs';
 
 function catalog() {
   return createProductionCatalog({

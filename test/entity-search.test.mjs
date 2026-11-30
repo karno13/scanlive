@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { apiRoute } from '../api-routes.mjs';
-import { searchEntities } from '../entity-search.mjs';
-import { editionLiquidity, liquidityModel } from '../market-index.mjs';
-import { marketValuations } from '../market-valuation.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { apiRoute } from '../src/api-routes.mjs';
+import { searchEntities } from '../src/entity-search.mjs';
+import { editionLiquidity, liquidityModel } from '../src/market-index.mjs';
+import { marketValuations } from '../src/market-valuation.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');

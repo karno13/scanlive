@@ -2,7 +2,7 @@
 // sets and the counts of the "Kolejka" tabs.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 import {
   addBatchPlan,
   applyAddBatch,
@@ -10,7 +10,7 @@ import {
   quickBatchPlan,
   recentBatches,
   undoBatch,
-} from '../review-batches.mjs';
+} from '../src/review-batches.mjs';
 import {
   applyRejectionRules,
   createRejectionRule,
@@ -18,10 +18,10 @@ import {
   foldPhrase,
   listRejectionRules,
   ruleMatches,
-} from '../rejection-rules.mjs';
-import { decideIdentificationJob } from '../review-queue.mjs';
-import { dismissOfferSet, listOfferSets, markOfferAsSet } from '../offer-sets.mjs';
-import { queueSummary, reopenReviewDecision } from '../api-routes.mjs';
+} from '../src/rejection-rules.mjs';
+import { decideIdentificationJob } from '../src/review-queue.mjs';
+import { dismissOfferSet, listOfferSets, markOfferAsSet } from '../src/offer-sets.mjs';
+import { queueSummary, reopenReviewDecision } from '../src/api-routes.mjs';
 
 const offline = async () => {
   throw new Error('NETWORK_NOT_EXPECTED');

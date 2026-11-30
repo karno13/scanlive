@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { setWorkLabels } from '../catalog-labels.mjs';
-import { junkWorkCandidates } from '../junk-works.mjs';
-import { listRemovedWorks } from '../catalog-removal.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { setWorkLabels } from '../src/catalog-labels.mjs';
+import { junkWorkCandidates } from '../src/junk-works.mjs';
+import { listRemovedWorks } from '../src/catalog-removal.mjs';
 
 /** A resolver-made work with one offer found by `queries`. */
 function work(

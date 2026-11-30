@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enrichVintedBatch } from '../vinted-detail.mjs';
+import { enrichVintedBatch } from '../src/vinted-detail.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 const offers = [1, 2, 3].map((id) => ({
   url: `https://www.vinted.pl/items/${id}-book`,

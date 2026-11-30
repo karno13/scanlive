@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createIdentificationScheduler } from '../identification-scheduler.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { lookupISBN } from '../metadata-lookup.mjs';
-import { createResourceRequester } from '../metadata-http.mjs';
-import { createOpenLibraryAdapter } from '../metadata-sources/open-library.mjs';
+import { createIdentificationScheduler } from '../src/identification-scheduler.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { lookupISBN } from '../src/metadata-lookup.mjs';
+import { createResourceRequester } from '../src/metadata-http.mjs';
+import { createOpenLibraryAdapter } from '../src/metadata-sources/open-library.mjs';
 import { identificationProgress } from '../app/core/identification-progress.js';
 
 test('ready batches drain without waiting for another polling interval', async () => {

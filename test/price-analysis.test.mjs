@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyScanToHistory, emptyOfferHistory } from '../offer-history.mjs';
-import { assessOffer, analyzedOffers, bookStatistics, median } from '../price-analysis.mjs';
+import { applyScanToHistory, emptyOfferHistory } from '../src/offer-history.mjs';
+import { assessOffer, analyzedOffers, bookStatistics, median } from '../src/price-analysis.mjs';
 
 const isbn = '9788388916014';
 function build(prices) {

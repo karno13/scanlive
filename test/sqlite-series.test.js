@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { listWorkSeries, updateWorkSeries } from '../work-series-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { listWorkSeries, updateWorkSeries } from '../src/work-series-api.mjs';
 
 test('series annotations persist in SQLite, validate input and enforce work identity', () => {
   const repository = new SqliteCatalogRepository(':memory:');

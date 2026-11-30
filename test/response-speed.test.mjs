@@ -4,11 +4,11 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
-import { send } from '../app-runtime.mjs';
-import { appShell, staticImports, withShellLinks } from '../app-shell.mjs';
-import { listDealsCached } from '../deals.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { send } from '../src/app-runtime.mjs';
+import { appShell, staticImports, withShellLinks } from '../src/app-shell.mjs';
+import { listDealsCached } from '../src/deals.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 function get(port, path, headers = {}) {
   return new Promise((resolve, reject) => {

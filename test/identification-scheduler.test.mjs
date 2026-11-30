@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createIdentificationScheduler } from '../identification-scheduler.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { createIdentificationScheduler } from '../src/identification-scheduler.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 

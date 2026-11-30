@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { dealRank, listDeals } from '../deals.mjs';
-import { setPriceTarget } from '../price-targets.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { dealRank, listDeals } from '../src/deals.mjs';
+import { setPriceTarget } from '../src/price-targets.mjs';
 
 function seed(repository, workId, prefix, { sold, live }) {
   repository.createWork({ id: workId, title: 'Mort ' + workId, authors: ['Pratchett, Terry'] });

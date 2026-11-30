@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { workPriceOverview } from '../edition-variants.mjs';
-import { offerKind, offerKindSql } from '../offer-kinds.mjs';
-import { groupedPriceStats } from '../price-stats.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { workPriceOverview } from '../src/edition-variants.mjs';
+import { offerKind, offerKindSql } from '../src/offer-kinds.mjs';
+import { groupedPriceStats } from '../src/price-stats.mjs';
 
 test('the kind of an offer follows from where it is sold', () => {
   assert.equal(offerKind({ source: 'Empik', sellerName: 'Empik' }), 'new_shop');

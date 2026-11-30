@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { identifyOffer, normalizeOfferUrl, sourceOfferId } from '../offer-identity.mjs';
+import { identifyOffer, normalizeOfferUrl, sourceOfferId } from '../src/offer-identity.mjs';
 import {
   applyScanToHistory,
   createCatalogBook,
   emptyOfferHistory,
   linkOfferToBook,
-} from '../offer-history.mjs';
+} from '../src/offer-history.mjs';
 
 const isbn = '9780306406157',
   other = '9780140328721';

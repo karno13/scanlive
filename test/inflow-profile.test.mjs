@@ -9,14 +9,14 @@ import {
   slotOf,
   sniperIntervals,
   sniperProfile,
-} from '../inflow-profile.mjs';
+} from '../src/inflow-profile.mjs';
 import {
   createScanScheduler,
   getScanSchedule,
   nextSniperRunAt,
   saveSniper,
-} from '../scan-schedule.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/scan-schedule.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 /** Local-time date builder: the profile works in the machine's own hours. */
 const local = (day, hour, minute = 0) => new Date(2026, 10, day, hour, minute, 0).getTime();

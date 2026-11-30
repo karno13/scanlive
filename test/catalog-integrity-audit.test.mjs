@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { listCatalogWorks } from '../catalog-api.mjs';
-import { decideIdentificationJob } from '../review-queue.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { listCatalogWorks } from '../src/catalog-api.mjs';
+import { decideIdentificationJob } from '../src/review-queue.mjs';
 
 test('not_book decision supersedes any active offer-to-edition match', () => {
   const repo = new SqliteCatalogRepository(':memory:');
@@ -34,9 +34,15 @@ test('not_book decision supersedes any active offer-to-edition match', () => {
 });
 
 test('audit fixes keep separate manual stats and SQLite remote edition lookup', async () => {
-  const production = await readFile(new URL('../catalog-production.mjs', import.meta.url), 'utf8');
+  const production = await readFile(
+    new URL('../src/catalog-production.mjs', import.meta.url),
+    'utf8',
+  );
   const review = await readFile(new URL('../app/views/review.js', import.meta.url), 'utf8');
-  const worker = await readFile(new URL('../identification-worker.mjs', import.meta.url), 'utf8');
+  const worker = await readFile(
+    new URL('../src/identification-worker.mjs', import.meta.url),
+    'utf8',
+  );
   assert.match(production, /manualDecisions/);
   assert.match(review, /\/api\/catalog\/works\?/);
   assert.match(review, /state\.selectedReviewId !== job\.id/);

@@ -8,10 +8,10 @@ import {
   restoreGenreFocus,
   schoolTitle,
   worksOutsideFocus,
-} from '../genre-focus.mjs';
-import { restoreCatalogWork } from '../catalog-removal.mjs';
+} from '../src/genre-focus.mjs';
+import { restoreCatalogWork } from '../src/catalog-removal.mjs';
 import { genreFocusText } from '../app/views/genre-focus.js';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const AT = '2026-11-29T20:00:00.000Z';
 const now = () => new Date(AT);
@@ -113,9 +113,9 @@ test('the card in Ustawienia says what the focus hid', () => {
 });
 
 test('the queue: school offers waiting for a decision are rejected once; a reopened one stays in the queue', async () => {
-  const { createProductionCatalog } = await import('../catalog-production.mjs');
-  const { reopenReviewDecision } = await import('../api-routes.mjs');
-  const { QUEUE_AUTHOR, rejectSchoolOffers } = await import('../genre-focus.mjs');
+  const { createProductionCatalog } = await import('../src/catalog-production.mjs');
+  const { reopenReviewDecision } = await import('../src/api-routes.mjs');
+  const { QUEUE_AUTHOR, rejectSchoolOffers } = await import('../src/genre-focus.mjs');
   const at = new Date('2026-11-29T10:00:00Z');
   const catalog = createProductionCatalog({
     databasePath: ':memory:',

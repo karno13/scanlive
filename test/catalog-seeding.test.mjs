@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { KINSLAYER, marcField as f } from '../fixtures/metadata/bn-kinslayer.mjs';
-import { editionContributors } from '../catalog-bibliography.mjs';
-import { createSeedService, seedUrl } from '../catalog-seeding.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { editionContributors } from '../src/catalog-bibliography.mjs';
+import { createSeedService, seedUrl } from '../src/catalog-seeding.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const OTHER = {
   ...KINSLAYER,

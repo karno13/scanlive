@@ -4,7 +4,7 @@
 import { readdir, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 
-import { backupCatalog } from './scripts/backup-catalog.mjs';
+import { backupCatalog } from '../scripts/backup-catalog.mjs';
 
 export const AUTO_PREFIX = 'auto-';
 const DAY_MS = 24 * 3_600_000;

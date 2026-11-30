@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { markOfferAsSet, updateSetEdition } from '../offer-sets.mjs';
-import { fillSetsFromDescriptions } from '../set-descriptions.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { markOfferAsSet, updateSetEdition } from '../src/offer-sets.mjs';
+import { fillSetsFromDescriptions } from '../src/set-descriptions.mjs';
 
 function setup() {
   const repository = new SqliteCatalogRepository(':memory:');

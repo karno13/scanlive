@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scanQueryStats } from '../api-routes.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { scanQueryStats } from '../src/api-routes.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('query stats count offers, catalogue matches and waiting jobs per phrase and source', () => {
   const repo = new SqliteCatalogRepository(':memory:');
@@ -41,7 +41,7 @@ test('query stats count offers, catalogue matches and waiting jobs per phrase an
 });
 
 test('niche measures: sold within 14 days of offers old enough, median sold price, offers over 50 zł, per profile', async () => {
-  const { putScanProfile } = await import('../scan-profiles-api.mjs');
+  const { putScanProfile } = await import('../src/scan-profiles-api.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   const at = Date.parse('2026-11-30T12:00:00.000Z');
   const offer = (n, query, price, firstSeen, soldAt = null) => {
@@ -94,7 +94,7 @@ test('niche measures: sold within 14 days of offers old enough, median sold pric
 });
 
 test('per profile: identified offers and the editions they belong to', async () => {
-  const { putScanProfile } = await import('../scan-profiles-api.mjs');
+  const { putScanProfile } = await import('../src/scan-profiles-api.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   repo.createWork({ id: 'w', title: 'W', authors: ['A'], at: '2026-01-01T00:00:00Z' });
   for (const id of ['e1', 'e2'])

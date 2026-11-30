@@ -33,7 +33,7 @@ Since 2026-11-21 the owner wants the agent team to think freely (`docs/AGENT-TEA
 - **`npm run verify`** (~35 s): lint, typecheck, `format:check`, tests — stops at the first failure. `npm install` once; never commit a `package-lock.json`.
 - `npm test` — all tests on an isolated temp data dir (never the owner's DB). One file: `npm test -- test/rejected-offers.test.mjs`.
 - `npm run lint` (`no-undef`; globals listed by hand in `eslint.config.mjs`) · `npm run typecheck` (files starting with `// @ts-check`, each listed in `tsconfig.typecheck.json` — a test enforces it) · `npm run format` (Prettier; `app/**/*.js` and HTML are not formatted because tests read their text).
-- Run the app for a check without the owner's data: `node --import ./scripts/isolated-runtime.mjs local-app.mjs --no-open` with `BOOKFLIP_LOCAL_PORT` other than 4317 (empty database). On real data, work on a copy: `node scripts/backup-catalog.mjs <tmp>/copy.sqlite`, then `BOOKFLIP_CATALOG_DB=<tmp>/copy.sqlite`; delete the copy afterwards.
+- Run the app for a check without the owner's data: `node --import ./scripts/isolated-runtime.mjs src/local-app.mjs --no-open` with `BOOKFLIP_LOCAL_PORT` other than 4317 (empty database). On real data, work on a copy: `node scripts/backup-catalog.mjs <tmp>/copy.sqlite`, then `BOOKFLIP_CATALOG_DB=<tmp>/copy.sqlite`; delete the copy afterwards.
 - UI smoke (Edge instead of Chromium, which cannot be downloaded here: `BOOKFLIP_BROWSER_CHANNEL=msedge`): `node scripts/browser-smoke.mjs` (once: `npm install --no-save --no-package-lock playwright@1.55.1` and `npx playwright install chromium`).
 - CSS: `node scripts/css-snapshot.mjs <port> <dir> --verify` compares computed styles of every view and state for HEAD against the working tree (command in the script header; full run ~1.5 h — use `--only <regex>` for the area you changed).
 - Shell: Git Bash / PowerShell on Windows; **no Python** — helper scripts in Node. Put text with backticks or `$` into a file, not into a shell-quoted `node -e`.
@@ -42,6 +42,7 @@ Since 2026-11-21 the owner wants the agent team to think freely (`docs/AGENT-TEA
 
 One line per file: `docs/REPOSITORY-MAP.md`. Database: `docs/SCHEMA.sql` (generated; read it instead of the migrations). Env vars: the table in `PRODUCTION-CATALOG.md`.
 
+- Server code lives in `src/` (since 2026-11-30): a module named in this file without a folder is `src/<name>`, routes are `src/routes/`, metadata adapters `src/metadata-sources/`. Outside `src/`: `app/` (frontend), `test/`, `scripts/`, `migrations/`, `extension/` (browser extension), `fixtures/`.
 - `local-app.mjs` — HTTP server: dispatcher, static files, process start, and the routes that need the running scan's state (`/api/search`, `/api/today`, `/api/events`).
 - `routes/<area>-routes.mjs` (image, review, catalog, offer, source) — the other routes; `api-routes.mjs` — one-line JSON routes whose handler returns the result.
 - `scan-engine.mjs` — the scan (`searchOffers`, `searchAndStore`); `marketplaces.mjs` — source adapters and `readSourceHtml`; `local-scan.mjs` — the list of sources (`localSourceHosts`).
@@ -62,7 +63,7 @@ One line per file: `docs/REPOSITORY-MAP.md`. Database: `docs/SCHEMA.sql` (genera
 - **Source.** Host in `localSourceHosts` (`local-scan.mjs`), search URL and parser in `marketplaces.mjs`, a captured page in `fixtures/marketplaces/` with a test; requests only through `readSourceHtml` (the gate). Detail-page facts: `source-details.mjs`. A shop read by category (no search) is one entry in `ANTIQUARIAN_SOURCES` (`antiquarian-sources.mjs`): category paths, page URL / page number, card marker, parser; the scan reads it once and matches phrases afterwards.
 - **Metadata source.** Adapter in `metadata-sources/` returning the shape of `metadata-record.mjs`, wired in `catalog-production.mjs`; BN stays first, others are asked only after BN's `not_found`.
 - **View or UI change.** `app/styles/design.css` is the last stylesheet and overrides earlier ones (floating sidebar, pill buttons, gradient hero, deal/market card grids, switches): to change how those look, edit it there; an edit to the older rule of the same selector has no effect. Markup in `app/index.html`, logic in `app/views/<area>.js`, wiring in `app/app.js`, requests through `app/core/api.js`, HTML through `escapeHtml` (`app/core/formatters.js`). Styles: edit the existing rule of the selector in its area file (`app/styles/`, cascade order = link order in `index.html`; one rule per selector and context; colours only as tokens from `tokens.css`); a rule that must come after a later file sits there under a `/* Z obszaru „…” … */` note. Then `browser-smoke` and, for CSS, `css-snapshot --only`.
-- **New module.** In the root next to its area's files (routes in `routes/`), a row in `docs/REPOSITORY-MAP.md`, `// @ts-check` on the first line plus an entry in `tsconfig.typecheck.json` when it type-checks cleanly, a test in `test/`.
+- **New module.** In `src/` next to its area's files (routes in `src/routes/`), a row in `docs/REPOSITORY-MAP.md`, `// @ts-check` on the first line plus an entry in `tsconfig.typecheck.json` when it type-checks cleanly, a test in `test/`.
 - **Test.** Behaviour, not source text: call the function or the HTTP route on `new SqliteCatalogRepository(':memory:')` / `createProductionCatalog({ databasePath: ':memory:' })`. No network: inject `fetcher` / `search`.
 
 ## Rules
@@ -90,6 +91,5 @@ Other docs: `docs/DATA-MIGRATION.md` (updating, migrations, legacy tools), `docs
 ## Open items (known, not decided)
 
 - 24 test files still read the source text of `app/` files; replacing them needs a DOM harness.
-- 38 backend modules (root, `routes/`, `metadata-sources/`) have no `// @ts-check` yet (mostly default-parameter typing).
-- Root modules could move to `src/`; it would change the start command in the `.cmd` launchers.
+- 38 backend modules (`src/`, `src/routes/`, `src/metadata-sources/`) have no `// @ts-check` yet (mostly default-parameter typing).
 - `css-snapshot --verify` on a copy of the real data (2026-11-22, `--only catalog`) showed differences in every state between two captures of the same CSS (list lengths, sizes, `--cover-hue`), so it gave no verdict; on real data it needs stable rendering first (fixed clock, deterministic lists) — until then run it on a small seeded database.

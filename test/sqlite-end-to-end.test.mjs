@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { searchOffers } from '../scan-engine.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { createSqliteBook, persistSqliteScan } from '../sqlite-single-store.mjs';
-import { sqliteHistoryModel } from '../sqlite-history-read.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { searchOffers } from '../src/scan-engine.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { createSqliteBook, persistSqliteScan } from '../src/sqlite-single-store.mjs';
+import { sqliteHistoryModel } from '../src/sqlite-history-read.mjs';
 
 // Entire offline fixture: marketplace discovery -> real scan normalization ->
 // transactional SQLite ingest -> real ISBN worker -> SQLite projection ->

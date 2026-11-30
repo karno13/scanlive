@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { blockedSources } from '../source-blocks.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { blockedSources } from '../src/source-blocks.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('a source is reported blocked only when every recent scan was refused', () => {
   const repository = new SqliteCatalogRepository(':memory:');

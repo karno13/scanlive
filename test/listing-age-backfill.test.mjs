@@ -6,9 +6,9 @@ import {
   fillListingAges,
   pendingListingAgeChecks,
   repairYesterdayListings,
-} from '../listing-age-backfill.mjs';
-import { listedAtFromAge } from '../offer-observations.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/listing-age-backfill.mjs';
+import { listedAtFromAge } from '../src/offer-observations.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const detailPage = readFileSync(
   new URL('../fixtures/details/vinted-item-captured.html', import.meta.url),

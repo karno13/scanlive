@@ -1,19 +1,19 @@
 // Scan → identification → review → catalogue: the gaps closed on 2026-11-08.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { enrichOffers, pendingEnrichment } from '../offer-enrichment.mjs';
-import { requeueReviewsWithKnownIsbn } from '../identification-retry.mjs';
-import { chooseAmongRecords } from '../catalog-resolver.mjs';
-import { listIdentificationJobs, sureReviewPlan } from '../review-queue.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { enrichOffers, pendingEnrichment } from '../src/offer-enrichment.mjs';
+import { requeueReviewsWithKnownIsbn } from '../src/identification-retry.mjs';
+import { chooseAmongRecords } from '../src/catalog-resolver.mjs';
+import { listIdentificationJobs, sureReviewPlan } from '../src/review-queue.mjs';
 import {
   offerEditionDraft,
   createEditionFromOffer,
   upgradeOfferEdition,
   titleFromListing,
-} from '../offer-editions.mjs';
-import { createSqliteBook } from '../sqlite-single-store.mjs';
-import { notCatalogueMaterial } from '../game-material.mjs';
+} from '../src/offer-editions.mjs';
+import { createSqliteBook } from '../src/sqlite-single-store.mjs';
+import { notCatalogueMaterial } from '../src/game-material.mjs';
 
 const offline = async () => {
   throw new Error('NETWORK_NOT_EXPECTED');

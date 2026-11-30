@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 
 test('identification batch continues after transient resolver failure', async () => {
   const catalog = createProductionCatalog({ databasePath: ':memory:' });
@@ -50,8 +50,8 @@ test('identification batch continues after transient resolver failure', async ()
 
 test('the scanner no longer awaits remote ISBN resolution before responding', () => {
   const app =
-    readFileSync(new URL('../scan-engine.mjs', import.meta.url), 'utf8') +
-    readFileSync(new URL('../background-jobs.mjs', import.meta.url), 'utf8');
+    readFileSync(new URL('../src/scan-engine.mjs', import.meta.url), 'utf8') +
+    readFileSync(new URL('../src/background-jobs.mjs', import.meta.url), 'utf8');
   assert.match(app, /scheduleCatalogResolution\(catalog\)/);
   assert.doesNotMatch(app, /await catalogStore\.processQueued\(\)/);
   assert.match(app, /runningCatalogResolution/);
@@ -126,7 +126,7 @@ test('a placeholder price is stored as unknown instead of polluting price histor
 });
 
 test('a placeholder price saved before the limit is cleared once at start', async () => {
-  const { runStartupJobs } = await import('../startup-jobs.mjs');
+  const { runStartupJobs } = await import('../src/startup-jobs.mjs');
   const catalog = createProductionCatalog({ databasePath: ':memory:' });
   try {
     const at = new Date('2026-01-01T10:00:00Z');

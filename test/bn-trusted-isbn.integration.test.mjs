@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CatalogResolver } from '../catalog-resolver.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { payloadHash } from '../metadata-record.mjs';
+import { CatalogResolver } from '../src/catalog-resolver.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { payloadHash } from '../src/metadata-record.mjs';
 
 const isbn = '9780306406157';
 function record(source, title, year) {

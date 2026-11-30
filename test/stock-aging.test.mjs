@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { listingCard } from '../listing-card.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { listEdition, moveStock, undoStock } from '../stock.mjs';
-import { agingReport, keepPrice, markRepriced, stockAging } from '../stock-aging.mjs';
+import { listingCard } from '../src/listing-card.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { listEdition, moveStock, undoStock } from '../src/stock.mjs';
+import { agingReport, keepPrice, markRepriced, stockAging } from '../src/stock-aging.mjs';
 
 const DAY = 86_400_000;
 const T0 = Date.parse('2026-10-01T10:00:00Z');
@@ -197,7 +197,7 @@ test('calibration needs 20 sold copies: 19 say only not enough data, 20 give a n
 });
 
 test('routes: aging report, repriced and keep resolve without clashing with other stock routes', async () => {
-  const { apiRoutes } = await import('../api-routes.mjs');
+  const { apiRoutes } = await import('../src/api-routes.mjs');
   const repository = world();
   try {
     const { id } = listEdition(repository, 'e');

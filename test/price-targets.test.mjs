@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { recordDealAlerts } from '../deal-alerts.mjs';
-import { listDeals } from '../deals.mjs';
-import { listPriceTargets, setPriceTarget, setPriceTargetActive } from '../price-targets.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { recordDealAlerts } from '../src/deal-alerts.mjs';
+import { listDeals } from '../src/deals.mjs';
+import { listPriceTargets, setPriceTarget, setPriceTargetActive } from '../src/price-targets.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const AT = Date.parse('2026-11-20T12:00:00Z');
 const hoursAgo = (hours) => new Date(AT - hours * 3_600_000).toISOString();

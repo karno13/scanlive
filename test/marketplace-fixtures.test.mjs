@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { parseMarketplace } from '../marketplaces.mjs';
+import { parseMarketplace } from '../src/marketplaces.mjs';
 
 // Files in this directory are intentionally labelled synthetic or captured.
 // Synthetic snippets verify structural regressions; only independently

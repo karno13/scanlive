@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { chanceAtPrice, listingCard, listingText } from '../listing-card.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { chanceAtPrice, listingCard, listingText } from '../src/listing-card.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');

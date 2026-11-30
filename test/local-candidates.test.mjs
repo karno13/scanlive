@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localEditionCandidates } from '../review-queue.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { localEditionCandidates } from '../src/review-queue.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('offers without ISBN get catalogue editions of the same work; universe names alone do not match', () => {
   const repository = new SqliteCatalogRepository(':memory:');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { appStyleRules } from '../app-styles.mjs';
+import { appStyleRules } from '../src/app-styles.mjs';
 
 // Stage 1 of the 11.2026 review: Dziś takes the scan form's place; "Nowy skan" on Dziś opens it.
 test('mobile bottom navigation reaches every BookFlip view', async () => {

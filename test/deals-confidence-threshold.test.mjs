@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { DEAL_MIN_DISCOUNT_BY_CONFIDENCE, dealMinDiscount, listDeals } from '../deals.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { DEAL_MIN_DISCOUNT_BY_CONFIDENCE, dealMinDiscount, listDeals } from '../src/deals.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');

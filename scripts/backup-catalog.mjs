@@ -1,4 +1,4 @@
-import { defaultCatalogPath } from '../catalog-data-location.mjs';
+import { defaultCatalogPath } from '../src/catalog-data-location.mjs';
 import { backup, DatabaseSync } from 'node:sqlite';
 import { access, mkdir, rename, unlink } from 'node:fs/promises';
 import { constants } from 'node:fs';

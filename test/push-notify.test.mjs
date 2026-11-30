@@ -14,12 +14,12 @@ import {
   DEALS_URL,
   MAX_PAYLOAD_BYTES,
   sourceDomains,
-} from '../push-notify.mjs';
-import { encryptPayload } from '../web-push.mjs';
+} from '../src/push-notify.mjs';
+import { encryptPayload } from '../src/web-push.mjs';
 import { dealFromSearch } from '../app/views/deals.js';
-import { createLocalAppServer } from '../local-app.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
 import { viewFromSearch } from '../app/core/view-history.js';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const KEYS = {
   p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',

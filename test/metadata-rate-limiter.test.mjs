@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SourceRateLimiter, createJsonRequester } from '../metadata-http.mjs';
+import { SourceRateLimiter, createJsonRequester } from '../src/metadata-http.mjs';
 
 test('each metadata source limiter defaults to at most one request per second', async () => {
   let clock = 0;

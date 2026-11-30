@@ -6,8 +6,8 @@ import {
   fillShippingCosts,
   pendingShippingChecks,
   repairPromotionalShippingCosts,
-} from '../shipping-backfill.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/shipping-backfill.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const detailPage = readFileSync(
   new URL('../fixtures/details/vinted-item-captured.html', import.meta.url),

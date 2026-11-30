@@ -8,16 +8,16 @@ import {
   linkWork,
   matchCollection,
   updateVolume,
-} from '../collector.mjs';
+} from '../src/collector.mjs';
 import {
   collectorDigest,
   digestSince,
   digestSeenAt,
   markDigestSeen,
   onePerOffer,
-} from '../collector-digest.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/collector-digest.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-29T12:00:00Z');

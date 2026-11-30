@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
-import { createLiveEvents } from '../live-events.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
+import { createLiveEvents } from '../src/live-events.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
 import { connectLive } from '../app/core/live.js';
 
 function fakeClient() {

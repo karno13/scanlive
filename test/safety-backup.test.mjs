@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 
-import { backupBeforeIrreversible } from '../safety-backup.mjs';
-import { mergeAutomaticDuplicates, runStartupJobs } from '../startup-jobs.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { backupBeforeIrreversible } from '../src/safety-backup.mjs';
+import { mergeAutomaticDuplicates, runStartupJobs } from '../src/startup-jobs.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 function inTempDir(run) {
   const directory = mkdtempSync(join(tmpdir(), 'bookflip-safety-'));

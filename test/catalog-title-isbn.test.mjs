@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findTitleIsbnCandidates } from '../catalog-title-isbn.mjs';
+import { findTitleIsbnCandidates } from '../src/catalog-title-isbn.mjs';
 
 test('title discovery returns bounded deduplicated ISBN candidates from BN without querying Open Library', async () => {
   const requests = [];

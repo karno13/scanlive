@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { phraseCovers, queryYieldReport, titleCore } from '../query-yield.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { phraseCovers, queryYieldReport, titleCore } from '../src/query-yield.mjs';
 
 const now = '2026-11-16T10:00:00.000Z';
 function seed() {

@@ -2,7 +2,7 @@
 
 ## Obowiązujący przepływ
 
-Lokalny serwer `local-app.mjs` zapisuje udane skany **bezpośrednio do SQLite**:
+Lokalny serwer `src/local-app.mjs` zapisuje udane skany **bezpośrednio do SQLite**:
 
 1. Zapis oferty i obserwacji ceny.
 2. Zapis dowodów ISBN oraz zadania w `identification_jobs`.

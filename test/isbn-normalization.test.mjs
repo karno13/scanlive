@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanISBN, isbnKeys, isbnValid, normalizeISBN } from '../isbn-normalization.mjs';
+import { cleanISBN, isbnKeys, isbnValid, normalizeISBN } from '../src/isbn-normalization.mjs';
 import {
   cleanISBN as legacyCleanISBN,
   extractOfferISBN,
   isbnKeys as legacyIsbnKeys,
   isbnValid as legacyIsbnValid,
-} from '../isbn.mjs';
+} from '../src/isbn.mjs';
 
 const isbn13 = '9780306406157',
   isbn10 = '0306406152',
@@ -83,7 +83,7 @@ test('a labelled parameter is structured evidence and invalid checksums are reje
 });
 
 test('an ISBN-13 and an ISBN-10 written side by side are both found', async () => {
-  const { isbnCandidates, matchingISBNs } = await import('../metadata-record.mjs');
+  const { isbnCandidates, matchingISBNs } = await import('../src/metadata-record.mjs');
   assert.deepEqual(isbnCandidates('9788301160425 0306406152'), ['9788301160425', '0306406152']);
   assert.deepEqual(isbnCandidates('978-83-01-16042-5 0-306-40615-2'), [
     '9788301160425',

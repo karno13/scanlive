@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   cleanGapPublisher,
   cleanGapYear,
@@ -8,7 +8,7 @@ import {
   listGapFillBatches,
   pendingGapEditions,
   undoGapFills,
-} from '../edition-gaps.mjs';
+} from '../src/edition-gaps.mjs';
 
 function setup() {
   const repository = new SqliteCatalogRepository(':memory:');

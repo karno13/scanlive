@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { completeResults, markUnseenOffers, repairCappedNotSeen } from '../offer-availability.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import {
+  completeResults,
+  markUnseenOffers,
+  repairCappedNotSeen,
+} from '../src/offer-availability.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const T1 = '2026-11-01T10:00:00.000Z';
 const T2 = '2026-11-05T10:00:00.000Z';
@@ -78,7 +82,7 @@ test('a scan that dropped offers with unreadable language is not complete; known
 });
 
 test('the offer list filters by listing state: active, sold, unseen', async () => {
-  const { listCatalogOffers } = await import('../catalog-api.mjs');
+  const { listCatalogOffers } = await import('../src/catalog-api.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   offer(repo, 1, ['A'], T1, 'unconfirmed');
   offer(repo, 2, ['A'], T1, 'sold');

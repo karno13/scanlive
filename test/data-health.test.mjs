@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dataHealth } from '../data-health.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { dataHealth } from '../src/data-health.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-21T12:00:00Z');
@@ -59,7 +59,7 @@ test('a source with a small previous week is never flagged', () => {
 });
 
 test('GET /api/data-health and /api/deal-forecasts answer over HTTP on an empty catalogue', async () => {
-  const { createLocalAppServer } = await import('../local-app.mjs');
+  const { createLocalAppServer } = await import('../src/local-app.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   const server = createLocalAppServer({ catalogProvider: () => ({ repository: repo }) });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));

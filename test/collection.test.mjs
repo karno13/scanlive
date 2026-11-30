@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { collectedWorkIds, seriesProgress, setCollectionStatus } from '../collection.mjs';
-import { recordDealAlerts } from '../deal-alerts.mjs';
-import { addToLabel, createLabel } from '../label-collections.mjs';
+import { collectedWorkIds, seriesProgress, setCollectionStatus } from '../src/collection.mjs';
+import { recordDealAlerts } from '../src/deal-alerts.mjs';
+import { addToLabel, createLabel } from '../src/label-collections.mjs';
 import {
   priorityWorkIds,
   setPriority,
@@ -17,11 +17,11 @@ import {
   mySeriesPhrases,
   mySeriesWantedIds,
   saveMySeries,
-} from '../my-series.mjs';
-import { setPriceTarget } from '../price-targets.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
+} from '../src/my-series.mjs';
+import { setPriceTarget } from '../src/price-targets.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 
 const AT = Date.parse('2026-11-28T12:00:00Z');
 

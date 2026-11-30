@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { availableCatalogMigrations, applyCatalogMigrations } from '../catalog-migrations.mjs';
-import { withHistoryWriteLock } from '../app-runtime.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { availableCatalogMigrations, applyCatalogMigrations } from '../src/catalog-migrations.mjs';
+import { withHistoryWriteLock } from '../src/app-runtime.mjs';
 
 test('history write lock executes one mutation at a time even when calls overlap', async () => {
   const events = [];

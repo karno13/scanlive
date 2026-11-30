@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { apiRoutes } from '../api-routes.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { apiRoutes } from '../src/api-routes.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   addStock,
   addStockByIsbn,
@@ -11,7 +11,7 @@ import {
   median,
   moveStock,
   undoStock,
-} from '../stock.mjs';
+} from '../src/stock.mjs';
 
 const DAY = 86_400_000;
 const T0 = Date.parse('2026-10-01T10:00:00Z');
@@ -267,7 +267,7 @@ test('undo with expectedEventId: 409 and no change when the copy moved on', () =
 });
 
 test('an undone purchase is hidden, keeps its journal, frees the offer and stays out of the week report', async () => {
-  const { weekReport } = await import('../week-report.mjs');
+  const { weekReport } = await import('../src/week-report.mjs');
   const { repository, offer } = world();
   try {
     offer('mine', 'e');

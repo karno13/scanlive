@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { addToLabel, createLabel, deleteLabel } from '../label-collections.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { addToLabel, createLabel, deleteLabel } from '../src/label-collections.mjs';
 import {
   dealsForWorks,
   getMySeries,
   mySeriesOverview,
   mySeriesWorkIds,
   saveMySeries,
-} from '../my-series.mjs';
+} from '../src/my-series.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');

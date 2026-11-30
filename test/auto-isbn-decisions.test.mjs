@@ -2,12 +2,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { recentReviewDecisions, reopenReviewDecision } from '../api-routes.mjs';
-import { CatalogResolver } from '../catalog-resolver.mjs';
-import { IdentificationWorker } from '../identification-worker.mjs';
-import { retryIdentificationJobs } from '../identification-retry.mjs';
-import { operatorRejectedEditions } from '../offer-assignment.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { recentReviewDecisions, reopenReviewDecision } from '../src/api-routes.mjs';
+import { CatalogResolver } from '../src/catalog-resolver.mjs';
+import { IdentificationWorker } from '../src/identification-worker.mjs';
+import { retryIdentificationJobs } from '../src/identification-retry.mjs';
+import { operatorRejectedEditions } from '../src/offer-assignment.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const ISBN = '9780306406157';
 const offline = async () => ({

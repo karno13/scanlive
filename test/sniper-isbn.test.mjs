@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   createScanScheduler,
   getScanSchedule,
   saveSniper,
   SNIPER_BATCH,
-} from '../scan-schedule.mjs';
-import { isbnTargets } from '../market-index.mjs';
-import { rejectionReason } from '../marketplaces.mjs';
+} from '../src/scan-schedule.mjs';
+import { isbnTargets } from '../src/market-index.mjs';
+import { rejectionReason } from '../src/marketplaces.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');
@@ -118,7 +118,7 @@ test('one batch slot asks the valuable editions by ISBN, in turn; the batch size
 });
 
 test('a one-word title takes its universe instead of the surname when its listings say so', async () => {
-  const { learnedPhrases } = await import('../market-index.mjs');
+  const { learnedPhrases } = await import('../src/market-index.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   try {
     const work = (id, title, authors, isbn, universe, listings) => {
@@ -180,7 +180,7 @@ test('a one-word title takes its universe instead of the surname when its listin
 });
 
 test('a two-part title learns from its listings: the cut-off branding or the other part', async () => {
-  const { learnedPhrases } = await import('../market-index.mjs');
+  const { learnedPhrases } = await import('../src/market-index.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   try {
     const work = (id, title, authors, isbn, listings) => {
@@ -255,7 +255,7 @@ test('a two-part title learns from its listings: the cut-off branding or the oth
 });
 
 test('with several universes the one the listings use wins, not the first by name', async () => {
-  const { learnedPhrases } = await import('../market-index.mjs');
+  const { learnedPhrases } = await import('../src/market-index.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   try {
     repo.createWork({ id: 'arthas', title: 'Arthas', authors: ['Christie Golden'] });

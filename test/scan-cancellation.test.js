@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scanCancelled, awaitScan } from '../scan-cancellation.mjs';
+import { scanCancelled, awaitScan } from '../src/scan-cancellation.mjs';
 test('aborted operations stop without awaiting an unfinished source request', async () => {
   const controller = new AbortController();
   let finish;

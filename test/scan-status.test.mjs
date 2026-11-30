@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLocalAppServer } from '../local-app.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
 
 test('scan status and catalog summary endpoints return lightweight JSON', async () => {
   const server = createLocalAppServer({

@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   createScanScheduler,
   getScanSchedule,
   saveSniper,
   SNIPER_BATCH,
   STREAM_PENDING_MS,
-} from '../scan-schedule.mjs';
-import { setPhraseDisabled } from '../phrase-stats.mjs';
+} from '../src/scan-schedule.mjs';
+import { setPhraseDisabled } from '../src/phrase-stats.mjs';
 import {
   catalogPhrases,
   readStream,
@@ -22,7 +22,7 @@ import {
   streamPageUrl,
   streamPhrases,
   vintedStreamPage,
-} from '../vinted-stream.mjs';
+} from '../src/vinted-stream.mjs';
 
 const listing = (id, title) => ({ url: `https://www.vinted.pl/items/${id}-x`, title });
 

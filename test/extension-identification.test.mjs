@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { identificationInput, identifyListing } from '../extension-identification.mjs';
-import { extensionCards, extensionTitles } from '../extension-cards.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { identificationInput, identifyListing } from '../src/extension-identification.mjs';
+import { extensionCards, extensionTitles } from '../src/extension-cards.mjs';
 import { requestPath } from '../extension/shared.mjs';
-import { validateBookflipRequest } from '../tailscale-access.mjs';
+import { validateBookflipRequest } from '../src/tailscale-access.mjs';
 
 const ISBN = '9788373196032';
 const AT = Date.parse('2026-11-29T12:00:00Z');

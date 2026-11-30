@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { getCatalogWork, listCatalogWorks } from '../catalog-api.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { getCatalogWork, listCatalogWorks } from '../src/catalog-api.mjs';
 import {
   approveJobAsBook,
   decideIdentificationJob,
   localWorkCandidates,
-} from '../review-queue.mjs';
-import { reassignOffer } from '../offer-assignment.mjs';
+} from '../src/review-queue.mjs';
+import { reassignOffer } from '../src/offer-assignment.mjs';
 import {
   bindingClass,
   chooseEditionForOffer,
@@ -19,7 +19,7 @@ import {
   publisherKey,
   setEditionVariant,
   workPriceOverview,
-} from '../edition-variants.mjs';
+} from '../src/edition-variants.mjs';
 
 const ISBN = '9780306406157';
 

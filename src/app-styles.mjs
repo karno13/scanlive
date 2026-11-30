@@ -4,7 +4,7 @@
 // order; rules are parsed, so the checks do not depend on formatting or on the order of rules.
 import { readFile } from 'node:fs/promises';
 
-const appDirectory = new URL('./app/', import.meta.url);
+const appDirectory = new URL('../app/', import.meta.url);
 
 /** Paths (relative to app/) of the stylesheets linked from index.html, in cascade order. */
 export async function styleFiles() {

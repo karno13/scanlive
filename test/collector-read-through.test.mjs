@@ -6,9 +6,9 @@ import {
   collectorHistory,
   createCollection,
   updateVolume,
-} from '../collector.mjs';
-import { readThrough, readingStreak, setReading } from '../collector-reading.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/collector.mjs';
+import { readThrough, readingStreak, setReading } from '../src/collector-reading.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const AT = Date.parse('2026-11-28T12:00:00Z');
 const now = () => new Date(AT);

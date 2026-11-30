@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   demandBucket,
   editionLiquidity,
@@ -9,9 +9,9 @@ import {
   marketIndex,
   sniperPhrase,
   sniperTargets,
-} from '../market-index.mjs';
-import { listDeals } from '../deals.mjs';
-import { listDealAlerts, markDealAlertsSeen, recordDealAlerts } from '../deal-alerts.mjs';
+} from '../src/market-index.mjs';
+import { listDeals } from '../src/deals.mjs';
+import { listDealAlerts, markDealAlertsSeen, recordDealAlerts } from '../src/deal-alerts.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');

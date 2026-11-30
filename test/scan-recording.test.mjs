@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { markDealAlertsSeen } from '../deal-alerts.mjs';
-import { searchAndStore, validateSearchInput } from '../scan-engine.mjs';
-import { putScanProfile } from '../scan-profiles-api.mjs';
-import { createScanScheduler, saveScanSchedule, saveSniper } from '../scan-schedule.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { markDealAlertsSeen } from '../src/deal-alerts.mjs';
+import { searchAndStore, validateSearchInput } from '../src/scan-engine.mjs';
+import { putScanProfile } from '../src/scan-profiles-api.mjs';
+import { createScanScheduler, saveScanSchedule, saveSniper } from '../src/scan-schedule.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 async function recordedContext(input) {
   const store = createProductionCatalog({

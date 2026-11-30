@@ -47,5 +47,5 @@ Write-Host 'Udostepnianie tylko w prywatnej sieci Tailscale. Nigdy nie uzywaj ta
 if ($LASTEXITCODE -ne 0) { throw 'Nie mozna wlaczyc Tailscale Serve. Sprawdz komunikat Tailscale oraz uprawnienia administratora.' }
 Write-Host 'Otworz podany adres HTTPS w przegladarce telefonu z wlaczonym Tailscale.'
 Write-Host 'Serwer BookFlip pozostaje na 127.0.0.1:4317; pozostaw to okno otwarte.'
-& node local-app.mjs --no-open
+& node src/local-app.mjs --no-open
 if ($LASTEXITCODE -ne 0) { throw 'BookFlip zakonczyl prace z bledem.' }

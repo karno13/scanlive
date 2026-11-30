@@ -2,9 +2,9 @@
 // (Until 2026-11-08 the route counted path parts with the "/api/sets" prefix and matched nothing.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { markOfferAsSet } from '../offer-sets.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { markOfferAsSet } from '../src/offer-sets.mjs';
 
 test('a set gets books, loses one, suggests from its title and can be unmarked', async (t) => {
   const repo = new SqliteCatalogRepository(process.env.BOOKFLIP_CATALOG_DB);

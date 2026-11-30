@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-30 (357) — Kod serwera w `src/`
+
+- 173 moduły serwera oraz `routes/` i `metadata-sources/` przeniesione z katalogu głównego do `src/`. W katalogu głównym zostały tylko dokumenty, konfiguracja i foldery (`app`, `src`, `test`, `scripts`, `migrations`, `extension`, `docs`).
+- Uruchamianie bez zmian dla Ciebie: `Uruchom BookFlip Scanner.cmd`, `Uruchom BookFlip przez Tailscale.cmd` i `npm start` startują teraz `src/local-app.mjs`. Autostart Windows (jeśli włączony) działa dalej bez zmian.
+
 ## 2026-11-30 (356) — Rozszerzenie „Vinted Enhanced” w głównej gałęzi
 
 - Prywatne rozszerzenie Chrome/Edge (`extension/`) jest teraz częścią projektu: panel na stronie ogłoszenia Vinted z wyceną BookFlip, wyceny na kartach list i profili, rozpoznawanie nowych ofert po ISBN z opisu, „Analizuj szafę” sprzedawcy i kalkulator zakupu. Instalacja i działanie: `extension/README.md`.

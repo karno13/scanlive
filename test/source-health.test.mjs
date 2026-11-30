@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
 import { sourceHealthNote } from '../app/core/formatters.js';
 
 const catalog = () =>

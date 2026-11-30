@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { verifyBackup } from '../backup-verify.mjs';
-import { toCsv } from '../exports.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
+import { verifyBackup } from '../src/backup-verify.mjs';
+import { toCsv } from '../src/exports.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
 import { backupCatalog } from '../scripts/backup-catalog.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('toCsv: BOM, semicolons, decimal comma, grosze, unknown price is empty', () => {
   const csv = toCsv(

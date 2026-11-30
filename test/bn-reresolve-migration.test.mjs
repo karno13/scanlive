@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { applyCatalogMigrations, availableCatalogMigrations } from '../catalog-migrations.mjs';
+import { applyCatalogMigrations, availableCatalogMigrations } from '../src/catalog-migrations.mjs';
 
 test('migration 105 drops stale not_found cache rows and requeues only not_found jobs', () => {
   const db = new DatabaseSync(':memory:');

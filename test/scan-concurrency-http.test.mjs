@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLocalAppServer } from '../local-app.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 
 async function fixture() {
   const catalog = createProductionCatalog({

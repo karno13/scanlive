@@ -3,8 +3,8 @@
 // as BN answers again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { IdentificationWorker } from '../identification-worker.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { IdentificationWorker } from '../src/identification-worker.mjs';
 
 function setup(now) {
   const repository = new SqliteCatalogRepository(':memory:');

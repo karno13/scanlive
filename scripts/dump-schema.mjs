@@ -5,7 +5,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { applyCatalogMigrations, availableCatalogMigrations } from '../catalog-migrations.mjs';
+import { applyCatalogMigrations, availableCatalogMigrations } from '../src/catalog-migrations.mjs';
 
 export const schemaDocPath = fileURLToPath(new URL('../docs/SCHEMA.sql', import.meta.url));
 

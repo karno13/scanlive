@@ -54,7 +54,7 @@ import { addSourceRoutes } from './routes/source-routes.mjs';
 import { addExportRoutes } from './routes/export-routes.mjs';
 import { addCollectorPhotoRoutes } from './routes/collector-photo-routes.mjs';
 
-const appDirectory = fileURLToPath(new URL('./app/', import.meta.url));
+const appDirectory = fileURLToPath(new URL('../app/', import.meta.url));
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',

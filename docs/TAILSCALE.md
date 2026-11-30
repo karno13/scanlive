@@ -13,7 +13,7 @@ BookFlip **pozostaje programem uruchomionym na Twoim komputerze**; telefon otwie
 ## Uruchomienie na Windows — zalecana metoda
 
 1. Zainstaluj Tailscale ze strony https://tailscale.com/download i zaloguj się na obu urządzeniach.
-2. **Zamknij dotychczasowy serwer BookFlip** (okno, w którym działa `node local-app.mjs`). Samo zamknięcie karty przeglądarki nie zatrzymuje serwera.
+2. **Zamknij dotychczasowy serwer BookFlip** (okno, w którym działa `node src/local-app.mjs`). Samo zamknięcie karty przeglądarki nie zatrzymuje serwera.
 3. W folderze projektu uruchom **`Uruchom BookFlip przez Tailscale.cmd`**. Jeśli Tailscale wymaga uprawnień administratora, uruchom terminal Windows jako administrator i stamtąd ten plik.
 4. Skrypt pobierze z lokalnego klienta Tailscale nazwę MagicDNS komputera i login jego właściciela; automatycznie ustawi ochronę BookFlip oraz uruchomi `tailscale serve --bg 4317`. Jeżeli tailnet wymaga zgody na HTTPS/Serve, wykonaj wskazaną przez Tailscale konfigurację i uruchom ponownie.
 5. Na telefonie włącz aplikację Tailscale i w przeglądarce otwórz **dokładny adres wyświetlony przez skrypt**, na przykład `https://bookflip-pc.example-tailnet.ts.net/` (to przykład, nie Twój adres).
@@ -64,7 +64,7 @@ Jeśli wolisz uruchamiać program ręcznie, znajdź dokładną nazwę maszyny i 
 $env:BOOKFLIP_TAILSCALE_HOST = 'bookflip-pc.example-tailnet.ts.net'
 $env:BOOKFLIP_TAILSCALE_USER = 'twoj-login@example.com'
 tailscale serve --bg 4317
-node local-app.mjs --no-open
+node src/local-app.mjs --no-open
 ```
 
 Zastąp oba przykłady swoimi rzeczywistymi danymi. Nie zapisuj tokenów ani kluczy Tailscale w repozytorium. Ustawienie tylko jednej zmiennej środowiskowej jest odrzucane przez BookFlip.

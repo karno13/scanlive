@@ -1,15 +1,15 @@
-import { matchIdentificationJobByIsbn } from '../review-queue.mjs';
+import { matchIdentificationJobByIsbn } from '../src/review-queue.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { CatalogResolver } from '../catalog-resolver.mjs';
-import { queueHistoricalReidentification } from '../historical-reidentification.mjs';
-import { IdentificationWorker, claimIdentificationJob } from '../identification-worker.mjs';
-import { payloadHash } from '../metadata-record.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { CatalogResolver } from '../src/catalog-resolver.mjs';
+import { queueHistoricalReidentification } from '../src/historical-reidentification.mjs';
+import { IdentificationWorker, claimIdentificationJob } from '../src/identification-worker.mjs';
+import { payloadHash } from '../src/metadata-record.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const ISBN_A = '9780306406157';
 const ISBN_B = '9783161484100';

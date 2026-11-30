@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { addCopy, collectionDetail, createCollection, deleteCopy } from '../collector.mjs';
-import { copyPhoto, imageType, setCopyPhoto } from '../collector-photos.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { addCopy, collectionDetail, createCollection, deleteCopy } from '../src/collector.mjs';
+import { copyPhoto, imageType, setCopyPhoto } from '../src/collector-photos.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
 
 // A JPEG head and some bytes: enough for the type check (the bytes are not decoded).
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7)]);

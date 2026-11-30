@@ -11,7 +11,7 @@ import {
   sendPush,
   vapidAuthorization,
   vapidPublicKey,
-} from '../web-push.mjs';
+} from '../src/web-push.mjs';
 
 // RFC 8291, Appendix A: the published example, byte for byte.
 const RFC = {

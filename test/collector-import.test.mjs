@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { collectionDetail, deleteCollection } from '../collector.mjs';
+import { collectionDetail, deleteCollection } from '../src/collector.mjs';
 import {
   collectionFromLabel,
   labelsForCollections,
   labelVolumes,
   mainTitle,
-} from '../collector-import.mjs';
-import { addToLabel, createLabel, labelBooks, setLabelVolume } from '../label-collections.mjs';
-import { assignToGroup, createGroup } from '../label-groups.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/collector-import.mjs';
+import { addToLabel, createLabel, labelBooks, setLabelVolume } from '../src/label-collections.mjs';
+import { assignToGroup, createGroup } from '../src/label-groups.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('a volume title drops the catalogue subtitle after „ : ” only', () => {
   assert.equal(mainTitle('Galaktyka w ogniu : herezja odsłania oblicze'), 'Galaktyka w ogniu');

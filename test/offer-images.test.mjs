@@ -12,9 +12,9 @@ import {
   createImageBackfill,
   offerCoverForIsbn,
   NO_COVER_GIF,
-} from '../offer-images.mjs';
-import { parseMarketplace } from '../marketplaces.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/offer-images.mjs';
+import { parseMarketplace } from '../src/marketplaces.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('accepts only marketplace CDN images over https', () => {
   assert.equal(

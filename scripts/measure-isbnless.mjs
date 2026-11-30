@@ -8,8 +8,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defaultCatalogPath } from '../catalog-data-location.mjs';
-import { fold } from '../title-proposals.mjs';
+import { defaultCatalogPath } from '../src/catalog-data-location.mjs';
+import { fold } from '../src/title-proposals.mjs';
 
 /** An edition title shorter than this says too little to be a candidate. */
 export const MIN_TITLE_LENGTH = 8;

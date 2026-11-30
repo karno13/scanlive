@@ -109,7 +109,7 @@ test('the queue is wired: navigation, batch grid in review, rules in settings, s
 });
 
 test('U presses the newest plain "Cofnij" and ignores other undo labels', async () => {
-  const { pickUndoButton } = await import('./../app/views/queue.js');
+  const { pickUndoButton } = await import('../app/views/queue.js');
   const older = { textContent: 'Cofnij' };
   const newer = { textContent: ' Cofnij ' };
   assert.equal(pickUndoButton([older, newer]), newer);

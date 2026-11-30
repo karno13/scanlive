@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { listDeals } from '../deals.mjs';
-import { sellerBundles } from '../seller-bundles.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { listWatched, unwatchSeller, watchSeller, watchedKeys } from '../watched-sellers.mjs';
+import { listDeals } from '../src/deals.mjs';
+import { sellerBundles } from '../src/seller-bundles.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { listWatched, unwatchSeller, watchSeller, watchedKeys } from '../src/watched-sellers.mjs';
 
 const DAY = 86_400_000;
 const AT = Date.parse('2026-11-20T12:00:00Z');

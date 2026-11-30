@@ -6,13 +6,13 @@ import {
   getCatalogWork,
   listCatalogOffers,
   listCatalogWorks,
-} from '../catalog-api.mjs';
-import { decideIdentificationJob, listIdentificationJobs } from '../review-queue.mjs';
+} from '../src/catalog-api.mjs';
+import { decideIdentificationJob, listIdentificationJobs } from '../src/review-queue.mjs';
 import {
   rejectRepeatsOfRejectedOffers,
   undoUnconfirmedRepeatRejections,
-} from '../rejected-offers.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/rejected-offers.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const at = new Date('2026-10-31T10:00:00.000Z');
 function fixture() {

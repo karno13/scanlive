@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { mergeWorkGroup } from '../api-routes.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { mergeWorkGroup } from '../src/api-routes.mjs';
 import {
   findDuplicateWorkGroups,
   findWorkByKey,
   firstSurname,
   mainTitle,
   workKey,
-} from '../work-grouping.mjs';
+} from '../src/work-grouping.mjs';
 
 test('main title drops the original title, series and volume parts of a BN record', () => {
   assert.equal(mainTitle('Para w ruch / Raising steam, Discworld series ; t. 40'), 'Para w ruch');

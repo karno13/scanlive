@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lookupISBN } from '../metadata-lookup.mjs';
-import { findTitleIsbnCandidates } from '../catalog-title-isbn.mjs';
+import { lookupISBN } from '../src/metadata-lookup.mjs';
+import { findTitleIsbnCandidates } from '../src/catalog-title-isbn.mjs';
 
 for (const status of ['found', 'temporary_error', 'invalid_response', 'not_found']) {
   test(`BN ${status}: Open Library is called only after absence or outage`, async () => {

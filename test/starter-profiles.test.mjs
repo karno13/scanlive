@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { listScanProfiles, putScanProfile } from '../scan-profiles-api.mjs';
+import { listScanProfiles, putScanProfile } from '../src/scan-profiles-api.mjs';
 import {
   ALL_PROFILES,
   createScanScheduler,
   getScanSchedule,
   nextProfile,
   saveScanSchedule,
-} from '../scan-schedule.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/scan-schedule.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   DRAGONLANCE_PROFILE,
   MEASURE_PROFILE,
@@ -18,8 +18,8 @@ import {
   ensureStarterProfiles,
   settleMeasurePhrases,
   upgradeStarterProfiles,
-} from '../starter-profiles.mjs';
-import { disabledPhrases } from '../phrase-stats.mjs';
+} from '../src/starter-profiles.mjs';
+import { disabledPhrases } from '../src/phrase-stats.mjs';
 
 test('first run creates the niche profiles without blocked sources and a rotating schedule, once', () => {
   const repository = new SqliteCatalogRepository(':memory:');

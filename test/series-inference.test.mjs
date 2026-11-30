@@ -6,10 +6,10 @@ import {
   seriesFromListings,
   inferListingSeries,
   storeSeriesStatements,
-} from '../edition-series.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { catalogSeries } from '../catalog-series.mjs';
-import { parseOnixProduct } from '../metadata-sources/e-isbn.mjs';
+} from '../src/edition-series.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { catalogSeries } from '../src/catalog-series.mjs';
+import { parseOnixProduct } from '../src/metadata-sources/e-isbn.mjs';
 
 test('listing titles give the cycle and its volume, without the book title, authors or universe names', () => {
   const read = (listing, context) => seriesFromListing(listing, context);

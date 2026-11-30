@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { publicAssetPath } from '../static-asset-path.mjs';
+import { publicAssetPath } from '../src/static-asset-path.mjs';
 import {
   createScanDiagnostics,
   addScanEvent,
   scanProgress,
   scanTelemetry,
-} from '../scan-diagnostics.mjs';
+} from '../src/scan-diagnostics.mjs';
 
 test('diagnostics track source completion, errors and retries without storing offer contents', () => {
   const state = createScanDiagnostics({
@@ -40,7 +40,7 @@ test('diagnostic event history stays bounded and does not count unknown sources'
   assert.equal(scanProgress(state).percent, 0);
 });
 test('dashboard endpoint and view are wired to the local app', async () => {
-  const app = await readFile(new URL('../local-app.mjs', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../src/local-app.mjs', import.meta.url), 'utf8');
   const html = await readFile(new URL('../app/index.html', import.meta.url), 'utf8');
   const frontend = await readFile(new URL('../app/app.js', import.meta.url), 'utf8');
   assert.match(app, /\/api\/scan\/diagnostics/);

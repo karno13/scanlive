@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { retryIdentificationJobs } from '../identification-retry.mjs';
-import { IdentificationWorker } from '../identification-worker.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { retryIdentificationJobs } from '../src/identification-retry.mjs';
+import { IdentificationWorker } from '../src/identification-worker.mjs';
 
 test('retry unresolved resets exhausted jobs and allows repeated identification', async () => {
   const repository = new SqliteCatalogRepository(':memory:');

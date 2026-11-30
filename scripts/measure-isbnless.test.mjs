@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import { formatReport, isOwnerData, measureIsbnless } from './measure-isbnless.mjs';
 
 test('the script refuses the owner data folder and anything inside it', () => {

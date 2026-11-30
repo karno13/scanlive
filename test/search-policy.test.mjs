@@ -8,8 +8,8 @@ import {
   bookProductSignals,
   prioritizeSearchPairs,
   queryText,
-} from '../search-policy.mjs';
-import { searchUrl } from '../marketplaces.mjs';
+} from '../src/search-policy.mjs';
+import { searchUrl } from '../src/marketplaces.mjs';
 test('aliases generate actual source queries without granting an edition', () => {
   const topics = expandSearchTopics([
     { title: 'Warhammer', mode: 'watchlist' },

@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createCatalogBundleDetector, reviewAutomaticBundleMatches } from '../bundle-detection.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import {
+  createCatalogBundleDetector,
+  reviewAutomaticBundleMatches,
+} from '../src/bundle-detection.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');

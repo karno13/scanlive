@@ -21,7 +21,7 @@ import {
 } from './sqlite-single-store.mjs';
 import { getProductionCatalog, withHistoryWriteLock } from './app-runtime.mjs';
 import { scheduleCatalogResolution } from './background-jobs.mjs';
-import { MAX_SCAN_QUERIES } from './app/core/scan-limits.js';
+import { MAX_SCAN_QUERIES } from '../app/core/scan-limits.js';
 
 export function validateSearchInput(input) {
   const queries = [

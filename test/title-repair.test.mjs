@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { repairedTitle, titleFromListing, repairCatalogTitles } from '../title-repair.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { repairedTitle, titleFromListing, repairCatalogTitles } from '../src/title-repair.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('Polish letters come from a listing with the same words; punctuation stays', () => {
   assert.equal(

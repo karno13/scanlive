@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
-import { listCatalogOffers } from '../catalog-api.mjs';
-import { decideIdentificationJob, listIdentificationJobs } from '../review-queue.mjs';
-import { rejectionTitleKey } from '../rejected-offers.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
+import { listCatalogOffers } from '../src/catalog-api.mjs';
+import { decideIdentificationJob, listIdentificationJobs } from '../src/review-queue.mjs';
+import { rejectionTitleKey } from '../src/rejected-offers.mjs';
 
 const catalog = () =>
   createProductionCatalog({
@@ -134,7 +134,7 @@ test('short titles name a kind of offer, not one product: no automatic rejection
 });
 
 test('automatic rejections the corrected rule no longer confirms go back to identification', async () => {
-  const { undoUnconfirmedRepeatRejections } = await import('../rejected-offers.mjs');
+  const { undoUnconfirmedRepeatRejections } = await import('../src/rejected-offers.mjs');
   const c = catalog();
   try {
     const db = c.repository.database;

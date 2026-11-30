@@ -2,12 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { SourceRateLimiter } from '../metadata-http.mjs';
-import { lookupISBN, SqliteMetadataCache } from '../metadata-lookup.mjs';
-import { createBnAdapter } from '../metadata-sources/bn.mjs';
-import { createOpenLibraryAdapter } from '../metadata-sources/open-library.mjs';
-import { normalizeISBN } from '../isbn-normalization.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SourceRateLimiter } from '../src/metadata-http.mjs';
+import { lookupISBN, SqliteMetadataCache } from '../src/metadata-lookup.mjs';
+import { createBnAdapter } from '../src/metadata-sources/bn.mjs';
+import { createOpenLibraryAdapter } from '../src/metadata-sources/open-library.mjs';
+import { normalizeISBN } from '../src/isbn-normalization.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { hunterPack } from '../../hunter-pack.mjs';
-import { setPriceTarget } from '../../price-targets.mjs';
-import { SqliteCatalogRepository } from '../../sqlite-catalog-repository.mjs';
+import { hunterPack } from '../../src/hunter-pack.mjs';
+import { setPriceTarget } from '../../src/price-targets.mjs';
+import { SqliteCatalogRepository } from '../../src/sqlite-catalog-repository.mjs';
 import { packLookup } from './hunter-pack.js';
 import { cheatSheet, cheatSheetMarkup, fairSheet, fairSheetMarkup, foldText, looksLikeIsbn, packSearch, searchMarkup, sortName } from './hunter-search.js';
 

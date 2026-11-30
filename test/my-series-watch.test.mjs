@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { recordDealAlerts } from '../deal-alerts.mjs';
-import { addToLabel, createLabel } from '../label-collections.mjs';
-import { getMySeries, mySeriesPhrases, recentOffers, saveMySeries } from '../my-series.mjs';
-import { setPhraseDisabled } from '../phrase-stats.mjs';
-import { setPriceTarget } from '../price-targets.mjs';
+import { recordDealAlerts } from '../src/deal-alerts.mjs';
+import { addToLabel, createLabel } from '../src/label-collections.mjs';
+import { getMySeries, mySeriesPhrases, recentOffers, saveMySeries } from '../src/my-series.mjs';
+import { setPhraseDisabled } from '../src/phrase-stats.mjs';
+import { setPriceTarget } from '../src/price-targets.mjs';
 import {
   createScanScheduler,
   getScanSchedule,
   saveSniper,
   SNIPER_BATCH,
   SNIPER_MINE_SLOTS,
-} from '../scan-schedule.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { STREAM_SLOTS } from '../vinted-stream.mjs';
+} from '../src/scan-schedule.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { STREAM_SLOTS } from '../src/vinted-stream.mjs';
 
 const AT = Date.parse('2026-11-28T12:00:00Z');
 

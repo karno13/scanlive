@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { setOfferWorkspace, listOfferWorkspace } from '../offer-workspace-api.mjs';
-import { putScanProfile, listScanProfiles } from '../scan-profiles-api.mjs';
-import { updateWorkSeries, listWorkSeries } from '../work-series-api.mjs';
-import { persistSqliteScan } from '../sqlite-single-store.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { setOfferWorkspace, listOfferWorkspace } from '../src/offer-workspace-api.mjs';
+import { putScanProfile, listScanProfiles } from '../src/scan-profiles-api.mjs';
+import { updateWorkSeries, listWorkSeries } from '../src/work-series-api.mjs';
+import { persistSqliteScan } from '../src/sqlite-single-store.mjs';
 import { backupCatalog } from '../scripts/backup-catalog.mjs';
 import { restoreCatalog, verifyCatalogBackup } from '../scripts/restore-catalog.mjs';
 

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { activitySeries } from '../activity.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { activitySeries } from '../src/activity.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const NOW = Date.parse('2026-11-20T12:00:00Z');
 

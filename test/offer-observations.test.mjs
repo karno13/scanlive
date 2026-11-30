@@ -4,18 +4,18 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { searchOffers } from '../scan-engine.mjs';
-import { parseMarketplace } from '../marketplaces.mjs';
-import { conditionClass, listedAtFromAge, rawSnapshot } from '../offer-observations.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { searchOffers } from '../src/scan-engine.mjs';
+import { parseMarketplace } from '../src/marketplaces.mjs';
+import { conditionClass, listedAtFromAge, rawSnapshot } from '../src/offer-observations.mjs';
 import {
   createScanState,
   persistSqliteScan,
   persistSqliteScanBatch,
-} from '../sqlite-single-store.mjs';
-import { parseVintedDetail } from '../vinted-detail.mjs';
-import { pendingSetDescriptions } from '../set-descriptions.mjs';
-import { markOfferAsSet } from '../offer-sets.mjs';
+} from '../src/sqlite-single-store.mjs';
+import { parseVintedDetail } from '../src/vinted-detail.mjs';
+import { pendingSetDescriptions } from '../src/set-descriptions.mjs';
+import { markOfferAsSet } from '../src/offer-sets.mjs';
 
 const fixture = (path) => readFileSync(new URL('../fixtures/' + path, import.meta.url), 'utf8');
 const searchPage = JSON.parse(fixture('marketplaces/vinted-search-captured.json')).html;

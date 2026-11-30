@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
-import { createLocalAppServer } from '../local-app.mjs';
-import { styleFiles } from '../app-styles.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { styleFiles } from '../src/app-styles.mjs';
 
 function get(port, path, headers = {}) {
   return new Promise((resolve, reject) => {

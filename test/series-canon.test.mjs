@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { collectedWorkIds, setCollectionStatus } from '../collection.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { addToLabel, createLabel, deleteLabel, renameLabel } from '../label-collections.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { mySeriesOverview, mySeriesPhrases, saveMySeries } from '../my-series.mjs';
+import { collectedWorkIds, setCollectionStatus } from '../src/collection.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { addToLabel, createLabel, deleteLabel, renameLabel } from '../src/label-collections.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { mySeriesOverview, mySeriesPhrases, saveMySeries } from '../src/my-series.mjs';
 import {
   applyCanon,
   assignVolume,
@@ -21,9 +21,9 @@ import {
   titleKey,
   volumeAssignment,
   volumeStatuses,
-} from '../series-canon.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { PRESET_LIST, canonPart, presetsFor } from '../series-canon-presets.mjs';
+} from '../src/series-canon.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { PRESET_LIST, canonPart, presetsFor } from '../src/series-canon-presets.mjs';
 
 const LIST = `01. Wywyższenie Horusa (Horus Rising)
 02. Fałszywi Bogowie / Kłamliwi Bogowie (False Gods)

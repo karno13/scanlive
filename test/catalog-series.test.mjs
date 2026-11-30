@@ -7,8 +7,8 @@ import {
   catalogSeries,
   phraseLabel,
   setWorkUniverse,
-} from '../catalog-series.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/catalog-series.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 test('cycle and volume are read from BN series statements', () => {
   assert.deepEqual(

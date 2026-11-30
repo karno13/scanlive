@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
-import { createProductionCatalog } from '../catalog-production.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
 import {
   addToLabel,
   createLabel,
   setLabelPriceTarget,
   setLabelVolume,
-} from '../label-collections.mjs';
-import { labelMarket, volumeGaps } from '../label-market.mjs';
-import { listPriceTargets } from '../price-targets.mjs';
+} from '../src/label-collections.mjs';
+import { labelMarket, volumeGaps } from '../src/label-market.mjs';
+import { listPriceTargets } from '../src/price-targets.mjs';
 
 function catalogue() {
   const repository = new SqliteCatalogRepository(':memory:');
@@ -173,7 +173,7 @@ test('HTTP: market and target routes do not collide with the other label routes'
 });
 
 test('books market: two offers at the same lowest price, the lower offer id is the cheapest whatever the row order', async () => {
-  const { worksMarket } = await import('../label-market.mjs');
+  const { worksMarket } = await import('../src/label-market.mjs');
   const repository = new SqliteCatalogRepository(':memory:');
   try {
     repository.createWork({ id: 'w', title: 'Zabójca szamanów', authors: ['Long'] });

@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMarketplaceGate } from '../marketplace-gate.mjs';
+import { createMarketplaceGate } from '../src/marketplace-gate.mjs';
 import {
   marketplacePageInfo,
   parseMarketplace,
   readSourceHtml,
   searchUrl,
-} from '../marketplaces.mjs';
-import { offerKind } from '../offer-kinds.mjs';
+} from '../src/marketplaces.mjs';
+import { offerKind } from '../src/offer-kinds.mjs';
 
 const fixture = JSON.parse(
   readFileSync(

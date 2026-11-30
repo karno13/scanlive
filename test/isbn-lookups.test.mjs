@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { findLcRecord, parseLcBook } from '../metadata-sources/lubimyczytac.mjs';
-import { lookupUnknownIsbns } from '../isbn-lookups.mjs';
-import { offerEditionDraft, createEditionFromOffer } from '../offer-editions.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { findLcRecord, parseLcBook } from '../src/metadata-sources/lubimyczytac.mjs';
+import { lookupUnknownIsbns } from '../src/isbn-lookups.mjs';
+import { offerEditionDraft, createEditionFromOffer } from '../src/offer-editions.mjs';
 
 const book = (id, name, isbn, extra = '') =>
   `<html><script type="application/ld+json">{"@context":"http://schema.org","@type":"Book","name":"${name}","isbn":"${isbn}","datePublished":"2009-01-01","url":"https://lubimyczytac.pl/ksiazka/${id}/x","numberOfPages":"384","isPartOfSeries":{"@type":"BookSeries","name":"Eisenhorn","position":"3"},"author":{"@type":"Person","name":"Dan Abnett"}}</script>

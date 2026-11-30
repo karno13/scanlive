@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { apiRoute } from '../api-routes.mjs';
-import { collectionDetail, collectorWantedWorkIds, createCollection } from '../collector.mjs';
-import { setReading } from '../collector-reading.mjs';
+import { apiRoute } from '../src/api-routes.mjs';
+import { collectionDetail, collectorWantedWorkIds, createCollection } from '../src/collector.mjs';
+import { setReading } from '../src/collector-reading.mjs';
 import {
   readingGoals,
   readingPace,
   readingYear,
   setReadingGoal,
-} from '../collector-reading-year.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+} from '../src/collector-reading-year.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const AT = Date.parse('2026-11-28T12:00:00Z');
 const LIST = `1. Pierwszy

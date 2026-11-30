@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { listOfferSets, markOfferAsSet, updateSetEdition, unmarkOfferSet } from '../offer-sets.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import {
+  listOfferSets,
+  markOfferAsSet,
+  updateSetEdition,
+  unmarkOfferSet,
+} from '../src/offer-sets.mjs';
 
 test('bundle can contain multiple editions, keeps offer price and excludes single-book assignment', () => {
   const repo = new SqliteCatalogRepository(':memory:');
@@ -56,7 +61,7 @@ test('bundle membership validates editions and offer existence', () => {
 
 test('a pasted description names the books of a set; volumes of a cycle come by range', async () => {
   const { setCandidates, cycleVolumeEditions, descriptionParts } =
-    await import('../offer-sets.mjs');
+    await import('../src/offer-sets.mjs');
   const repo = new SqliteCatalogRepository(':memory:');
   try {
     const book = (title, volume) => {

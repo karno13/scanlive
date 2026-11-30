@@ -1,5 +1,5 @@
 // @ts-check
-import { MAX_SCAN_QUERIES } from './app/core/scan-limits.js';
+import { MAX_SCAN_QUERIES } from '../app/core/scan-limits.js';
 const allowedSources = new Set([
   'Allegro',
   'Empik',

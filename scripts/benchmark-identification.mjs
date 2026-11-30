@@ -1,5 +1,5 @@
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { createIdentificationScheduler } from '../identification-scheduler.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { createIdentificationScheduler } from '../src/identification-scheduler.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 

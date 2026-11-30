@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CatalogResolver } from '../catalog-resolver.mjs';
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { CatalogResolver } from '../src/catalog-resolver.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 
 const ISBN = '9780306406157';
 

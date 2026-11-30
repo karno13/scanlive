@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
 import {
   catalogPhrases,
   clusterOf,
@@ -12,14 +12,14 @@ import {
   reclusterListings,
   removedBlocker,
   removedPhrases,
-} from '../market-discovery.mjs';
+} from '../src/market-discovery.mjs';
 import {
   saveStreamListings,
   sniperStream,
   STREAM_MAX_ROWS,
   STREAM_RETENTION_DAYS,
   vintedStreamPage,
-} from '../vinted-stream.mjs';
+} from '../src/vinted-stream.mjs';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-26T12:00:00Z');

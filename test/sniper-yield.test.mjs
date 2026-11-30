@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { SqliteCatalogRepository } from '../sqlite-catalog-repository.mjs';
+import { SqliteCatalogRepository } from '../src/sqlite-catalog-repository.mjs';
 import {
   createScanScheduler,
   getScanSchedule,
   saveSniper,
   SNIPER_BATCH,
-} from '../scan-schedule.mjs';
-import { setPhraseDisabled } from '../phrase-stats.mjs';
-import { yieldTargets } from '../phrase-yield.mjs';
+} from '../src/scan-schedule.mjs';
+import { setPhraseDisabled } from '../src/phrase-stats.mjs';
+import { yieldTargets } from '../src/phrase-yield.mjs';
 
 const targets = Array.from({ length: 14 }, (_, i) => ({ phrase: `Tytuł ${i}` }));
 const yields = ['Pratchett', 'Weis', 'Salvatore'].map((phrase) => ({ phrase }));

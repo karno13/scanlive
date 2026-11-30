@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createProductionCatalog } from '../catalog-production.mjs';
-import { addCopy, collectionDetail, createCollection, updateVolume } from '../collector.mjs';
-import { collectorCsvName, collectorRows } from '../collector-export.mjs';
-import { setReading } from '../collector-reading.mjs';
-import { createLocalAppServer } from '../local-app.mjs';
+import { createProductionCatalog } from '../src/catalog-production.mjs';
+import { addCopy, collectionDetail, createCollection, updateVolume } from '../src/collector.mjs';
+import { collectorCsvName, collectorRows } from '../src/collector-export.mjs';
+import { setReading } from '../src/collector-reading.mjs';
+import { createLocalAppServer } from '../src/local-app.mjs';
 
 const LIST = `### Duchy Gaunta
 1. Pierwszy i jedyny z Tanith (First and Only)
