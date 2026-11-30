@@ -26,3 +26,13 @@ artifacts/
 
 # Git worktrees of agents (Claude Code isolation).
 .claude/worktrees/
+
+# Runtime data written by the app next to the working copy of the database.
+data/image-cache/
+
+# Local-only folders: the extension worktree, its built packages, DB backups.
+.vinted-dev/
+vinted-enhanced-*/
+vinted-enhanced-*.zip
+bookflip-backup-*/
+scratch-tmp/
