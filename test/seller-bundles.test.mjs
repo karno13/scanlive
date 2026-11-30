@@ -94,6 +94,24 @@ test('sold or unavailable books, wrong matches and sellers without an id do not 
   }
 });
 
+test('a wardrobe is scoped to the requested seller and exposes edition IDs for deduplication', () => {
+  const { repository, add } = world();
+  try {
+    const selected = add('123', 1800);
+    add('456', 1200);
+    const result = sellerBundles(repository, { at: AT, sellerId: '123', minBooks: 1 });
+    assert.equal(result.total, 1);
+    assert.equal(result.items[0].sellerId, '123');
+    assert.deepEqual(
+      result.items[0].offers.map(({ offerId, editionId }) => [offerId, editionId]),
+      [[selected, 'e']],
+    );
+    assert.deepEqual(sellerBundles(repository, { at: AT, sellerId: '999', minBooks: 1 }).items, []);
+  } finally {
+    repository.close();
+  }
+});
+
 test('bundles are ordered by the total saving', () => {
   const { repository, add } = world();
   try {

@@ -19,11 +19,11 @@ const PRICE_LIMIT = 1_000_000;
 
 /**
  * @param {{ database: any }} repository
- * @param {{ at?: number, minBooks?: number, limit?: number }} [options]
+ * @param {{ at?: number, minBooks?: number, limit?: number, sellerId?: string }} [options]
  */
 export function sellerBundles(
   repository,
-  { at = Date.now(), minBooks = MIN_BOOKS, limit = 50 } = {},
+  { at = Date.now(), minBooks = MIN_BOOKS, limit = 50, sellerId } = {},
 ) {
   const database = repository.database;
   const rows = database
@@ -38,9 +38,10 @@ export function sellerBundles(
          AND o.availability IN ('available','unconfirmed') AND o.currency='PLN'
          AND o.current_price>0 AND o.current_price<${PRICE_LIMIT}
          AND NOT EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL)
-         AND NOT EXISTS (SELECT 1 FROM deal_verdicts v WHERE v.offer_id=o.id AND v.verdict='wrong_match')`,
+         AND NOT EXISTS (SELECT 1 FROM deal_verdicts v WHERE v.offer_id=o.id AND v.verdict='wrong_match')
+         ${sellerId == null ? '' : 'AND o.seller_id=? ORDER BY o.last_seen_at DESC, o.id LIMIT 500'}`,
     )
-    .all();
+    .all(...(sellerId == null ? [] : [sellerId]));
   const editionIds = [...new Set(rows.map((row) => String(row.editionId)))];
   const observations = marketObservations(database, 'edition', editionIds);
   const options = valuationOptions(database);
@@ -87,6 +88,7 @@ export function sellerBundles(
       price,
       worth,
       saving: worth - price,
+      ...(sellerId == null ? {} : { editionId: String(row.editionId) }),
     });
   }
   const watched = watchedKeys(repository);

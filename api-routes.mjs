@@ -1,4 +1,6 @@
 import { genreFocusStatus, restoreGenreFocus } from './genre-focus.mjs';
+import { identificationInput, identifyListing } from './extension-identification.mjs';
+import { extensionCards, extensionIds, extensionTitles } from './extension-cards.mjs';
 import { setBudget } from './collector-budget.mjs';
 import { randomUUID } from 'node:crypto';
 import { createRouter } from './router.mjs';
@@ -586,6 +588,41 @@ export async function dataOverview(repo) {
 // The routes of this module, as a table (router.mjs). local-app.mjs forwards a request here when
 // this table knows its path, so a new route needs no change there.
 export const apiRoutes = createRouter()
+  .add('GET', '/api/extension/identify', ({ repo, query }) => {
+    const input = identificationInput(query);
+    if (!input) fail('INVALID_IDENTIFICATION_INPUT');
+    return identifyListing(repo, { ...input, cover: query.cover === '1' });
+  })
+  .add('GET', '/api/extension/wardrobe', ({ repo, query }) => {
+    const id = query?.id;
+    if (typeof id !== 'string' || !/^\d{1,20}$/.test(id)) fail('INVALID_EXTENSION_IDS');
+    const seller = sellerBundles(repo, { sellerId: id, minBooks: 1, limit: 1 }).items[0];
+    const offers = seller?.offers ?? [];
+    const seen = new Set();
+    const bundle = offers
+      .filter((offer) => {
+        if (offer.saving <= 0 || seen.has(offer.editionId)) return false;
+        seen.add(offer.editionId);
+        return true;
+      })
+      .slice(0, 10);
+    return {
+      count: offers.length,
+      offers: offers
+        .slice(0, 20)
+        .map(({ offerId, title, price, worth }) => ({ offerId, title, price, worth })),
+      bundle: bundle.map(({ offerId }) => offerId),
+      bundlePrice: bundle.reduce((sum, offer) => sum + offer.price, 0),
+      bundleWorth: bundle.reduce((sum, offer) => sum + offer.worth, 0),
+    };
+  })
+  .add('GET', '/api/extension/cards', ({ repo, query }) => {
+    const ids = extensionIds(query?.ids);
+    if (!ids) fail('INVALID_EXTENSION_IDS');
+    const titles = extensionTitles(query?.titles, ids);
+    if (!titles) fail('INVALID_EXTENSION_TITLES');
+    return { items: extensionCards(repo, ids, Date.now(), titles) };
+  })
   .add('GET', '/api/trading-summary', ({ repo }) => {
     const summary = repo.database
       .prepare(

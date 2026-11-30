@@ -43,7 +43,19 @@ export function validateBookflipRequest(request, access = null) {
     const localOrigin =
       local && parsed.protocol === 'http:' && localHosts.has(parsed.host.toLowerCase());
     const remoteOrigin = viaServe && parsed.origin === `https://${access.host}`;
-    if (!localOrigin && !remoteOrigin) return { status: 403, error: 'INVALID_ORIGIN' };
+    // Optional private extension pairing, only for the read-only lookups it needs.
+    const extensionId = String(process.env.BOOKFLIP_EXTENSION_ID || '');
+    const extensionOrigin =
+      local &&
+      isLoopback(request.socket.remoteAddress) &&
+      /^[a-p]{32}$/.test(extensionId) &&
+      origin === `chrome-extension://${extensionId}` &&
+      request.method === 'GET' &&
+      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
+        String(request.url || ''),
+      );
+    if (!localOrigin && !remoteOrigin && !extensionOrigin)
+      return { status: 403, error: 'INVALID_ORIGIN' };
   }
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
     if (!origin) return { status: 403, error: 'ORIGIN_REQUIRED' };
