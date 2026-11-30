@@ -115,6 +115,10 @@ export default [
       'screens/**',
       // Git worktrees of agents: another checkout, linted there.
       '.claude/worktrees/**',
+      // Local-only folders (gitignored): extension worktree, its built packages, DB backups.
+      '.vinted-dev/**',
+      'vinted-enhanced-*/**',
+      'bookflip-backup-*/**',
     ],
   },
   {

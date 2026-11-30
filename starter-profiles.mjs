@@ -124,7 +124,7 @@ export function upgradeStarterProfiles(repository, { now = Date.now() } = {}) {
   return { skipped: false, upgraded };
 }
 
-// Niche or broad market is still open (docs/PRODUCT-DIRECTION.md): a few broad-market bestsellers,
+// Niche plus chosen titles (docs/PRODUCT-DIRECTION.md, measured 2026-11-27): a few broad-market bestsellers,
 // Vinted only (the resale reference), so the phrase statistics compare how fast each side sells.
 const MEASURE_KEY = 'starter_measure_profile_v1';
 export const MEASURE_PROFILE = {

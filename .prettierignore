@@ -16,3 +16,7 @@ artifacts/ux-shots/
 scratch/
 # Git worktrees of agents (Claude Code isolation): another checkout, checked there.
 .claude/worktrees/
+# Local-only folders (gitignored): extension worktree, its built packages, DB backups.
+.vinted-dev/
+vinted-enhanced-*/
+bookflip-backup-*/

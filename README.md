@@ -2,11 +2,14 @@
 
 BookFlip to lokalna aplikacja na Windows, która skanuje oferty używanych książek, rozpoznaje książki i wydania (ISBN, tytuł, seria, tom) i prowadzi katalog w bazie SQLite, z interfejsem w przeglądarce. Główny serwer to `local-app.mjs`. **GitHub Pages jest tylko demonstracją**, nie uruchamia skanów ani nie przechowuje Twojego katalogu.
 
-## Cel produktu i bieżący priorytet
+## Cel produktu
 
-**Teraz rozwijamy skaner, katalog i weryfikację:** pokrycie i niezawodność źródeł, strukturę dzieł, wydań i serii oraz szybkość i trafność rozpoznawania książek. Funkcje stricte handlowe (ocena okazji, zysk, rejestr transakcji, alerty zakupowe) są odłożone i domyślnie ukryte.
+BookFlip pomaga znaleźć i kupić używane książki z **fantastyki i science fiction** — do własnej kolekcji i, docelowo, do odsprzedaży na Vinted. Ma dwa tryby, wybierane na ekranie startowym:
 
-Cel docelowy się nie zmienia: BookFlip ma wspierać handel używanymi książkami, a nie prowadzenie prywatnej kolekcji. Katalog, serie i zestawy służą identyfikacji i wycenie towaru; **nie planujemy funkcji dla kolekcjonerów** (prywatne półki, brakujące tomy do własnego zbioru, statystyki czytania). Zasady decyzji, cel docelowy i lista celów poza zakresem: [Kierunek produktu](docs/PRODUCT-DIRECTION.md).
+- **Mój** — moduł **Kolekcja**: Twoje kolekcje, tomy i egzemplarze, braki z ofertami, alarm ceny tomu, czytanie i historia.
+- **Piaskownica** — cały rynek: skaner, kolejka weryfikacji, katalog, okazje, snajper, Łowca.
+
+Handel w pełnym sensie (zysk, koszty, sprzedaż) jest odłożony i domyślnie ukryty. Zasady, co jest odłożone i historia zmian kierunku: [Kierunek produktu](docs/PRODUCT-DIRECTION.md).
 
 ## Uruchomienie (Windows 11)
 
@@ -29,13 +32,16 @@ Na Windows zamknij stary serwer BookFlip i uruchom **`Uruchom BookFlip przez Tai
 
 ## Obszary aplikacji
 
-Sześć zakładek (jak w `app/index.html`): **Dziś**, **Kolejka**, **Książki**, **Oferty**, **Źródła**, **Ustawienia**. Aplikacja otwiera się na ekranie **Dziś**.
+Menu (pasek boczny, na telefonie dolny pasek) ma grupy z zakładkami: **Kolekcja**, **Dziś**, **Okazje** (Okazje, Paczki, Kupuję do, Rynek, Snajper), **Łowca** (Łowca, Zapas), **Kolejka**, **Książki** (Książki, Oferty), **Skan** (Źródła, Frazy) i **Ustawienia**. Tryb „Mój” pokazuje Kolekcję, Okazje, Łowcę i Ustawienia i otwiera się na Kolekcji; w „Piaskownicy” aplikacja otwiera się na ekranie **Dziś**.
 
+- **Kolekcja** — półka (regał kolekcji), ściana okładek, szuflada tomu z egzemplarzami, zakładki Braki (oferty teraz, lista na kiermasz), Czytanie i Historia.
 - **Dziś** — co zmieniło się od ostatniej wizyty: nowe oferty i zmiany cen, liczba decyzji w kolejce, stan każdego źródła (czy działa, a jeśli nie, od kiedy i dlaczego), ostatni i następny skan oraz cztery miary z trendem. Każdy kafel otwiera przefiltrowaną listę; na telefonie przycisk „Nowy skan” otwiera formularz skanu.
+- **Okazje** — oferty wyraźnie poniżej wyceny wydania albo w cenie, którą wskazałeś („Kupuję do”); indeks rynku i snajper (automatyczny skan najnowszych ogłoszeń Vinted, domyślnie wyłączony).
+- **Łowca** — sprawdzenie książki w terenie: kod kreskowy aparatem, wyszukiwanie po tytule, wycena, praca bez sieci z paczki na telefonie.
 - **Kolejka** — wszystko, co czeka na decyzję, w zakładkach: Weryfikacja ofert, Zestawy do uzupełnienia, Podejrzane przypisania i Możliwe duplikaty dzieł. Skróty są wspólne: ↑/↓ wybór, Enter akcja, X odrzuć, S pomiń. Zakładki „Szybkie” i „Do dodania” otwierają się jako siatka pewnych decyzji (zdjęcie oferty obok okładki), które zatwierdzasz jednym Enterem i cofasz w całości w „Ostatnich decyzjach”. Przy odrzuceniu (klawisz R) możesz zapisać regułę „odrzucaj takie zawsze”; reguły są w Ustawieniach.
 - **Książki** — dzieła, wydania i serie. Dodruki tej samej książki trafiają do jednego dzieła; „Braki w katalogu” pokazują wydania bez wydawcy lub roku; „Wydawcy i serie” to jedna pisownia nazw i uniwersa; katalog można zasilać z Biblioteki Narodowej po autorze, wydawcy lub serii.
 - **Oferty** — zapisane ogłoszenia z filtrami, historią cen i szczegółami (stan egzemplarza, sprzedawca, zdjęcia); grupowanie „Wg książki”. Zestawy (jedna oferta z kilkoma wydaniami, cena dotyczy całości) są tu i w Kolejce.
-- **Źródła** — stan źródeł, formularz i przebieg skanu, harmonogram (automatyczny skan profilu co N godzin, domyślnie wyłączony), „Tylko polskie wydania” oraz skuteczność fraz i profili skanu.
+- **Skan** — Źródła: stan źródeł, formularz i przebieg skanu, harmonogram (automatyczny skan profilu co N godzin, domyślnie wyłączony), „Tylko polskie wydania”; Frazy: skuteczność fraz i profili skanu.
 - **Ustawienia** — interfejs (motyw, tryb handlu), reguły odrzucania, dane i kopie zapasowe, diagnostyka identyfikacji i ręczne ponowienie kolejki.
 
 `Ctrl+K` otwiera paletę poleceń w całej aplikacji. Stan na ekranie aktualizuje się na żywo: serwer wysyła zdarzenia (`/api/events`), a po zerwaniu połączenia strona łączy się ponownie i pobiera stan od nowa.
@@ -100,18 +106,20 @@ Test przeglądarkowy (`scripts/browser-smoke.mjs`) uruchamia Chromium na izolowa
 
 ## Dokumentacja — gdzie co jest
 
-| Pytanie | Dokument |
-| --- | --- |
-| Jak uruchomić, zrobić kopię, przywrócić dane | ten plik |
-| Co ustalone, jak pracować nad kodem, przepisy „jak dodać…” | [CLAUDE.md](CLAUDE.md) (po angielsku, czytany przez agenta na początku każdej sesji) |
-| Po co jest produkt i czego nie robimy | [Kierunek produktu](docs/PRODUCT-DIRECTION.md) |
-| Który plik do czego służy | [Mapa repozytorium](docs/REPOSITORY-MAP.md) |
-| Jak wygląda baza | [docs/SCHEMA.sql](docs/SCHEMA.sql) (generowany z migracji) |
-| Jak działa identyfikacja i jakie są zmienne środowiskowe | [Katalog i konfiguracja](PRODUCTION-CATALOG.md) |
-| Aktualizacja programu, migracje, dawne narzędzia JSON | [Dane i migracje](docs/DATA-MIGRATION.md) |
-| Telefon przez Tailscale | [docs/TAILSCALE.md](docs/TAILSCALE.md) |
-| Dlaczego nie ma Allegro, OLX i Dedalusa | [Rozpoznanie dostępu](docs/SOURCES-ACCESS-2026-11.md) |
-| Co się zmieniło i kiedy | [CHANGELOG](CHANGELOG.md); starsze wpisy i dawne raporty w `docs/archive/` (tylko historia) |
+| Pytanie                                                    | Dokument                                                                                                        |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Jak uruchomić, zrobić kopię, przywrócić dane               | ten plik                                                                                                        |
+| Co ustalone, jak pracować nad kodem, przepisy „jak dodać…” | [CLAUDE.md](CLAUDE.md) (po angielsku, czytany przez agenta na początku każdej sesji)                            |
+| Po co jest produkt, dwa tryby, co odłożone                 | [Kierunek produktu](docs/PRODUCT-DIRECTION.md)                                                                  |
+| Co wolno każdemu obszarowi (notatki dla agentów)           | [docs/FEATURE-NOTES.md](docs/FEATURE-NOTES.md) (po angielsku)                                                   |
+| Jak pracuje zespół agentów i co sobie przekazują           | [docs/AGENT-TEAM.md](docs/AGENT-TEAM.md), [tablica zespołu](docs/TABLICA-ZESPOLU.md), pomysły w `docs/pomysly/` |
+| Który plik do czego służy                                  | [Mapa repozytorium](docs/REPOSITORY-MAP.md)                                                                     |
+| Jak wygląda baza                                           | [docs/SCHEMA.sql](docs/SCHEMA.sql) (generowany z migracji)                                                      |
+| Jak działa identyfikacja i jakie są zmienne środowiskowe   | [Katalog i konfiguracja](PRODUCTION-CATALOG.md)                                                                 |
+| Aktualizacja programu, migracje, dawne narzędzia JSON      | [Dane i migracje](docs/DATA-MIGRATION.md)                                                                       |
+| Telefon przez Tailscale                                    | [docs/TAILSCALE.md](docs/TAILSCALE.md)                                                                          |
+| Dlaczego nie ma Allegro, OLX i Dedalusa                    | [Rozpoznanie dostępu](docs/SOURCES-ACCESS-2026-11.md)                                                           |
+| Co się zmieniło i kiedy                                    | [CHANGELOG](CHANGELOG.md); starsze wpisy i dawne raporty w `docs/archive/` (tylko historia)                     |
 
 ## Pomiar wydajności (bez internetu)
 

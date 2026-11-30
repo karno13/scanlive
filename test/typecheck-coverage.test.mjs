@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +20,11 @@ const ignored = new Set([
 
 function sources(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((item) => {
-    if (item.isDirectory()) return ignored.has(item.name) ? [] : sources(join(dir, item.name));
+    // A directory with its own .git file is another checkout (e.g. the extension worktree .vinted-dev).
+    if (item.isDirectory()) {
+      const path = join(dir, item.name);
+      return ignored.has(item.name) || existsSync(join(path, '.git')) ? [] : sources(path);
+    }
     return item.isFile() && /\.(?:mjs|js)$/.test(item.name) ? [join(dir, item.name)] : [];
   });
 }
