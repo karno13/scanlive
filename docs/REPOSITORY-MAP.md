@@ -210,6 +210,14 @@ Jedna linijka na plik: do czego służy. Szczegóły zachowań (trasy, parametry
 - `test/deal-precheck.test.mjs` — Sprawdzenie strony Vinted przed ogłoszeniem okazji (sprzedane/zarezerwowane odpadają, limit 3, odmowa bez ponowień)
 - `buyback-quotes.mjs`, `buyback-skupksiazek.mjs` — Ceny skupu hurtowego (skupksiazek.pl)
 
+### Rozszerzenie przeglądarki „Vinted Enhanced”
+
+- `extension/` — Prywatne rozszerzenie Chrome/Edge (Manifest V3, instalacja „Załaduj rozpakowane”): panel na stronie ogłoszenia Vinted, wyceny na kartach list, identyfikacja nowych ofert, analiza szafy sprzedawcy, kalkulator zakupu; czyta tylko widoczną stronę, pyta wyłącznie lokalny BookFlip. Instrukcja: `extension/README.md`
+- `extension-cards.mjs` — `GET /api/extension/cards`: wyceny kart ogłoszeń po ID ofert Vinted (do 20 naraz)
+- `extension-identification.mjs` — `GET /api/extension/identify`: dopasowanie ogłoszenia spoza bazy po ISBN z opisu (suma kontrolna) albo sugestie po tytule; bez zapisu i bez przypisania
+- `scripts/extension-smoke.mjs` — Test rozszerzenia w Chrome (Playwright) na symulowanej stronie Vinted
+- `AGENTS.md` — Zasady pracy nad rozszerzeniem dla agentów innych niż Claude Code
+
 ### Frontend
 
 - `app/index.html` — Szkielet: sześć zakładek (Dziś, Kolejka, Książki, Oferty, Źródła, Ustawienia)

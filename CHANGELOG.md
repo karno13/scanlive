@@ -2,6 +2,11 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-11-30 (356) — Rozszerzenie „Vinted Enhanced” w głównej gałęzi
+
+- Prywatne rozszerzenie Chrome/Edge (`extension/`) jest teraz częścią projektu: panel na stronie ogłoszenia Vinted z wyceną BookFlip, wyceny na kartach list i profili, rozpoznawanie nowych ofert po ISBN z opisu, „Analizuj szafę” sprzedawcy i kalkulator zakupu. Instalacja i działanie: `extension/README.md`.
+- Rozszerzenie tylko czyta otwartą stronę i pyta lokalny BookFlip (same odczyty); nic nie zapisuje w bazie i nie przypisuje ofert. Działa po ustawieniu `BOOKFLIP_EXTENSION_ID` (opis w `PRODUCTION-CATALOG.md`).
+
 ## 2026-11-30 (355) — Porządki w projekcie i dokumentacji
 
 - **Kierunek produktu** opisuje teraz to, co naprawdę jest: dwa tryby („Mój” z Kolekcją i „Piaskownica”), fokus na fantastyce i SF, odłożony handel i sprzedaż. Zniknęły sprzeczne zdania „nie budujemy funkcji dla kolekcjonerów” z README, kierunku i CLAUDE.md.
