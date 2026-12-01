@@ -61,9 +61,10 @@ Na stronach katalogu, profilu i ulubionych widoczne karty otrzymują wycenę
 z lokalnej bazy. Przeglądarka wysyła partie do 8 ID (API przyjmuje do 20), cache trwa 2 minuty,
 a po błędzie obowiązuje 30 sekund przerwy. Nie ma dodatkowych zapytań do Vinted.
 Filtr wyróżnia, ale nie ukrywa kart, aby nie utracić nieznanych ofert.
-Okazja oznacza zapisaną cenę do 75% wyceny i co najmniej 10 zł różnicy,
-przy średniej/wysokiej pewności oraz obserwacji nie starszej niż 24 godziny.
-Zawsze porównaj zapisaną cenę z aktualną ceną Vinted. Zestawy nie są
+Okazja oznacza cenę widoczną na Vinted do 75% wyceny i co najmniej 10 zł różnicy,
+przy średniej/wysokiej pewności. Wiek obserwacji nie ma znaczenia (od 2026-12-01):
+karta ocenia cenę ze strony, a bez widocznej ceny pokazuje „Sprawdź cenę na stronie”.
+„Sprzedana wg bazy” pojawia się tylko wtedy, gdy nie widać ceny na stronie. Zestawy nie są
 wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i kartę.
 
 ## Identyfikacja nowych ofert (0.3)
@@ -153,8 +154,8 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
   odnośnik, który otwierasz sam. To zapisane ceny — sprawdź aktualną. Pomijane są
   oferty sprzedane i niedostępne, zestawy i ceny od 10 000 zł. Gdy nic nie jest
   tańsze od ceny widocznej na stronie: „Najtańsza znana oferta tego wydania”.
-- Jedna linia „4 tyg.: n ofert, min–max, mediana” z ofert wydania widzianych w
-  ostatnich 28 dniach (także sprzedanych). Bez krzywej i bez słowa „trend”.
+- Jedna linia „Ceny w bazie: n ofert, min–max, mediana” ze wszystkich zapisanych ofert
+  wydania (także sprzedanych), bez okna czasowego. Bez krzywej i bez słowa „trend”.
 - Popup: kliknięcie tytułu otwiera BookFlip (Kolekcja), a wiersz z ofertą w Twojej
   cenie ma link „Otwórz ofertę” do tej oferty (dowolne źródło z katalogu).
 - Trasa `GET /api/extension/edition-market`: tylko odczyt, zero żądań wtyczki do
@@ -171,7 +172,7 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 
 ## Proponowany „Kupuję do”, „Dodaj do kolekcji” i paczka kończąca kolekcję (0.10)
 
-- Brakujący tom bez limitu: obok „Ustaw Kupuję do <cena ogłoszenia>” jest „Ustaw Kupuję do <mediana 4 tyg.>” (≥ 3 oferty wydania z 4 tygodni, w dół do pełnych zł). Wtyczka wysyła tylko `basis: "median"`, kwotę liczy serwer (`limitProposal` w `extension-market.mjs`); `GET /api/extension/edition-market` zwraca ją jako `limitProposal`.
+- Brakujący tom bez limitu: obok „Ustaw Kupuję do <cena ogłoszenia>” jest „Ustaw Kupuję do <mediana z bazy>” (≥ 3 zapisane oferty wydania, bez okna czasowego, w dół do pełnych zł). Wtyczka wysyła tylko `basis: "median"`, kwotę liczy serwer (`limitProposal` w `extension-market.mjs`); `GET /api/extension/edition-market` zwraca ją jako `limitProposal`.
 - „Dodaj do «X»” (od 0.11 bez numeru tomu na etykiecie; akcja `adopt` w `POST /api/extension/action`, z `collectionId`): tylko dla pewnej książki (dopasowanie oferty lub ISBN, wydanie polskie), która nie jest tomem żadnej kolekcji, a pasuje do kolekcji (`collectorFitsOfWork`); serwer sam wylicza kandydatów, zapis przez `adoptWork`. `GET /api/extension/collection` zwraca wtedy `{status:'none', fits:[…]}`.
 - „Kupując N tomów u tego sprzedawcy kończysz «X»”: `completes` w `seller-gaps` i `gap-sellers`.
 - Podpowiedź sprzedawcy ze strony (`sellerFromLinks`): jeden profil w bloku sprzedawcy, nie w menu/komentarzach; odpowiedź ma `sellerBy: "page"`, gdy oferta jest nieznana.

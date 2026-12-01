@@ -85,16 +85,16 @@ test('cheaper offers: only buyable, cheaper-first, at most 3, others and sets le
     assert.equal(result.cheapest[1].source, 'OLX2');
     assert.match(result.cheapest[0].url, /^https:\/\//);
     assert.equal(result.storedPrice, 3000);
-    // Spread: every PLN offer under 10 000 zł seen in 4 weeks, sold ones included, sets and ≥ 10 000 zł not.
+    // Spread: every stored PLN offer under 10 000 zł, sold ones included, sets and ≥ 10 000 zł not.
     // 100:3000 101:2000 102:1500 103:1000 104:900 106:2500 107:1200 → sorted median 1500.
-    assert.deepEqual(result.spread, { days: 28, count: 7, min: 900, max: 3000, median: 1500 });
+    assert.deepEqual(result.spread, { count: 7, min: 900, max: 3000, median: 1500 });
     assert.equal(repository.database.prepare('SELECT count(*) n FROM offers').get().n, before);
   } finally {
     catalog.close?.();
   }
 });
 
-test('the cheapest known offer: no cheaper ones; the panel says so; old offers leave the spread', () => {
+test('the cheapest known offer: no cheaper ones; the panel says so; old offers stay in the spread', () => {
   const { catalog, repository } = fixture({
     100: { price: 1000 },
     101: { price: 2000 },
@@ -103,13 +103,14 @@ test('the cheapest known offer: no cheaper ones; the panel says so; old offers l
   try {
     const result = ask(repository);
     assert.equal(result.cheapest[0].price, 2000);
-    assert.deepEqual(result.spread, { days: 28, count: 2, min: 1000, max: 2000, median: 1500 });
+    // No age window (owner, 2026-12-01): the 40-day-old offer counts.
+    assert.deepEqual(result.spread, { count: 3, min: 1000, max: 5000, median: 2000 });
     const { market } = loadPanel();
     assert.deepEqual(
       [...market(result, 1000).map((line) => line.text.replace(/ /g, ' '))],
       [
         'Najtańsza znana oferta tego wydania.',
-        '4 tyg.: 2 oferty, 10,00 zł–20,00 zł, mediana 15,00 zł',
+        'Ceny w bazie: 3 oferty, 10,00 zł–50,00 zł, mediana 20,00 zł',
       ],
     );
     const rows = market(result, 3000);

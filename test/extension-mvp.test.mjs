@@ -101,7 +101,7 @@ test('visible cards requests are bounded and restricted to Vinted', () => {
   assert.equal(extensionIds(Array(21).fill('1').join(',')), null);
 });
 
-test('deal labels require fresh prices and adequate confidence', () => {
+test('deal labels need adequate confidence and an active offer, never a recent observation', () => {
   const at = Date.UTC(2026, 10, 29);
   const row = {
     current_price: 1500,
@@ -113,8 +113,9 @@ test('deal labels require fresh prices and adequate confidence', () => {
   assert.equal(classifyCard(row, worth, at), 'deal');
   assert.equal(classifyCard(row, { ...worth, confidence: 'low' }, at), 'uncertain');
   assert.equal(
-    classifyCard({ ...row, last_seen_at: new Date(at - 90000000).toISOString() }, worth, at),
-    'stale',
+    classifyCard({ ...row, last_seen_at: new Date(at - 30 * 86_400_000).toISOString() }, worth, at),
+    'deal',
+    'no age criterion (owner, 2026-12-01)',
   );
   assert.equal(classifyCard({ ...row, availability: 'sold' }, worth, at), 'stale');
   assert.equal(classifyCard({ ...row, currency: 'EUR' }, worth, at), 'unknown');

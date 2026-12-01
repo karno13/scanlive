@@ -167,8 +167,8 @@
       const item = cache.get(id)?.item;
       if (item?.estimate != null) known++;
       if (item?.collection === 'missing') wanted++;
-      if (item?.status === 'deal' && !error && Date.now() - cache.get(id).at <= ttl) deals++;
     }
+    for (const card of cards.values()) if (evaluate(card).state === 'deal') deals++;
     status.textContent =
       error ||
       (layoutWarning && !cards.size

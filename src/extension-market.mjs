@@ -1,16 +1,16 @@
 // @ts-check
-// „Taniej u…” and the 4-week price spread of one edition, for the extension panel. Read only, no
+// „Taniej u…” and the price spread of one edition, for the extension panel. Read only, no
 // request to any service. The edition is certain or there is no answer: the offer's active match
 // (exactly one edition) or an ISBN of the description with a valid checksum (identifyListing); a
 // title alone is never enough. Sold/unavailable offers are left out of „Taniej u…” (they cannot be
 // bought), sets and prices of 10 000 zł or more are left out everywhere. The spread counts every
-// offer of the edition seen in the last 4 weeks, sold ones included, since they were real prices.
+// stored offer of the edition, sold ones included, since they were real prices — no age window
+// (owner, 2026-12-01: the stored prices are old and a window hid everything).
 import { identifyListing } from './extension-identification.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync }} Repo */
 
 export const CHEAPER_LIMIT = 3;
-export const WINDOW_DAYS = 28;
 const PRICE_LIMIT = 1_000_000; // grosze; 10 000 zł and more is unknown (CLAUDE.md)
 
 /** Middle value of sorted numbers; two middle ones are averaged and rounded to a grosz. @param {number[]} sorted */
@@ -23,7 +23,7 @@ export function median(sorted) {
 export const MIN_PROPOSAL_OFFERS = 3;
 
 /**
- * „Proponowany Kupuję do”: the 4-week median rounded down to whole złoty, from at least 3 offers;
+ * „Proponowany Kupuję do”: the median rounded down to whole złoty, from at least 3 offers;
  * null otherwise. Grosze. @param {number[]} sorted
  */
 export function limitProposal(sorted) {
@@ -95,16 +95,8 @@ export function editionMarket(repository, input, at = Date.now()) {
         /^https:\/\//.test(String(row.url)),
     )
     .sort((a, b) => a.price - b.price || String(a.id).localeCompare(String(b.id)));
-  const cutoff = at - WINDOW_DAYS * 86_400_000;
-  /** @param {any} row */
-  const inWindow = (row) => {
-    const seen = Date.parse(String(row.lastSeenAt ?? ''));
-    return Number.isFinite(seen) && seen >= cutoff;
-  };
-  const prices = rows
-    .filter(inWindow)
-    .map((row) => Number(row.price))
-    .sort((a, b) => a - b);
+  // No age window (owner, 2026-12-01): every stored observation of the edition counts.
+  const prices = rows.map((row) => Number(row.price)).sort((a, b) => a - b);
   return {
     status: 'ok',
     editionId,
@@ -126,15 +118,13 @@ export function editionMarket(repository, input, at = Date.now()) {
         .filter(
           (row) =>
             String(row.id) !== offerId &&
-            ['available', 'unconfirmed', 'sold'].includes(String(row.availability)) &&
-            inWindow(row),
+            ['available', 'unconfirmed', 'sold'].includes(String(row.availability)),
         )
         .map((row) => Number(row.price))
         .sort((a, b) => a - b),
     ),
     spread: prices.length
       ? {
-          days: WINDOW_DAYS,
           count: prices.length,
           min: prices[0],
           max: prices[prices.length - 1],

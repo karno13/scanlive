@@ -13,16 +13,16 @@ export function extensionIds(value) {
   return [...new Set(ids)];
 }
 
+// No age criterion (owner, 2026-12-01): an old observation is still the best stored price, and the
+// card re-judges it against the price visible on Vinted (card-state.js). Only a sold or withdrawn
+// offer is 'stale'. `at` stays in the signature for callers.
 export function classifyCard(row, worth, at = Date.now()) {
   const price = row.current_price;
-  const seen =
-    typeof row.last_seen_at === 'number' ? row.last_seen_at : Date.parse(row.last_seen_at);
-  const recent = Number.isFinite(seen) && seen <= at && at - seen <= 86_400_000;
   const active = ['available', 'unconfirmed'].includes(row.availability);
   const estimate = worth?.worth;
   const valid = row.currency === 'PLN' && price > 0 && estimate > 0;
   if (!valid) return 'unknown';
-  if (!recent || !active) return 'stale';
+  if (!active) return 'stale';
   if (!['medium', 'high'].includes(worth.confidence)) return 'uncertain';
   if (price <= estimate * 0.75 && estimate - price >= 1000) return 'deal';
   if (price > estimate) return 'expensive';

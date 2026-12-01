@@ -139,7 +139,7 @@
     if (spread?.count)
       out.push({
         text:
-          '4 tyg.: ' +
+          'Ceny w bazie: ' +
           spread.count +
           ' ' +
           (spread.count === 1 ? 'oferta' : spread.count < 5 ? 'oferty' : 'ofert') +
@@ -323,7 +323,7 @@
       out.push({
         action: 'limit',
         basis: 'median',
-        label: 'Ustaw Kupuję do ' + money(proposal) + ' (mediana 4 tyg.)',
+        label: 'Ustaw Kupuję do ' + money(proposal) + ' (mediana z bazy)',
         done: 'Zapisano „Kupuję do” ' + money(proposal) + '.',
       });
     out.push({

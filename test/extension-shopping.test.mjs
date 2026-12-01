@@ -252,12 +252,26 @@ test('card state: deal needs a matching visible price, „w Twojej cenie” a vi
   const evaluate = (pagePrice, extra = {}) =>
     state.evaluate({ id: '1', pagePrice }, { item: { ...item, ...extra }, at: now }, options);
   assert.equal(evaluate(1000).state, 'deal');
-  assert.equal(evaluate(1200).state, 'stale', 'page price differs from the stored one');
-  assert.equal(evaluate(null).state, 'stale', 'no visible price: not a deal');
+  assert.equal(evaluate(2500).state, 'fair', 'the visible price is judged, not the stored one');
+  assert.equal(evaluate(3500).state, 'expensive');
+  assert.equal(evaluate(null).state, 'check', 'no visible price: not a deal');
   assert.equal(
-    state.evaluate({ id: '1', pagePrice: 1000 }, { item, at: now - 200000 }, options).state,
-    'stale',
+    state.evaluate({ id: '1', pagePrice: 1000 }, { item, at: now - 10 * 86_400_000 }, options)
+      .state,
+    'deal',
+    'no age criterion: old cached data with a visible price is still judged',
   );
+  assert.equal(
+    evaluate(900, { status: 'fair', price: 2800 }).state,
+    'deal',
+    'a stored price above the deal line, but the page shows less: a deal',
+  );
+  assert.equal(
+    evaluate(900, { status: 'stale' }).state,
+    'deal',
+    'visible on Vinted: on sale even if the database saw it sold',
+  );
+  assert.equal(evaluate(900, { status: 'uncertain' }).state, 'uncertain');
   const gains = [
     [1000, 3000],
     [1000, 5000],
@@ -267,7 +281,8 @@ test('card state: deal needs a matching visible price, „w Twojej cenie” a vi
     .filter(Boolean)
     .map((row) => row.gain)
     .sort((a, b) => b - a);
-  assert.deepEqual(gains, [4000, 2000, 500]);
+  // 10 zł against a 15 zł valuation is not a deal by the visible price (under 10 zł difference).
+  assert.deepEqual(gains, [4000, 2000]);
   // Missing volume at or under „Kupuję do”: the lead marker; a changed stored price repaints.
   const mine = { id: '2', status: 'fair', price: 1500, collection: 'missing', collectionMax: 2000 };
   const view = (pagePrice, extra = {}, filter) =>

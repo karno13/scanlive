@@ -2,6 +2,12 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (368) — Wtyczka Vinted: bez kryterium wieku ceny
+
+- **Błąd:** prawie każda karta na listach Vinted miała „Nieaktualne dane”, bo okazja wymagała obserwacji BookFlip nie starszej niż 24 godziny, a zapisane ceny są starsze. Kryterium wieku usunięte (prośba właściciela): karta ocenia teraz **cenę widoczną na Vinted** względem wyceny (okazja ≤ 75% wyceny i ≥ 10 zł różnicy, „Cena zbliżona”, „Powyżej wyceny”). Karta widoczna na Vinted jest w sprzedaży, nawet gdy baza ostatnio widziała ją jako sprzedaną. Bez widocznej ceny karta mówi „Sprawdź cenę na stronie”, a „Sprzedana wg bazy” zastąpiło „Nieaktualne dane”.
+- Rozkład cen wydania w panelu i proponowany „Kupuję do” liczą wszystkie zapisane oferty wydania, bez okna 4 tygodni („Ceny w bazie: n ofert, min–max, mediana”, przycisk „… (mediana z bazy)”).
+- Ranking okazji liczy zysk od ceny widocznej na stronie. Nie sprawdzono na żywym Vinted; testy kart, rozkładu i tras wtyczki przechodzą.
+
 ## 2026-12-01 (367) — Wtyczka Vinted 0.12.0: powiadomienia o nowych ofertach w Twojej cenie
 
 - **Powiadomienie systemowe:** gdy po skanie BookFlip pojawi się **nowa** oferta brakującego tomu w cenie ≤ „Kupuję do”, wtyczka (przy tym samym odświeżeniu co odznaka, co 15 minut) pokazuje jedno zbiorcze powiadomienie: „2 nowe oferty w Twojej cenie: «Tom 1», «Tom 2» — zapisana cena, sprawdź aktualną”. To cena zapisana w BookFlip, nie sprawdzenie na żywo. Kliknięcie otwiera ofertę (gdy jest jedna) albo BookFlip.
