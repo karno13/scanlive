@@ -23,6 +23,7 @@ Ekran startowy pyta o tryb (raz na sesję przeglądarki).
 - **Ręczne przypisania, zestawy i decyzje właściciela zawsze wygrywają z automatyką**; każda automatyczna decyzja jest odwracalna i widoczna w „Ostatnich decyzjach”.
 - **Źródła tylko legalnie.** Allegro, OLX i Dedalus nie mają legalnej drogi dostępu ([rozpoznanie](SOURCES-ACCESS-2026-11.md)); nie obchodzimy CAPTCHA ani blokad, każde zapytanie idzie przez bramkę `marketplace-gate.mjs`.
 - **Dane wychodzące z komputera:** tylko powiadomienia Web Push, zaszyfrowane dla telefonu właściciela, bez nazwy hosta i tailnetu (`BOOKFLIP_PUSH=0` wyłącza).
+- **Wtyczka przeglądarkowa może zapisywać — wąsko (2026-12-01, wolna ręka właściciela, zatwierdził koordynator):** od wersji 0.8.0 jedna trasa zapisu `POST /api/extension/action` („Ustaw Kupuję do”, „Kupione — w drodze”), wyłącznie z tokenem parowania (`npm run extension-token`, w bazie tylko SHA-256), tylko przy pewnym dopasowaniu (dopasowanie oferty albo ISBN z sumą kontrolną, nigdy tytuł). Reszta wtyczki pozostaje tylko do odczytu; wtyczka nadal niczego nie kupuje, nie publikuje i nie wysyła wiadomości.
 - **Prosto i tanio w utrzymaniu:** Node bez frameworka, bundlera i zależności produkcyjnych, `node:sqlite`, czysty JS w przeglądarce; nowe narzędzie tylko przy wyraźnej oszczędności.
 
 ## Co jest odłożone
@@ -48,3 +49,4 @@ Ekran startowy pyta o tryb (raz na sesję przeglądarki).
 - **2026-11-26/27** — Odkrywca rynku; pomiar nisza / szeroki rynek.
 - **2026-11-28** — dwa tryby; „Kolekcja” jako osobny moduł kolekcjonera „najlepszy na rynku”; właściciel: „nie skupiaj się na razie na samym handlu”.
 - **2026-11-29** — fokus fantastyka i SF; próbne frazy Odkrywcy wyłączone.
+- **2026-12-01** — wtyczka dostaje wąską ścieżkę zapisu (jedna trasa, token parowania, pewne dopasowanie).

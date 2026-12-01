@@ -43,6 +43,9 @@
   const collectionBox = node('div');
   collectionBox.setAttribute('aria-live', 'polite');
   collectionBox.setAttribute('aria-label', 'Kolekcja');
+  const actionBox = node('div');
+  actionBox.setAttribute('aria-live', 'polite');
+  actionBox.setAttribute('aria-label', 'Szybkie akcje');
   const marketBox = node('div');
   marketBox.setAttribute('aria-live', 'polite');
   marketBox.setAttribute('aria-label', 'Rynek wydania');
@@ -101,6 +104,7 @@
   let bookTitle = '';
   let collectionData = null;
   let marketData = null;
+  let paired = false;
   let previousPrice = null;
   function calculate() {
     const amounts = fields.map(({ value }) => grosze(value));
@@ -138,6 +142,7 @@
       previousPrice = current;
       calculate();
       renderCollection();
+      renderActions();
       renderMarket();
     }
   }
@@ -224,6 +229,7 @@
     header,
     live,
     collectionBox,
+    actionBox,
     marketBox,
     info,
     refresh,
@@ -306,6 +312,50 @@
       collectionBox.append(row);
     }
   }
+  // Quick actions (the extension's only writes): buttons only for a certain match, one request per
+  // click through the worker, button disabled while it runs; the result replaces the buttons, the
+  // server is idempotent so a repeated click cannot duplicate anything.
+  function renderActions() {
+    actionBox.replaceChildren();
+    for (const item of globalThis.bookflipCollection.actions(
+      collectionData,
+      previousPrice,
+      paired,
+    )) {
+      if (item.hint) {
+        actionBox.append(node('p', item.hint));
+        continue;
+      }
+      const button = node('button', item.label);
+      button.type = 'button';
+      button.addEventListener('click', async () => {
+        const id = currentId;
+        if (!id || button.disabled) return;
+        for (const other of actionBox.querySelectorAll('button')) other.disabled = true;
+        const result = await send({
+          type: 'bookflip:action',
+          id,
+          action: item.action,
+          price: item.price,
+          ...pageEvidence(),
+        });
+        if (id !== currentId) return;
+        const message = node(
+          'p',
+          result.ok ? globalThis.bookflipCollection.actionResult(result.data) : result.error,
+        );
+        if (result.ok) {
+          const run = generation;
+          await showCollection(id, run);
+          actionBox.append(message);
+        } else {
+          for (const other of actionBox.querySelectorAll('button')) other.disabled = false;
+          actionBox.append(message);
+        }
+      });
+      actionBox.append(button);
+    }
+  }
   // „Taniej u…” and the 4-week spread of the certain edition; links are plain anchors the owner clicks.
   function renderMarket() {
     marketBox.replaceChildren();
@@ -332,6 +382,10 @@
     if (run !== generation || currentId !== id) return;
     collectionData = result.ok ? result.data : null;
     renderCollection();
+    const status = await send({ type: 'bookflip:paired' });
+    if (run !== generation || currentId !== id) return;
+    paired = status.ok && status.paired === true;
+    renderActions();
   }
   async function suggest(id, run) {
     const evidence = pageEvidence();
@@ -443,6 +497,7 @@
     collectionData = null;
     marketData = null;
     collectionBox.replaceChildren();
+    actionBox.replaceChildren();
     marketBox.replaceChildren();
     previousPrice = null;
     for (const input of fields) input.value = input.defaultValue;

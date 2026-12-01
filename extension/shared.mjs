@@ -197,3 +197,27 @@ export function badgeFor(data) {
     ? { text: count > 99 ? '99+' : String(count) }
     : { text: '' };
 }
+
+export const TOKEN_KEY = 'bookflipToken';
+// The pairing token is a base64url string of 43 characters; anything else is not pasted in.
+export const tokenShape = (value) =>
+  typeof value === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(value);
+
+// Body of the one write the extension makes (POST /api/extension/action): the listing it is on, the
+// visible title and ISBN text (as for the collection lookup) and the action. Null for anything else.
+export function actionBody(message, senderUrl) {
+  const id = listingId(senderUrl);
+  if (!id || !message || message.type !== 'bookflip:action' || message.id !== id) return null;
+  if (!['ordered', 'limit'].includes(message.action)) return null;
+  const title = message.title ?? '';
+  const isbnText = message.isbnText ?? '';
+  if (typeof title !== 'string' || title.length > 250) return null;
+  if (typeof isbnText !== 'string' || isbnText.length > 180) return null;
+  const body = { action: message.action, id, title, isbnText };
+  if (message.action === 'limit') {
+    if (!Number.isInteger(message.price) || message.price < 1 || message.price > 999999)
+      return null;
+    body.price = message.price;
+  }
+  return body;
+}

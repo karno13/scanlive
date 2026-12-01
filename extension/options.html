@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>BookFlip — parowanie wtyczki</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <h1>Parowanie wtyczki z BookFlip</h1>
+    <p>
+      Szybkie akcje w panelu oferty („Ustaw Kupuję do”, „Kupione — w drodze”) zapisują dane w Twojej
+      Kolekcji, więc wymagają tokena. Odczyt działa bez niego.
+    </p>
+    <ol>
+      <li>W katalogu BookFlip uruchom <code>npm run extension-token</code>.</li>
+      <li>Skopiuj wypisany token (pokazany tylko raz) i wklej poniżej.</li>
+    </ol>
+    <form id="form">
+      <label for="token">Token parowania</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" maxlength="100" />
+      <div class="row">
+        <button id="save" type="submit">Zapisz token</button>
+        <button id="clear" type="button">Usuń token</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <p class="note">
+      Ponowne uruchomienie <code>npm run extension-token</code> unieważnia poprzedni token. Token
+      jest przechowywany tylko w tej przeglądarce i wysyłany wyłącznie do lokalnego BookFlip.
+    </p>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

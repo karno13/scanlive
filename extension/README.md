@@ -46,8 +46,9 @@ Linux/macOS: `BOOKFLIP_EXTENSION_ID=IDENTYFIKATOR_ROZSZERZENIA npm start`.
 - Ręczna analiza ISBN i opcjonalnie ceny poprzez istniejący endpoint Łowcy.
 - Obsługa nieznanej oferty, niedostępnego silnika i nawigacji bez przeładowania.
 
-Wtyczka nie wykonuje własnych zapytań do Vinted, nie kupuje, nie wysyła
-wiadomości i nie zapisuje danych w bazie. ID oferty jest przekazywane wyłącznie
+Wtyczka nie wykonuje własnych zapytań do Vinted, nie kupuje i nie wysyła
+wiadomości. Od 0.8.0 zapisuje w BookFlip tylko dwie szybkie akcje (sekcja
+„Parowanie i szybkie akcje (0.8)”). ID oferty jest przekazywane wyłącznie
 do lokalnego BookFlip. Pierwsza wersja obsługuje tylko lokalny port 4317,
 nie Tailscale. Nie przypisuje automatycznie ofert do wydań.
 Wycena ISBN dotyczy wskazanego wydania, nie gwarantuje identyfikacji oferty.
@@ -117,7 +118,7 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - Karty na listach dostają dopisek „brakuje w kolekcji”, „masz” lub „w drodze”
   tylko przy pewnym dopasowaniu oferty (partia kart, bez dodatkowych żądań).
 - Trasa `GET /api/extension/collection` jest tylko do odczytu i jest na liście
-  tras sparowanej wtyczki. Zapisu do Kolekcji z wtyczki nie ma.
+  tras sparowanej wtyczki. Zapis do Kolekcji z wtyczki dochodzi dopiero w 0.8.
 
 ## Odporność i diagnostyka (0.5.1)
 
@@ -160,10 +161,39 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - Po aktualizacji przeładuj rozszerzenie i kartę. Poprawka z 0.6.0: link „Szukaj
   na Vinted” zamieniał każde „s” na spację.
 
+## Parowanie i szybkie akcje (0.8)
+
+Odczyt działa od razu. Zapis (dwie szybkie akcje) wymaga tokena, bo to pierwsza
+droga, którą wtyczka zmienia Twoje dane.
+
+1. W katalogu BookFlip uruchom `npm run extension-token`. Skrypt używa tej samej
+   bazy co aplikacja (`BOOKFLIP_CATALOG_DB` lub domyślnej), zapisuje w niej tylko
+   skrót SHA-256 i wypisuje token **raz**.
+2. Skopiuj token. W `edge://extensions` (lub `chrome://extensions`) otwórz
+   BookFlip → Szczegóły → „Opcje rozszerzenia”, wklej token i kliknij „Zapisz
+   token”. Strona opcji pokaże „Wtyczka jest sparowana”.
+3. Ponowne uruchomienie `npm run extension-token` unieważnia poprzedni token
+   (wklej nowy). „Usuń token” w opcjach wyłącza zapis w tej przeglądarce.
+4. Po aktualizacji przeładuj rozszerzenie i kartę.
+
+Szybkie akcje w panelu oferty pojawiają się tylko przy **pewnym** dopasowaniu
+(dopasowanie oferty w BookFlip albo ISBN z opisu z sumą kontrolną; nigdy sam tytuł,
+nigdy wydanie nie-polskie) i tylko dla brakującego tomu:
+
+- **Ustaw Kupuję do [cena widoczna]** — ustawia limit tomu, jeśli nie miał go
+  jeszcze; nigdy nie nadpisuje limitu ustawionego przez Ciebie;
+- **Kupione — w drodze** — dodaje egzemplarz „w drodze” (to samo, co w Kolekcji).
+
+Przycisk jest zablokowany w trakcie żądania, a powtórzenie niczego nie dubluje.
+Bez tokena panel pokazuje „Sparuj wtyczkę: npm run extension-token, wklej w
+opcjach”. Zapisuje wyłącznie trasa `POST /api/extension/action`; serwer sam ustala
+tomy z ID ogłoszenia, wtyczka nie podaje identyfikatorów tomów. „Dodaj do
+kolekcji” nie jest zrobione (wymaga wyboru kolekcji).
+
 ## Testy
 
 ```sh
-node --test test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
+node --test test/extension-writes.test.mjs test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
 npm run verify
 node scripts/extension-smoke.mjs
 ```

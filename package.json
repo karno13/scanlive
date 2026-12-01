@@ -11,6 +11,7 @@
     "start": "node src/local-app.mjs",
     "test": "node scripts/run-tests.mjs",
     "backup": "node scripts/backup-catalog.mjs",
+    "extension-token": "node scripts/extension-token.mjs",
     "bench:scan": "node scripts/benchmark-scan.mjs",
     "bench:identification": "node scripts/benchmark-identification.mjs",
     "restore": "node scripts/restore-catalog.mjs",

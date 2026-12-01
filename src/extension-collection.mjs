@@ -251,6 +251,7 @@ export function collectionContext(repository, input, at = Date.now()) {
     state,
     offerCondition,
     volumes: volumes.slice(0, MAX_CONTEXT_VOLUMES).map((volume) => ({
+      volumeId: volume.volumeId,
       collection: volume.collection,
       number: volume.number,
       title: volume.title,

@@ -87,6 +87,8 @@
     "src/extension-collection.mjs",
     "src/extension-market.mjs",
     "src/extension-shopping.mjs",
+    "src/extension-actions.mjs",
+    "src/extension-pairing.mjs",
     "src/collector-rarity.mjs",
     "src/collector-digest.mjs",
     "src/collector-sellers.mjs",

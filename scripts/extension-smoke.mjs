@@ -61,11 +61,26 @@ try {
                 state: 'missing',
                 offerCondition: 'good',
                 volumes: [
-                  { collection: 'Świat Dysku', number: 3, state: 'missing', maxPrice: 2500 },
+                  { collection: 'Świat Dysku', number: 3, state: 'missing', maxPrice: null },
                 ],
                 more: 0,
               },
             };
+          if (message.type === 'bookflip:paired')
+            return { ok: true, paired: sessionStorage.getItem('paired') === '1' };
+          if (message.type === 'bookflip:action') {
+            const first = !globalThis.bookflipActed;
+            globalThis.bookflipActed = true;
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            return {
+              ok: true,
+              data: {
+                action: message.action,
+                changed: first ? 1 : 0,
+                status: first ? 'done' : 'nothing',
+              },
+            };
+          }
           if (message.type === 'bookflip:edition-market')
             return {
               ok: true,
@@ -137,7 +152,20 @@ try {
   await page.getByText(/Cena widoczna na Vinted/).waitFor();
   await page.getByText(/Cena zapisana w bazie/).waitFor();
   await page.getByText(/Brakuje Ci: tom 3 z «Świat Dysku»/).waitFor();
-  await page.getByText(/mieści się w limicie/).waitFor();
+  // Quick actions: without a pairing token only the hint; paired, two buttons, one request per click.
+  await page.getByText('Sparuj wtyczkę: npm run extension-token, wklej w opcjach').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Kupione — w drodze' }).count(), 0);
+  await page.evaluate(() => sessionStorage.setItem('paired', '1'));
+  await open('/items/123');
+  await page.getByRole('button', { name: /Ustaw Kupuję do 20,00/ }).waitFor();
+  await page.getByRole('button', { name: 'Kupione — w drodze' }).dblclick();
+  await page.getByText('Zapisano (1).').waitFor();
+  const acted = await page.evaluate(() =>
+    globalThis.bookflipRequests.filter((message) => message.type === 'bookflip:action'),
+  );
+  assert.equal(acted.length, 1, 'a double click is one request');
+  assert.deepEqual([acted[0].action, acted[0].price], ['ordered', undefined]);
+  await page.getByText(/Brakuje Ci: tom 3 z «Świat Dysku»/).waitFor();
   // „Taniej u…” compares with the visible price (20,00 zł): two cheaper offers, the 26 zł one is left out.
   await page.getByText(/Taniej u…/).waitFor();
   await page.getByText(/4 tyg\.: 7 ofert, 9,00\szł.30,00\szł, mediana 15,00\szł/).waitFor();

@@ -223,6 +223,11 @@ Jedna linijka na plik: do czego służy. Kod serwera leży w `src/` (od 2026-11-
 - `test/extension-shopping.test.mjs` — Lista zakupowa, plakietki kart z limitem, wydanie obce, omnibus, link wyszukiwania, logika kart, ostrzeżenie o błędnym ID
 - `extension/page-check.js` — Kanarek selektorów: czy strona listy Vinted ma odnośniki do ofert, a parser kart nic nie rozpoznał (komunikat na pasku wtyczki)
 - `test/extension-routes.test.mjs` — Trasy `/api/extension/*` przez HTTP (kody 400, stany kart, tylko odczyt), stały ID z klucza manifestu, kanarek, walidacja ceny i strażnik bezpieczeństwa kodu rozszerzenia
+- `src/extension-pairing.mjs` — token parowania wtyczki: tworzenie (32 B, w bazie tylko SHA-256 w `app_preferences`) i sprawdzenie (`timingSafeEqual`)
+- `src/extension-actions.mjs` — `POST /api/extension/action`: „Ustaw Kupuję do” i „Kupione — w drodze” tylko dla tomów pewnie dopasowanych do ogłoszenia; idempotentne
+- `scripts/extension-token.mjs` — `npm run extension-token`: nowy token parowania wtyczki dla bazy wskazanej jak w aplikacji, wypisany raz
+- `extension/options.html`, `extension/options.js`, `extension/options.css` — Strona opcji wtyczki: wklejenie tokena do `chrome.storage.local` (czyta go tylko `background.js`)
+- `test/extension-writes.test.mjs` — Token, trasa zapisu (brak/zły/stary token, obca trasa i origin), idempotencja akcji, brak zapisu bez pewnego dopasowania
 - `scripts/extension-smoke.mjs` — Test rozszerzenia w Chrome (Playwright) na symulowanej stronie Vinted
 - `AGENTS.md` — Zasady pracy nad rozszerzeniem dla agentów innych niż Claude Code
 

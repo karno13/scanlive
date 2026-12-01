@@ -144,5 +144,45 @@
     return out;
   }
 
-  globalThis.bookflipCollection = { lines, badge, inPrice, market };
+  // Quick actions of the panel (the only writes of the extension). Offered only for a CERTAIN match
+  // (the offer's match or an ISBN; never a title suggestion, never a non-Polish edition) and only when
+  // a volume is missing. Without a pairing token one hint replaces the buttons. The server checks all
+  // of this again; this only decides what to show. `pagePrice` is the visible price in grosze.
+  const PAIR_HINT = 'Sparuj wtyczkę: npm run extension-token, wklej w opcjach';
+  function actions(data, pagePrice, paired) {
+    if (data?.status !== 'ok' || data.suggestion || data.foreign || !Array.isArray(data.volumes))
+      return [];
+    const missing = data.volumes.filter((volume) => volume.state === 'missing');
+    if (!missing.length) return [];
+    if (!paired) return [{ hint: PAIR_HINT }];
+    const out = [];
+    if (
+      Number.isInteger(pagePrice) &&
+      pagePrice > 0 &&
+      pagePrice <= 999999 &&
+      missing.some((volume) => volume.maxPrice == null)
+    )
+      out.push({
+        action: 'limit',
+        price: pagePrice,
+        label: 'Ustaw Kupuję do ' + money(pagePrice),
+        done: 'Zapisano „Kupuję do” ' + money(pagePrice) + '.',
+      });
+    out.push({
+      action: 'ordered',
+      label: 'Kupione — w drodze',
+      done: 'Zapisano: tom w drodze.',
+    });
+    return out;
+  }
+  // The text after an answer of the action route: what changed, or that nothing was left to change.
+  function actionResult(answer) {
+    if (!answer || (answer.status !== 'done' && answer.status !== 'nothing'))
+      return 'Nie zapisano.';
+    return answer.status === 'done'
+      ? 'Zapisano (' + answer.changed + ').'
+      : 'Nic do zmiany — już zapisane.';
+  }
+
+  globalThis.bookflipCollection = { lines, badge, inPrice, market, actions, actionResult };
 })();

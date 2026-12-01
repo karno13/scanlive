@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (362) — Wtyczka Vinted 0.8.0: parowanie tokenem i dwie szybkie akcje
+
+- **Parowanie:** `npm run extension-token` tworzy token (32 losowe bajty), zapisuje w bazie tylko jego SHA-256 i wypisuje go raz; ponowne uruchomienie unieważnia poprzedni. Token wklejasz na stronie opcji wtyczki (Szczegóły → „Opcje rozszerzenia”); czyta go tylko `background.js`, a skrypty na stronach Vinted nie mają dostępu do tego magazynu. Bez zmian w bazie (ustawienia w istniejącej tabeli, bez migracji) i bez zmian w aplikacji.
+- **Szybkie akcje w panelu oferty:** „Ustaw Kupuję do [cena z ogłoszenia]” i „Kupione — w drodze”, tylko dla brakującego tomu i tylko przy pewnym dopasowaniu (dopasowanie oferty albo ISBN z sumą kontrolną; nigdy sam tytuł, nigdy wydanie nie-polskie). „Kupuję do” nie nadpisuje limitu, który sam ustawiłeś; powtórzone kliknięcie niczego nie dubluje, przycisk jest zablokowany w trakcie. Bez tokena panel pokazuje „Sparuj wtyczkę: npm run extension-token, wklej w opcjach”. „Dodaj do kolekcji” jeszcze nie ma (wymaga wyboru kolekcji).
+- **Bezpieczeństwo:** to pierwsza droga zapisu z wtyczki, więc jest tylko jedna, dokładnie nazwana trasa `POST /api/extension/action`; zapis z wtyczki bez tokena albo ze starym tokenem to 403, inne trasy i obce originy nadal 403, odczyt (GET) bez zmian i bez tokena. Wtyczka nie podaje ID tomów — serwer sam ustala je z ID ogłoszenia.
+- Testy: 9 nowych (`test/extension-writes.test.mjs`) plus rozszerzony test przeglądarkowy wtyczki (podwójne kliknięcie = jedno żądanie). Po aktualizacji przeładuj rozszerzenie i kartę.
+
 ## 2026-12-01 (361) — Wtyczka Vinted 0.7.0: „Taniej u…” i rozkład cen wydania
 
 - **„Taniej u…”:** panel oferty pokazuje do 3 tańszych ofert tego samego wydania z katalogu (cena, źródło, „widziana … temu”, odnośnik, który otwierasz sam). Wydanie musi być pewne (przypisanie oferty albo ISBN z sumą kontrolną), nigdy sam tytuł; sprzedane, niedostępne, zestawy i ceny od 10 000 zł są pomijane. Gdy nic nie jest tańsze: „Najtańsza znana oferta tego wydania”. To zapisane ceny — sprawdź aktualną.

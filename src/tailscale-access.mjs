@@ -50,7 +50,17 @@ function isLoopback(address) {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-export function validateBookflipRequest(request, access = null) {
+// The only write the paired extension may make: quick actions on the listing it is looking at.
+// Exact method and path; the server recomputes which volumes the listing certainly matches
+// (extension-actions.mjs). Needs the pairing token (`npm run extension-token`).
+const EXTENSION_WRITE_ROUTES = [{ method: 'POST', path: '/api/extension/action' }];
+
+/**
+ * @param {any} request
+ * @param {{ host: string, user: string } | null} [access]
+ * @param {((token: string) => boolean) | null} [verifyToken] checks the extension pairing token
+ */
+export function validateBookflipRequest(request, access = null, verifyToken = null) {
   const port = String(request.socket.localPort || 4317);
   const localHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const host = String(request.headers.host || '').toLowerCase();
@@ -77,16 +87,25 @@ export function validateBookflipRequest(request, access = null) {
     const remoteOrigin = viaServe && parsed.origin === `https://${access.host}`;
     // Optional private extension pairing, only for the read-only lookups it needs.
     const extensionId = pairedExtensionId();
-    const extensionOrigin =
+    const fromExtension =
       local &&
       isLoopback(request.socket.remoteAddress) &&
       extensionId !== '' &&
-      origin === `chrome-extension://${extensionId}` &&
+      origin === `chrome-extension://${extensionId}`;
+    const extensionWrite =
+      fromExtension &&
+      EXTENSION_WRITE_ROUTES.some(
+        (route) =>
+          route.method === request.method &&
+          route.path === String(request.url || '').split('?', 1)[0],
+      );
+    const extensionOrigin =
+      fromExtension &&
       request.method === 'GET' &&
       /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection|edition-market|shopping)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
         String(request.url || ''),
       );
-    if (!localOrigin && !remoteOrigin && !extensionOrigin) {
+    if (!localOrigin && !remoteOrigin && !extensionOrigin && !extensionWrite) {
       if (local && isLoopback(request.socket.remoteAddress))
         reportRefusedExtension(origin, extensionId);
       return { status: 403, error: 'INVALID_ORIGIN' };
@@ -94,6 +113,14 @@ export function validateBookflipRequest(request, access = null) {
   }
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
     if (!origin) return { status: 403, error: 'ORIGIN_REQUIRED' };
+    // A write from the extension origin needs the pairing token; the app's own origins never send one.
+    if (origin.startsWith('chrome-extension://')) {
+      const token = request.headers['x-bookflip-token'];
+      if (typeof token !== 'string' || !token)
+        return { status: 403, error: 'EXTENSION_TOKEN_REQUIRED' };
+      if (!verifyToken || !verifyToken(token))
+        return { status: 403, error: 'EXTENSION_TOKEN_INVALID' };
+    }
     const type = String(request.headers['content-type'] || '')
       .split(';', 1)[0]
       .trim()

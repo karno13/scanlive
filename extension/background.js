@@ -1,5 +1,7 @@
 /* global chrome */
 import {
+  TOKEN_KEY,
+  actionBody,
   badgeFor,
   failureMessage,
   requestPath,
@@ -10,6 +12,39 @@ import {
 const BASE = 'http://127.0.0.1:4317';
 const ALARM = 'bookflip-shopping';
 const REFRESH_MINUTES = 15;
+
+// The pairing token lives in chrome.storage.local and only this worker (and the options page that
+// writes it) may touch it: content scripts on Vinted pages get no access to that storage.
+chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
+async function readToken() {
+  const stored = await chrome.storage.local.get(TOKEN_KEY);
+  return typeof stored[TOKEN_KEY] === 'string' ? stored[TOKEN_KEY] : '';
+}
+
+// The one write: a quick action on the open listing. One POST per click, token in the header; the
+// server decides what is certain and changes nothing it cannot prove.
+async function sendAction(body) {
+  const token = await readToken();
+  if (!token) return { ok: false, error: 'Wtyczka nie jest sparowana (opcje wtyczki).' };
+  const response = await fetch(BASE + '/api/extension/action', {
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-BookFlip-Token': token },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (response.status === 403)
+    return {
+      ok: false,
+      error: 'Token odrzucony — uruchom npm run extension-token i wklej nowy w opcjach.',
+    };
+  if (response.status === 409)
+    return { ok: false, error: 'Dopasowanie nie jest pewne — nic nie zapisano.' };
+  if (!response.ok) return { ok: false, error: 'BookFlip: HTTP ' + response.status };
+  return { ok: true, data: await response.json() };
+}
 
 // Toolbar badge: missing volumes with an offer in the owner's price. One GET every 15 minutes (and
 // when the popup opens); BookFlip off leaves it empty, a refused pairing shows „!”.
@@ -50,6 +85,19 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   // The popup has no tab and no frame id; content scripts must come from the top frame.
   if (sender.id !== chrome.runtime.id || sender.frameId > 0) return false;
+  if (message?.type === 'bookflip:paired') {
+    readToken().then((token) => respond({ ok: true, paired: token !== '' }));
+    return true;
+  }
+  if (message?.type === 'bookflip:action') {
+    const body = actionBody(message, sender.url);
+    if (!body) {
+      respond({ ok: false, error: 'Nieprawidłowe dane akcji.' });
+      return false;
+    }
+    sendAction(body).then(respond, (error) => respond({ ok: false, error: failureMessage(error) }));
+    return true;
+  }
   const path = requestPath(message, sender.url);
   if (!path) {
     respond({ ok: false, error: 'Nieprawidłowe dane ogłoszenia lub ISBN.' });

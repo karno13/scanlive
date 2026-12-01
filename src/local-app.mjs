@@ -1,4 +1,5 @@
 import { tailscaleAccessFromEnv, validateBookflipRequest } from './tailscale-access.mjs';
+import { extensionTokenValid } from './extension-pairing.mjs';
 import { apiRoutes } from './api-routes.mjs';
 import { createRouter } from './router.mjs';
 import { publicAssetPath } from './static-asset-path.mjs';
@@ -296,7 +297,10 @@ export function createLocalAppServer({
   addCollectorPhotoRoutes(localRoutes);
   const server = createServer(async (request, response) => {
     try {
-      const rejected = validateBookflipRequest(request, tailscaleAccess);
+      const rejected = validateBookflipRequest(request, tailscaleAccess, (token) => {
+        const catalog = getProductionCatalog();
+        return Boolean(catalog) && extensionTokenValid(catalog.repository, token);
+      });
       if (rejected)
         return send(response, rejected.status, JSON.stringify({ error: rejected.error }));
       const url = new URL(request.url || '/', 'http://127.0.0.1');

@@ -1,6 +1,7 @@
 import { genreFocusStatus, restoreGenreFocus } from './genre-focus.mjs';
 import { identificationInput, identifyListing } from './extension-identification.mjs';
 import { collectionContext } from './extension-collection.mjs';
+import { extensionAction } from './extension-actions.mjs';
 import { editionMarket } from './extension-market.mjs';
 import { extensionShopping } from './extension-shopping.mjs';
 import { extensionCards, extensionIds, extensionTitles } from './extension-cards.mjs';
@@ -607,6 +608,8 @@ export const apiRoutes = createRouter()
     return editionMarket(repo, input);
   })
   .add('GET', '/api/extension/shopping', ({ repo }) => extensionShopping(repo))
+  // The extension's one write route (needs the pairing token, see tailscale-access.mjs).
+  .add('POST', '/api/extension/action', ({ repo, input }) => extensionAction(repo, input))
   .add('GET', '/api/extension/wardrobe', ({ repo, query }) => {
     const id = query?.id;
     if (typeof id !== 'string' || !/^\d{1,20}$/.test(id)) fail('INVALID_EXTENSION_IDS');
