@@ -618,7 +618,12 @@ export const apiRoutes = createRouter()
       fail('INVALID_EXTENSION_IDS');
     const sellerId = resolveSeller(repo, id, hint);
     if (!sellerId) return { status: 'none' };
-    return sellerGaps(repo, { sellerId, listingId: id });
+    // A listing the catalogue does not know: the seller is only what the page's link said.
+    const byPage = id != null && resolveSeller(repo, id, null) == null;
+    return {
+      ...sellerGaps(repo, { sellerId, listingId: id }),
+      ...(byPage ? { sellerBy: 'page' } : {}),
+    };
   })
   .add('GET', '/api/extension/gap-sellers', ({ repo }) => gapSellers(repo))
   // The extension's one write route (needs the pairing token, see tailscale-access.mjs).

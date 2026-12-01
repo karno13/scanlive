@@ -230,13 +230,23 @@ export const tokenShape = (value) =>
 export function actionBody(message, senderUrl) {
   const id = listingId(senderUrl);
   if (!id || !message || message.type !== 'bookflip:action' || message.id !== id) return null;
-  if (!['ordered', 'limit'].includes(message.action)) return null;
+  if (!['ordered', 'limit', 'adopt'].includes(message.action)) return null;
   const title = message.title ?? '';
   const isbnText = message.isbnText ?? '';
   if (typeof title !== 'string' || title.length > 250) return null;
   if (typeof isbnText !== 'string' || isbnText.length > 180) return null;
   const body = { action: message.action, id, title, isbnText };
-  if (message.action === 'limit') {
+  if (message.action === 'adopt') {
+    if (
+      typeof message.collectionId !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,80}$/.test(message.collectionId)
+    )
+      return null;
+    body.collectionId = message.collectionId;
+  }
+  // The proposal from the edition's prices: the server recomputes the amount, none is sent.
+  if (message.action === 'limit' && message.basis === 'median') body.basis = 'median';
+  else if (message.action === 'limit') {
     if (!Number.isInteger(message.price) || message.price < 1 || message.price > 999999)
       return null;
     body.price = message.price;

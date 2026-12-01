@@ -20,6 +20,18 @@ export function median(sorted) {
   return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
+export const MIN_PROPOSAL_OFFERS = 3;
+
+/**
+ * „Proponowany Kupuję do”: the 4-week median rounded down to whole złoty, from at least 3 offers;
+ * null otherwise. Grosze. @param {number[]} sorted
+ */
+export function limitProposal(sorted) {
+  if (sorted.length < MIN_PROPOSAL_OFFERS) return null;
+  const value = Math.floor(/** @type {number} */ (median(sorted)) / 100) * 100;
+  return value >= 100 ? value : null;
+}
+
 /**
  * The one edition of a listing: from its active match, else from the ISBN evidence of the page.
  * @param {Repo} repository @param {string} offerId
@@ -106,6 +118,7 @@ export function editionMarket(repository, input, at = Date.now()) {
         ? Math.max(0, Math.round((at - Date.parse(String(row.lastSeenAt))) / 3_600_000))
         : null,
     })),
+    limitProposal: limitProposal(prices),
     spread: prices.length
       ? {
           days: WINDOW_DAYS,

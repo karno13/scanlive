@@ -168,6 +168,13 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - Profil sprzedawcy: w pasku „N Twoich braków u tego sprzedawcy”. Popup: „Sprzedawcy z wieloma Twoimi brakami” (3, od 2 braków) z linkiem do profilu.
 - Trasy `GET /api/extension/seller-gaps` i `GET /api/extension/gap-sellers`: tylko odczyt, zero żądań wtyczki do Vinted. „Ustaw Kupuję do” jest odrzucane i ukryte dla ogłoszenia wypełniającego kilka tomów jednej kolekcji.
 
+## Proponowany „Kupuję do”, „Dodaj do kolekcji” i paczka kończąca kolekcję (0.10)
+
+- Brakujący tom bez limitu: obok „Ustaw Kupuję do <cena ogłoszenia>” jest „Ustaw Kupuję do <mediana 4 tyg.>” (≥ 3 oferty wydania z 4 tygodni, w dół do pełnych zł). Wtyczka wysyła tylko `basis: "median"`, kwotę liczy serwer (`limitProposal` w `extension-market.mjs`); `GET /api/extension/edition-market` zwraca ją jako `limitProposal`.
+- „Dodaj jako tom N do «X»” (akcja `adopt` w `POST /api/extension/action`, z `collectionId`): tylko dla pewnej książki (dopasowanie oferty lub ISBN, wydanie polskie), która nie jest tomem żadnej kolekcji, a pasuje do kolekcji (`collectorFitsOfWork`); serwer sam wylicza kandydatów, zapis przez `adoptWork`. `GET /api/extension/collection` zwraca wtedy `{status:'none', fits:[…]}`.
+- „Kupując N tomów u tego sprzedawcy kończysz «X»”: `completes` w `seller-gaps` i `gap-sellers`.
+- Podpowiedź sprzedawcy ze strony (`sellerFromLinks`): jeden profil w bloku sprzedawcy, nie w menu/komentarzach; odpowiedź ma `sellerBy: "page"`, gdy oferta jest nieznana.
+
 ## Parowanie i szybkie akcje (0.8)
 
 Odczyt działa od razu. Zapis (dwie szybkie akcje) wymaga tokena, bo to pierwsza
@@ -202,7 +209,7 @@ kolekcji” nie jest zrobione (wymaga wyboru kolekcji).
 ## Testy
 
 ```sh
-node --test test/extension-writes.test.mjs test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/extension-seller-gaps.test.mjs test/seller-bundles.test.mjs
+node --test test/extension-writes.test.mjs test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/extension-seller-gaps.test.mjs test/extension-adopt.test.mjs test/seller-bundles.test.mjs
 npm run verify
 node scripts/extension-smoke.mjs
 ```

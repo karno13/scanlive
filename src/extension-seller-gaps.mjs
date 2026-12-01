@@ -4,6 +4,7 @@
 // Polish editions only, never sets, sold or unavailable offers, prices of 10 000 zł and more left out.
 // A book that fills volumes of two collections counts once, and so does a volume offered twice (the
 // cheaper offer stays). Read only, no request to any service. „Kupuję do” is the volume's own limit.
+import { volumeState } from './collector.mjs';
 import { bookState, offerVolumes } from './extension-collection.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction: (work: () => any) => any }} Repo */
@@ -38,6 +39,37 @@ export function resolveSeller(repository, listingId, hint) {
 }
 
 /**
+ * Every missing volume of the given collections, collection id → volume ids: what a seller must cover
+ * to finish a collection. A volume without a book, or one that is on its way, is counted as it is.
+ * @param {Repo} repository @param {string[]} collectionIds
+ * @returns {Map<string, Set<string>>}
+ */
+function missingOfCollections(repository, collectionIds) {
+  /** @type {Map<string, Set<string>>} */
+  const map = new Map();
+  if (!collectionIds.length) return map;
+  for (const row of /** @type {any[]} */ (
+    repository.database
+      .prepare(
+        `SELECT v.id, v.series_id AS seriesId, v.skipped,
+                (SELECT group_concat(c.status) FROM collector_copies c WHERE c.volume_id = v.id) AS copies
+           FROM collector_volumes v WHERE v.series_id IN (SELECT value FROM json_each(?))`,
+      )
+      .all(JSON.stringify(collectionIds))
+  )) {
+    const copies = String(row.copies ?? '')
+      .split(',')
+      .filter(Boolean)
+      .map((status) => ({ status }));
+    if (volumeState(row, copies) !== 'missing') continue;
+    const set = map.get(String(row.seriesId)) ?? new Set();
+    set.add(String(row.id));
+    map.set(String(row.seriesId), set);
+  }
+  return map;
+}
+
+/**
  * @typedef {{ offerId: string, sellerId: string, url: string, title: string, price: number }} OfferRow
  * Gaps per seller from candidate offers. `exclude` (a listing the owner is looking at) is not listed,
  * but the volumes it fills are not offered again by another copy of the same seller.
@@ -58,6 +90,8 @@ function gapsBySeller(repository, rows, exclude) {
   return [...bySeller].map(([sellerId, offers]) => {
     /** @type {Set<string>} */
     const covered = new Set();
+    /** @type {Map<string, { collection: string, ids: Set<string> }>} */
+    const byCollection = new Map();
     const sorted = [...offers].sort(
       (a, b) =>
         Number(b.offerId === exclude) - Number(a.offerId === exclude) ||
@@ -69,9 +103,19 @@ function gapsBySeller(repository, rows, exclude) {
     for (const row of sorted) {
       const volumes = books.get(row.offerId) ?? [];
       if (bookState(volumes) !== 'missing') continue;
-      const missing = volumes.filter((volume) => volume.state === 'missing');
+      const missing = volumes
+        .filter((volume) => volume.state === 'missing')
+        .sort((a, b) => a.collection.localeCompare(b.collection) || a.number - b.number);
       const fresh = missing.filter((volume) => !covered.has(volume.volumeId));
-      for (const volume of missing) covered.add(volume.volumeId);
+      for (const volume of missing) {
+        covered.add(volume.volumeId);
+        const entry = byCollection.get(volume.collectionId) ?? {
+          collection: volume.collection,
+          ids: new Set(),
+        };
+        entry.ids.add(volume.volumeId);
+        byCollection.set(volume.collectionId, entry);
+      }
       if (row.offerId === exclude || !fresh.length || !row.url.startsWith('https://')) continue;
       const limits = missing.filter((volume) => volume.maxPrice != null).map((v) => v.maxPrice);
       const maxPrice = limits.length ? Math.max(...limits.map(Number)) : null;
@@ -83,14 +127,29 @@ function gapsBySeller(repository, rows, exclude) {
         collection: missing[0].collection,
         number: missing[0].number,
         volumeTitle: missing[0].title,
+        // A lot (one book filling several volumes) is shown as one set naming all of them.
+        volumes: missing.map((volume) => ({
+          number: volume.number,
+          collection: volume.collection,
+        })),
         maxPrice,
         inPrice: maxPrice != null && row.price <= maxPrice,
       });
     }
     // The ones in the owner's price first, then the cheapest.
     gaps.sort((a, b) => Number(b.inPrice) - Number(a.inPrice) || a.price - b.price);
+    // Collections this seller's gaps finish: every missing volume of the collection is among them.
+    const missingAll = missingOfCollections(repository, [...byCollection.keys()]);
+    const completes = [...byCollection]
+      .filter(([id, entry]) => {
+        const all = missingAll.get(id);
+        return all && all.size > 0 && [...all].every((volumeId) => entry.ids.has(volumeId));
+      })
+      .map(([, entry]) => ({ collection: entry.collection, count: entry.ids.size }))
+      .sort((a, b) => b.count - a.count || a.collection.localeCompare(b.collection));
     return {
       sellerId,
+      completes,
       count: gaps.length,
       totalPrice: gaps.reduce((sum, gap) => sum + gap.price, 0),
       inPrice: gaps.filter((gap) => gap.inPrice).length,
@@ -136,6 +195,7 @@ export function sellerGaps(repository, { sellerId, listingId = null }) {
     count: gaps.length,
     totalPrice: found?.totalPrice ?? 0,
     inPrice: found?.inPrice ?? 0,
+    completes: found?.completes ?? [],
     items: gaps.slice(0, GAP_LIST_LIMIT),
     more: Math.max(0, gaps.length - GAP_LIST_LIMIT),
   };
@@ -153,11 +213,12 @@ export function gapSellers(repository) {
           `WITH wanted AS MATERIALIZED (
              SELECT DISTINCT work_id FROM collector_volume_works WHERE match_by <> 'excluded')
            SELECT DISTINCT o.id AS offerId, o.seller_id AS sellerId, o.normalized_url AS url,
-                  o.original_title AS title, o.current_price AS price
+                  o.original_title AS title, o.current_price AS price, o.last_seen_at AS seen
              FROM wanted CROSS JOIN editions e ON e.work_id = wanted.work_id
              CROSS JOIN offer_matches m ON m.edition_id = e.id AND m.status = 'active'
              CROSS JOIN offers o ON o.id = m.offer_id
             WHERE e.is_unknown = 0 AND ${BUYABLE}
+            ORDER BY o.last_seen_at DESC, o.id
             LIMIT ${TOP_OFFERS_LIMIT}`,
         )
         .all()
@@ -180,6 +241,7 @@ export function gapSellers(repository) {
       count: seller.count,
       totalPrice: seller.totalPrice,
       inPrice: seller.inPrice,
+      completes: seller.completes,
       volumes: seller.gaps
         .slice(0, 3)
         .map((gap) => gap.volumeTitle + ' (tom ' + gap.number + ', ' + gap.collection + ')'),

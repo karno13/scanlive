@@ -6,8 +6,9 @@
 // edition) and changes only those, through the Kolekcja's own functions. Both actions are
 // idempotent: a repeated request finds nothing left to change. The route needs the pairing token
 // (tailscale-access.mjs); this module never trusts the page beyond the listing id.
-import { markVolumesOrdered, updateVolume } from './collector.mjs';
-import { collectionContext } from './extension-collection.mjs';
+import { adoptWork, collectorFitsOfWork, markVolumesOrdered, updateVolume } from './collector.mjs';
+import { certainBook, collectionContext, volumesOfWorks } from './extension-collection.mjs';
+import { editionMarket } from './extension-market.mjs';
 import { identificationInput } from './extension-identification.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction: (work: () => any) => any }} Repo */
@@ -18,6 +19,42 @@ function fail(code, statusCode = 400) {
 }
 
 /**
+ * „Dodaj jako tom do «X»”: the certain book of the listing becomes a volume of a collection it fits
+ * (the server's own list, never the client's word). Nothing to do when it already is a volume.
+ * @param {Repo} repository @param {{ id: string, title: string, isbnText: string }} input @param {unknown} collectionId
+ */
+function adopt(repository, input, collectionId) {
+  if (typeof collectionId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(collectionId))
+    fail('INVALID_COLLECTION');
+  const book = certainBook(repository, input);
+  if (!book) fail('MATCH_NOT_CERTAIN', 409);
+  if (repository.database.prepare('SELECT 1 FROM removed_works WHERE work_id = ?').get(book.workId))
+    fail('WORK_REMOVED', 409);
+  const none = {
+    action: 'adopt',
+    changed: 0,
+    status: /** @type {const} */ ('nothing'),
+    volumes: [],
+  };
+  if (volumesOfWorks(repository, [book.workId]).length) return none;
+  const fits = collectorFitsOfWork(repository, book.workId);
+  if (!fits.length) return none;
+  const fit = fits.find((candidate) => candidate.collectionId === collectionId);
+  if (!fit) fail('NOT_A_FIT', 409);
+  const result = repository.transaction(() =>
+    adoptWork(repository, fit.collectionId, { workId: book.workId, editionId: book.editionId }),
+  );
+  return {
+    action: 'adopt',
+    changed: result.added ? 1 : 0,
+    status: result.added ? /** @type {const} */ ('done') : /** @type {const} */ ('nothing'),
+    volumes: result.added
+      ? [{ number: Number(result.number), collection: String(fit.collection) }]
+      : [],
+  };
+}
+
+/**
  * @param {Repo} repository @param {any} body
  * @returns {{ action: string, changed: number, status: 'done'|'nothing', volumes: { number: number, collection: string }[] }}
  */
@@ -25,9 +62,16 @@ export function extensionAction(repository, body) {
   const input = identificationInput(body);
   if (!input) fail('INVALID_IDENTIFICATION_INPUT');
   const action = body?.action;
-  if (action !== 'ordered' && action !== 'limit') fail('INVALID_ACTION');
+  if (action !== 'ordered' && action !== 'limit' && action !== 'adopt') fail('INVALID_ACTION');
+  if (action === 'adopt') return adopt(repository, /** @type {any} */ (input), body.collectionId);
   let price = 0;
-  if (action === 'limit') {
+  // 'median': the price is the server's own proposal, whatever the client sent.
+  const proposed = action === 'limit' && body.basis === 'median';
+  if (proposed) {
+    const value = editionMarket(repository, /** @type {any} */ (input)).limitProposal;
+    if (!Number.isInteger(value)) fail('NO_PROPOSAL', 409);
+    price = /** @type {number} */ (value);
+  } else if (action === 'limit') {
     price = Number(body.price);
     if (!Number.isInteger(price) || price < 1 || price > 999999) fail('INVALID_PRICE');
   }
@@ -65,9 +109,7 @@ export function extensionAction(repository, body) {
     status: changed ? 'done' : 'nothing',
     // Names for the confirmation in the panel.
     volumes: changed
-      ? touched
-          .slice(0, 3)
-          .map((v) => ({ number: Number(v.number), collection: String(v.collection) }))
+      ? touched.map((v) => ({ number: Number(v.number), collection: String(v.collection) }))
       : [],
   };
 }

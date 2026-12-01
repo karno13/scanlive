@@ -107,6 +107,7 @@
   let bookTitle = '';
   let collectionData = null;
   let marketData = null;
+  let actionNote = '';
   let paired = false;
   let previousPrice = null;
   function calculate() {
@@ -325,6 +326,7 @@
       collectionData,
       previousPrice,
       paired,
+      marketData,
     )) {
       if (item.hint) {
         actionBox.append(node('p', item.hint));
@@ -341,6 +343,8 @@
           id,
           action: item.action,
           price: item.price,
+          basis: item.basis,
+          collectionId: item.collectionId,
           ...pageEvidence(),
         });
         if (id !== currentId) return;
@@ -349,9 +353,9 @@
           result.ok ? globalThis.bookflipCollection.actionResult(result.data) : result.error,
         );
         if (result.ok) {
+          actionNote = message.textContent;
           const run = generation;
           await showCollection(id, run);
-          actionBox.append(message);
         } else {
           for (const other of actionBox.querySelectorAll('button')) other.disabled = false;
           actionBox.append(message);
@@ -359,6 +363,7 @@
       });
       actionBox.append(button);
     }
+    if (actionNote) actionBox.append(node('p', actionNote));
   }
   // „Taniej u…” and the 4-week spread of the certain edition; links are plain anchors the owner clicks.
   function renderMarket() {
@@ -378,12 +383,16 @@
   // The profile id of the seller from the visible link of the page (no request): only when the page
   // links to exactly one profile; the server uses it only when it does not know the offer.
   function sellerHint() {
-    const ids = new Set(
-      [...document.querySelectorAll('main a[href*="/member/"]')]
-        .map((a) => a.getAttribute('href').match(/\/member\/(\d{1,20})(?:-|\/|\?|$)/)?.[1])
-        .filter(Boolean),
-    );
-    return ids.size === 1 ? [...ids][0] : null;
+    const entries = [...document.querySelectorAll('main a[href*="/member/"]')].map((a) => {
+      const area = [];
+      for (let el = a; el && el !== document.body; el = el.parentElement) {
+        const testId = el.getAttribute?.('data-testid');
+        if (testId) area.push(testId);
+        if (['HEADER', 'NAV', 'FOOTER'].includes(el.tagName)) area.push(el.tagName);
+      }
+      return { href: a.getAttribute('href') || '', area: area.join(' ') };
+    });
+    return globalThis.bookflipCollection.sellerFromLinks(entries);
   }
   // „Ten sprzedawca ma jeszcze N Twoich braków” from saved offers of the catalogue (read only).
   async function showGaps(id, run) {
@@ -410,6 +419,8 @@
     if (run !== generation || currentId !== id) return;
     marketData = result.ok ? result.data : null;
     renderMarket();
+    // The proposal of „Kupuję do” comes from this answer.
+    if (collectionData) renderActions();
   }
   async function showCollection(id, run) {
     const result = await send({ type: 'bookflip:collection', id, ...pageEvidence() });
@@ -531,6 +542,7 @@
     bookTitle = '';
     collectionData = null;
     marketData = null;
+    actionNote = '';
     collectionBox.replaceChildren();
     actionBox.replaceChildren();
     marketBox.replaceChildren();

@@ -4,7 +4,7 @@
 // copy. The book comes from the offer's active match or from an ISBN with a valid checksum; a title
 // alone is only a labelled suggestion. Never writes. A book that is a volume of two collections is
 // one book: the headline state counts it once, the list names each collection.
-import { volumeState } from './collector.mjs';
+import { collectorFitsOfWork, volumeState } from './collector.mjs';
 import { upgradeWishes, CONDITION_RANK } from './collector-upgrade.mjs';
 import { identifyListing } from './extension-identification.mjs';
 import { isPolishLanguage } from './price-targets.mjs';
@@ -186,6 +186,59 @@ export function offerVolumes(repository, offerIds) {
 }
 
 /**
+ * The one catalogue book a listing CERTAINLY is (the offer's active match, else an ISBN with a valid
+ * checksum; never a title), as a Polish (or language-less) edition and never in a set. Null when
+ * unsure, when the listing matches several books or has only foreign editions.
+ * @param {Repo} repository @param {{ id: string, title: string, isbnText: string }} input
+ * @returns {{ workId: string, editionId: string }|null}
+ */
+export function certainBook(repository, input, at = Date.now()) {
+  const { database } = repository;
+  const offerId = 'Vinted:' + input.id;
+  if (
+    database
+      .prepare('SELECT 1 FROM offer_sets WHERE offer_id = ? AND dismissed_at IS NULL')
+      .get(offerId)
+  )
+    return null;
+  const rows = /** @type {any[]} */ (
+    database
+      .prepare(
+        `SELECT DISTINCT e.id AS editionId, e.work_id AS workId, e.language FROM offer_matches m
+           JOIN editions e ON e.id = m.edition_id
+          WHERE m.offer_id = ? AND m.status = 'active' AND e.is_unknown = 0 ORDER BY e.id`,
+      )
+      .all(offerId)
+  );
+  if (rows.length) {
+    if (new Set(rows.map((row) => row.workId)).size !== 1) return null;
+    const polish = rows.find((row) => isPolishLanguage(String(row.language ?? '')));
+    return polish ? { workId: String(polish.workId), editionId: String(polish.editionId) } : null;
+  }
+  const found = identifyListing(repository, input, at);
+  const one = found.candidates?.length === 1 ? found.candidates[0] : null;
+  if (!one || found.status !== 'isbn_evidence') return null;
+  const edition = /** @type {any} */ (
+    database
+      .prepare('SELECT work_id AS workId, language FROM editions WHERE id = ?')
+      .get(String(one.id))
+  );
+  return edition && isPolishLanguage(String(edition.language ?? ''))
+    ? { workId: String(edition.workId), editionId: String(one.id) }
+    : null;
+}
+
+/**
+ * Collections a certain book could be added to as a volume (it is no volume of any collection yet,
+ * but belongs to a series or label the owner collects): `collectorFitsOfWork`, at most 3.
+ * @param {Repo} repository @param {{ id: string, title: string, isbnText: string }} input
+ */
+export function adoptFits(repository, input, at = Date.now()) {
+  const book = certainBook(repository, input, at);
+  return book ? collectorFitsOfWork(repository, book.workId) : [];
+}
+
+/**
  * The context of one listing page. `basis`: `offer` (the offer's active match) or `isbn` (the ISBN of
  * the description, checksum and title checked by `identifyListing`) are certain; `title` is a
  * suggestion and says so. Read only.
@@ -245,7 +298,15 @@ export function collectionContext(repository, input, at = Date.now()) {
   }
   const volumes = volumesOfWorks(repository, workIds);
   const state = bookState(volumes);
-  if (!state) return { status: 'none' };
+  if (!state) {
+    // No volume yet: maybe a collection the book fits (offered to add, only for a certain match).
+    const fits = adoptFits(repository, input, at).map((fit) => ({
+      collectionId: fit.collectionId,
+      collection: fit.collection,
+      number: fit.number,
+    }));
+    return fits.length ? { status: 'none', fits } : { status: 'none' };
+  }
   const foreign = language != null;
   const wishes = upgradeWishes(repository);
   // The listing's condition is known only from a stored offer; „better” is claimed only when both

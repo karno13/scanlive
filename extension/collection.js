@@ -154,21 +154,47 @@
         ? 'Twoje braki'
         : 'Twoich braków';
   }
+  function volumesNoun(n) {
+    return n === 1 ? 'tom' : n % 10 >= 2 && n % 10 <= 4 && (n < 12 || n > 14) ? 'tomy' : 'tomów';
+  }
+  // „Kupując N tomów u tego sprzedawcy kończysz «X»”: the seller's gaps are every missing volume of a collection.
+  function completes(list) {
+    return (Array.isArray(list) ? list : []).map(
+      (item) =>
+        'Kupując ' +
+        item.count +
+        ' ' +
+        volumesNoun(item.count) +
+        ' u tego sprzedawcy kończysz «' +
+        item.collection +
+        '»',
+    );
+  }
+  // A lot (one book filling several volumes) is named as one set.
+  function gapName(item) {
+    const list = Array.isArray(item.volumes) ? item.volumes : [];
+    if (list.length < 2) return item.volumeTitle + ' · tom ' + item.number + ', ' + item.collection;
+    const names = [...new Set(list.map((volume) => volume.collection))];
+    return names.length === 1
+      ? 'zestaw: tomy ' + list.map((volume) => volume.number).join(', ') + ' z «' + names[0] + '»'
+      : 'zestaw: ' +
+          list
+            .map((volume) => 'tom ' + volume.number + ' z «' + volume.collection + '»')
+            .join(', ');
+  }
   function gaps(data, profile = false) {
     if (data?.status !== 'ok' || !(data.count > 0)) return [];
     const noun = data.count + ' ' + gapNoun(data.count);
     let head = profile ? noun + ' u tego sprzedawcy' : 'Ten sprzedawca ma jeszcze ' + noun;
     head += ' (razem ' + money(data.totalPrice) + ', zapisane ceny, sprawdź aktualne)';
     if (data.inPrice > 0) head += ' · w Twojej cenie: ' + data.inPrice;
+    if (data.sellerBy === 'page') head += ' (sprzedawca wg strony)';
     const out = [{ text: head }];
+    for (const text of completes(data.completes)) out.push({ text, done: true });
     for (const item of Array.isArray(data.items) ? data.items : [])
       out.push({
         text:
-          item.volumeTitle +
-          ' · tom ' +
-          item.number +
-          ', ' +
-          item.collection +
+          gapName(item) +
           ' · ' +
           money(item.price) +
           (item.inPrice ? ' · w Twojej cenie (do ' + money(item.maxPrice) + ')' : ''),
@@ -193,7 +219,9 @@
           ' · razem ' +
           money(seller.totalPrice) +
           (seller.inPrice > 0 ? ' · w Twojej cenie: ' + seller.inPrice : ''),
-        sub: (seller.volumes || []).join('; '),
+        sub: [...completes(seller.completes), (seller.volumes || []).join('; ')]
+          .filter(Boolean)
+          .join(' · '),
         url: 'https://www.vinted.pl/member/' + seller.sellerId,
       }));
   }
@@ -203,7 +231,19 @@
   // a volume is missing. Without a pairing token one hint replaces the buttons. The server checks all
   // of this again; this only decides what to show. `pagePrice` is the visible price in grosze.
   const PAIR_HINT = 'Sparuj wtyczkę: npm run extension-token, wklej w opcjach';
-  function actions(data, pagePrice, paired) {
+  // A book that is no volume yet but fits a collection the owner keeps (the server's own list).
+  function adoptActions(data, paired) {
+    const fits = Array.isArray(data?.fits) ? data.fits.slice(0, 3) : [];
+    if (data?.status !== 'none' || !fits.length) return [];
+    if (!paired) return [{ hint: PAIR_HINT }];
+    return fits.map((fit) => ({
+      action: 'adopt',
+      collectionId: fit.collectionId,
+      label: 'Dodaj jako tom ' + fit.number + ' do «' + fit.collection + '»',
+    }));
+  }
+  function actions(data, pagePrice, paired, market = null) {
+    if (data?.status === 'none') return adoptActions(data, paired);
     if (data?.status !== 'ok' || data.suggestion || data.foreign || !Array.isArray(data.volumes))
       return [];
     const missing = data.volumes.filter((volume) => volume.state === 'missing');
@@ -224,6 +264,21 @@
         label: 'Ustaw Kupuję do ' + money(pagePrice),
         done: 'Zapisano „Kupuję do” ' + money(pagePrice) + '.',
       });
+    const proposal = market?.status === 'ok' ? market.limitProposal : null;
+    if (
+      Number.isInteger(proposal) &&
+      proposal > 0 &&
+      proposal !== pagePrice &&
+      !(data.works > 1) &&
+      new Set(missing.map((volume) => volume.collection)).size === missing.length &&
+      missing.some((volume) => volume.maxPrice == null)
+    )
+      out.push({
+        action: 'limit',
+        basis: 'median',
+        label: 'Ustaw Kupuję do ' + money(proposal) + ' (mediana 4 tyg.)',
+        done: 'Zapisano „Kupuję do” ' + money(proposal) + '.',
+      });
     out.push({
       action: 'ordered',
       label: 'Kupione — w drodze',
@@ -242,7 +297,24 @@
     return 'Zapisano: ' + (names || answer.changed + ' tom.');
   }
 
+  // The seller's profile id from the links of the page. Each entry: { href, area } where area is the
+  // lowercase chain of data-testid values and header/nav/footer tags around the link. Only links inside
+  // a seller/profile block, outside menus and comments, count; exactly one profile or no hint at all.
+  function sellerFromLinks(entries) {
+    const ids = new Set();
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      const area = String(entry?.area ?? '').toLowerCase();
+      if (!/seller|profile|user-info|owner/.test(area)) continue;
+      if (/header|nav|footer|comment|feedback|review|menu|account|similar|related/.test(area))
+        continue;
+      const id = /\/member\/(\d{1,20})(?:-|\/|\?|$)/.exec(String(entry?.href ?? ''))?.[1];
+      if (id) ids.add(id);
+    }
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+
   globalThis.bookflipCollection = {
+    sellerFromLinks,
     lines,
     badge,
     inPrice,

@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (364) — Wtyczka Vinted 0.10.0: proponowany „Kupuję do”, „Dodaj do kolekcji”, paczka kończąca kolekcję
+
+- **Proponowany „Kupuję do”:** w panelu brakującego tomu bez limitu, gdy wydanie ma co najmniej 3 oferty z ostatnich 4 tygodni, przycisk „Ustaw Kupuję do 17,00 zł (mediana 4 tyg.)” (mediana zaokrąglona w dół do pełnych złotych). Serwer sam przelicza kwotę — wtyczka nie wysyła ceny — i nie nadpisuje limitu, który już ustawiono. Przycisk z ceną ogłoszenia zostaje.
+- **Dodaj do kolekcji:** pewna książka (dopasowanie oferty albo ISBN, wydanie polskie), która nie jest tomem żadnej kolekcji, ale pasuje do serii lub etykiety Twojej kolekcji, ma przycisk „Dodaj jako tom 7 do «X»” (przy kilku kandydatach po jednym na kolekcję, do 3). Serwer sam sprawdza kandydata, odmawia dla książki usuniętej z katalogu, a drugie kliknięcie nic nie dubluje. Po tytule nigdy.
+- **Paczka kończy kolekcję:** w pasku sprzedawcy, panelu i popupie dopisek „Kupując 2 tomy u tego sprzedawcy kończysz «X»”, gdy jego oferty pokrywają wszystkie brakujące tomy kolekcji.
+- **Błąd:** „sprzedawca z linku strony” brał dowolny link do profilu (także zalogowanego użytkownika z nagłówka albo komentującego); teraz tylko jeden profil w bloku sprzedawcy, poza menu i komentarzami, a przy niepewności brak podpowiedzi; gdy sprzedawca pochodzi ze strony, panel dopisuje „(sprzedawca wg strony)”.
+- **Błąd:** lista „Sprzedawcy z wieloma brakami” liczyła pierwsze 5000 ofert bez porządku, więc liczby mogły się zmieniać między zapytaniami; teraz stały porządek (najnowsze obserwacje).
+- „Kupione — w drodze” na ogłoszeniu wypełniającym kilka tomów oznacza je wszystkie, a potwierdzenie wymienia każdy tom; zestaw jest w „braków u sprzedawcy” pokazany jako „zestaw: tomy 1, 2 z «X»”. Po aktualizacji przeładuj rozszerzenie i kartę. Bez migracji.
+
 ## 2026-12-01 (363) — Wtyczka Vinted 0.9.0: „ten sprzedawca ma jeszcze N Twoich braków”
 
 - **Panel oferty:** „Ten sprzedawca ma jeszcze 3 Twoje braki (razem …, zapisane ceny, sprawdź aktualne)” — aktywne oferty tego samego sprzedawcy z katalogu, pewnie dopasowane (aktywne dopasowanie oferty) do brakujących tomów Twoich kolekcji; tylko wydania polskie, bez zestawów, sprzedanych i cen od 10 000 zł. Lista do 5 pozycji (tom, kolekcja, cena, odnośnik, który otwierasz sam), najpierw te w Twojej cenie („Kupuję do”). Książka z dwóch kolekcji i tom oferowany dwa razy liczą się raz (zostaje tańsza oferta); otwarte ogłoszenie nie liczy się do „jeszcze”. Sprzedawca pochodzi z bazy, a dla nieznanej oferty z jedynego odnośnika `/member/ID` widocznego na stronie (bez żądań).

@@ -29,7 +29,7 @@ try {
       (_, index) => '<div><a href="/items/' + (500 + index) + '">Mort</a></div>',
     );
     const body = url.pathname.startsWith('/items')
-      ? '<main><h1>Mort</h1><p data-testid="item-price">20,00 zł</p><a href="/member/456-ktos">Sprzedawca</a></main>'
+      ? '<main><h1>Mort</h1><p data-testid="item-price">20,00 zł</p><div data-testid="item-seller-info"><a href="/member/456-ktos">Sprzedawca</a></div></main>'
       : url.pathname === '/favorites'
         ? changed.join('')
         : cards.join('');
