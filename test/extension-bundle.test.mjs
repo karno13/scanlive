@@ -383,3 +383,29 @@ test('card finishers: only buyable cards of the seller, cached per seller until 
     catalog.close?.();
   }
 });
+
+test('card finishers: a verdict replaced in place (same count) is seen within the cache TTL', () => {
+  const { catalog, repository } = fixture({
+    1: { book: 1, price: 2000 },
+    2: { book: 2, price: 1500 },
+    3: { book: 3, price: 900 },
+  });
+  try {
+    repository.database
+      .prepare(
+        "INSERT INTO deal_verdicts(offer_id, verdict, created_at) VALUES ('Vinted:1', 'wrong_match', '2026-12-01T10:00:00Z')",
+      )
+      .run();
+    const ask = () =>
+      cardFinishers(repository, [{ offerId: 'Vinted:1', sellerId: '777' }], { now: () => 1_000 });
+    assert.equal(ask().size, 0, 'wrong match: no badge');
+    repository.database
+      .prepare(
+        "UPDATE deal_verdicts SET verdict = 'good', created_at = '2026-12-01T11:00:00Z' WHERE offer_id = 'Vinted:1'",
+      )
+      .run();
+    assert.equal(ask().size, 1, 'a changed verdict drops the cached seller at once');
+  } finally {
+    catalog.close?.();
+  }
+});

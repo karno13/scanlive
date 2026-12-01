@@ -87,6 +87,7 @@
     "src/extension-collection.mjs",
     "src/extension-market.mjs",
     "src/extension-shopping.mjs",
+    "src/extension-transit.mjs",
     "src/extension-seller-gaps.mjs",
     "src/extension-actions.mjs",
     "src/extension-pairing.mjs",

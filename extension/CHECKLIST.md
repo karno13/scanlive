@@ -11,7 +11,7 @@ Wersja wtyczki: ______ (edge://extensions) · Data: ______ · Wersja Edge: _____
 ## 1. Załadowanie
 
 `edge://extensions` → tryb dewelopera → „Załaduj rozpakowane” → katalog `extension`.
-Brak czerwonego „Błędy” przy wtyczce; wersja 0.12.0.
+Brak czerwonego „Błędy” przy wtyczce; wersja 0.13.0.
 
 Wynik: ______________________________
 
@@ -64,6 +64,16 @@ się po kliknięciu.
 
 Wynik: ______________________________
 
+## 7a. „W drodze” i „Dotarło”
+
+Oznacz w BookFlip (albo przyciskiem „Kupione — w drodze” na ofercie) jakiś tom jako
+kupiony. W popupie na górze jest sekcja „W drodze (N)” z liczbą dni. Kliknij „Dotarło” przy
+jednej książce: znika z listy, a w BookFlip („Mój”) tom ma stan „Mam”. „Dotarło wszystko”
+pyta o potwierdzenie (drugie kliknięcie zadziała dopiero po chwili). Bez sparowania
+przycisków nie ma. Ikona wtyczki na pasku to książka na zielonym tle.
+
+Wynik: ______________________________
+
 ## 8. Odznaka
 
 Na ikonie wtyczki liczba brakujących tomów w Twojej cenie (lub brak odznaki, gdy nie
@@ -105,11 +115,13 @@ liście.
 Raport z oferty:
 
 ```
+
 ```
 
 Raport z listy:
 
 ```
+
 ```
 
 ## Podsumowanie

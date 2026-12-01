@@ -9,19 +9,42 @@ export function listingId(raw) {
   }
 }
 
+// The popup's own address (it has no tab and no frame id); content scripts on Vinted never match.
+function fromPopup(senderUrl) {
+  try {
+    const url = new URL(senderUrl);
+    return url.protocol === 'chrome-extension:' && url.pathname === '/popup.html';
+  } catch {
+    return false;
+  }
+}
+
+const POPUP_PATHS = {
+  'bookflip:shopping': '/api/extension/shopping',
+  'bookflip:gap-sellers': '/api/extension/gap-sellers',
+  'bookflip:in-transit': '/api/extension/in-transit',
+};
+
+// „Dotarło” from the popup: the copy ids the server itself listed in „W drodze” (never a price or a
+// state). Only the popup may send it.
+export function receivedBody(message, senderUrl) {
+  if (message?.type !== 'bookflip:received' || !fromPopup(senderUrl)) return null;
+  const ids = message.copyIds;
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 60 ||
+    ids.some((id) => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(id))
+  )
+    return null;
+  return { action: 'received', copyIds: [...new Set(ids)] };
+}
+
 export function requestPath(message, senderUrl) {
-  if (message?.type === 'bookflip:shopping' || message?.type === 'bookflip:gap-sellers') {
-    // Only the extension's own popup may ask for the shopping list and the sellers with many gaps.
-    try {
-      const url = new URL(senderUrl);
-      return url.protocol === 'chrome-extension:' && url.pathname === '/popup.html'
-        ? message.type === 'bookflip:shopping'
-          ? '/api/extension/shopping'
-          : '/api/extension/gap-sellers'
-        : null;
-    } catch {
-      return null;
-    }
+  if (Object.hasOwn(POPUP_PATHS, message?.type)) {
+    // Only the extension's own popup may ask for the shopping list, the sellers with many gaps and
+    // the books on their way.
+    return fromPopup(senderUrl) ? POPUP_PATHS[message.type] : null;
   }
   if (message?.type === 'bookflip:seller-gaps') {
     // On a profile the seller is the page's own address; on a listing the id of the listing plus the

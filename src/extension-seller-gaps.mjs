@@ -328,6 +328,7 @@ export function gapSellers(repository) {
 export const CARD_SELLERS = 20;
 /** How long the finishing collections of one seller stay cached (new offers show up after this). */
 export const FINISHER_TTL_MS = 60_000;
+const FINISHER_CACHE_LIMIT = 200;
 /** @type {WeakMap<object, Map<string, { at: number, stamp: string, offerIds: Set<string>, finishing: any[] }>>} */
 const finisherCache = new WeakMap();
 
@@ -346,17 +347,22 @@ function collectionStamp(repository) {
                    FROM collector_volume_works) AS w,
                 (SELECT count(*) || '/' || total(rowid) || '/' || total(status = 'active')
                    FROM offer_matches) AS m,
-                (SELECT count(*) FROM deal_verdicts) AS d`,
+                (SELECT count(*) || '/' || ifnull(max(rowid), 0) || '/' || ifnull(max(created_at), '')
+                   FROM deal_verdicts) AS d,
+                (SELECT count(*) || '/' || ifnull(max(updated_at), '') FROM collector_series) AS s`,
       )
       .get()
   );
-  return [row.c, row.v, row.w, row.m, row.d].join('|');
+  return [row.c, row.v, row.w, row.m, row.d, row.s].join('|');
 }
 
 /** @param {Repo} repository @param {string} sellerId @param {string} stamp @param {number} now */
 function sellerFinishing(repository, sellerId, stamp, now) {
   let cache = finisherCache.get(repository);
   if (!cache) finisherCache.set(repository, (cache = new Map()));
+  // Another state of the collection drops every cached seller; the map never holds more than 200.
+  if (cache.size && cache.values().next().value?.stamp !== stamp) cache.clear();
+  if (cache.size >= FINISHER_CACHE_LIMIT && !cache.has(sellerId)) cache.clear();
   const hit = cache.get(sellerId);
   if (hit && hit.stamp === stamp && now - hit.at < FINISHER_TTL_MS) return hit;
   const rows = sellerOfferRows(repository, sellerId);

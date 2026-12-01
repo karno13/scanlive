@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (369) — Wtyczka Vinted 0.13.0: „W drodze” i „Dotarło”, ikony
+
+- **„W drodze” w popupie:** na górze lista książek oznaczonych jako kupione, od najstarszej, z liczbą dni; przy każdej „Dotarło”, a „Dotarło wszystko” pyta o potwierdzenie. Jedno żądanie zmienia egzemplarze z „w drodze” na „mam” (tak jak „Dotarła” w aplikacji), w jednej transakcji; powtórzenie niczego nie zmienia, a wtyczka nie wysyła stanu ani ceny — tylko ID egzemplarzy z listy serwera. Książka z dwóch kolekcji to jeden wiersz.
+- Gdy najstarsza przesyłka czeka ponad 14 dni, popup pisze „czeka od N dni — sprawdź przesyłkę” (sama informacja, odznaka bez zmian).
+- **Ikony:** wtyczka ma ikony 16/32/48/128 px (książka na zielonym tle) na pasku, w `edge://extensions` i w powiadomieniach.
+- **Błąd:** powiadomienie mogło wyjść dwa razy, gdy dwa odświeżenia nałożyły się albo zapis stanu nie doszedł po wyświetleniu; stan jest zapisywany przed powiadomieniem, a odświeżenia są po jednym.
+- **Błąd:** „kończy «X»” na karcie nie widziała zmiany nazwy kolekcji ani podmienionego werdyktu „złe dopasowanie” przez 60 s; odcisk obejmuje je, a pamięć podręczna ma limit 200 sprzedawców.
+- **Błąd:** karta spoza bazy rzucała błąd w rankingu okazji (po usunięciu kryterium wieku, 368) i psuła smoke; ranking pomija karty bez wyceny.
+- Nazwy sond kanarka są jedną stałą w `selectors.js`; test pilnuje, że `options.js` używa tokena tylko do zapisu i usunięcia. Pomiaru „w drodze > 14 dni” na kopii nie zrobiono (kopia nie ma kolekcji). Nie sprawdzono na żywym Vinted ani w prawdziwym Edge poza smoke; punkt 7a w `extension/CHECKLIST.md`.
+
 ## 2026-12-01 (368) — Wtyczka Vinted: bez kryterium wieku ceny
 
 - **Błąd:** prawie każda karta na listach Vinted miała „Nieaktualne dane”, bo okazja wymagała obserwacji BookFlip nie starszej niż 24 godziny, a zapisane ceny są starsze. Kryterium wieku usunięte (prośba właściciela): karta ocenia teraz **cenę widoczną na Vinted** względem wyceny (okazja ≤ 75% wyceny i ≥ 10 zł różnicy, „Cena zbliżona”, „Powyżej wyceny”). Karta widoczna na Vinted jest w sprzedaży, nawet gdy baza ostatnio widziała ją jako sprzedaną. Bez widocznej ceny karta mówi „Sprawdź cenę na stronie”, a „Sprzedana wg bazy” zastąpiło „Nieaktualne dane”.

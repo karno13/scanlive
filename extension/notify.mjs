@@ -124,8 +124,20 @@ export function decide({ state, prefs, deals, now }) {
  * One refresh after a successful shopping answer. `api` is `chrome` (storage.local, notifications,
  * runtime.getURL). Returns the number of announced offers. Any failure leaves the state untouched.
  */
+let refreshing = false;
 export async function runNotify({ api, data, now = Date.now() }) {
   if (!Array.isArray(data?.deals)) return 0;
+  // Two refreshes at once (start-up plus the alarm) must not both announce the same offers.
+  if (refreshing) return 0;
+  refreshing = true;
+  try {
+    return await notifyOnce({ api, data, now });
+  } finally {
+    refreshing = false;
+  }
+}
+
+async function notifyOnce({ api, data, now }) {
   const stored = await api.storage.local.get([STATE_KEY, PREFS_KEY]);
   const result = decide({
     state: stored[STATE_KEY],
@@ -133,15 +145,17 @@ export async function runNotify({ api, data, now = Date.now() }) {
     deals: cleanDeals(data),
     now,
   });
+  // The state is saved BEFORE the notification: a failure of `create` loses one notification at worst,
+  // it never announces the same offers twice.
+  await api.storage.local.set({ [STATE_KEY]: result.state });
   if (result.announce.length) {
     await api.notifications.create(NOTIFICATION_ID, {
       type: 'basic',
-      iconUrl: api.runtime.getURL('notification-icon.png'),
+      iconUrl: api.runtime.getURL('icons/icon-128.png'),
       title: 'BookFlip — oferta w Twojej cenie',
       message: notificationText(result.announce),
       priority: 0,
     });
   }
-  await api.storage.local.set({ [STATE_KEY]: result.state });
   return result.announce.length;
 }

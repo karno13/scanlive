@@ -96,10 +96,12 @@
   // What the diagnostic report counts: name (shown in the report), page types where a zero is
   // suspicious, and how to count on a document.
   const all = (selector) => (doc) => doc.querySelectorAll(selector).length;
+  // The two probes page-check.js reads by name (the canary): one constant, not two spellings.
+  const PROBE_NAMES = { itemLinks: 'linki do ofert', cards: 'linki do ofert ze zdjęciem' };
   const probes = [
-    { name: 'linki do ofert', pages: ['lista', 'profil'], count: all(itemLink) },
+    { name: PROBE_NAMES.itemLinks, pages: ['lista', 'profil'], count: all(itemLink) },
     {
-      name: 'linki do ofert ze zdjęciem',
+      name: PROBE_NAMES.cards,
       pages: ['lista', 'profil'],
       count: (doc) =>
         [...doc.querySelectorAll(itemLink)].filter((a) => a.querySelector('img')).length,
@@ -141,5 +143,6 @@
     sellerEntries,
     sellerFromLinks,
     probe,
+    PROBE_NAMES,
   };
 })();

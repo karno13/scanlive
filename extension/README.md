@@ -200,6 +200,27 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
   na kartach tylko dla ofert z listy sprzedawcy (dostępne, bez „złe dopasowanie”),
   z pamięcią podręczną na 60 s.
 
+## „W drodze” i „Dotarło” (0.13.0)
+
+- Popup ma na górze sekcję „W drodze (N)”: książki, które oznaczyłeś jako kupione (egzemplarz
+  „w drodze”), od najstarszej, z liczbą dni („w drodze od 5 dni”). Książka z dwóch kolekcji to
+  jeden wiersz. Dane: `GET /api/extension/in-transit` (tylko odczyt, `extensionTransit`).
+- „Dotarło” przy książce i „Dotarło wszystko” (pierwsze kliknięcie pyta, drugie — najwcześniej
+  po 700 ms — wysyła) wysyłają jedno żądanie `POST /api/extension/action` z `action: "received"`
+  i listą ID egzemplarzy z listy serwera. Serwer sprawdza każdy egzemplarz (nadal „w drodze”),
+  zmienia go na „mam” tą samą funkcją co przycisk „Dotarła” w aplikacji (`updateCopy`), wszystko
+  w jednej transakcji; odpowiedź ma `saved` i `rejected` (`ALREADY`, `UNKNOWN_COPY`). Powtórzenie
+  niczego nie zmienia. Stan, cena i data nie pochodzą z wtyczki. Wymaga sparowania; bez niego
+  popup pokazuje listę bez przycisków.
+- Gdy najstarsza przesyłka czeka dłużej niż 14 dni, sekcja pisze „Najstarsza czeka od N dni —
+  sprawdź przesyłkę”. To tylko informacja: nic nie blokuje i nie zmienia odznaki.
+- Ikony wtyczki (16/32/48/128 px, `extension/icons/`, generator `scripts/extension-icons.mjs`)
+  są w manifeście i w powiadomieniach.
+- Poprawki po przeglądzie 0.12.0: stan powiadomień zapisywany przed `notifications.create`, jeden
+  odświeżacz naraz; odcisk kolekcji dla „kończy «X»” widzi też serie i podmienione werdykty, a
+  pamięć podręczna ma limit 200 sprzedawców; nazwy sond kanarka są wspólną stałą
+  (`PROBE_NAMES`); strażnik: `options.js` używa tokena tylko do zapisu i usunięcia.
+
 ## Powiadomienia (0.12.0)
 
 - Uprawnienie `notifications`. Przy tym samym odświeżeniu co odznaka (start przeglądarki,

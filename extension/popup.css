@@ -75,6 +75,42 @@ a {
 .name a:hover {
   text-decoration: underline;
 }
+#transit h2 {
+  margin: 10px 0 4px;
+  font-size: 14px;
+}
+#transit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#transit-list li {
+  padding: 5px 0;
+  border-bottom: 1px solid #e3eaea;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+}
+#transit-list li.late .meta {
+  color: #8a5a00;
+}
+#transit .late {
+  margin: 0 0 4px;
+  color: #8a5a00;
+  font-weight: 600;
+}
+.transit-actions {
+  margin-top: 6px;
+  display: flex;
+  gap: 6px;
+}
+#transit-status {
+  margin: 4px 0 0;
+  min-height: 1em;
+  color: #4a6264;
+  font-size: 12px;
+}
 #sellers h2,
 #finish h2 {
   margin: 12px 0 4px;

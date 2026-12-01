@@ -219,7 +219,7 @@ try {
   await page.getByText(/Brakuje Ci: tom 3 z «Świat Dysku»/).waitFor();
   // „Taniej u…” compares with the visible price (20,00 zł): two cheaper offers, the 26 zł one is left out.
   await page.getByText(/Taniej u…/).waitFor();
-  await page.getByText(/4 tyg\.: 7 ofert, 9,00\szł.30,00\szł, mediana 15,00\szł/).waitFor();
+  await page.getByText(/Ceny w bazie: 7 ofert, 9,00\szł.30,00\szł, mediana 15,00\szł/).waitFor();
   const cheaper = await page
     .locator('a[href*="antykwariat.example"], a[href="https://www.vinted.pl/items/9"]')
     .evaluateAll((all) => all.map((a) => [a.href, a.target, a.rel, a.textContent]));
@@ -354,66 +354,106 @@ try {
   const popupErrors = [];
   popup.on('pageerror', (error) => popupErrors.push(error.message));
   await popup.addInitScript(() => {
+    // „W drodze”: two books (the older one late), a stub of the worker's answers.
+    globalThis.transitMessages = [];
+    let transit = [
+      { copyIds: ['c1'], title: 'Mort', number: 2, collection: 'Dysk', also: [], days: 20 },
+      {
+        copyIds: ['c2', 'c3'],
+        title: 'Eryk',
+        number: 4,
+        collection: 'Dysk',
+        also: ['Pratchett'],
+        days: 3,
+      },
+    ];
     globalThis.chrome = {
       runtime: {
         sendMessage: async (message) =>
-          message.type === 'bookflip:gap-sellers'
-            ? {
-                ok: true,
-                data: {
-                  status: 'ok',
-                  total: 1,
-                  finish: [{ sellerId: '457', collection: 'Dysk', count: 2, totalPrice: 2500 }],
-                  sellers: [
-                    {
-                      sellerId: '456',
-                      count: 3,
-                      totalPrice: 4000,
-                      inPrice: 1,
-                      volumes: ['Eryk (tom 4, Dysk)'],
+          message.type === 'bookflip:paired'
+            ? { ok: true, paired: true }
+            : message.type === 'bookflip:in-transit'
+              ? {
+                  ok: true,
+                  data: { total: transit.length, stale: 1, staleDays: 14, items: transit },
+                }
+              : message.type === 'bookflip:received'
+                ? (globalThis.transitMessages.push(message),
+                  (transit = transit.filter(
+                    (item) => !item.copyIds.some((id) => message.copyIds.includes(id)),
+                  )),
+                  {
+                    ok: true,
+                    data: { status: 'done', changed: message.copyIds.length, rejected: [] },
+                  })
+                : message.type === 'bookflip:gap-sellers'
+                  ? {
+                      ok: true,
+                      data: {
+                        status: 'ok',
+                        total: 1,
+                        finish: [
+                          { sellerId: '457', collection: 'Dysk', count: 2, totalPrice: 2500 },
+                        ],
+                        sellers: [
+                          {
+                            sellerId: '456',
+                            count: 3,
+                            totalPrice: 4000,
+                            inPrice: 1,
+                            volumes: ['Eryk (tom 4, Dysk)'],
+                          },
+                        ],
+                      },
+                    }
+                  : {
+                      ok: message.type === 'bookflip:shopping',
+                      data: {
+                        total: 12,
+                        inPrice: 1,
+                        items: [
+                          {
+                            title: 'Eryk',
+                            number: 4,
+                            collection: 'Dysk',
+                            left: 2,
+                            total: 4,
+                            maxPrice: 2000,
+                            offerPrice: 1500,
+                            inPrice: true,
+                            offerUrl: 'https://antykwariat.example/oferta/1',
+                            offerSource: 'Antykwariat',
+                            author: 'Pratchett, Terry',
+                          },
+                          {
+                            title: 'Blask',
+                            number: 2,
+                            collection: 'Dysk',
+                            left: 2,
+                            total: 4,
+                            maxPrice: null,
+                            offerPrice: null,
+                            inPrice: false,
+                            author: null,
+                          },
+                        ],
+                      },
                     },
-                  ],
-                },
-              }
-            : {
-                ok: message.type === 'bookflip:shopping',
-                data: {
-                  total: 12,
-                  inPrice: 1,
-                  items: [
-                    {
-                      title: 'Eryk',
-                      number: 4,
-                      collection: 'Dysk',
-                      left: 2,
-                      total: 4,
-                      maxPrice: 2000,
-                      offerPrice: 1500,
-                      inPrice: true,
-                      offerUrl: 'https://antykwariat.example/oferta/1',
-                      offerSource: 'Antykwariat',
-                      author: 'Pratchett, Terry',
-                    },
-                    {
-                      title: 'Blask',
-                      number: 2,
-                      collection: 'Dysk',
-                      left: 2,
-                      total: 4,
-                      maxPrice: null,
-                      offerPrice: null,
-                      inPrice: false,
-                      author: null,
-                    },
-                  ],
-                },
-              },
       },
     };
   });
   await popup.route('https://www.vinted.pl/ext/*', async (route) => {
     const name = new URL(route.request().url()).pathname.slice(5);
-    if (!['popup.html', 'popup.js', 'popup.css', 'shared.mjs', 'collection.js'].includes(name))
+    if (
+      ![
+        'popup.html',
+        'popup.js',
+        'popup.css',
+        'shared.mjs',
+        'collection.js',
+        'transit.mjs',
+      ].includes(name)
+    )
       return route.abort();
     return route.fulfill({
       contentType: name.endsWith('.html')
@@ -426,7 +466,14 @@ try {
   });
   await popup.goto('https://www.vinted.pl/ext/popup.html');
   await popup.getByText(/12 brakujących tomów, z ofertą w Twojej cenie: 1/).waitFor();
-  await popup.getByText('Eryk · tom 4').waitFor();
+  await popup.getByText('W drodze (2)').waitFor();
+  await popup.getByText('Najstarsza czeka od 20 dni — sprawdź przesyłkę.').waitFor();
+  await popup.getByText('Dysk (też: Pratchett) · w drodze od 3 dni').waitFor();
+  // One book: a click sends one message with its copy ids; the list shrinks.
+  await popup.locator('#transit-list li').first().getByRole('button', { name: 'Dotarło' }).click();
+  await popup.getByText('W drodze (1)').waitFor();
+  assert.deepEqual(await popup.evaluate(() => globalThis.transitMessages.length), 1);
+  await popup.getByText('Eryk · tom 4').first().waitFor();
   await popup.getByText(/Kupuję do 20,00 zł · w bazie od 15,00 zł/).waitFor();
   const links = await popup.locator('a').evaluateAll((all) => all.map((a) => [a.href, a.target]));
   // Per row: the title (opens BookFlip), the offer link of a row in price, the Vinted search.

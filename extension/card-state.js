@@ -96,10 +96,10 @@
 
   // A row of „Ranking okazji”: only a deal that passes the price filters.
   function rankRow({ card, item, pagePrice, state }, meets) {
+    // A card the database does not know has no item: the state check comes before any read of it.
+    if (state !== 'deal' || !item) return null;
     const price = pagePrice ?? item.price;
-    return state === 'deal' && meets(price, item.estimate)
-      ? { card, gain: item.estimate - price }
-      : null;
+    return meets(price, item.estimate) ? { card, gain: item.estimate - price } : null;
   }
 
   globalThis.bookflipCardState = { labels, money, evaluate, wanted, view, rankRow };

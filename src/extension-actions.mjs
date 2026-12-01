@@ -17,6 +17,7 @@ import {
 import { BUNDLE_LIMIT, BUYABLE } from './extension-seller-gaps.mjs';
 import { editionMarket } from './extension-market.mjs';
 import { identificationInput } from './extension-identification.mjs';
+import { receive } from './extension-transit.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction: (work: () => any) => any }} Repo */
 
@@ -174,6 +175,7 @@ function orderBundle(repository, body) {
  */
 export function extensionAction(repository, body) {
   if (body?.action === 'ordered_bundle') return orderBundle(repository, body);
+  if (body?.action === 'received') return receive(repository, body);
   const input = identificationInput(body);
   if (!input) fail('INVALID_IDENTIFICATION_INPUT');
   const action = body?.action;

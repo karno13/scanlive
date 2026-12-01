@@ -104,7 +104,7 @@ export function validateBookflipRequest(request, access = null, verifyToken = nu
     const extensionOrigin =
       fromExtension &&
       request.method === 'GET' &&
-      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection|edition-market|shopping|seller-gaps|gap-sellers)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
+      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection|edition-market|shopping|in-transit|seller-gaps|gap-sellers)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
         String(request.url || ''),
       );
     if (!localOrigin && !remoteOrigin && !extensionOrigin && !extensionWrite) {

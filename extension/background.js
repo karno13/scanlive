@@ -6,6 +6,7 @@ import {
   bundleBody,
   connectionState,
   failureMessage,
+  receivedBody,
   requestPath,
   summarizeHunter,
   summarizeOffer,
@@ -126,6 +127,16 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     })();
     return true;
   }
+  if (message?.type === 'bookflip:received') {
+    // „Dotarło”: one POST, popup only; the server checks each copy is still on its way.
+    const body = receivedBody(message, sender.url);
+    if (!body) {
+      respond({ ok: false, error: 'Nieprawidłowe dane przesyłki.' });
+      return false;
+    }
+    sendAction(body).then(respond, (error) => respond({ ok: false, error: failureMessage(error) }));
+    return true;
+  }
   if (message?.type === 'bookflip:bundle') {
     // One POST for the whole parcel: the server checks each offer and writes in one transaction.
     const body = bundleBody(message, sender.url);
@@ -180,6 +191,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           'bookflip:collection',
           'bookflip:edition-market',
           'bookflip:shopping',
+          'bookflip:in-transit',
           'bookflip:seller-gaps',
           'bookflip:gap-sellers',
         ].includes(message.type)

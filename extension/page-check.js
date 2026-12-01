@@ -91,8 +91,8 @@
           paired: status?.paired === true,
           canary: layoutChanged({
             pathname: location.pathname,
-            cards: hits('linki do ofert ze zdjęciem'),
-            itemLinks: hits('linki do ofert'),
+            cards: hits(selectors.PROBE_NAMES.cards),
+            itemLinks: hits(selectors.PROBE_NAMES.itemLinks),
           }),
         });
         try {

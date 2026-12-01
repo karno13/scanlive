@@ -1,5 +1,6 @@
 /* global chrome, document */
 import { vintedSearchUrl } from './shared.mjs';
+import { CONFIRM_DELAY_MS, receivedText, transitView } from './transit.mjs';
 
 const summary = document.getElementById('summary');
 const list = document.getElementById('list');
@@ -108,9 +109,120 @@ async function loadSellers() {
   }
 }
 
+// „W drodze”: the books marked as ordered, oldest first; „Dotarło” makes the copy „mam” (the server
+// checks that it is still on its way). One request per click; every button is off while it runs.
+const transit = document.getElementById('transit');
+const transitList = document.getElementById('transit-list');
+const transitStatus = document.getElementById('transit-status');
+const transitAll = document.getElementById('transit-all');
+const transitCancel = document.getElementById('transit-cancel');
+let transitBusy = false;
+let transitIds = [];
+let armedAt = 0;
+let armTimer;
+
+function disarm() {
+  armedAt = 0;
+  clearTimeout(armTimer);
+  transitAll.textContent = 'Dotarło wszystko';
+  transitCancel.hidden = true;
+}
+
+async function receive(copyIds, button) {
+  if (transitBusy) return;
+  transitBusy = true;
+  disarm();
+  for (const each of transit.querySelectorAll('button')) each.disabled = true;
+  try {
+    const answer = await chrome.runtime.sendMessage({ type: 'bookflip:received', copyIds });
+    transitStatus.textContent = answer?.ok
+      ? receivedText(answer.data)
+      : answer?.error || 'Nie zapisano.';
+  } catch (error) {
+    transitStatus.textContent = String(error.message || error);
+  } finally {
+    transitBusy = false;
+    transitAll.disabled = false;
+    transitCancel.disabled = false;
+    await loadTransit(true);
+  }
+  button?.focus?.();
+}
+
+function transitRow(row, paired) {
+  const li = document.createElement('li');
+  if (row.late) li.className = 'late';
+  const text = document.createElement('div');
+  const name = document.createElement('div');
+  name.className = 'name';
+  name.textContent = row.title;
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = row.meta;
+  text.append(name, meta);
+  li.append(text);
+  if (paired) {
+    const done = document.createElement('button');
+    done.type = 'button';
+    done.textContent = 'Dotarło';
+    done.addEventListener('click', () => receive(row.copyIds));
+    li.append(done);
+  }
+  return li;
+}
+
+async function loadTransit(keepStatus = false) {
+  try {
+    const [answer, pairing] = await Promise.all([
+      chrome.runtime.sendMessage({ type: 'bookflip:in-transit' }),
+      chrome.runtime.sendMessage({ type: 'bookflip:paired' }),
+    ]);
+    const view = answer?.ok ? transitView(answer.data) : null;
+    if (!keepStatus) transitStatus.textContent = '';
+    transit.hidden = !view && !transitStatus.textContent;
+    if (!view) {
+      transitList.replaceChildren();
+      document.getElementById('transit-head').textContent = 'W drodze (0)';
+      transitAll.hidden = true;
+      document.getElementById('transit-note').hidden = true;
+      return;
+    }
+    const paired = pairing?.paired === true;
+    document.getElementById('transit-head').textContent = view.head;
+    const note = document.getElementById('transit-note');
+    note.textContent = view.note;
+    note.hidden = !view.note;
+    transitList.replaceChildren(...view.rows.map((row) => transitRow(row, paired)));
+    transitIds = view.allIds;
+    transitAll.hidden = !paired || view.rows.length < 2;
+    if (!paired)
+      transitStatus.textContent =
+        'Sparuj wtyczkę w opcjach, żeby oznaczać przesyłki jako dostarczone.';
+  } catch {
+    transit.hidden = true;
+  }
+}
+
+// Two clicks: the first asks, the second (not sooner than 700 ms) sends the one request.
+transitAll.addEventListener('click', () => {
+  if (transitBusy) return;
+  if (!armedAt) {
+    armedAt = Date.now();
+    transitAll.textContent = 'Potwierdź: dotarło ' + transitIds.length + ' egz.';
+    transitCancel.hidden = false;
+    armTimer = setTimeout(disarm, 8000);
+    return;
+  }
+  if (Date.now() - armedAt < CONFIRM_DELAY_MS) return;
+  receive(transitIds, transitAll);
+});
+transitCancel.addEventListener('click', disarm);
+
 refresh.addEventListener('click', () => {
   load();
   loadSellers();
+  loadTransit();
 });
+loadTransit();
 loadSellers();
 load();

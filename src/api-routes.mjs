@@ -4,6 +4,7 @@ import { collectionContext } from './extension-collection.mjs';
 import { extensionAction } from './extension-actions.mjs';
 import { editionMarket } from './extension-market.mjs';
 import { extensionShopping } from './extension-shopping.mjs';
+import { extensionTransit } from './extension-transit.mjs';
 import { gapSellers, resolveSeller, sellerGaps } from './extension-seller-gaps.mjs';
 import { extensionCards, extensionIds, extensionTitles } from './extension-cards.mjs';
 import { setBudget } from './collector-budget.mjs';
@@ -609,6 +610,7 @@ export const apiRoutes = createRouter()
     return editionMarket(repo, input);
   })
   .add('GET', '/api/extension/shopping', ({ repo }) => extensionShopping(repo))
+  .add('GET', '/api/extension/in-transit', ({ repo }) => extensionTransit(repo))
   // „Ten sprzedawca ma jeszcze N Twoich braków”: by listing (`id`, optional profile hint `seller`) or by profile.
   .add('GET', '/api/extension/seller-gaps', ({ repo, query }) => {
     const digits = /^\d{1,20}$/;

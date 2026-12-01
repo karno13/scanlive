@@ -10,6 +10,16 @@
       <h1>Do kupienia</h1>
       <button id="refresh" type="button">Odśwież</button>
     </header>
+    <section id="transit" hidden>
+      <h2 id="transit-head">W drodze</h2>
+      <p id="transit-note" class="late" hidden></p>
+      <ul id="transit-list"></ul>
+      <div class="transit-actions">
+        <button id="transit-all" type="button">Dotarło wszystko</button>
+        <button id="transit-cancel" type="button" hidden>Anuluj</button>
+      </div>
+      <p id="transit-status" role="status"></p>
+    </section>
     <p id="summary" role="status">Wczytuję listę z BookFlip…</p>
     <ol id="list"></ol>
     <section id="finish" hidden>

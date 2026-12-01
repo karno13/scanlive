@@ -1,10 +1,16 @@
 {
   "manifest_version": 3,
   "name": "BookFlip – Vinted Enhanced",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "minimum_chrome_version": "103",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwYMWftZVBUCfH7Hw+Qaod7qvmujvRsZJM8KikiCfbms7V7s9F7Y2kIFI6mrHKHxtNkO4L/se5V4JQxCOcqOE8QOXTJlQ229l95fNYmWFyFfsd55xtpTOOrMPTA20JFEa+73AU5CcO07byLKKlhqKWrNUZ/LI1UAZg1espqHQaJ674uhT8h7T78CXmA2DGECVo1UBg7bjHZNcFjeCOeKcR2Sgyv0BcfvtWsEaGbRaNlFfjhSgu38zZqHidGm1hPV4rHwRSMgGNax2oWWGkNq1lfA7ieGd6T+PIhID+p9QfrMPl8JGZhBnY0LCGpmJAhmAQRA3TegKCQAyja4ZyxH0fwIDAQAB",
   "description": "Prywatna nakładka z wycenami lokalnego BookFlip.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["storage", "alarms", "notifications"],
   "options_ui": {
     "page": "options.html",
@@ -12,6 +18,12 @@
   },
   "action": {
     "default_title": "BookFlip — lista zakupowa",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    },
     "default_popup": "popup.html"
   },
   "host_permissions": ["http://127.0.0.1/*"],

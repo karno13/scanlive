@@ -171,7 +171,7 @@ test('the runner: fake chrome, baseline then one grouped notification, no data =
   assert.equal(await run([deal(1), deal(2), deal(3)], at(13)), 2);
   assert.equal(created.length, 1, 'one grouped notification');
   assert.equal(created[0].id, NOTIFICATION_ID);
-  assert.equal(created[0].options.iconUrl, 'chrome-extension://x/notification-icon.png');
+  assert.equal(created[0].options.iconUrl, 'chrome-extension://x/icons/icon-128.png');
   assert.match(created[0].options.message, /^2 nowe oferty w Twojej cenie/);
   assert.equal(store[STATE_KEY].target, null);
   assert.equal(await run([deal(4)], at(13, 10)), 0, 'within 30 minutes');
@@ -180,4 +180,52 @@ test('the runner: fake chrome, baseline then one grouped notification, no data =
   assert.equal(created.length, 1);
   assert.equal(await runNotify({ api, data: null, now: at(15) }), 0, 'no answer: nothing');
   assert.equal(await runNotify({ api, data: { items: [] }, now: at(15) }), 0, 'old server');
+});
+
+function fakeChrome({ failCreate = false } = {}) {
+  const store = {};
+  const created = [];
+  const api = {
+    storage: {
+      local: {
+        get: async (keys) => Object.fromEntries([keys].flat().map((key) => [key, store[key]])),
+        set: async (values) => Object.assign(store, values),
+      },
+    },
+    notifications: {
+      create: async (id, options) => {
+        if (failCreate) throw Error('system refused');
+        created.push({ id, options });
+      },
+    },
+    runtime: { getURL: (path) => 'chrome-extension://x/' + path },
+  };
+  return { api, store, created };
+}
+
+test('the first read with an empty list already sets the baseline', async () => {
+  const { api, store, created } = fakeChrome();
+  assert.equal(await runNotify({ api, data: { deals: [] }, now: at(12) }), 0);
+  assert.equal(store[STATE_KEY].initialized, true);
+  // The first deal that ever shows up is announced, not swallowed as a baseline.
+  assert.equal(await runNotify({ api, data: { deals: [deal(1)] }, now: at(13) }), 1);
+  assert.equal(created.length, 1);
+});
+
+test('the state is saved before the notification; two refreshes at once announce once', async () => {
+  const failing = fakeChrome({ failCreate: true });
+  await runNotify({ api: failing.api, data: { deals: [deal(1)] }, now: at(12) });
+  await assert.rejects(
+    runNotify({ api: failing.api, data: { deals: [deal(1), deal(2)] }, now: at(13) }),
+  );
+  assert.ok(failing.store[STATE_KEY].seen.includes('Vinted:2'), 'seen even if create failed');
+  const world = fakeChrome();
+  await runNotify({ api: world.api, data: { deals: [deal(1)] }, now: at(12) });
+  const data = { deals: [deal(1), deal(2)] };
+  const results = await Promise.all([
+    runNotify({ api: world.api, data, now: at(13) }),
+    runNotify({ api: world.api, data, now: at(13) }),
+  ]);
+  assert.deepEqual(results.sort(), [0, 1]);
+  assert.equal(world.created.length, 1, 'one notification');
 });

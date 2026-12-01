@@ -325,7 +325,7 @@ test('the diagnostic report holds codes and counts only, never page data', () =>
   const { buildReport } = scope.bookflipPage;
   const secret = 'Tajny tytuł 9788373196032 cena 24,99 zł token abc123 oferta 987654321';
   const report = buildReport({
-    version: '0.12.0',
+    version: '0.13.0',
     pageType: 'oferta',
     probes: [
       { name: 'cena oferty', count: 1, expected: true },
@@ -337,7 +337,7 @@ test('the diagnostic report holds codes and counts only, never page data', () =>
     paired: secret,
     canary: secret,
   });
-  assert.match(report, /Wersja wtyczki: 0\.12\.0/);
+  assert.match(report, /Wersja wtyczki: 0\.13\.0/);
   assert.match(report, /Typ strony: oferta/);
   assert.match(report, /- cena oferty: 1\n/);
   assert.match(report, /- tytuł oferty: 0 \(podejrzany\)/);
@@ -390,4 +390,18 @@ test('connection state is a short code, never the response', () => {
   assert.equal(connectionState({ status: 500 }), 'http');
   assert.equal(connectionState({ error: { name: 'TimeoutError' } }), 'timeout');
   assert.equal(connectionState({ error: new TypeError('fetch failed') }), 'brak');
+});
+
+test('the canary reads the probes by the names selectors.js declares', () => {
+  const scope = {};
+  runInNewContext(
+    readFileSync(new URL('../extension/selectors.js', import.meta.url), 'utf8'),
+    scope,
+  );
+  const { PROBE_NAMES, probe } = scope.bookflipSelectors;
+  const names = probe({ querySelectorAll: () => [] }, '/catalog').map((entry) => entry.name);
+  assert.ok(names.includes(PROBE_NAMES.itemLinks) && names.includes(PROBE_NAMES.cards));
+  // page-check.js holds no spelling of its own.
+  const check = readFileSync(new URL('../extension/page-check.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(check, /hits\('/);
 });

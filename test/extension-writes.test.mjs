@@ -380,7 +380,7 @@ test('only the worker reads the token; the options page only writes it', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(manifest.options_ui.page, 'options.html');
   assert.deepEqual(manifest.permissions, ['storage', 'alarms', 'notifications']);
-  assert.equal(manifest.version, '0.12.0');
+  assert.equal(manifest.version, '0.13.0');
 });
 
 test('npm run extension-token pairs the database it is pointed at, a rerun replaces the token', async () => {
@@ -436,4 +436,14 @@ test('a limit is never written for an omnibus; app origin writes like other app 
     );
     assert.equal(response.status, 200);
   });
+});
+
+test('the options page touches the token only to write or remove it', () => {
+  const code = readFileSync(new URL('../extension/options.js', import.meta.url), 'utf8');
+  const uses = code.match(/.*\bTOKEN_KEY\b.*/g) ?? [];
+  const allowed = uses.filter((line) =>
+    /storage\.local\.(?:set|remove)\(|import .*TOKEN_KEY/.test(line),
+  );
+  assert.deepEqual(uses, allowed, 'TOKEN_KEY only in import, set and remove');
+  assert.doesNotMatch(code, /storage\.local\.get\((?!PREFS_KEY\))/);
 });
