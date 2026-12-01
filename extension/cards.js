@@ -1,6 +1,7 @@
 /* global chrome, document, location, window, IntersectionObserver, MutationObserver */
 (() => {
-  const selector = 'a[href*="/items/"]';
+  const sel = globalThis.bookflipSelectors;
+  const selector = sel.itemLink;
   const cache = new Map();
   const cards = new Map();
   const visible = new Set();
@@ -11,7 +12,7 @@
     try {
       const url = new URL(anchor.href);
       if (url.origin !== location.origin) return null;
-      return url.pathname.match(/^\/items\/(\d{1,20})(?:-|\/|$)/)?.[1] ?? null;
+      return sel.itemIdFromPath(url.pathname);
     } catch {
       return null;
     }
@@ -61,7 +62,22 @@
   const gapsLine = document.createElement('div');
   gapsLine.setAttribute('aria-live', 'polite');
   gapsLine.style.cssText = 'flex-basis:100%';
-  bar.append(status, filter, maxPrice, minGain, retry, details, wardrobe, report, gapsLine);
+  const diagnostics = globalThis.bookflipPage.diagnosticsControl({
+    ask: (message) => chrome.runtime.sendMessage(message),
+    version: chrome.runtime.getManifest?.().version,
+  });
+  bar.append(
+    status,
+    filter,
+    maxPrice,
+    minGain,
+    retry,
+    details,
+    wardrobe,
+    diagnostics,
+    report,
+    gapsLine,
+  );
   const { grosze, visiblePrice } = globalThis.bookflipPurchase;
   let rankingKey = '';
   function meetsFilters(price, estimate) {
@@ -74,9 +90,9 @@
   }
   // Read once per card (innerText forces layout); refreshed when the card scrolls into view.
   function cardPrice(anchor) {
-    const card = anchor.closest('[data-testid$="-item"]');
+    const card = anchor.closest(sel.card);
     if (!card || card.querySelectorAll(selector).length !== 1) return null;
-    const element = card.querySelector('[data-testid$="--price"], [data-testid="item-price"]');
+    const element = card.querySelector(sel.cardPrice);
     return element?.getClientRects().length ? visiblePrice(element.innerText || '') : null;
   }
   shadow.append(bar);
@@ -284,9 +300,9 @@
       pausedUntil = 0;
       report.textContent = '';
       gapsLine.replaceChildren();
-      if (/^\/member\/\d/.test(location.pathname)) showGaps(epoch);
+      if (sel.memberIdFromPath(location.pathname)) showGaps(epoch);
     }
-    wardrobe.hidden = !/^\/member\/\d/.test(location.pathname);
+    wardrobe.hidden = !sel.memberIdFromPath(location.pathname);
     for (const [anchor, card] of cards) {
       if (visible.has(anchor) && card.pagePrice == null) {
         card.pagePrice = cardPrice(anchor);
@@ -296,7 +312,7 @@
         remove(anchor);
     }
     // Search results and wardrobes only. Require an image link to avoid annotating navigation.
-    if (!globalThis.bookflipPage.listPath.test(location.pathname)) {
+    if (!sel.listPath.test(location.pathname)) {
       problemSince = 0;
       layoutWarning = false;
       host.remove();
@@ -313,13 +329,7 @@
         'display:block;padding:4px 6px;border-radius:5px;font:11px/1.4 system-ui;pointer-events:none;overflow-wrap:anywhere';
       // Adjacent to the link, never nested in a clickable Vinted control.
       anchor.after(badge);
-      const alt = anchor.querySelector('img')?.getAttribute('alt')?.trim() || '';
-      const title =
-        alt.length >= 4 &&
-        alt.length <= 120 &&
-        !/^(?:zdjęcie|image|photo|item|produkt)\b/i.test(alt)
-          ? alt
-          : '';
+      const title = sel.titleFromAlt(anchor.querySelector('img')?.getAttribute('alt'));
       // The price is read when the card scrolls into view (and again until it is there).
       cards.set(anchor, { id, badge, title, anchor, pagePrice: null, key: '' });
       observer.observe(anchor);

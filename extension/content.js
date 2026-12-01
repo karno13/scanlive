@@ -123,9 +123,7 @@
       : 'Uzupełnij ceny i koszty w zł.';
   }
   function syncPrice() {
-    const candidates = document.querySelectorAll(
-      'main [data-testid="item-price"], main [data-testid="item-price-value"], main [itemprop="price"]',
-    );
+    const candidates = document.querySelectorAll(globalThis.bookflipSelectors.itemPrice);
     const amounts = new Set(
       [...candidates]
         .filter((element) => element.getClientRects().length)
@@ -229,8 +227,13 @@
       ? result.error
       : (result.data.candidates || []).map((item) => item.title).join(' · ') || 'Brak dopasowania.';
   });
+  const diagnostics = globalThis.bookflipPage.diagnosticsControl({
+    ask: send,
+    version: chrome.runtime.getManifest?.().version,
+  });
   panel.append(
     header,
+    diagnostics,
     live,
     collectionBox,
     actionBox,
@@ -281,23 +284,9 @@
     }
   }
   function pageEvidence() {
-    const title = (
-      document.querySelector('main h1')?.textContent ||
-      document.querySelector('h1')?.textContent ||
-      ''
-    )
-      .trim()
-      .slice(0, 250);
+    const { title, description } = globalThis.bookflipSelectors.listingText(document);
     // Only ISBN-labelled fragments of the listing description, not other page text or seller data.
-    const description =
-      document.querySelector(
-        '[data-testid="item-description"], [data-testid="item-description-text"], [itemprop="description"]',
-      )?.textContent || '';
-    const evidence = [
-      ...description.matchAll(
-        /\bISBN(?:-1[03])?\s*:?\s*[0-9Xx](?:[\s\-‐–—]?[0-9Xx]){9,12}(?![0-9Xx])/gi,
-      ),
-    ].map((match) => match[0]);
+    const evidence = globalThis.bookflipSelectors.isbnFragments(description);
     const isbnText = evidence.join(' ; ');
     return { title, isbnText: isbnText.length <= 180 ? isbnText : '' };
   }
@@ -383,16 +372,8 @@
   // The profile id of the seller from the visible link of the page (no request): only when the page
   // links to exactly one profile; the server uses it only when it does not know the offer.
   function sellerHint() {
-    const entries = [...document.querySelectorAll('main a[href*="/member/"]')].map((a) => {
-      const area = [];
-      for (let el = a; el && el !== document.body; el = el.parentElement) {
-        const testId = el.getAttribute?.('data-testid');
-        if (testId) area.push(testId);
-        if (['HEADER', 'NAV', 'FOOTER'].includes(el.tagName)) area.push(el.tagName);
-      }
-      return { href: a.getAttribute('href') || '', area: area.join(' ') };
-    });
-    return globalThis.bookflipCollection.sellerFromLinks(entries);
+    const selectors = globalThis.bookflipSelectors;
+    return selectors.sellerFromLinks(selectors.sellerEntries(document));
   }
   // „Ten sprzedawca ma jeszcze N Twoich braków” from saved offers of the catalogue (read only).
   async function showGaps(id, run) {
@@ -542,7 +523,7 @@
   });
 
   function navigate() {
-    const id = location.pathname.match(/^\/items\/(\d{1,20})(?:-|\/|$)/)?.[1] ?? null;
+    const id = globalThis.bookflipSelectors.itemIdFromPath(location.pathname);
     if (id === currentId) {
       if (id) syncPrice();
       return;

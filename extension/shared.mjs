@@ -144,6 +144,15 @@ export function failureMessage(error) {
   return 'Brak połączenia z BookFlip (127.0.0.1:4317). Sprawdź, czy aplikacja działa.';
 }
 
+// Connection state for the diagnostic report: only a short code, never the response.
+// 'ok' | '403' | 'timeout' | 'brak' (no connection) | 'http' (another status).
+export function connectionState({ status, error } = {}) {
+  if (Number.isInteger(status))
+    return status === 403 ? '403' : status >= 200 && status < 300 ? 'ok' : 'http';
+  const name = error?.name;
+  return name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'brak';
+}
+
 export function summarizeOffer(data) {
   const match = data.matches?.findLast((entry) => entry.status === 'active');
   return {
@@ -274,6 +283,9 @@ export function bundleBody(message, senderUrl) {
       ids.some((id) => typeof id !== 'string' || !/^\d{1,20}$/.test(id))
     )
       return null;
+    // On a listing the open listing is part of the parcel the panel offered.
+    const current = listingId(senderUrl);
+    if (!member && !ids.includes(current)) return null;
     return { action: 'ordered_bundle', sellerId: message.sellerId, offerIds: [...new Set(ids)] };
   } catch {
     return null;

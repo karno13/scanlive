@@ -225,7 +225,9 @@ Jedna linijka na plik: do czego służy. Kod serwera leży w `src/` (od 2026-11-
 - `src/extension-shopping.mjs` — `GET /api/extension/shopping`: lista zakupowa popupu wtyczki (brakujące tomy, najbliższe mety najpierw, „Kupuję do”, najtańsza oferta w bazie; tylko odczyt)
 - `extension/popup.html`, `extension/popup.js`, `extension/popup.css` — Popup wtyczki: lista zakupowa z linkami „Szukaj na Vinted” (zwykły link, otwiera go właściciel); `extension/card-state.js` — czysta logika kart list (stan, plakietka „w Twojej cenie”, ranking)
 - `test/extension-shopping.test.mjs` — Lista zakupowa, plakietki kart z limitem, wydanie obce, omnibus, link wyszukiwania, logika kart, ostrzeżenie o błędnym ID
-- `extension/page-check.js` — Kanarek selektorów: czy strona listy Vinted ma odnośniki do ofert, a parser kart nic nie rozpoznał (komunikat na pasku wtyczki)
+- `extension/selectors.js` — jedyne miejsce z selektorami i wzorcami DOM Vinted (karty, cena, tytuł, opis z ISBN, link sprzedawcy, typ strony); pierwszy skrypt treści, liczniki trafień dla raportu
+- `extension/CHECKLIST.md` — 10 punktów do odhaczenia przez właściciela na żywym Vinted w Edge (z miejscem na wyniki i raporty)
+- `extension/page-check.js` — Raport diagnostyczny („i” w panelu i na pasku: liczby trafień, połączenie, sparowanie, bez treści strony) i kanarek selektorów: czy strona listy Vinted ma odnośniki do ofert, a parser kart nic nie rozpoznał (komunikat na pasku wtyczki)
 - `test/extension-routes.test.mjs` — Trasy `/api/extension/*` przez HTTP (kody 400, stany kart, tylko odczyt), stały ID z klucza manifestu, kanarek, walidacja ceny i strażnik bezpieczeństwa kodu rozszerzenia
 - `src/extension-pairing.mjs` — token parowania wtyczki: tworzenie (32 B, w bazie tylko SHA-256 w `app_preferences`) i sprawdzenie (`timingSafeEqual`)
 - `src/extension-actions.mjs` — `POST /api/extension/action`: „Ustaw Kupuję do” i „Kupione — w drodze” tylko dla tomów pewnie dopasowanych do ogłoszenia; idempotentne

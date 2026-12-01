@@ -2,6 +2,7 @@
 
 Prywatne rozszerzenie Chrome/Edge. Nie wymaga publikacji w sklepie ani konta.
 Korzysta z istniejącego lokalnego BookFlip i nie modyfikuje katalogu.
+Sprawdzian na żywym Vinted w Edge: [CHECKLIST.md](CHECKLIST.md).
 
 ## Instalacja
 
@@ -182,6 +183,21 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - **Popup:** sprzedawcy z `completes` są na górze (także z jednym brakiem); sekcja „Dokup do mety” (`finish` w `gap-sellers`) — kolekcje, którym brakuje 1–2 tomów, a wszystkie ma jeden sprzedawca, z sumą cen ofert.
 - **Karty list:** dopisek „kończy «X»” (`finishes` w `/api/extension/cards`, tylko dla aktywnych, pewnie brakujących książek; do 20 sprzedawców na partię).
 - Poprawki po przeglądzie 0.10.0: propozycja „Kupuję do” liczy z ofert dostępnych, niepotwierdzonych i sprzedanych, bez oglądanej oferty; akcja `limit` zwraca zapisaną kwotę (`price`); „Dodaj do «X»” bez numeru tomu; tekst „Kupując ten i jeszcze N tomów…” przy oglądanym ogłoszeniu w paczce.
+
+## Diagnostyka i selektory (0.11.1)
+
+- Wszystkie selektory i wzorce strony Vinted są w `selectors.js` (ładowany jako pierwszy
+  skrypt treści). Gdy Vinted zmieni układ, to jedyny plik do poprawienia.
+- Małe „i” w panelu oferty i na pasku list kopiuje raport: wersja wtyczki, typ strony,
+  liczba trafień każdego selektora (0 tam, gdzie powinny być trafienia, to „podejrzany”),
+  połączenie z BookFlip (ok / 403 / brak połączenia / przekroczony czas), sparowanie
+  i kanarek układu. Raport nie zawiera treści strony, tytułów, cen, ID ofert ani tokena.
+  Gdy przeglądarka zablokuje schowek, tekst pojawia się zaznaczony do skopiowania.
+- Lista kontrolna do przejścia na żywym Vinted w Edge: [CHECKLIST.md](CHECKLIST.md).
+- Poprawki po przeglądzie 0.11.0: drugie kliknięcie „cała paczka” działa dopiero po
+  700 ms od pierwszego; na ogłoszeniu paczka musi zawierać oglądaną ofertę; „kończy «X»”
+  na kartach tylko dla ofert z listy sprzedawcy (dostępne, bez „złe dopasowanie”),
+  z pamięcią podręczną na 60 s.
 
 ## Parowanie i szybkie akcje (0.8)
 

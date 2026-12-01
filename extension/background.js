@@ -4,6 +4,7 @@ import {
   actionBody,
   badgeFor,
   bundleBody,
+  connectionState,
   failureMessage,
   requestPath,
   summarizeHunter,
@@ -88,6 +89,25 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || sender.frameId > 0) return false;
   if (message?.type === 'bookflip:paired') {
     readToken().then((token) => respond({ ok: true, paired: token !== '' }));
+    return true;
+  }
+  if (message?.type === 'bookflip:status') {
+    // Diagnostic report: pairing and the state of the connection, as codes only. One GET of the
+    // shopping list (the badge's own request); nothing of the answer is passed on.
+    (async () => {
+      const paired = (await readToken()) !== '';
+      try {
+        const response = await fetch(BASE + '/api/extension/shopping', {
+          credentials: 'omit',
+          redirect: 'error',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000),
+        });
+        respond({ ok: true, paired, connection: connectionState({ status: response.status }) });
+      } catch (error) {
+        respond({ ok: true, paired, connection: connectionState({ error }) });
+      }
+    })();
     return true;
   }
   if (message?.type === 'bookflip:bundle') {

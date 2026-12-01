@@ -397,6 +397,7 @@
   }
   // Puts the two-click button into `container` (textContent only). `send(message)` is the worker call;
   // `paired` false shows nothing. The armed state falls back after 8 s; the second click sends once.
+  const CONFIRM_DELAY_MS = 700;
   function mountBundle(container, data, paired, send, onDone) {
     const offer = paired ? bundle(data) : null;
     if (!offer) return;
@@ -409,6 +410,7 @@
     cancel.hidden = true;
     const note = document.createElement('p');
     let armed = false;
+    let armedAt = 0;
     let timer;
     const disarm = () => {
       armed = false;
@@ -421,11 +423,14 @@
       if (button.disabled) return;
       if (!armed) {
         armed = true;
+        armedAt = Date.now();
         button.textContent = offer.confirm;
         cancel.hidden = false;
         timer = setTimeout(disarm, 8000);
         return;
       }
+      // A double click or a key held down is not a confirmation: the second click must be deliberate.
+      if (Date.now() - armedAt < CONFIRM_DELAY_MS) return;
       clearTimeout(timer);
       button.disabled = true;
       cancel.hidden = true;
@@ -448,24 +453,7 @@
     container.append(button, cancel, note);
   }
 
-  // The seller's profile id from the links of the page. Each entry: { href, area } where area is the
-  // lowercase chain of data-testid values and header/nav/footer tags around the link. Only links inside
-  // a seller/profile block, outside menus and comments, count; exactly one profile or no hint at all.
-  function sellerFromLinks(entries) {
-    const ids = new Set();
-    for (const entry of Array.isArray(entries) ? entries : []) {
-      const area = String(entry?.area ?? '').toLowerCase();
-      if (!/seller|profile|user-info|owner/.test(area)) continue;
-      if (/header|nav|footer|comment|feedback|review|menu|account|similar|related/.test(area))
-        continue;
-      const id = /\/member\/(\d{1,20})(?:-|\/|\?|$)/.exec(String(entry?.href ?? ''))?.[1];
-      if (id) ids.add(id);
-    }
-    return ids.size === 1 ? [...ids][0] : null;
-  }
-
   globalThis.bookflipCollection = {
-    sellerFromLinks,
     lines,
     badge,
     finishes,

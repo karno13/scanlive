@@ -6,7 +6,12 @@ import { runInNewContext } from 'node:vm';
 import { createProductionCatalog } from '../src/catalog-production.mjs';
 import { createLocalAppServer } from '../src/local-app.mjs';
 import { DEFAULT_EXTENSION_ID, validateBookflipRequest } from '../src/tailscale-access.mjs';
-import { failureMessage, parseObservedAt, summarizeOffer } from '../extension/shared.mjs';
+import {
+  connectionState,
+  failureMessage,
+  parseObservedAt,
+  summarizeOffer,
+} from '../extension/shared.mjs';
 
 const ISBN = '9788373196032';
 
@@ -261,14 +266,15 @@ test('extension code builds no HTML, runs no eval and calls fetch only in the wo
   }
 });
 
-const load = (name) => {
+const load = (...names) => {
   const scope = {};
-  runInNewContext(readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8'), scope);
+  for (const name of names)
+    runInNewContext(readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8'), scope);
   return scope;
 };
 
 test('selector canary fires only on a list page with offer links and no recognised card', () => {
-  const { layoutChanged, MESSAGE } = load('page-check.js').bookflipPage;
+  const { layoutChanged, MESSAGE } = load('selectors.js', 'page-check.js').bookflipPage;
   const links = { itemLinks: 12, cards: 0 };
   for (const pathname of ['/catalog', '/catalog/2', '/member/5-ala', '/favorites'])
     assert.equal(layoutChanged({ pathname, ...links }), true, pathname);
@@ -295,4 +301,93 @@ test('a manual price is checked before sending, with a concrete reason', () => {
   assert.match(priceProblem('0'), /większa od zera/);
   assert.match(priceProblem('0,00'), /większa od zera/);
   assert.match(priceProblem('100000'), /zbyt wysoka/);
+});
+
+test('Vinted selectors and page patterns live only in selectors.js (first content script)', () => {
+  const dir = new URL('../extension/', import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL('manifest.json', dir), 'utf8'));
+  const scripts = manifest.content_scripts[0].js;
+  assert.equal(scripts[0], 'selectors.js');
+  for (const name of scripts.slice(1)) {
+    const code = readFileSync(new URL(name, dir), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+    assert.doesNotMatch(code, /data-testid|itemprop|href\*=/, name);
+    assert.doesNotMatch(code, /\\\/items\\\/|\\\/member\\\//, name);
+    assert.doesNotMatch(code, /querySelector(?:All)?\(\s*['"`]main/, name);
+  }
+});
+
+test('the diagnostic report holds codes and counts only, never page data', () => {
+  const scope = {};
+  for (const name of ['selectors.js', 'page-check.js'])
+    runInNewContext(readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8'), scope);
+  const { buildReport } = scope.bookflipPage;
+  const secret = 'Tajny tytuł 9788373196032 cena 24,99 zł token abc123 oferta 987654321';
+  const report = buildReport({
+    version: '0.11.1',
+    pageType: 'oferta',
+    probes: [
+      { name: 'cena oferty', count: 1, expected: true },
+      { name: 'tytuł oferty', count: 0, expected: true },
+      { name: secret, count: secret, expected: true },
+      { name: 'linki do ofert', count: 0, expected: false },
+    ],
+    connection: secret,
+    paired: secret,
+    canary: secret,
+  });
+  assert.match(report, /Wersja wtyczki: 0\.11\.1/);
+  assert.match(report, /Typ strony: oferta/);
+  assert.match(report, /- cena oferty: 1\n/);
+  assert.match(report, /- tytuł oferty: 0 \(podejrzany\)/);
+  assert.match(report, /- linki do ofert: 0\n/);
+  assert.match(report, /Połączenie z BookFlip: nieznany/);
+  assert.match(report, /Sparowanie: nie/);
+  assert.match(report, /Kanarek układu: ok/);
+  assert.doesNotMatch(report, /9788373196032|24,99|abc123|987654321/);
+  const ok = buildReport({
+    version: 'x<script>',
+    pageType: 'lista',
+    probes: [],
+    connection: '403',
+    paired: true,
+    canary: true,
+  });
+  assert.match(ok, /Wersja wtyczki: \?/);
+  assert.match(ok, /odrzucone \(403\)/);
+  assert.match(ok, /Sparowanie: tak/);
+  assert.match(ok, /alarm/);
+});
+
+test('selector probes count hits per page type and flag expected zeros', () => {
+  const scope = {};
+  runInNewContext(
+    readFileSync(new URL('../extension/selectors.js', import.meta.url), 'utf8'),
+    scope,
+  );
+  const { probe, pageType } = scope.bookflipSelectors;
+  assert.deepEqual(
+    ['/items/12-x', '/member/5-ala', '/catalog', '/favorites', '/', '/help'].map(pageType),
+    ['oferta', 'profil', 'lista', 'lista', 'inna', 'inna'],
+  );
+  const empty = { querySelectorAll: () => [] };
+  const onList = probe(empty, '/catalog');
+  assert.ok(onList.every((entry) => entry.count === 0));
+  assert.deepEqual(
+    [...onList.filter((entry) => entry.expected).map((entry) => entry.name)],
+    ['linki do ofert', 'linki do ofert ze zdjęciem', 'karty ofert', 'ceny na kartach'],
+  );
+  assert.equal(
+    probe(empty, '/').some((entry) => entry.expected),
+    false,
+  );
+});
+
+test('connection state is a short code, never the response', () => {
+  assert.equal(connectionState({ status: 200 }), 'ok');
+  assert.equal(connectionState({ status: 403 }), '403');
+  assert.equal(connectionState({ status: 500 }), 'http');
+  assert.equal(connectionState({ error: { name: 'TimeoutError' } }), 'timeout');
+  assert.equal(connectionState({ error: new TypeError('fetch failed') }), 'brak');
 });

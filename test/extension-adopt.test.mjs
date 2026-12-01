@@ -369,7 +369,12 @@ test('a lot is one set; a sold listing is no gap; a known listing without seller
 });
 
 test('seller of the page: one profile link in a seller block, never a menu or a commenter', () => {
-  const pick = panel.sellerFromLinks;
+  const selectors = {};
+  runInNewContext(
+    readFileSync(new URL('../extension/selectors.js', import.meta.url), 'utf8'),
+    selectors,
+  );
+  const pick = selectors.bookflipSelectors.sellerFromLinks;
   assert.equal(pick([{ href: '/member/111-ala', area: 'seller-info' }]), '111');
   assert.equal(
     pick([

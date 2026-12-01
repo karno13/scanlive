@@ -325,15 +325,61 @@ export function gapSellers(repository) {
   };
 }
 
+export const CARD_SELLERS = 20;
+/** How long the finishing collections of one seller stay cached (new offers show up after this). */
+export const FINISHER_TTL_MS = 60_000;
+/** @type {WeakMap<object, Map<string, { at: number, stamp: string, offerIds: Set<string>, finishing: any[] }>>} */
+const finisherCache = new WeakMap();
+
+/**
+ * What the finishing collections depend on besides the offers: copies, volumes, volume-book links and
+ * offer matches. A change of any of them (an order saved, a link made) drops the cached sellers.
+ * @param {Repo} repository
+ */
+function collectionStamp(repository) {
+  const row = /** @type {any} */ (
+    repository.database
+      .prepare(
+        `SELECT (SELECT count(*) || '/' || ifnull(max(updated_at), '') FROM collector_copies) AS c,
+                (SELECT count(*) || '/' || ifnull(max(updated_at), '') FROM collector_volumes) AS v,
+                (SELECT count(*) || '/' || total(rowid) || '/' || total(match_by = 'excluded')
+                   FROM collector_volume_works) AS w,
+                (SELECT count(*) || '/' || total(rowid) || '/' || total(status = 'active')
+                   FROM offer_matches) AS m,
+                (SELECT count(*) FROM deal_verdicts) AS d`,
+      )
+      .get()
+  );
+  return [row.c, row.v, row.w, row.m, row.d].join('|');
+}
+
+/** @param {Repo} repository @param {string} sellerId @param {string} stamp @param {number} now */
+function sellerFinishing(repository, sellerId, stamp, now) {
+  let cache = finisherCache.get(repository);
+  if (!cache) finisherCache.set(repository, (cache = new Map()));
+  const hit = cache.get(sellerId);
+  if (hit && hit.stamp === stamp && now - hit.at < FINISHER_TTL_MS) return hit;
+  const rows = sellerOfferRows(repository, sellerId);
+  const found = gapsBySeller(repository, rows, null)[0];
+  const entry = {
+    at: now,
+    stamp,
+    offerIds: new Set(rows.map((row) => row.offerId)),
+    finishing: found?.finishing ?? [],
+  };
+  cache.set(sellerId, entry);
+  return entry;
+}
+
 /**
  * „kończy «X»” for list cards: card offer id → names of the collections the card's volume is in and
  * that the card's seller can finish with the offers they have (see `completes`). Only for the given
  * offers (missing, active, certain), one seller at a time (at most `CARD_SELLERS` per call).
  * @param {Repo} repository @param {{ offerId: string, sellerId: string }[]} cards
+ * @param {{ now?: () => number }} [options]
  * @returns {Map<string, string[]>}
  */
-export const CARD_SELLERS = 20;
-export function cardFinishers(repository, cards) {
+export function cardFinishers(repository, cards, { now = Date.now } = {}) {
   /** @type {Map<string, string[]>} */
   const result = new Map();
   const sellers = [...new Set(cards.map((card) => card.sellerId))]
@@ -344,12 +390,15 @@ export function cardFinishers(repository, cards) {
     repository,
     cards.map((card) => card.offerId),
   );
+  const stamp = collectionStamp(repository);
   for (const sellerId of sellers) {
-    const found = gapsBySeller(repository, sellerOfferRows(repository, sellerId), null)[0];
-    if (!found?.finishing.length) continue;
+    const seller = sellerFinishing(repository, sellerId, stamp, now());
+    if (!seller.finishing.length) continue;
     for (const card of cards.filter((item) => item.sellerId === sellerId)) {
+      // Only a card the seller's own list holds (buyable, not marked a wrong match) can finish.
+      if (!seller.offerIds.has(card.offerId)) continue;
       const mine = (own.get(card.offerId) ?? []).filter((volume) => volume.state === 'missing');
-      const names = found.finishing
+      const names = seller.finishing
         .filter((entry) => mine.some((volume) => entry.ids.has(volume.volumeId)))
         .map((entry) => entry.collection);
       if (names.length) result.set(card.offerId, [...new Set(names)].slice(0, 2));

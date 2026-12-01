@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (366) — Wtyczka Vinted 0.11.1: diagnostyka i selektory w jednym pliku
+
+- **Jeden plik z selektorami:** cały układ strony Vinted (karty, cena, tytuł, opis z ISBN, link sprzedawcy, typ strony) jest w `extension/selectors.js`; po zmianie układu Vinted poprawia się tylko ten plik. Zachowanie bez zmian.
+- **Raport diagnostyczny:** małe „i” w panelu oferty i na pasku list kopiuje raport (wersja, typ strony, trafienia każdego selektora, połączenie z BookFlip, sparowanie, kanarek) — bez treści strony, tytułów, cen, ID ofert i tokena.
+- **`extension/CHECKLIST.md`:** 10 punktów do odhaczenia na żywym Vinted w Edge (w tym parowanie tokenem uruchamianym przez Ciebie na Twojej bazie). Wtyczka nie była dotąd sprawdzana na prawdziwej stronie.
+- **Błąd:** potwierdzenie paczki dało się ominąć szybkim podwójnym kliknięciem lub przytrzymanym Enterem; drugie kliknięcie liczy się dopiero po 700 ms.
+- **Błąd:** „kończy «X»” na karcie mogła dostać oferta spoza listy sprzedawcy (sprzedana albo oznaczona jako złe dopasowanie); teraz tylko oferty z jego listy do kupienia. Wyniki sprzedawców są w pamięci podręcznej na 60 s (czyszczone od razu po zmianie egzemplarzy, tomów, powiązań, dopasowań i werdyktów); partia 20 kart z 6 gotowymi kolekcjami na kopii bazy: 12 ms na zimno, 1 ms z pamięci (kopia z 22.11 nie ma sprzedawców kończących kolekcje, więc liczba plakietek wyniosła 0).
+- **Błąd:** na ogłoszeniu paczka, która nie zawiera oglądanej oferty, jest odrzucana przez wtyczkę.
+
 ## 2026-12-01 (365) — Wtyczka Vinted 0.11.0: kolejka paczki
 
 - **Cała paczka jednym zapisem:** w panelu ogłoszenia i na pasku profilu sprzedawcy przycisk „Kupione — w drodze: cała paczka (3 tomy)”. Pierwsze kliknięcie tylko pyta („Potwierdź: zapisać 3 tomy (3 ofert) jako „w drodze””, można anulować, po 8 s wraca), drugie wysyła jedno żądanie. Serwer sprawdza każdą ofertę osobno (ten sam sprzedawca, oferta aktywna, pewne dopasowanie, wydanie polskie, tom nadal brakuje), zapisuje w jednej transakcji i odpowiada, co zapisał, a co pominął i dlaczego; powtórzenie nic nie dubluje. Do 10 ofert, do 20 tomów. Wymaga sparowania.

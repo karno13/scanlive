@@ -6,7 +6,7 @@ import { createProductionCatalog } from '../src/catalog-production.mjs';
 import { addCopy, createCollection, linkWork } from '../src/collector.mjs';
 import { extensionAction } from '../src/extension-actions.mjs';
 import { extensionCards } from '../src/extension-cards.mjs';
-import { gapSellers, sellerGaps } from '../src/extension-seller-gaps.mjs';
+import { cardFinishers, gapSellers, sellerGaps } from '../src/extension-seller-gaps.mjs';
 import { bundleBody } from '../extension/shared.mjs';
 
 const ISBNS = ['9788373196032', '9788324056309', '9788375780833', '9788373198470'];
@@ -197,20 +197,25 @@ test('a volume offered twice is bought once; bad input is 400; a failing write r
 
 test('the worker body: one seller, at most 10 clean ids, a profile page must be that seller', () => {
   const item = 'https://www.vinted.pl/items/100-mort';
-  const message = { type: 'bookflip:bundle', sellerId: '777', offerIds: ['1', '2', '1'] };
+  const message = { type: 'bookflip:bundle', sellerId: '777', offerIds: ['100', '2', '100'] };
   assert.deepEqual(bundleBody(message, item), {
     action: 'ordered_bundle',
     sellerId: '777',
-    offerIds: ['1', '2'],
+    offerIds: ['100', '2'],
   });
+  // On a listing the open listing must be part of the parcel.
+  assert.equal(bundleBody({ ...message, offerIds: ['1', '2'] }, item), null);
   assert.notEqual(bundleBody(message, 'https://www.vinted.pl/member/777-x'), null);
   assert.equal(bundleBody(message, 'https://www.vinted.pl/member/778-x'), null);
   assert.equal(bundleBody(message, 'https://www.vinted.pl/catalog'), null);
   assert.equal(bundleBody(message, 'https://evil.example/items/100-x'), null);
-  assert.equal(bundleBody({ ...message, offerIds: ['1', 'x'] }, item), null);
+  assert.equal(bundleBody({ ...message, offerIds: ['100', 'x'] }, item), null);
   assert.equal(bundleBody({ ...message, offerIds: [] }, item), null);
   assert.equal(
-    bundleBody({ ...message, offerIds: Array.from({ length: 11 }, (_, i) => String(i + 1)) }, item),
+    bundleBody(
+      { ...message, offerIds: Array.from({ length: 11 }, (_, i) => String(i + 100)) },
+      item,
+    ),
     null,
   );
   assert.equal(bundleBody({ ...message, sellerId: '7/../' }, item), null);
@@ -299,8 +304,10 @@ test('panel button: two clicks, one request; none without pairing or with fewer 
     document: { createElement: make },
     setTimeout: () => 0,
     clearTimeout() {},
+    Date: { now: () => clock },
     Intl,
   };
+  let clock = 1_000_000;
   runInNewContext(source('collection.js'), sandbox);
   const mount = sandbox.bookflipCollection.mountBundle;
   const container = make();
@@ -315,6 +322,12 @@ test('panel button: two clicks, one request; none without pairing or with fewer 
   await button.listeners.click();
   assert.equal(sent.length, 0, 'the first click only asks');
   assert.match(button.textContent, /^Potwierdź: zapisać 3 tomy/);
+  // A fast double click or a held Enter (< 700 ms after arming) is not a confirmation.
+  clock += 300;
+  await button.listeners.click();
+  assert.equal(sent.length, 0, 'too fast: still only asking');
+  assert.match(button.textContent, /^Potwierdź/);
+  clock += 500;
   const second = button.listeners.click();
   button.disabled = true; // the real button is disabled by the first send; a second click returns
   await button.listeners.click();
@@ -325,4 +338,44 @@ test('panel button: two clicks, one request; none without pairing or with fewer 
     ['bookflip:bundle', '777', ['1', '2', '3']],
   );
   assert.equal(note.textContent, 'Zapisano 3 tomy w drodze.');
+});
+
+test('card finishers: only buyable cards of the seller, cached per seller until the collection changes', () => {
+  const { catalog, repository, addOffer } = fixture({
+    1: { book: 1, price: 2000 },
+    2: { book: 2, price: 1500 },
+    3: { book: 3, price: 900 },
+    5: { book: 1, price: 3000 }, // a second copy of volume 1, marked a wrong match below
+  });
+  try {
+    repository.database
+      .prepare(
+        "INSERT INTO deal_verdicts(offer_id, verdict, created_at) VALUES (?, 'wrong_match', ?)",
+      )
+      .run('Vinted:5', new Date().toISOString());
+    const card = (id) => ({ offerId: 'Vinted:' + id, sellerId: '777' });
+    let clock = 1_000_000;
+    const ask = (ids) => cardFinishers(repository, ids.map(card), { now: () => clock });
+    const names = (map) => [...map].map(([id, list]) => [id, list.join('+')]);
+    assert.deepEqual(
+      names(ask(['1', '5'])),
+      [['Vinted:1', 'Świat Dysku']],
+      'wrong match: no badge',
+    );
+    // A new match of the offers is seen at once (part of the stamp).
+    addOffer('6', { book: 3, price: 800 });
+    assert.deepEqual(names(ask(['6'])), [['Vinted:6', 'Świat Dysku']]);
+    // A change the stamp does not see (availability) waits for the 60 s TTL.
+    repository.database
+      .prepare("UPDATE offers SET availability = 'sold' WHERE id = 'Vinted:6'")
+      .run();
+    assert.deepEqual(names(ask(['6'])), [['Vinted:6', 'Świat Dysku']], 'cached');
+    clock += 61_000;
+    assert.deepEqual(names(ask(['6'])), [], 'after the TTL a sold offer finishes nothing');
+    // An order saved drops the cache at once: nothing left to finish.
+    bundle(repository, '777', ['1', '2', '3']);
+    assert.deepEqual(names(ask(['1'])), []);
+  } finally {
+    catalog.close?.();
+  }
 });

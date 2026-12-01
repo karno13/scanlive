@@ -3,9 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const scripts = await Promise.all(
-  ['page-check.js', 'purchase.js', 'collection.js', 'card-state.js', 'content.js', 'cards.js'].map(
-    (file) => readFile(new URL('../extension/' + file, import.meta.url), 'utf8'),
-  ),
+  [
+    'selectors.js',
+    'page-check.js',
+    'purchase.js',
+    'collection.js',
+    'card-state.js',
+    'content.js',
+    'cards.js',
+  ].map((file) => readFile(new URL('../extension/' + file, import.meta.url), 'utf8')),
 );
 const browser = await chromium.launch({ channel: process.env.BOOKFLIP_SMOKE_CHANNEL || 'chrome' });
 try {
@@ -244,6 +250,7 @@ try {
     0,
     'the first click sends nothing',
   );
+  await page.waitForTimeout(800); // a confirmation sooner than 700 ms after arming is ignored
   await page.getByRole('button', { name: /^Potwierdź: zapisać 3 tomy/ }).dblclick();
   await page.getByText('Zapisano 3 tomy w drodze.').waitFor();
   const bundles = await page.evaluate(() =>
