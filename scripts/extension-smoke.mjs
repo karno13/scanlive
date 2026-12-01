@@ -66,6 +66,38 @@ try {
                 more: 0,
               },
             };
+          if (message.type === 'bookflip:edition-market')
+            return {
+              ok: true,
+              data: {
+                status: 'ok',
+                storedPrice: 2500,
+                cheapest: [
+                  {
+                    offerId: 'Dedalus:1',
+                    source: 'Antykwariat',
+                    url: 'https://antykwariat.example/oferta/1',
+                    price: 1200,
+                    ageHours: 3,
+                  },
+                  {
+                    offerId: 'Vinted:9',
+                    source: 'Vinted',
+                    url: 'https://www.vinted.pl/items/9',
+                    price: 1900,
+                    ageHours: 60,
+                  },
+                  {
+                    offerId: 'Vinted:8',
+                    source: 'Vinted',
+                    url: 'https://www.vinted.pl/items/8',
+                    price: 2600,
+                    ageHours: 5,
+                  },
+                ],
+                spread: { days: 28, count: 7, min: 900, max: 3000, median: 1500 },
+              },
+            };
           if (message.type === 'bookflip:wardrobe')
             return {
               ok: true,
@@ -106,6 +138,16 @@ try {
   await page.getByText(/Cena zapisana w bazie/).waitFor();
   await page.getByText(/Brakuje Ci: tom 3 z «Świat Dysku»/).waitFor();
   await page.getByText(/mieści się w limicie/).waitFor();
+  // „Taniej u…” compares with the visible price (20,00 zł): two cheaper offers, the 26 zł one is left out.
+  await page.getByText(/Taniej u…/).waitFor();
+  await page.getByText(/4 tyg\.: 7 ofert, 9,00\szł.30,00\szł, mediana 15,00\szł/).waitFor();
+  const cheaper = await page
+    .locator('a[href*="antykwariat.example"], a[href="https://www.vinted.pl/items/9"]')
+    .evaluateAll((all) => all.map((a) => [a.href, a.target, a.rel, a.textContent]));
+  assert.equal(cheaper.length, 2);
+  assert.equal(cheaper[0][1], '_blank');
+  assert.match(cheaper[0][3], /12,00.zł · Antykwariat · widziana 3 godz. temu/);
+  assert.equal(await page.locator('a[href="https://www.vinted.pl/items/8"]').count(), 0);
   await page.getByText('Kalkulator i szkic ogłoszenia').click();
   await page.getByLabel('Dostawa i ochrona').fill('5');
   await page.getByText(/ROI: 60.0%/).waitFor();
@@ -213,6 +255,8 @@ try {
                 maxPrice: 2000,
                 offerPrice: 1500,
                 inPrice: true,
+                offerUrl: 'https://antykwariat.example/oferta/1',
+                offerSource: 'Antykwariat',
                 author: 'Pratchett, Terry',
               },
               {
@@ -249,9 +293,12 @@ try {
   await popup.getByText('Eryk · tom 4').waitFor();
   await popup.getByText(/Kupuję do 20,00 zł · w bazie od 15,00 zł/).waitFor();
   const links = await popup.locator('a').evaluateAll((all) => all.map((a) => [a.href, a.target]));
-  assert.equal(links.length, 2);
-  assert.equal(new URL(links[0][0]).searchParams.get('search_text'), 'Eryk Pratchett');
-  assert.equal(links[0][1], '_blank');
+  // Per row: the title (opens BookFlip), the offer link of a row in price, the Vinted search.
+  assert.equal(links.length, 5);
+  assert.equal(links[0][0], 'http://127.0.0.1:4317/?view=mine');
+  assert.equal(links[1][0], 'https://antykwariat.example/oferta/1');
+  assert.equal(new URL(links[2][0]).searchParams.get('search_text'), 'Eryk Pratchett');
+  assert.ok(links.every(([, target]) => target === '_blank'));
   assert.deepEqual(popupErrors, []);
   assert.deepEqual(errors, []);
   console.log('Extension smoke passed with 80 and 600 local cards, canary and orphan teardown.');

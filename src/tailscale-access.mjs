@@ -83,7 +83,7 @@ export function validateBookflipRequest(request, access = null) {
       extensionId !== '' &&
       origin === `chrome-extension://${extensionId}` &&
       request.method === 'GET' &&
-      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection|shopping)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
+      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection|edition-market|shopping)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
         String(request.url || ''),
       );
     if (!localOrigin && !remoteOrigin && !extensionOrigin) {

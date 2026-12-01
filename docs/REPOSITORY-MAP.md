@@ -216,6 +216,8 @@ Jedna linijka na plik: do czego służy. Kod serwera leży w `src/` (od 2026-11-
 - `src/extension-cards.mjs` — `GET /api/extension/cards`: wyceny kart ogłoszeń po ID ofert Vinted (do 20 naraz)
 - `src/extension-identification.mjs` — `GET /api/extension/identify`: dopasowanie ogłoszenia spoza bazy po ISBN z opisu (suma kontrolna) albo sugestie po tytule; bez zapisu i bez przypisania
 - `src/extension-collection.mjs` — `GET /api/extension/collection` i plakietki kart: kontekst „Kolekcji” dla ogłoszenia (brakuje / masz / w drodze, „Kupuję do”, lepszy egzemplarz) po dopasowaniu oferty lub ISBN; tytuł tylko jako oznaczona sugestia; tylko odczyt
+- `src/extension-market.mjs` — `GET /api/extension/edition-market`: „Taniej u…” (do 3 tańszych aktywnych ofert tego samego pewnego wydania) i rozkład cen z 4 tygodni dla panelu wtyczki; tylko odczyt
+- `test/extension-market.test.mjs` — „Taniej u…”, rozkład cen, mediana, pominięcia (sprzedane, zestawy, ≥ 10 000 zł), trasa HTTP
 - `src/extension-shopping.mjs` — `GET /api/extension/shopping`: lista zakupowa popupu wtyczki (brakujące tomy, najbliższe mety najpierw, „Kupuję do”, najtańsza oferta w bazie; tylko odczyt)
 - `extension/popup.html`, `extension/popup.js`, `extension/popup.css` — Popup wtyczki: lista zakupowa z linkami „Szukaj na Vinted” (zwykły link, otwiera go właściciel); `extension/card-state.js` — czysta logika kart list (stan, plakietka „w Twojej cenie”, ranking)
 - `test/extension-shopping.test.mjs` — Lista zakupowa, plakietki kart z limitem, wydanie obce, omnibus, link wyszukiwania, logika kart, ostrzeżenie o błędnym ID

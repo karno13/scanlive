@@ -143,6 +143,23 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - Trasa `GET /api/extension/shopping` jest tylko do odczytu i na liście tras sparowanej wtyczki. Po aktualizacji przeładuj rozszerzenie (nowe uprawnienie `alarms` i popup).
 - Błędna wartość `BOOKFLIP_EXTENSION_ID` (nie `off` i nie 32 litery a–p) daje jednorazowe ostrzeżenie w logu serwera.
 
+## „Taniej u…” i rozkład cen wydania (0.7)
+
+- Gdy wydanie oferty jest pewne (przypisanie oferty w BookFlip albo ISBN z opisu
+  z sumą kontrolną, dokładnie jedno wydanie; nigdy sam tytuł), panel pokazuje do
+  3 tańszych ofert tego wydania z katalogu: cena, źródło, „widziana … temu” i
+  odnośnik, który otwierasz sam. To zapisane ceny — sprawdź aktualną. Pomijane są
+  oferty sprzedane i niedostępne, zestawy i ceny od 10 000 zł. Gdy nic nie jest
+  tańsze od ceny widocznej na stronie: „Najtańsza znana oferta tego wydania”.
+- Jedna linia „4 tyg.: n ofert, min–max, mediana” z ofert wydania widzianych w
+  ostatnich 28 dniach (także sprzedanych). Bez krzywej i bez słowa „trend”.
+- Popup: kliknięcie tytułu otwiera BookFlip (Kolekcja), a wiersz z ofertą w Twojej
+  cenie ma link „Otwórz ofertę” do tej oferty (dowolne źródło z katalogu).
+- Trasa `GET /api/extension/edition-market`: tylko odczyt, zero żądań wtyczki do
+  Vinted, na liście tras sparowanej wtyczki.
+- Po aktualizacji przeładuj rozszerzenie i kartę. Poprawka z 0.6.0: link „Szukaj
+  na Vinted” zamieniał każde „s” na spację.
+
 ## Testy
 
 ```sh

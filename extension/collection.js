@@ -101,5 +101,48 @@
     );
   }
 
-  globalThis.bookflipCollection = { lines, badge, inPrice };
+  // „Taniej u…” and the 4-week spread from /api/extension/edition-market. `pagePrice` (grosze) is the
+  // price visible on the listing, else the stored one. Returns { text, url? } rows; the caller sets
+  // the text with textContent and the link only for an https address. Nothing without a certain edition.
+  function age(hours) {
+    if (hours == null) return 'czas obserwacji nieznany';
+    if (hours < 1) return 'widziana przed chwilą';
+    if (hours < 48) return 'widziana ' + hours + ' godz. temu';
+    return 'widziana ' + Math.round(hours / 24) + ' dni temu';
+  }
+  function market(data, pagePrice = null) {
+    if (data?.status !== 'ok') return [];
+    const out = [];
+    const reference = pagePrice ?? data.storedPrice ?? null;
+    const cheapest = Array.isArray(data.cheapest) ? data.cheapest : [];
+    if (reference != null && cheapest.length) {
+      const cheaper = cheapest.filter((offer) => offer.price < reference);
+      if (cheaper.length) {
+        out.push({ text: 'Taniej u… (zapisane ceny, sprawdź aktualne):' });
+        for (const offer of cheaper)
+          out.push({
+            text: money(offer.price) + ' · ' + offer.source + ' · ' + age(offer.ageHours),
+            url: offer.url,
+          });
+      } else out.push({ text: 'Najtańsza znana oferta tego wydania.' });
+    }
+    const spread = data.spread;
+    if (spread?.count)
+      out.push({
+        text:
+          '4 tyg.: ' +
+          spread.count +
+          ' ' +
+          (spread.count === 1 ? 'oferta' : spread.count < 5 ? 'oferty' : 'ofert') +
+          ', ' +
+          money(spread.min) +
+          '–' +
+          money(spread.max) +
+          ', mediana ' +
+          money(spread.median),
+      });
+    return out;
+  }
+
+  globalThis.bookflipCollection = { lines, badge, inPrice, market };
 })();

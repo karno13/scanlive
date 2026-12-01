@@ -65,7 +65,11 @@ export function requestPath(message, senderUrl) {
   const id = listingId(senderUrl);
   if (!id || !message || message.id !== id) return null;
   if (message.type === 'bookflip:offer') return '/api/offers/' + encodeURIComponent('Vinted:' + id);
-  if (message.type === 'bookflip:identify' || message.type === 'bookflip:collection') {
+  if (
+    message.type === 'bookflip:identify' ||
+    message.type === 'bookflip:collection' ||
+    message.type === 'bookflip:edition-market'
+  ) {
     const title = message.title ?? '';
     const isbnText = message.isbnText ?? '';
     if (
@@ -80,7 +84,9 @@ export function requestPath(message, senderUrl) {
     return (
       (message.type === 'bookflip:collection'
         ? '/api/extension/collection?'
-        : '/api/extension/identify?') + query
+        : message.type === 'bookflip:edition-market'
+          ? '/api/extension/edition-market?'
+          : '/api/extension/identify?') + query
     );
   }
   if (message.type !== 'bookflip:isbn') return null;
@@ -164,12 +170,12 @@ export function summarizeHunter(data) {
 // title is only a search phrase, not evidence). The surname is left out when the title has it.
 export function searchPhrase(title, author) {
   const clean = String(title ?? '')
-    .replace(/^[.…s]+/, '')
-    .replace(/s+/g, ' ')
+    .replace(/^[.…\s]+/, '')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
   const name = String(author ?? '').trim();
-  const surname = name.includes(',') ? name.split(',')[0].trim() : name.split(/s+/).pop();
+  const surname = name.includes(',') ? name.split(',')[0].trim() : name.split(/\s+/).pop();
   if (!clean) return '';
   return surname && !clean.toLowerCase().includes(surname.toLowerCase())
     ? clean + ' ' + surname

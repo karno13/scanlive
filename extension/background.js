@@ -65,11 +65,14 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       });
       if (response.status === 404 && message.type === 'bookflip:offer')
         return respond({ ok: true, missing: true });
-      if (response.status === 403)
+      if (response.status === 403) {
+        if (message.type === 'bookflip:shopping')
+          setBadge('!', 'BookFlip odrzucił dostęp (parowanie).');
         return respond({
           ok: false,
           error: 'BookFlip odrzucił dostęp. Sprawdź instrukcję parowania.',
         });
+      }
       if (!response.ok) return respond({ ok: false, error: 'BookFlip: HTTP ' + response.status });
       const data = await response.json();
       if (message.type === 'bookflip:shopping') applyBadge(data);
@@ -80,6 +83,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           'bookflip:identify',
           'bookflip:wardrobe',
           'bookflip:collection',
+          'bookflip:edition-market',
           'bookflip:shopping',
         ].includes(message.type)
           ? data

@@ -1,6 +1,7 @@
 import { genreFocusStatus, restoreGenreFocus } from './genre-focus.mjs';
 import { identificationInput, identifyListing } from './extension-identification.mjs';
 import { collectionContext } from './extension-collection.mjs';
+import { editionMarket } from './extension-market.mjs';
 import { extensionShopping } from './extension-shopping.mjs';
 import { extensionCards, extensionIds, extensionTitles } from './extension-cards.mjs';
 import { setBudget } from './collector-budget.mjs';
@@ -599,6 +600,11 @@ export const apiRoutes = createRouter()
     const input = identificationInput(query);
     if (!input) fail('INVALID_IDENTIFICATION_INPUT');
     return collectionContext(repo, input);
+  })
+  .add('GET', '/api/extension/edition-market', ({ repo, query }) => {
+    const input = identificationInput(query);
+    if (!input) fail('INVALID_IDENTIFICATION_INPUT');
+    return editionMarket(repo, input);
   })
   .add('GET', '/api/extension/shopping', ({ repo }) => extensionShopping(repo))
   .add('GET', '/api/extension/wardrobe', ({ repo, query }) => {

@@ -85,6 +85,7 @@
     "src/collector-photos.mjs",
     "src/collector-upgrade.mjs",
     "src/extension-collection.mjs",
+    "src/extension-market.mjs",
     "src/extension-shopping.mjs",
     "src/collector-rarity.mjs",
     "src/collector-digest.mjs",

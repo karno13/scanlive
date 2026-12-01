@@ -72,6 +72,10 @@ export function extensionShopping(repository, { at = Date.now(), limit = SHOPPIN
       author: authors.get(String(volume.works[0]?.workId ?? '')) ?? null,
       maxPrice: volume.maxPrice ?? null,
       offerPrice: cheapest ? Number(cheapest.price) : null,
+      // The offer's own page (any source of the catalogue); the owner opens it with a click.
+      offerUrl:
+        cheapest && String(cheapest.url).startsWith('https://') ? String(cheapest.url) : null,
+      offerSource: cheapest ? String(cheapest.source) : null,
       inPrice,
       left,
       total,

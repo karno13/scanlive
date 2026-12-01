@@ -43,6 +43,9 @@
   const collectionBox = node('div');
   collectionBox.setAttribute('aria-live', 'polite');
   collectionBox.setAttribute('aria-label', 'Kolekcja');
+  const marketBox = node('div');
+  marketBox.setAttribute('aria-live', 'polite');
+  marketBox.setAttribute('aria-label', 'Rynek wydania');
   const refresh = node('button', 'Odśwież wycenę');
   refresh.type = 'button';
   const form = node('form');
@@ -97,6 +100,7 @@
   tools.append(totals, condition, createDraft, draft);
   let bookTitle = '';
   let collectionData = null;
+  let marketData = null;
   let previousPrice = null;
   function calculate() {
     const amounts = fields.map(({ value }) => grosze(value));
@@ -134,6 +138,7 @@
       previousPrice = current;
       calculate();
       renderCollection();
+      renderMarket();
     }
   }
   for (const input of fields) input.addEventListener('input', calculate);
@@ -215,7 +220,18 @@
       ? result.error
       : (result.data.candidates || []).map((item) => item.title).join(' · ') || 'Brak dopasowania.';
   });
-  panel.append(header, live, collectionBox, info, refresh, node('hr'), form, tools, cover);
+  panel.append(
+    header,
+    live,
+    collectionBox,
+    marketBox,
+    info,
+    refresh,
+    node('hr'),
+    form,
+    tools,
+    cover,
+  );
   const open = node('button', 'BookFlip');
   open.type = 'button';
   open.hidden = true;
@@ -290,6 +306,27 @@
       collectionBox.append(row);
     }
   }
+  // „Taniej u…” and the 4-week spread of the certain edition; links are plain anchors the owner clicks.
+  function renderMarket() {
+    marketBox.replaceChildren();
+    for (const { text, url } of globalThis.bookflipCollection.market(marketData, previousPrice)) {
+      const row = node('p', url ? '' : text);
+      if (url && url.startsWith('https://')) {
+        const link = node('a', text);
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        row.append(link);
+      } else if (url) row.textContent = text;
+      marketBox.append(row);
+    }
+  }
+  async function showMarket(id, run) {
+    const result = await send({ type: 'bookflip:edition-market', id, ...pageEvidence() });
+    if (run !== generation || currentId !== id) return;
+    marketData = result.ok ? result.data : null;
+    renderMarket();
+  }
   async function showCollection(id, run) {
     const result = await send({ type: 'bookflip:collection', id, ...pageEvidence() });
     if (run !== generation || currentId !== id) return;
@@ -343,6 +380,7 @@
     info.replaceChildren();
     if (!result.ok) return line(info, result.error);
     showCollection(id, run);
+    showMarket(id, run);
     if (result.missing) {
       line(info, 'Nie ma tej oferty w bazie.');
       return suggest(id, run);
@@ -403,7 +441,9 @@
     coverRun++;
     bookTitle = '';
     collectionData = null;
+    marketData = null;
     collectionBox.replaceChildren();
+    marketBox.replaceChildren();
     previousPrice = null;
     for (const input of fields) input.value = input.defaultValue;
     draft.value =

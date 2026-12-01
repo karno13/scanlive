@@ -4,6 +4,7 @@ import { vintedSearchUrl } from './shared.mjs';
 const summary = document.getElementById('summary');
 const list = document.getElementById('list');
 const refresh = document.getElementById('refresh');
+const BOOKFLIP = 'http://127.0.0.1:4317';
 const money = (n) => (n / 100).toFixed(2).replace('.', ',') + ' zł';
 
 function row(item) {
@@ -11,7 +12,13 @@ function row(item) {
   if (item.inPrice) li.className = 'hit';
   const name = document.createElement('div');
   name.className = 'name';
-  name.textContent = item.title + ' · tom ' + item.number;
+  // The title opens the collection in BookFlip (a click of the owner; the volume has no own address).
+  const open = document.createElement('a');
+  open.href = BOOKFLIP + '/?view=mine';
+  open.target = '_blank';
+  open.rel = 'noopener noreferrer';
+  open.textContent = item.title + ' · tom ' + item.number;
+  name.append(open);
   const meta = document.createElement('div');
   meta.className = 'meta';
   const parts = [item.collection + ' (brakuje ' + item.left + ' z ' + item.total + ')'];
@@ -23,6 +30,14 @@ function row(item) {
     const hit = document.createElement('strong');
     hit.textContent = ' · oferta w Twojej cenie';
     meta.append(hit);
+  }
+  if (item.inPrice && typeof item.offerUrl === 'string' && item.offerUrl.startsWith('https://')) {
+    const offer = document.createElement('a');
+    offer.href = item.offerUrl;
+    offer.target = '_blank';
+    offer.rel = 'noopener noreferrer';
+    offer.textContent = 'Otwórz ofertę' + (item.offerSource ? ' (' + item.offerSource + ')' : '');
+    li.append(offer);
   }
   const url = vintedSearchUrl(item.title, item.author);
   if (url) {

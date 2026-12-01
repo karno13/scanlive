@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (361) — Wtyczka Vinted 0.7.0: „Taniej u…” i rozkład cen wydania
+
+- **„Taniej u…”:** panel oferty pokazuje do 3 tańszych ofert tego samego wydania z katalogu (cena, źródło, „widziana … temu”, odnośnik, który otwierasz sam). Wydanie musi być pewne (przypisanie oferty albo ISBN z sumą kontrolną), nigdy sam tytuł; sprzedane, niedostępne, zestawy i ceny od 10 000 zł są pomijane. Gdy nic nie jest tańsze: „Najtańsza znana oferta tego wydania”. To zapisane ceny — sprawdź aktualną.
+- **Rozkład cen:** „4 tyg.: n ofert, min–max, mediana” z ofert wydania widzianych w ostatnich 28 dniach (bez krzywej: tylko 2,2% ofert ma więcej niż jeden punkt ceny).
+- **Popup:** kliknięcie tytułu otwiera Kolekcję w BookFlipie, a wiersz z ofertą w Twojej cenie ma link „Otwórz ofertę” (dowolne źródło z katalogu). Brak adresu do konkretnego tomu — otwiera się widok „Mój”.
+- Nowa trasa tylko do odczytu `GET /api/extension/edition-market` (na liście tras sparowanej wtyczki); wtyczka nadal nie wysyła żadnych żądań do Vinted. Zapytanie na kopii bazy: mediana 0,28 ms, p95 0,9 ms (200 ofert). Po aktualizacji przeładuj rozszerzenie i kartę.
+- **Błąd:** link „Szukaj na Vinted” w popupie zamieniał każde „s” w tytule i nazwisku na spację („Ostatnie” → „O tatnie”); naprawione z testami.
+- **Błąd:** odmowa parowania (403) przy otwarciu popupu nie ustawiała odznaki „!”.
+- Karta „w Twojej cenie” oznacza cenę w limicie „Kupuję do” któregokolwiek z brakujących tomów książki (liczy się najwyższy limit).
+
 ## 2026-12-01 (360) — Wtyczka Vinted 0.6.0: lista zakupowa, popup i „w Twojej cenie”
 
 - **„★ W Twojej cenie”:** karta na liście Vinted, której książka jest pewnie brakującym tomem z limitem „Kupuję do”, dostaje na początku tę plakietkę (żółte tło), gdy widoczna cena jest nie wyższa od limitu. W Kolekcji okazją jest brak tomu, nie rabat, więc ta plakietka jest wyraźniejsza niż handlowe „Okazja”. Bez widocznej ceny wtyczka nic nie twierdzi.

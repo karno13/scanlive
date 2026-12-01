@@ -68,3 +68,10 @@ a {
   color: #5d7476;
   font-size: 11px;
 }
+.name a {
+  color: inherit;
+  text-decoration: none;
+}
+.name a:hover {
+  text-decoration: underline;
+}

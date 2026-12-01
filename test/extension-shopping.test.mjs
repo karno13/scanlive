@@ -96,6 +96,22 @@ test('the shopping list: closest to complete first, a shared book once, limit an
   }
 });
 
+test('the shopping list links the offer; a cheaper foreign-language offer is no „w Twojej cenie”', () => {
+  const { catalog, repository, dysk, volumeOf } = fixture();
+  try {
+    updateVolume(repository, volumeOf(dysk.id, 4), { maxPrice: 2000 });
+    const eryk = () =>
+      extensionShopping(repository, { at: AT }).items.find((i) => i.title === 'Eryk');
+    assert.equal(eryk().offerUrl, 'https://www.vinted.pl/items/101-x');
+    assert.equal(eryk().offerSource, 'Vinted');
+    repository.database.prepare("UPDATE editions SET language='en' WHERE work_id='eryk'").run();
+    assert.equal(eryk().offerPrice, null);
+    assert.equal(eryk().inPrice, false);
+  } finally {
+    catalog.close?.();
+  }
+});
+
 test('GET /api/extension/shopping reads only and is open to the paired extension', async () => {
   const { catalog, repository } = fixture();
   const server = createLocalAppServer({ catalogProvider: () => catalog });
@@ -185,6 +201,14 @@ test('search link: title plus the author surname, no ISBN, encoded; only the pop
   assert.equal(searchPhrase('Terry Pratchett: Mort', 'Terry Pratchett'), 'Terry Pratchett: Mort');
   assert.equal(searchPhrase('...Eryk', null), 'Eryk');
   assert.equal(searchPhrase('', 'X'), '');
+  // Regression (0.6.0): a lost backslash turned every „s” into a space.
+  assert.equal(
+    searchPhrase('Ostatnie życzenie', 'Sapkowski, Andrzej'),
+    'Ostatnie życzenie Sapkowski',
+  );
+  assert.equal(searchPhrase('Sen nocy', 'Andrzej Sapkowski'), 'Sen nocy Sapkowski');
+  assert.equal(searchPhrase('  Sen   nocy  ', 'Andrzej Sapkowski'), 'Sen nocy Sapkowski');
+  assert.equal(searchPhrase('…Sen nocy', null), 'Sen nocy');
   const url = new URL(vintedSearchUrl('Żółty miecz & co', 'Kowalski, Jan'));
   assert.equal(url.origin + url.pathname, 'https://www.vinted.pl/catalog');
   assert.equal(url.searchParams.get('search_text'), 'Żółty miecz & co Kowalski');
