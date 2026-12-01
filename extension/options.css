@@ -38,3 +38,19 @@ button {
   color: #4a6466;
   font-size: 12px;
 }
+h2 {
+  font-size: 15px;
+  color: #006c70;
+  margin-top: 24px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.check input {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}

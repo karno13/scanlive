@@ -360,10 +360,15 @@
     DUPLICATE_VOLUME: 'ten sam tom w paczce',
     TOO_MANY: 'za dużo tomów naraz',
   };
-  function bundle(data) {
+  // `currentId` is the listing the panel is on (none on a profile): a parcel that does not contain
+  // it would be refused by the worker, so no button is offered.
+  function bundle(data, currentId) {
     const info = data?.status === 'ok' ? data.bundle : null;
     if (
       !info ||
+      (currentId != null &&
+        (!Array.isArray(info.offerIds) ||
+          !info.offerIds.map(String).includes(String(currentId)))) ||
       !/^\d{1,20}$/.test(String(data.sellerId)) ||
       !Array.isArray(info.offerIds) ||
       info.offerIds.length < 2 ||
@@ -398,8 +403,8 @@
   // Puts the two-click button into `container` (textContent only). `send(message)` is the worker call;
   // `paired` false shows nothing. The armed state falls back after 8 s; the second click sends once.
   const CONFIRM_DELAY_MS = 700;
-  function mountBundle(container, data, paired, send, onDone) {
-    const offer = paired ? bundle(data) : null;
+  function mountBundle(container, data, paired, send, onDone, currentId) {
+    const offer = paired ? bundle(data, currentId) : null;
     if (!offer) return;
     const button = document.createElement('button');
     button.type = 'button';

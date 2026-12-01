@@ -226,6 +226,8 @@ Jedna linijka na plik: do czego służy. Kod serwera leży w `src/` (od 2026-11-
 - `extension/popup.html`, `extension/popup.js`, `extension/popup.css` — Popup wtyczki: lista zakupowa z linkami „Szukaj na Vinted” (zwykły link, otwiera go właściciel); `extension/card-state.js` — czysta logika kart list (stan, plakietka „w Twojej cenie”, ranking)
 - `test/extension-shopping.test.mjs` — Lista zakupowa, plakietki kart z limitem, wydanie obce, omnibus, link wyszukiwania, logika kart, ostrzeżenie o błędnym ID
 - `extension/selectors.js` — jedyne miejsce z selektorami i wzorcami DOM Vinted (karty, cena, tytuł, opis z ISBN, link sprzedawcy, typ strony); pierwszy skrypt treści, liczniki trafień dla raportu
+- `extension/notify.mjs` — Powiadomienia wtyczki (0.12): czyste decyzje (nowe ID ofert, pierwsze uruchomienie, odstęp 30 min, cisza 22–7, limit 500 ID) i `runNotify` z `chrome` jako argumentem; `extension/notification-icon.png` — ikona powiadomienia
+- `test/extension-notify.test.mjs` — Powiadomienia: wybór nowych ID, baza przy pierwszym uruchomieniu, odstęp, granice ciszy nocnej, limit stanu, teksty, runner z atrapą chrome
 - `extension/CHECKLIST.md` — 10 punktów do odhaczenia przez właściciela na żywym Vinted w Edge (z miejscem na wyniki i raporty)
 - `extension/page-check.js` — Raport diagnostyczny („i” w panelu i na pasku: liczby trafień, połączenie, sparowanie, bez treści strony) i kanarek selektorów: czy strona listy Vinted ma odnośniki do ofert, a parser kart nic nie rozpoznał (komunikat na pasku wtyczki)
 - `test/extension-routes.test.mjs` — Trasy `/api/extension/*` przez HTTP (kody 400, stany kart, tylko odczyt), stały ID z klucza manifestu, kanarek, walidacja ceny i strażnik bezpieczeństwa kodu rozszerzenia

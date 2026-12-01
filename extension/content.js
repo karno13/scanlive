@@ -404,6 +404,7 @@
         status.ok && status.paired === true,
         send,
         () => showCollection(id, run),
+        id,
       );
     }
   }

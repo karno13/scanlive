@@ -199,6 +199,26 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
   na kartach tylko dla ofert z listy sprzedawcy (dostępne, bez „złe dopasowanie”),
   z pamięcią podręczną na 60 s.
 
+## Powiadomienia (0.12.0)
+
+- Uprawnienie `notifications`. Przy tym samym odświeżeniu co odznaka (start przeglądarki,
+  co 15 minut) wtyczka sprawdza, czy na liście zakupowej pojawiła się **nowa** oferta
+  brakującego tomu w cenie ≤ „Kupuję do” (klucz: ID oferty w BookFlip; serwer zwraca je
+  w polu `deals` odpowiedzi `shopping`). Jedno zbiorcze powiadomienie systemowe:
+  „2 nowe oferty w Twojej cenie: «Tom 1», «Tom 2» — zapisana cena, sprawdź aktualną”.
+  To cena zapisana przez BookFlip przy skanie, nie sprawdzenie na żywo.
+- Pierwsze odświeżenie (brak zapisanego stanu) tylko ustala stan — bez powiadomienia.
+  Stan „już widziane” (ostatnie 500 ID) jest w `chrome.storage.local`; ta sama oferta nie
+  powiadamia drugi raz. Najwyżej jedno powiadomienie na 30 minut; cisza nocna 22:00–7:00
+  (czas lokalny, zaległe oferty pokazuje po 7:00).
+- Kliknięcie otwiera ofertę z katalogu (jedna nowa) albo BookFlip (kilka). Dwa przełączniki
+  w opcjach wtyczki (oba domyślnie włączone): powiadomienia i cisza nocna. Wyłączone
+  powiadomienia nie gromadzą zaległości — po ponownym włączeniu ruszają od stanu bieżącego.
+- Poprawka: przycisk „cała paczka” na ogłoszeniu znika, gdy paczka z serwera nie zawiera
+  oglądanego ogłoszenia (wtyczka by ją odrzuciła).
+- Po aktualizacji przeładuj rozszerzenie (nowe uprawnienie); Edge może poprosić o jego
+  zatwierdzenie.
+
 ## Parowanie i szybkie akcje (0.8)
 
 Odczyt działa od razu. Zapis (dwie szybkie akcje) wymaga tokena, bo to pierwsza

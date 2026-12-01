@@ -375,11 +375,12 @@ test('only the worker reads the token; the options page only writes it', () => {
     assert.doesNotMatch(read(name), /storage\.local|bookflipToken|X-BookFlip-Token/, name);
   assert.match(read('background.js'), /X-BookFlip-Token/);
   assert.match(read('background.js'), /TRUSTED_CONTEXTS/);
-  assert.doesNotMatch(read('options.js'), /storage\.local\.get|X-BookFlip-Token/);
+  // The options page reads only its own notification switches (PREFS_KEY), never the token.
+  assert.doesNotMatch(read('options.js'), /storage\.local\.get\((?!PREFS_KEY\))|X-BookFlip-Token/);
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(manifest.options_ui.page, 'options.html');
-  assert.deepEqual(manifest.permissions, ['storage', 'alarms']);
-  assert.equal(manifest.version, '0.11.1');
+  assert.deepEqual(manifest.permissions, ['storage', 'alarms', 'notifications']);
+  assert.equal(manifest.version, '0.12.0');
 });
 
 test('npm run extension-token pairs the database it is pointed at, a rerun replaces the token', async () => {

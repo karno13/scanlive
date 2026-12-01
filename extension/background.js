@@ -10,6 +10,7 @@ import {
   summarizeHunter,
   summarizeOffer,
 } from './shared.mjs';
+import { NOTIFICATION_ID, STATE_KEY, runNotify } from './notify.mjs';
 
 const BASE = 'http://127.0.0.1:4317';
 const ALARM = 'bookflip-shopping';
@@ -60,11 +61,26 @@ async function refreshBadge() {
     });
     if (response.status === 403) return setBadge('!', 'BookFlip odrzucił dostęp (parowanie).');
     if (!response.ok) return setBadge('', '');
-    applyBadge(await response.json());
+    const data = await response.json();
+    applyBadge(data);
+    // The same refresh decides about a notification; a failure there never touches the badge.
+    await runNotify({ api: chrome, data }).catch(() => 0);
   } catch {
     setBadge('', '');
   }
 }
+// A click opens the one offer (its https link from the catalogue) or BookFlip itself; the target was
+// stored with the notification. Nothing is fetched from Vinted.
+chrome.notifications?.onClicked.addListener(async (id) => {
+  if (id !== NOTIFICATION_ID) return;
+  const stored = await chrome.storage.local.get(STATE_KEY);
+  const target = stored[STATE_KEY]?.target;
+  chrome.notifications.clear(id);
+  chrome.tabs.create({
+    url:
+      typeof target === 'string' && target.startsWith('https://') ? target : BASE + '/?view=mine',
+  });
+});
 function applyBadge(data) {
   const { text } = badgeFor(data);
   setBadge(text, text ? text + ' brakujących tomów w Twojej cenie' : '');

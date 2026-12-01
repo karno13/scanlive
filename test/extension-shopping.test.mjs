@@ -112,6 +112,27 @@ test('the shopping list links the offer; a cheaper foreign-language offer is no 
   }
 });
 
+test('the shopping list carries offer ids and a separate list of every in-price offer', () => {
+  const { catalog, repository, dysk, volumeOf, offers } = fixture();
+  try {
+    updateVolume(repository, volumeOf(dysk.id, 4), { maxPrice: 2000 });
+    updateVolume(repository, volumeOf(dysk.id, 3), { maxPrice: 1000 });
+    const list = extensionShopping(repository, { at: AT, limit: 1 });
+    assert.equal(list.items.length, 1, 'the visible rows are limited');
+    const eryk = offers.find((o) => o.id === 'eryk').offerId;
+    assert.deepEqual(
+      list.deals.map((d) => [d.offerId, d.title, d.price, d.url]),
+      [[eryk, 'Eryk', 1500, 'https://www.vinted.pl/items/101-x']],
+      'only offers in the owner’s price, not limited to the visible rows',
+    );
+    const all = extensionShopping(repository, { at: AT });
+    assert.ok(all.items.every((item) => typeof item.offerId === 'string' || item.offerId === null));
+    assert.equal(all.items.find((item) => item.title === 'Eryk').offerId, eryk);
+  } finally {
+    catalog.close?.();
+  }
+});
+
 test('GET /api/extension/shopping reads only and is open to the paired extension', async () => {
   const { catalog, repository } = fixture();
   const server = createLocalAppServer({ catalogProvider: () => catalog });

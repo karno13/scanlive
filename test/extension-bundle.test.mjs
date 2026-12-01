@@ -294,6 +294,10 @@ test('panel button: two clicks, one request; none without pairing or with fewer 
   assert.equal(panel.bundle({ ...data, bundle: null }), null);
   assert.equal(panel.bundle({ ...data, bundle: { offerIds: ['1'], offers: 1, volumes: 1 } }), null);
   assert.equal(panel.bundle({ ...data, sellerId: '7a' }), null);
+  // On a listing the parcel must contain the open listing (the worker refuses it otherwise).
+  assert.ok(panel.bundle(data, '2'), 'the open listing is in the parcel');
+  assert.equal(panel.bundle(data, '9'), null, 'the open listing is not in the parcel: no button');
+  assert.ok(panel.bundle(data), 'on a profile there is no listing to check');
   const make = () => {
     const el = { children: [], hidden: false, disabled: false, listeners: {}, textContent: '' };
     el.addEventListener = (type, fn) => (el.listeners[type] = fn);

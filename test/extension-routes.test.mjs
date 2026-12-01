@@ -325,7 +325,7 @@ test('the diagnostic report holds codes and counts only, never page data', () =>
   const { buildReport } = scope.bookflipPage;
   const secret = 'Tajny tytuł 9788373196032 cena 24,99 zł token abc123 oferta 987654321';
   const report = buildReport({
-    version: '0.11.1',
+    version: '0.12.0',
     pageType: 'oferta',
     probes: [
       { name: 'cena oferty', count: 1, expected: true },
@@ -337,7 +337,7 @@ test('the diagnostic report holds codes and counts only, never page data', () =>
     paired: secret,
     canary: secret,
   });
-  assert.match(report, /Wersja wtyczki: 0\.11\.1/);
+  assert.match(report, /Wersja wtyczki: 0\.12\.0/);
   assert.match(report, /Typ strony: oferta/);
   assert.match(report, /- cena oferty: 1\n/);
   assert.match(report, /- tytuł oferty: 0 \(podejrzany\)/);

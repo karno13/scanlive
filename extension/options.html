@@ -24,6 +24,17 @@
       </div>
     </form>
     <p id="status" role="status"></p>
+    <h2>Powiadomienia</h2>
+    <p>
+      Jedno zbiorcze powiadomienie systemowe o nowych ofertach w Twojej cenie (najwyżej raz na 30
+      minut). To cena zapisana w BookFlip, nie sprawdzenie na żywo — zajrzyj na ofertę.
+    </p>
+    <label class="check">
+      <input id="notify-enabled" type="checkbox" /> Powiadamiaj o nowych ofertach w mojej cenie
+    </label>
+    <label class="check">
+      <input id="notify-quiet" type="checkbox" /> Cisza nocna 22:00–7:00 (zaległe pokażę po 7:00)
+    </label>
     <p class="note">
       Ponowne uruchomienie <code>npm run extension-token</code> unieważnia poprzedni token. Token
       jest przechowywany tylko w tej przeglądarce i wysyłany wyłącznie do lokalnego BookFlip.

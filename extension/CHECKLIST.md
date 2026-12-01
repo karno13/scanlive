@@ -11,7 +11,7 @@ Wersja wtyczki: ______ (edge://extensions) · Data: ______ · Wersja Edge: _____
 ## 1. Załadowanie
 
 `edge://extensions` → tryb dewelopera → „Załaduj rozpakowane” → katalog `extension`.
-Brak czerwonego „Błędy” przy wtyczce; wersja 0.11.1.
+Brak czerwonego „Błędy” przy wtyczce; wersja 0.12.0.
 
 Wynik: ______________________________
 
@@ -68,6 +68,20 @@ Wynik: ______________________________
 
 Na ikonie wtyczki liczba brakujących tomów w Twojej cenie (lub brak odznaki, gdy nie
 ma nic do pokazania); czerwony „!” oznacza odrzucone parowanie — wróć do kroku 3.
+
+Wynik: ______________________________
+
+## 8a. Powiadomienie o nowej ofercie w Twojej cenie
+
+W opcjach wtyczki „Powiadamiaj o nowych ofertach w mojej cenie” jest włączone.
+Pierwsze odświeżenie po instalacji tylko ustala stan (bez powiadomienia). Gdy po
+kolejnym skanie BookFlip pojawi się nowa oferta brakującego tomu w cenie ≤ „Kupuję do”
+(sprawdź w popupie), w ciągu 15 minut (alarm odznaki) przychodzi jedno zbiorcze
+powiadomienie systemowe z dopiskiem „zapisana cena, sprawdź aktualną”. Klik w nie
+otwiera ofertę (jedna) albo BookFlip (kilka). Między 22:00 a 7:00 powiadomień nie
+ma (zaległe po 7:00); najwyżej jedno na 30 minut. Wyłączenie przełącznika zatrzymuje je.
+Jeśli system (Windows: Skupienie / Nie przeszkadzać) wycisza powiadomienia Edge,
+sprawdź to najpierw.
 
 Wynik: ______________________________
 

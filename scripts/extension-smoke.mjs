@@ -439,6 +439,54 @@ try {
   assert.equal(links[5][0], 'https://www.vinted.pl/member/457');
   assert.equal(links[6][0], 'https://www.vinted.pl/member/456');
   assert.ok(links.every(([, target]) => target === '_blank'));
+  // Notifications: notify.mjs (no imports) runs in the browser against a fake chrome.notifications.
+  const notifyPage = await browser.newPage();
+  const notifyErrors = [];
+  notifyPage.on('pageerror', (error) => notifyErrors.push(error.message));
+  await notifyPage.route('**/*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>n</title>' }),
+  );
+  await notifyPage.goto('https://www.vinted.pl/ext/notify');
+  const notified = await notifyPage.evaluate(
+    async (source) => {
+      const { runNotify, NOTIFICATION_ID } = await import(
+        'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(source)))
+      );
+      const store = {};
+      const created = [];
+      const api = {
+        storage: {
+          local: {
+            get: async (keys) => Object.fromEntries([keys].flat().map((key) => [key, store[key]])),
+            set: async (values) => Object.assign(store, values),
+          },
+        },
+        notifications: { create: async (id, options) => created.push({ id, options }) },
+        runtime: { getURL: (path) => 'chrome-extension://smoke/' + path },
+      };
+      const deal = (n) => ({
+        offerId: 'Vinted:' + n,
+        title: 'Tom ' + n,
+        price: 1800,
+        url: 'https://www.vinted.pl/items/' + n,
+      });
+      const noon = new Date(2026, 11, 1, 12).getTime();
+      const baseline = await runNotify({ api, data: { deals: [deal(1)] }, now: noon });
+      const sent = await runNotify({
+        api,
+        data: { deals: [deal(1), deal(2)] },
+        now: noon + 3_600_000,
+      });
+      return { baseline, sent, created, NOTIFICATION_ID };
+    },
+    await readFile(new URL('../extension/notify.mjs', import.meta.url), 'utf8'),
+  );
+  assert.equal(notified.baseline, 0);
+  assert.equal(notified.sent, 1);
+  assert.equal(notified.created.length, 1);
+  assert.equal(notified.created[0].id, notified.NOTIFICATION_ID);
+  assert.match(notified.created[0].options.message, /^Nowa oferta w Twojej cenie: «Tom 2»/);
+  assert.deepEqual(notifyErrors, []);
   assert.deepEqual(popupErrors, []);
   assert.deepEqual(errors, []);
   console.log('Extension smoke passed with 80 and 600 local cards, canary and orphan teardown.');

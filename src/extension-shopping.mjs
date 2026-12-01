@@ -9,6 +9,7 @@ import { collectionDetail } from './collector.mjs';
 /** @typedef {{ database: import('node:sqlite').DatabaseSync }} Repo */
 
 export const SHOPPING_LIMIT = 10;
+const DEALS_LIMIT = 30;
 
 /**
  * @param {Repo} repository
@@ -81,10 +82,28 @@ export function extensionShopping(repository, { at = Date.now(), limit = SHOPPIN
       total,
     };
   });
+  // The notifications' input: every missing volume with an offer in the owner's price (not only the
+  // first `limit` rows), each keyed by the offer's id; the price is the stored one.
+  const deals = rows
+    .map((entry, index) => ({ entry, item: items[index] }))
+    .filter(({ item }) => item.inPrice && item.offerUrl)
+    .slice(0, DEALS_LIMIT)
+    .map(({ entry, item }) => ({
+      offerId: String(entry.volume.cheapest.offerId),
+      volumeId: item.volumeId,
+      title: item.title,
+      price: item.offerPrice,
+      url: item.offerUrl,
+      source: item.offerSource,
+    }));
   return {
     total: items.length,
     inPrice: items.filter((item) => item.inPrice).length,
-    items: items.slice(0, limit),
+    items: items.slice(0, limit).map((item, index) => ({
+      ...item,
+      offerId: rows[index].volume.cheapest ? String(rows[index].volume.cheapest.offerId) : null,
+    })),
+    deals,
   };
 }
 

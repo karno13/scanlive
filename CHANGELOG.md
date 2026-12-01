@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (367) — Wtyczka Vinted 0.12.0: powiadomienia o nowych ofertach w Twojej cenie
+
+- **Powiadomienie systemowe:** gdy po skanie BookFlip pojawi się **nowa** oferta brakującego tomu w cenie ≤ „Kupuję do”, wtyczka (przy tym samym odświeżeniu co odznaka, co 15 minut) pokazuje jedno zbiorcze powiadomienie: „2 nowe oferty w Twojej cenie: «Tom 1», «Tom 2» — zapisana cena, sprawdź aktualną”. To cena zapisana w BookFlip, nie sprawdzenie na żywo. Kliknięcie otwiera ofertę (gdy jest jedna) albo BookFlip.
+- **Bez hałasu:** pierwsze odświeżenie po instalacji tylko ustala stan; ta sama oferta nie powiadamia drugi raz (pamięta 500 ostatnich); najwyżej jedno powiadomienie na 30 minut; cisza nocna 22:00–7:00 (zaległe po 7:00). W opcjach wtyczki dwa przełączniki, oba domyślnie włączone.
+- Odpowiedź `GET /api/extension/shopping` ma pole `deals` (wszystkie oferty w cenie, do 30, z ID oferty) i `offerId` przy wierszach. Nowe uprawnienie `notifications` — przeładuj rozszerzenie i zatwierdź je.
+- **Błąd:** przycisk „cała paczka” na ogłoszeniu pojawiał się także wtedy, gdy paczka nie zawierała oglądanego ogłoszenia, a wtyczka by ją odrzuciła; teraz go nie ma.
+- Wtyczka nadal nie była sprawdzona na prawdziwym Vinted; powiadomienia sprawdzono na atrapie `chrome.notifications` (testy i smoke w Edge), nie na prawdziwym systemie. Punkt 8a w `extension/CHECKLIST.md`.
+
 ## 2026-12-01 (366) — Wtyczka Vinted 0.11.1: diagnostyka i selektory w jednym pliku
 
 - **Jeden plik z selektorami:** cały układ strony Vinted (karty, cena, tytuł, opis z ISBN, link sprzedawcy, typ strony) jest w `extension/selectors.js`; po zmianie układu Vinted poprawia się tylko ten plik. Zachowanie bez zmian.
