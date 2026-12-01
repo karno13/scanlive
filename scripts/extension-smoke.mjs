@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const scripts = await Promise.all(
-  ['purchase.js', 'content.js', 'cards.js'].map((file) =>
+  ['purchase.js', 'collection.js', 'content.js', 'cards.js'].map((file) =>
     readFile(new URL('../extension/' + file, import.meta.url), 'utf8'),
   ),
 );
@@ -42,6 +42,21 @@ try {
               ok: true,
               data: { title: 'Mort', matched: true, storedPrice: 2500, worth: { estimate: 4000 } },
             };
+          if (message.type === 'bookflip:collection')
+            return {
+              ok: true,
+              data: {
+                status: 'ok',
+                basis: 'offer',
+                suggestion: false,
+                state: 'missing',
+                offerCondition: 'good',
+                volumes: [
+                  { collection: 'Świat Dysku', number: 3, state: 'missing', maxPrice: 2500 },
+                ],
+                more: 0,
+              },
+            };
           if (message.type === 'bookflip:wardrobe')
             return {
               ok: true,
@@ -58,7 +73,13 @@ try {
           return {
             ok: true,
             data: {
-              items: message.ids.map((id) => ({ id, status: 'deal', price: 2000, estimate: 4000 })),
+              items: message.ids.map((id) => ({
+                id,
+                status: 'deal',
+                price: 2000,
+                estimate: 4000,
+                collection: 'missing',
+              })),
             },
           };
         },
@@ -73,6 +94,8 @@ try {
   await open('/items/123');
   await page.getByText(/Cena widoczna na Vinted/).waitFor();
   await page.getByText(/Cena zapisana w bazie/).waitFor();
+  await page.getByText(/Brakuje Ci: tom 3 z «Świat Dysku»/).waitFor();
+  await page.getByText(/ta cena mieści się w limicie/).waitFor();
   await page.getByText('Kalkulator i szkic ogłoszenia').click();
   await page.getByLabel('Dostawa i ochrona').fill('5');
   await page.getByText(/ROI: 60.0%/).waitFor();
@@ -93,6 +116,12 @@ try {
     globalThis.bookflipRequests.filter((message) => message.type === 'bookflip:cards'),
   );
   assert.ok(batches.length > 0 && batches.every(({ ids }) => ids.length <= 8));
+  assert.ok(
+    await page
+      .getByText(/brakuje w kolekcji/)
+      .first()
+      .isVisible(),
+  );
   assert.deepEqual(errors, []);
   console.log('Extension smoke passed with 80 local cards and bounded batches.');
 } finally {

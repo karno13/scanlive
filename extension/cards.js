@@ -124,11 +124,13 @@
         : item?.status === 'deal' && pagePrice != null && pagePrice !== item.price
           ? 'stale'
           : item?.status;
+    const collectionBadge = globalThis.bookflipCollection.badge(item?.collection);
     const text = item
       ? 'BF: ' +
         (labels[state] || 'Brak danych') +
         (item.estimate != null ? ' · ~' + money(item.estimate) : '') +
         (item.suggestedTitle ? ' · ' + item.suggestedTitle : '') +
+        (collectionBadge ? ' · ' + collectionBadge : '') +
         (pagePrice != null
           ? ' · Vinted ' + money(pagePrice)
           : item.price != null

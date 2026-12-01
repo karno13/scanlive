@@ -40,6 +40,9 @@
   header.append(node('h2', 'BookFlip Enhanced'), close);
   const info = node('div');
   info.setAttribute('aria-live', 'polite');
+  const collectionBox = node('div');
+  collectionBox.setAttribute('aria-live', 'polite');
+  collectionBox.setAttribute('aria-label', 'Kolekcja');
   const refresh = node('button', 'Odśwież wycenę');
   refresh.type = 'button';
   const form = node('form');
@@ -93,6 +96,7 @@
   createDraft.type = 'button';
   tools.append(totals, condition, createDraft, draft);
   let bookTitle = '';
+  let collectionData = null;
   let previousPrice = null;
   function calculate() {
     const amounts = fields.map(({ value }) => grosze(value));
@@ -129,6 +133,7 @@
       if (price.value === old) price.value = next;
       previousPrice = current;
       calculate();
+      renderCollection();
     }
   }
   for (const input of fields) input.addEventListener('input', calculate);
@@ -210,7 +215,7 @@
       ? result.error
       : (result.data.candidates || []).map((item) => item.title).join(' · ') || 'Brak dopasowania.';
   });
-  panel.append(header, live, info, refresh, node('hr'), form, tools, cover);
+  panel.append(header, live, collectionBox, info, refresh, node('hr'), form, tools, cover);
   const open = node('button', 'BookFlip');
   open.type = 'button';
   open.hidden = true;
@@ -269,6 +274,28 @@
     const isbnText = evidence.join(' ; ');
     return { title, isbnText: isbnText.length <= 180 ? isbnText : '' };
   }
+  // Context of the owner's collections: read-only, from the offer's match or an ISBN in the
+  // description; a title-only match is shown as a labelled suggestion.
+  function renderCollection() {
+    collectionBox.replaceChildren();
+    for (const { tone, text } of globalThis.bookflipCollection.lines(
+      collectionData,
+      previousPrice,
+    )) {
+      const row = node('p', text);
+      row.style.cssText =
+        'padding:6px 8px;border-radius:6px;border-left:4px solid ' +
+        (tone === 'missing' ? '#b45309' : tone === 'better' ? '#0b6bcb' : '#008b70') +
+        ';background:#f0f6f6';
+      collectionBox.append(row);
+    }
+  }
+  async function showCollection(id, run) {
+    const result = await send({ type: 'bookflip:collection', id, ...pageEvidence() });
+    if (run !== generation || currentId !== id) return;
+    collectionData = result.ok ? result.data : null;
+    renderCollection();
+  }
   async function suggest(id, run) {
     const evidence = pageEvidence();
     line(info, 'Szukam dopasowań w katalogu…');
@@ -315,6 +342,7 @@
     refresh.disabled = false;
     info.replaceChildren();
     if (!result.ok) return line(info, result.error);
+    showCollection(id, run);
     if (result.missing) {
       line(info, 'Nie ma tej oferty w bazie.');
       return suggest(id, run);
@@ -369,6 +397,8 @@
     hunterGeneration++;
     coverRun++;
     bookTitle = '';
+    collectionData = null;
+    collectionBox.replaceChildren();
     previousPrice = null;
     for (const input of fields) input.value = input.defaultValue;
     draft.value =

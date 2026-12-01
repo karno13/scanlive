@@ -215,6 +215,7 @@ Jedna linijka na plik: do czego służy. Kod serwera leży w `src/` (od 2026-11-
 - `extension/` — Prywatne rozszerzenie Chrome/Edge (Manifest V3, instalacja „Załaduj rozpakowane”): panel na stronie ogłoszenia Vinted, wyceny na kartach list, identyfikacja nowych ofert, analiza szafy sprzedawcy, kalkulator zakupu; czyta tylko widoczną stronę, pyta wyłącznie lokalny BookFlip. Instrukcja: `extension/README.md`
 - `src/extension-cards.mjs` — `GET /api/extension/cards`: wyceny kart ogłoszeń po ID ofert Vinted (do 20 naraz)
 - `src/extension-identification.mjs` — `GET /api/extension/identify`: dopasowanie ogłoszenia spoza bazy po ISBN z opisu (suma kontrolna) albo sugestie po tytule; bez zapisu i bez przypisania
+- `src/extension-collection.mjs` — `GET /api/extension/collection` i plakietki kart: kontekst „Kolekcji” dla ogłoszenia (brakuje / masz / w drodze, „Kupuję do”, lepszy egzemplarz) po dopasowaniu oferty lub ISBN; tytuł tylko jako oznaczona sugestia; tylko odczyt
 - `scripts/extension-smoke.mjs` — Test rozszerzenia w Chrome (Playwright) na symulowanej stronie Vinted
 - `AGENTS.md` — Zasady pracy nad rozszerzeniem dla agentów innych niż Claude Code
 
