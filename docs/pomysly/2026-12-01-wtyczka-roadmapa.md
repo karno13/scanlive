@@ -277,3 +277,116 @@ Stan wyjściowy **[F]**: 0.5.0 (kontekst Kolekcji w panelu i na kartach), 0.5.1 
 - [2026-12-01] product-innovator → koordynator (ustalenie): czujnik pasywny odrzucony (Vinted, „Nie wolno Ci”: boty, automatyczne pobieranie danych, zgrywanie zawartości ekranu, indeksowanie; brak zdania o rozszerzeniach, odczyt obcięty). Zostaje jawny „Zapisz w BookFlip” na jednej ofercie (cykl 4), bez opisu i danych sprzedawcy; `docs/pomysly/2026-12-01-wtyczka-roadmapa.md` runda 2.
 - [2026-12-01] product-innovator → qa-reviewer, scanner-specialist (pytanie): cykl 3 dodaje pierwsze trasy zapisu z originu wtyczki (token w `chrome.storage.local`, nagłówek `X-BookFlip-Token`, lista 3 tras w `src/tailscale-access.mjs:86`). Proszę o przegląd modelu zagrożeń i o odpowiedź na pytanie o `upsertOffer`/`origin` z rundy 1 przed cyklem 4.
 - [2026-12-01] product-innovator → collector-specialist (pytanie): cykl 2 i 5 potrzebują odczytu „inne aktywne oferty tego samego wydania” i „pewne braki u sprzedawcy” w jednym zapytaniu; czy istnieje funkcja, którą mogę wskazać, czy dodać w `extension-collection.mjs`?
+
+
+
+# Runda 3 (2026-12-01)
+
+Autor: product-innovator. **[F]** = fakt z repozytorium lub odczytanego źródła, **[H]** = hipoteza. Rozmiar: S (do 1 cyklu), M (2–3), L (4+).
+Uwaga redakcyjna: ta sekcja leży w osobnym pliku, bo agent nie miał narzędzia edycji; należy ją dopiąć na końcu `2026-12-01-wtyczka-roadmapa.md` (`cat` na koniec) albo zostawić jako plik obok.
+
+## Stan wyjściowy
+
+- **[F]** Wtyczka 0.10.0 (manifest): uprawnienia `storage`, `alarms`, host tylko `127.0.0.1`, skrypty treści tylko na `vinted.pl`. Zapis tylko przez `POST /api/extension/action` z tokenem. W toku 0.11.0 (kolejka paczki, „cała paczka w drodze”, „kończy «X»” na kartach).
+- **[F]** Selektory DOM Vinted są w 3 plikach: `cards.js` (7 wywołań `querySelector`/`data-testid`), `content.js` (10), `collection.js` (1). Kanarek (`page-check.js`) wykrywa tylko „0 kart na liście”, nie mówi który selektor padł.
+- **[F]** BookFlip ma presety kolekcji (`collectorPresets()`, `src/collector.mjs:137`: Herezja Horusa 47 tomów, polska bibliografia Warhammera 93, Warhammer 40 000 46) i `createCollection({ text })` z parserem wklejonej listy (`parseCanon`, `src/series-canon.mjs:83`). Własna seria spoza presetów = wklejony tekst.
+- **[F]** 16 antykwariatów jest już skanowanych przez bramkę (`ANTIQUARIAN_SOURCES`, `src/antiquarian-sources.mjs:759`), więc ich oferty są w katalogu bez udziału wtyczki.
+- **[F]** Wtyczka nie używa `commands`, `notifications` ani `contextMenus` (grep po `extension/` = 0).
+
+## Oceny zasad stron spoza Vinted (tylko odczyt otwartych stron, 2026-12-01)
+
+- **lubimyczytac.pl [F, odczyt „informacje-prawne”, regulamin §2 ust. 6, odczyt obcięty w §18]:** zakazane są m.in. „pobieranie w sposób automatyczny i w jakimkolwiek celu” elementów serwisu i bazy (pkt 2), „używanie programów (botów) generujących zapytania do serwerów” (pkt 11), kopiowanie części lub całości serwisu (pkt 1); §6 ust. 4 zastrzega prawo do bazy danych, §9 ust. 6 kopiowanie treści tylko za zgodą. O rozszerzeniach przeglądarki brak zdania w odczytanej części. `robots.txt`: ścieżki `/cykl/` i `/serie` nie są zablokowane dla `*`; boty AI (GPTBot, ClaudeBot, CCBot…) zablokowane w całości. **Wniosek:** wtyczka, która z otwartej strony serii wyciąga listę tytułów i zapisuje ją w BookFlip, jest „automatycznym pobieraniem” i „kopiowaniem” — nie robimy tego. Dopuszczalny, lekki wariant: odczyt jednego tytułu/autora/ISBN z otwartej strony książki i wysłanie go do lokalnego BookFlipa wyłącznie po status („masz / brakuje w «X»”), bez zapisu i bez własnych żądań (to samo, co robimy na Vinted).
+- **Goodreads [H, nieodczytane w tej rundzie]:** znane z zakazu scrapingu i zamkniętego API; zakładam jak lubimyczytac i nie planuję pracy. Do sprawdzenia przed jakąkolwiek decyzją, nie przed zamknięciem tej rundy.
+- **Biblioteka Narodowa [H]:** katalog to dane publiczne, BookFlip już czyta BN przez adapter metadanych, więc nakładka na stronę katalogu BN nie daje nic, czego aplikacja nie ma. Odpada z wartości, nie z zasad.
+- **Antykwariaty [F]:** oferty już są w katalogu (skan przez bramkę). Nakładka na stronie sklepu dałaby tylko „czy ta pozycja jest brakiem w Kolekcji” — wartość realna, ale zależna od tego, czy właściciel w ogóle otwiera te sklepy ręcznie (nie wiemy). Decyzja przez pomiar (cykl 5).
+
+## Główny wniosek rundy (kwestionowanie założenia)
+
+**„Wejście do Kolekcji z zewnętrznej strony wymaga wtyczki” — fałsz.** Najtańsze, w pełni zgodne z regulaminem wejście to kopiuj-wklej wykonany przez właściciela (zaznacz stronę serii, Ctrl+C) do istniejącego pola „wklejona lista” w kreatorze Kolekcji. Brakuje tylko sprawdzenia, czy `parseCanon` radzi sobie z surowym tekstem takiej strony (numeracja „Tom 3”, powtórzenia tytułów, wydania). To zadanie dla collector-specialist, bez zmian w wtyczce: eksperyment = właściciel wkleja jedną serię z lubimyczytac, mierzymy poprawnie rozpoznane tomy. Pomysł „utwórz kolekcję z serii jednym kliknięciem we wtyczce” **odrzucam** (ToS wyżej).
+
+## Pomysły (dywergencja, krótko)
+
+| # | Pomysł | Wartość | Rozmiar | Ryzyko |
+| - | ------ | ------- | ------- | ------ |
+| A | Raport diagnostyczny + jeden plik selektorów + lista kontrolna „na żywo” | wysoka (utrzymanie) | S | niskie |
+| B | Powiadomienia systemowe o nowej ofercie w cenie z odznaki | wysoka | S–M | niskie (szum) |
+| C | Porównanie ofert (przypinanie, tabela w popupie) + 3 skróty klawiszowe | średnia | M | niskie |
+| D | „W drodze” w popupie z jednym kliknięciem „Dotarło” | średnio-wysoka | S–M | niskie |
+| E | Inne strony: najpierw pomiar, potem adapter (antykwariat albo status na lubimyczytac) | niepewna | L | średnie (ToS) |
+| F | Własna seria z lubimyczytac przez wklejenie (parser, bez wtyczki) | wysoka | S | brak |
+| G | Menu kontekstowe „Sprawdź w BookFlip” na zaznaczonym tytule | niska | S | brak |
+| H | Szafa sprzedawcy jako „lista do przejrzenia” w popupie | niska (jest w panelu) | S | niskie |
+| I | Zapis ofert w tle / czujnik / OCR zdjęć z CDN | — | — | odrzucone w rundzie 2 |
+| J | Telefon (trasa „Wklej link”) | zależna od użycia telefonu | S–M | niskie |
+
+Trzy najlepsze: **A, B, D** (A odblokowuje wszystko inne, bo agenci nie widzą żywego Vinted; B zamienia pasywną odznakę w sygnał; D domyka pętlę kupna). Porównanie (C) jest czwarte, E piąte i warunkowe.
+
+## Cykle (kolejność wdrożenia)
+
+### Cykl 1 (S, 0.11.1) — Diagnostyka i lista kontrolna „na żywo”
+- **Teza:** agenci nie mogą otworzyć logowanego Vinted, więc każda zmiana układu strony wychodzi dopiero u właściciela. Dajemy mu jedną czynność: „Skopiuj raport” — i jeden plik, w którym selektory leżą razem.
+- **Zakres:** (1) nowy `extension/selectors.js` (czysty obiekt nazwa → selektor/funkcja, ładowany jako pierwszy skrypt treści; reszta kodu bierze selektory stąd — dziś 18 wywołań w `cards.js`, `content.js`, `collection.js`); (2) raport w opcjach i w panelu: wersja wtyczki, typ strony (oferta/lista/profil), dla każdej nazwy selektora „znaleziono N / 0”, liczba kart, wynik kanarka, status połączenia z BookFlipem (kod 200/403/brak) — **bez treści ze strony** (żadnych tytułów, cen, nazw, adresów poza typem strony); (3) `docs/pomysly/wtyczka-lista-kontrolna-vinted.md`: 10 punktów do odhaczenia przez właściciela na żywym Vinted (oferta znana/nieznana, lista wyszukiwania, profil, ulubione, zmiana ceny po nawigacji bez przeładowania, 403 po usunięciu tokena, „W Twojej cenie”, popup, odznaka, akcje zapisu), po każdym „skopiuj raport”.
+- **Pliki:** `extension/selectors.js` (nowy), `extension/manifest.json` (kolejność skryptów, wersja), `extension/cards.js`, `content.js`, `collection.js`, `page-check.js`, `options.html/.js`, `scripts/extension-smoke.mjs`, nowy test `test/extension-selectors.test.mjs`, `docs/REPOSITORY-MAP.md`, `extension/README.md`, `CHANGELOG.md`.
+- **Akceptacja:** (a) test: każdy `data-testid`/selektor użyty w kodzie wtyczki jest zadeklarowany w `selectors.js` (statyczny przegląd listy nazw, nie tekstu źródła — raport zwraca nazwy i zgodnie z testem muszą się pokrywać z użytymi kluczami); (b) smoke: fixture ze zmienionymi `data-testid` daje raport z listą nazw „0” i czerwoną kropką kanarka; (c) test: raport nie zawiera żadnego ze stringów z fixture (tytuł, cena, nazwa sprzedawcy); (d) `npm run verify` zielony.
+- **Ryzyko:** niskie. Pułapka: kolejność skryptów w manifeście i `scripts/extension-smoke.mjs` (wpis scanner-specialist z 2026-12-01). Refaktor selektorów nie może zmienić zachowania — porównać wyniki smoke przed/po.
+- **Pierwszy eksperyment:** dodać sam raport (bez przenoszenia selektorów) i poprosić właściciela o jedno wklejenie na żywo; resztę robić dopiero po zobaczeniu realnych „0”.
+
+### Cykl 2 (S–M, 0.12.0) — Powiadomienia o ofercie w cenie
+- **Teza:** odznaka na ikonie wymaga, żeby właściciel na nią spojrzał; jedna cicha systemowa notyfikacja „Nowa oferta w Twojej cenie: «Tom 5», 18 zł” zamienia sygnał w działanie.
+- **Zakres:** `chrome.notifications` (nowe uprawnienie `notifications`, opisane w README jak `alarms`). Przy odświeżeniu odznaki (co 15 min, istniejący GET `shopping`) liczymy oferty w cenie, które nie były w ostatnim stanie (klucz: id oferty + cena). Pierwsze uruchomienie = tylko baza odniesienia, bez powiadomienia. Jedno zbiorcze powiadomienie na odświeżenie, najwyżej 1 na 30 min, cisza 22:00–7:00 (czas lokalny), przełącznik „Powiadomienia” w opcjach (domyślnie włączony, jedno pole, zero wpisywania). Kliknięcie otwiera stronę oferty z katalogu (link jak „Otwórz ofertę” w popupie) w nowej karcie — tylko po kliknięciu. Stan (ostatnie 200 kluczy) w `chrome.storage.local`.
+- **Pliki:** `extension/notify.js` (czysta logika `newDeals(previous, current)`, importowana przez `background.js`; `// @ts-check` jeśli pasuje do `shared.mjs`), `extension/background.js`, `extension/options.*`, `extension/manifest.json`, `test/extension-notify.test.mjs`, `docs/FEATURE-NOTES.md`, `extension/README.md`, `CHANGELOG.md`.
+- **Akceptacja:** testy czystej funkcji: baza odniesienia nie powiadamia; ta sama oferta w tej samej cenie nie powiadamia ponownie; spadek ceny tej samej oferty powiadamia; 403 i brak BookFlipa nie powiadamiają; cisza nocna i limit 30 min; ≥ 3 nowe oferty = jedna notyfikacja z liczbą; wyłączony przełącznik = zero notyfikacji.
+- **Ryzyko:** szum (łagodzone limitem i ciszą). Uczciwe ograniczenie **[H]**: świeżość powiadomienia = świeżość skanu BookFlipa (wtyczka niczego nie sprawdza na Vinted), więc notyfikacja mówi „BookFlip właśnie zobaczył”, a nie „jest teraz”; tekst musi pisać „zapisana cena, sprawdź aktualną”. Zależność: pole id oferty i linku w odpowiedzi `shopping` (popup już je pokazuje) — potwierdzić z collector-specialist.
+- **Pierwszy eksperyment:** tydzień z włączonymi powiadomieniami, licznik w storage (ile wysłano, ile kliknięto) widoczny w raporcie z cyklu 1.
+
+### Cykl 3 (M, 0.13.0) — „W drodze” w popupie z jednym kliknięciem „Dotarło”
+- **Teza:** wtyczka potrafi już „Kupione — w drodze”; brakuje drugiej połowy, więc stan „w drodze” gnije do ręcznej zmiany w aplikacji.
+- **Zakres:** sekcja „W drodze (N)” w popupie (z `GET /api/extension/shopping` lub nowej trasy tylko do odczytu); przycisk „Dotarło” przy tomie → nowa akcja `received` w `POST /api/extension/action` (serwer sam ustala tom z ID wydania/oferty, stan egzemplarza z oferty lub „dobry” jako wartość domyślna do poprawienia w aplikacji; idempotentne: drugie kliknięcie nic nie zmienia). Wymaga funkcji w `collector*.mjs`, która zamienia egzemplarz „w drodze” na „mam” — **sprawdzić, czy istnieje** (collector-specialist); jeśli tak, to tylko adapter w `extension-actions.mjs`.
+- **Pliki:** `src/extension-actions.mjs`, `src/extension-shopping.mjs` (lista w drodze), `extension/popup.*`, `extension/background.js`, `test/extension-writes.test.mjs`, `docs/FEATURE-NOTES.md`.
+- **Akceptacja:** test: `received` bez tokena = 403; dwa kliknięcia = jeden egzemplarz „mam”, drugie bez błędu; tom bez egzemplarza „w drodze” = 409 z czytelnym kodem, nie zapis; nie rusza ręcznie ustawionego stanu egzemplarza; popup po akcji odświeża listę.
+- **Ryzyko:** niskie-średnie (zapis). Obowiązuje reguła z wpisów QA: wszystkie zapisy przez jedną transakcję, wynik idempotentny. Uwaga o danych **[F, pamięć projektu]**: funkcje wymagające wpisów właściciela były nieużywane; tu wpis to jedno kliknięcie, więc wartość trzeba zmierzyć (ile „w drodze” starszych niż 14 dni na kopii).
+- **Pierwszy eksperyment:** policzyć na kopii egzemplarze „w drodze” starsze niż 14 dni (jeśli 0 — cykl spada niżej).
+
+### Cykl 4 (M, 0.14.0) — Porównanie ofert i skróty klawiszowe
+- **Teza:** kolekcjoner często waha się między dwiema–trzema ofertami tego samego tomu (cena, stan, sprzedawca z innymi brakami). Dziś porównuje je w głowie na kilku kartach.
+- **Zakres:** przycisk „Porównaj” w panelu oferty (do 6 pozycji w `chrome.storage.local`, bez wysyłania treści), nowa zakładka popupu „Porównanie”: tabela cena zapisana / stan (z BookFlipa) / źródło / wydanie / „w Twojej cenie” / „N Twoich braków u sprzedawcy” / link, sortowanie po cenie. Dane z nowej trasy `GET /api/extension/compare?ids=…` (≤ 6 ID, tylko odczyt, składanie z `collectionCards`, `sellerGaps`, `edition-market`). Skróty (`commands` w manifeście, bez nowych uprawnień): `Alt+Shift+B` zwiń/rozwiń panel, `Alt+Shift+N` przewiń do następnej karty „brakuje/w Twojej cenie” (przewija stronę właściciel, wtyczka nie wykonuje żądań), `Alt+Shift+P` dodaj ofertę do porównania.
+- **Pliki:** `src/extension-compare.mjs` (nowy, wiersz w `docs/REPOSITORY-MAP.md`), `src/api-routes.mjs`, `src/tailscale-access.mjs` (lista GET), `extension/panel`/`content.js`, `extension/popup.*`, `extension/manifest.json`, `test/extension-compare.test.mjs`.
+- **Akceptacja:** test: ≥ 7 ID = 400; oferta nieznana w katalogu = wiersz „brak w katalogu”, nie błąd całej trasy; sugestia po tytule nigdy nie dostaje „w Twojej cenie”; kolejność stabilna przy równych cenach; smoke: skrót dodaje i usuwa pozycję, 0 żądań poza 127.0.0.1.
+- **Ryzyko:** niskie. Skróty mogą kolidować ze skrótami przeglądarki (użytkownik zmienia je w `chrome://extensions/shortcuts`; domyślne wybrać z `Alt+Shift`).
+- **Pierwszy eksperyment:** same skróty `B` i `N` (S) przez tydzień, przed budową tabeli; jeśli właściciel ich nie używa, porównanie spada.
+
+### Cykl 5 (L, warunkowy) — Inne strony: pomiar, potem jeden adapter
+- **Teza:** wtyczka jako „wejście” z innych serwisów ma sens tylko tam, gdzie właściciel faktycznie kupuje, a BookFlip nie ma jeszcze danych.
+- **Krok 0 (S, bez wtyczki, wykonać zaraz):** na kopii `data/bookflip-catalog.sqlite` policzyć, z których z 16 źródeł antykwariackich pochodzą oferty pewnie dopasowane do brakujących tomów w presetach, oraz ile z nich BookFlip ma w ogóle dziś (tabela źródło → oferty → brakujące tomy z ofertą). Jeśli antykwariaty dają < 10% trafień w braki, adapter sklepu nie ma sensu (oferty już są w katalogu, a nakładka powielałaby aplikację).
+- **Krok 1 (tylko jeśli krok 0 uzasadni):** architektura adapterów: `extension/sites/<host>.js` z deklaracją selektorów (ISBN, cena, tytuł) i **opcjonalnymi** uprawnieniami hosta (`optional_host_permissions` + `chrome.scripting.registerContentScripts`, prośba o zgodę per sklep w opcjach), żeby manifest nie dostał 16 hostów naraz. Pierwszy adapter: sklep z największą liczbą trafień z kroku 0. Pokazuje ten sam panel „Kolekcja / Taniej u…” po ISBN ze strony produktu. Zero zapisu do katalogu, tylko GET lokalny.
+- **Krok 1b (osobna, niezależna decyzja):** status „masz / brakuje w «X»” na stronie książki lubimyczytac (jeden tytuł, autor, ISBN z otwartej strony → lokalny GET; bez list i bez serii). Wcześniej: sprawdzić, czy właściciel w ogóle używa lubimyczytac w procesie zakupu (inaczej nie robić) i doczytać §18 regulaminu (odczyt był obcięty).
+- **Pliki (krok 1):** `extension/sites/*.js`, `extension/manifest.json`, `extension/options.*`, `scripts/extension-smoke.mjs`, fixture strony produktu (zapisany przez właściciela ręcznie, nie pobierany przez agentów).
+- **Akceptacja:** (krok 0) tabela liczb w `docs/pomysly/`; (krok 1) smoke na fixture, brak zapytań poza 127.0.0.1, wtyczka bez zgody na host nie ładuje się na stronie sklepu.
+- **Ryzyko:** średnie (zależność od HTML sklepu, regulamin sklepu nieczytany). Rozmiar L, dlatego dopiero po cyklach 1–4.
+
+### Poza wtyczką (do przekazania, bez cyklu wtyczki)
+- **F — własna seria z lubimyczytac przez wklejenie (collector-specialist, S):** sprawdzić `parseCanon` na surowym tekście skopiowanym przez właściciela ze strony serii; dopisać tolerancję (prefiks „Tom N”, „#N”, nawiasy z rokiem, powtórzone tytuły) i test na krótkim, własnym, syntetycznym tekście (nie na skopiowanej treści serwisu). Kryterium: ≥ 90% tomów rozpoznanych w 3 seriach wklejonych przez właściciela.
+- **J — telefon:** bez zmian w stosunku do rundy 2 (D7), wciąż warunkowy.
+
+## Kolejność i uzasadnienie
+
+1. **Cykl 0.11.0** (w toku) — dokończyć.
+2. **Cykl 1 (diagnostyka, S)** — pierwszy, bo każdy następny cykl dotyka selektorów i potrzebuje sprzężenia zwrotnego z żywego Vinted; koszt mały, ryzyko niskie.
+3. **Cykl 2 (powiadomienia, S–M)** — największy zysk na „zero-wejściowość”: właściciel nie musi niczego otwierać ani klikać, żeby dowiedzieć się o okazji.
+4. **Cykl 3 (Dotarło, M)** — domyka pętlę kupna; po pomiarze starych „w drodze”.
+5. **Cykl 4 (porównanie i skróty, M)** — wygoda, nie nowa zdolność; skróty najpierw jako tani test użycia.
+6. **Cykl 5 (inne strony, L)** — krok 0 zrobić od razu (to zapytanie na kopii), resztę dopiero z liczbą.
+
+## Założenia, które kwestionuję w tej rundzie
+
+- **„Wtyczka to wejście do Kolekcji z innych stron.”** Dla serii wystarczy Ctrl+C i istniejące pole wklejania; wtyczka tylko dodaje ryzyko ToS (lubimyczytac §2 ust. 6 pkt 1, 2, 11).
+- **„Odznaka wystarcza jako powiadomienie.”** Wymaga spojrzenia na pasek; zero-wejściowa wartość leży w jednej notyfikacji.
+- **„Więcej stron = więcej wartości.”** Oferty 16 antykwariatów są już w katalogu; nakładka na ich stronach ma wartość tylko, jeśli właściciel je ręcznie przegląda — to do zmierzenia, nie do założenia.
+- **„Lista kontrolna jakości wystarczy.”** Bez raportu, który wraca do agentów, lista skończy się „działa chyba”; dlatego raport jest częścią cyklu 1.
+- **„Selektory w trzech plikach to koszt akceptowalny.”** Przy 18 wywołaniach każda zmiana Vinted to przeszukiwanie kodu; jeden plik konfiguracji to najtańsze utrzymanie, choć nie usuwa zależności od cudzego HTML.
+
+## Dla zespołu (runda 3)
+
+- [2026-12-01] product-innovator → koordynator (ustalenie): runda 3 w `docs/pomysly/2026-12-01-wtyczka-runda3.md` (do dopięcia na koniec roadmapy). Kolejność: 1 diagnostyka/selektory (0.11.1), 2 powiadomienia (0.12.0), 3 „Dotarło” (0.13.0), 4 porównanie + skróty (0.14.0), 5 inne strony (pomiar najpierw). „Utwórz kolekcję z serii” z lubimyczytac przez wtyczkę odrzucone (regulamin §2 ust. 6 pkt 1, 2, 11).
+- [2026-12-01] product-innovator → collector-specialist (pytanie): (a) czy istnieje funkcja zamieniająca egzemplarz „w drodze” na „mam” do użycia w akcji `received`? (b) czy odpowiedź `shopping` ma id oferty i link na wiersz (potrzebne do klucza powiadomień)? (c) sprawdź `parseCanon` na wklejonym tekście strony serii (cel ≥ 90% tomów); `src/series-canon.mjs:83`, `src/extension-shopping.mjs`.
+- [2026-12-01] product-innovator → market-intelligence (pytanie): krok 0 cyklu 5 — tabela „źródło antykwariackie → oferty pewnie dopasowane do brakujących tomów” na kopii `data/bookflip-catalog.sqlite`; czy masz gotowe zapytanie?
