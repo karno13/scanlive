@@ -10,6 +10,17 @@ export function listingId(raw) {
 }
 
 export function requestPath(message, senderUrl) {
+  if (message?.type === 'bookflip:shopping') {
+    // Only the extension's own popup may ask for the shopping list.
+    try {
+      const url = new URL(senderUrl);
+      return url.protocol === 'chrome-extension:' && url.pathname === '/popup.html'
+        ? '/api/extension/shopping'
+        : null;
+    } catch {
+      return null;
+    }
+  }
   if (message?.type === 'bookflip:wardrobe') {
     try {
       const url = new URL(senderUrl);
@@ -147,4 +158,36 @@ export function summarizeHunter(data) {
     inStock: data.inStock ?? null,
     chance: data.liquidity?.chance ?? null,
   };
+}
+
+// Search phrase for a missing volume: its title and the author's surname (never an ISBN — the
+// title is only a search phrase, not evidence). The surname is left out when the title has it.
+export function searchPhrase(title, author) {
+  const clean = String(title ?? '')
+    .replace(/^[.…s]+/, '')
+    .replace(/s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  const name = String(author ?? '').trim();
+  const surname = name.includes(',') ? name.split(',')[0].trim() : name.split(/s+/).pop();
+  if (!clean) return '';
+  return surname && !clean.toLowerCase().includes(surname.toLowerCase())
+    ? clean + ' ' + surname
+    : clean;
+}
+
+// A plain Vinted search link; only the owner opens it (a click in the popup), the extension fetches nothing.
+export function vintedSearchUrl(title, author) {
+  const phrase = searchPhrase(title, author);
+  return phrase
+    ? 'https://www.vinted.pl/catalog?' + new URLSearchParams({ search_text: phrase })
+    : null;
+}
+
+// Toolbar badge for the shopping list: the number of missing volumes with an offer in the owner's price.
+export function badgeFor(data) {
+  const count = Number(data?.inPrice);
+  return Number.isInteger(count) && count > 0
+    ? { text: count > 99 ? '99+' : String(count) }
+    : { text: '' };
 }

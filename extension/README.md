@@ -133,10 +133,20 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - **Po przeładowaniu rozszerzenia** stara karta z osieroconym skryptem sama usuwa
   pasek i plakietki (odśwież kartę, aby wrócić do działania).
 
+## Lista zakupowa, popup i plakietka „w Twojej cenie” (0.6)
+
+- **Karty list:** gdy książka z karty jest pewnie brakującym tomem z limitem „Kupuję do”, a **widoczna** cena jest nie wyższa, karta zaczyna się od „★ W Twojej cenie (do X zł)” na wyraźnym żółtym tle — w Kolekcji okazją jest brakujący tom, nie rabat. Bez widocznej ceny (jeszcze się nie wczytała) wtyczka niczego nie twierdzi; cena oferty nie zawiera dostawy.
+- **Filtr „Wyróżnij brakujące tomy”** na pasku list: obrysowuje karty brakujących tomów, niczego nie ukrywa i nie przyciemnia. Pasek pokazuje też liczbę „brakuje w kolekcji”.
+- **Popup** (ikona wtyczki): do 10 brakujących tomów, kolekcje najbliższe skompletowania najpierw, z limitem „Kupuję do”, najtańszą ofertą z bazy i linkiem **Szukaj na Vinted** (tytuł + nazwisko autora, nigdy ISBN). Link otwiera się dopiero po Twoim kliknięciu w nowej karcie; wtyczka niczego z Vinted nie pobiera. Książka będąca tomem dwóch kolekcji albo już posiadana w innej jest na liście raz.
+- **Odznaka** na ikonie: liczba brakujących tomów z ofertą w bazie w cenie ≤ „Kupuję do”. Odświeżana przy starcie przeglądarki, co 15 minut (uprawnienie `alarms`) i przy otwarciu popupu — jedno lokalne GET. Gdy BookFlip nie działa, odznaka jest pusta; „!” oznacza odmowę parowania (403).
+- **Wydanie nie-polskie** nie dostaje „brakuje” ani werdyktu limitu (jak alarmy Kolekcji): panel pisze „Inne wydanie (język: …)”. Książka wypełniająca kilka tomów jednej kolekcji, z których część masz, jest „masz część tomów”, nie „masz”.
+- Trasa `GET /api/extension/shopping` jest tylko do odczytu i na liście tras sparowanej wtyczki. Po aktualizacji przeładuj rozszerzenie (nowe uprawnienie `alarms` i popup).
+- Błędna wartość `BOOKFLIP_EXTENSION_ID` (nie `off` i nie 32 litery a–p) daje jednorazowe ostrzeżenie w logu serwera.
+
 ## Testy
 
 ```sh
-node --test test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
+node --test test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
 npm run verify
 node scripts/extension-smoke.mjs
 ```

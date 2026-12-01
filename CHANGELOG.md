@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (360) — Wtyczka Vinted 0.6.0: lista zakupowa, popup i „w Twojej cenie”
+
+- **„★ W Twojej cenie”:** karta na liście Vinted, której książka jest pewnie brakującym tomem z limitem „Kupuję do”, dostaje na początku tę plakietkę (żółte tło), gdy widoczna cena jest nie wyższa od limitu. W Kolekcji okazją jest brak tomu, nie rabat, więc ta plakietka jest wyraźniejsza niż handlowe „Okazja”. Bez widocznej ceny wtyczka nic nie twierdzi.
+- **Filtr „Wyróżnij brakujące tomy”** obrysowuje karty brakujących tomów (nic nie ukrywa); pasek pokazuje, ile kart to brakujące tomy.
+- **Popup wtyczki:** lista zakupowa — do 10 brakujących tomów, najbliższe skompletowania kolekcje pierwsze, z „Kupuję do”, najtańszą ofertą z bazy i linkiem „Szukaj na Vinted” (tytuł + nazwisko autora, bez ISBN). Link otwierasz sam; wtyczka niczego z Vinted nie pobiera. Nowa trasa tylko do odczytu `GET /api/extension/shopping`.
+- **Odznaka na ikonie:** liczba brakujących tomów z ofertą w bazie w Twojej cenie; odświeżana co 15 min i przy otwarciu popupu (jedno lokalne żądanie). Po aktualizacji przeładuj rozszerzenie (nowe uprawnienie „alarms”).
+- **Błąd:** wydanie w innym języku niż polski pokazywało „brakuje w kolekcji” i werdykt „w limicie”, choć Kolekcja liczy tylko polskie — teraz panel pisze „Inne wydanie (język: …)”, bez plakietki i limitu.
+- **Błąd:** książka wypełniająca kilka tomów jednej kolekcji (np. omnibus), z których część masz, była „masz”; teraz „masz część tomów”.
+- Plakietki list mają test zachowania (czysta logika w `card-state.js`): zmiana ceny strony unieważnia „Okazję”, cena odczytana później jest ponawiana. Tekst limitu: „cena oferty (bez dostawy) mieści się w limicie”. Błędny `BOOKFLIP_EXTENSION_ID` daje jednorazowe ostrzeżenie w logu. Bez migracji.
+
 ## 2026-12-01 (359) — Wtyczka Vinted 0.5.1: stały identyfikator i odporność
 
 - **Parowanie od razu:** rozszerzenie ma teraz stały identyfikator (`cgdopfjjkbcgiaekpmgediafpakiplaf`, z pola `key` w manifeście), a BookFlip akceptuje go domyślnie — bez ustawiania `BOOKFLIP_EXTENSION_ID` i bez restartu. Inne identyfikatory nadal są odrzucane (403), a pierwsze odrzucenie jest zapisane w logu serwera z gotową linią do wklejenia.

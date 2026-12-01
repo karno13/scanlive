@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>BookFlip — lista zakupowa</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Do kupienia</h1>
+      <button id="refresh" type="button">Odśwież</button>
+    </header>
+    <p id="summary" role="status">Wczytuję listę z BookFlip…</p>
+    <ol id="list"></ol>
+    <p class="note">
+      Linki otwierają zwykłe wyszukiwanie na Vinted po Twoim kliknięciu; wtyczka niczego z Vinted
+      nie pobiera. Cena „w bazie” to ostatnia zapisana, nie bieżąca.
+    </p>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

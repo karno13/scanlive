@@ -7,9 +7,10 @@
 import { volumeState } from './collector.mjs';
 import { upgradeWishes, CONDITION_RANK } from './collector-upgrade.mjs';
 import { identifyListing } from './extension-identification.mjs';
+import { isPolishLanguage } from './price-targets.mjs';
 
 /** @typedef {{ database: import('node:sqlite').DatabaseSync, transaction: (work: () => any) => any }} Repo */
-/** @typedef {'missing'|'owned'|'ordered'|'skipped'} State */
+/** @typedef {'missing'|'owned'|'ordered'|'skipped'|'partial'} State */
 
 export const MAX_CONTEXT_VOLUMES = 5;
 
@@ -72,10 +73,20 @@ export function volumesOfWorks(repository, workIds) {
 
 /**
  * One state for a book that may be a volume of several collections (counted once): owned wins,
- * then on its way, then missing.
- * @param {{ state: State }[]} volumes @returns {State|null}
+ * then on its way, then missing. An omnibus (one book filling several volumes of the same
+ * collection, some owned and some not) is „partial”, never „owned”.
+ * @param {{ state: State, collectionId?: string }[]} volumes @returns {State|null}
  */
 export function bookState(volumes) {
+  /** @type {Map<string, Set<string>>} */
+  const byCollection = new Map();
+  for (const volume of volumes) {
+    const set = byCollection.get(String(volume.collectionId ?? '')) ?? new Set();
+    set.add(volume.state);
+    byCollection.set(String(volume.collectionId ?? ''), set);
+  }
+  if ([...byCollection.values()].some((set) => set.has('owned') && set.has('missing')))
+    return 'partial';
   for (const state of /** @type {State[]} */ (['owned', 'ordered', 'missing', 'skipped']))
     if (volumes.some((volume) => volume.state === state)) return state;
   return null;
@@ -87,7 +98,7 @@ export function bookState(volumes) {
  */
 function workVolumes(repository, volumes) {
   const byVolume = new Map(volumes.map((volume) => [volume.volumeId, volume]));
-  /** @type {Map<string, { volumeId: string, state: State }[]>} */
+  /** @type {Map<string, { volumeId: string, state: State, maxPrice: number|null, collectionId: string }[]>} */
   const map = new Map();
   for (const link of /** @type {any[]} */ (
     repository.database
@@ -112,13 +123,23 @@ function workVolumes(repository, volumes) {
  * @returns {Map<string, State>}
  */
 export function collectionStates(repository, offerIds) {
-  /** @type {Map<string, State>} */
+  return new Map([...collectionCards(repository, offerIds)].map(([id, card]) => [id, card.state]));
+}
+
+/**
+ * Like `collectionStates`, plus „Kupuję do” (grosze): for a missing book the highest limit among
+ * its missing volumes, null when none has one. Only a missing book carries a limit.
+ * @param {Repo} repository @param {string[]} offerIds
+ * @returns {Map<string, { state: State, maxPrice: number|null }>}
+ */
+export function collectionCards(repository, offerIds) {
+  /** @type {Map<string, { state: State, maxPrice: number|null }>} */
   const result = new Map();
   if (!offerIds.length) return result;
   const rows = /** @type {any[]} */ (
     repository.database
       .prepare(
-        `SELECT DISTINCT m.offer_id AS offerId, e.work_id AS workId
+        `SELECT DISTINCT m.offer_id AS offerId, e.work_id AS workId, e.language
            FROM offer_matches m JOIN editions e ON e.id = m.edition_id
           WHERE m.status = 'active' AND e.is_unknown = 0
             AND m.offer_id IN (SELECT value FROM json_each(?))
@@ -126,19 +147,30 @@ export function collectionStates(repository, offerIds) {
       )
       .all(JSON.stringify(offerIds))
   );
-  const volumes = volumesOfWorks(repository, [...new Set(rows.map((row) => String(row.workId)))]);
+  // Only Polish editions (or ones with no language stated) fill a volume, as in collector-alarm.mjs.
+  const polish = rows.filter((row) =>
+    isPolishLanguage(row.language == null ? '' : String(row.language)),
+  );
+  const volumes = volumesOfWorks(repository, [...new Set(polish.map((row) => String(row.workId)))]);
   if (!volumes.length) return result;
   const byWork = workVolumes(repository, volumes);
-  /** @type {Map<string, { volumeId: string, state: State }[]>} */
+  /** @type {Map<string, { volumeId: string, state: State, maxPrice: number|null }[]>} */
   const perOffer = new Map();
-  for (const row of rows) {
+  for (const row of polish) {
     const list = perOffer.get(String(row.offerId)) ?? [];
     list.push(...(byWork.get(String(row.workId)) ?? []));
     perOffer.set(String(row.offerId), list);
   }
   for (const [offerId, list] of perOffer) {
     const state = bookState(list);
-    if (state) result.set(offerId, state);
+    if (!state) continue;
+    const limits = list
+      .filter((volume) => volume.state === 'missing' && volume.maxPrice != null)
+      .map((volume) => Number(volume.maxPrice));
+    result.set(offerId, {
+      state,
+      maxPrice: state === 'missing' && limits.length ? Math.max(...limits) : null,
+    });
   }
   return result;
 }
@@ -172,6 +204,20 @@ export function collectionContext(repository, input, at = Date.now()) {
       .all(offerId)
   ).map((row) => String(row.workId));
   let basis = 'offer';
+  /** @type {string|null} */
+  let language = null;
+  {
+    const languages = /** @type {any[]} */ (
+      database
+        .prepare(
+          `SELECT e.language FROM offer_matches m JOIN editions e ON e.id = m.edition_id
+            WHERE m.offer_id = ? AND m.status = 'active' AND e.is_unknown = 0`,
+        )
+        .all(offerId)
+    ).map((row) => (row.language == null ? '' : String(row.language)));
+    // One Polish edition among them is enough; else the first foreign language names it.
+    if (languages.length && !languages.some(isPolishLanguage)) language = languages[0];
+  }
   if (!workIds.length) {
     const found = identifyListing(repository, input, at);
     const one = found.candidates?.length === 1 ? found.candidates[0] : null;
@@ -179,14 +225,18 @@ export function collectionContext(repository, input, at = Date.now()) {
       return { status: 'none' };
     basis = found.status === 'isbn_evidence' ? 'isbn' : 'title';
     const work = /** @type {any} */ (
-      database.prepare('SELECT work_id AS workId FROM editions WHERE id = ?').get(String(one.id))
+      database
+        .prepare('SELECT work_id AS workId, language FROM editions WHERE id = ?')
+        .get(String(one.id))
     );
     if (!work) return { status: 'none' };
+    language = isPolishLanguage(String(work.language ?? '')) ? null : String(work.language);
     workIds = [String(work.workId)];
   }
   const volumes = volumesOfWorks(repository, workIds);
   const state = bookState(volumes);
   if (!state) return { status: 'none' };
+  const foreign = language != null;
   const wishes = upgradeWishes(repository);
   // The listing's condition is known only from a stored offer; „better” is claimed only when both
   // conditions are known and the listing is strictly better, and never from a title suggestion.
@@ -196,6 +246,8 @@ export function collectionContext(repository, input, at = Date.now()) {
     status: 'ok',
     basis,
     suggestion: basis === 'title',
+    // Another language than Polish: the book is shown, but is no missing volume to buy and has no limit.
+    foreign: language,
     state,
     offerCondition,
     volumes: volumes.slice(0, MAX_CONTEXT_VOLUMES).map((volume) => ({
@@ -203,11 +255,12 @@ export function collectionContext(repository, input, at = Date.now()) {
       number: volume.number,
       title: volume.title,
       state: volume.state,
-      maxPrice: volume.maxPrice,
+      maxPrice: foreign ? null : volume.maxPrice,
       ownedCopies: volume.ownedCopies,
       ownCondition: volume.ownCondition,
-      wish: wishes[volume.volumeId] ?? null,
+      wish: foreign ? null : (wishes[volume.volumeId] ?? null),
       better:
+        !foreign &&
         volume.state === 'owned' &&
         offerCondition != null &&
         volume.ownCondition != null &&

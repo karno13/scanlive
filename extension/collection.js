@@ -19,6 +19,13 @@
     const out = [];
     for (const volume of data.volumes) {
       const where = 'tom ' + volume.number + ' z «' + volume.collection + '»';
+      if (data.foreign) {
+        out.push({
+          tone: 'skipped',
+          text: prefix + 'Inne wydanie (język: ' + data.foreign + ') — ' + where + '.',
+        });
+        continue;
+      }
       if (volume.state === 'missing') {
         let text = prefix + 'Brakuje Ci: ' + where + '.';
         if (volume.maxPrice != null) {
@@ -26,8 +33,8 @@
           if (!data.suggestion && pagePrice != null)
             text +=
               pagePrice <= volume.maxPrice
-                ? ' — ta cena mieści się w limicie.'
-                : ' — ta cena jest powyżej limitu.';
+                ? ' — cena oferty (bez dostawy) mieści się w limicie.'
+                : ' — cena oferty (bez dostawy) jest powyżej limitu.';
           else text += '.';
         }
         out.push({ tone: 'missing', text });
@@ -72,8 +79,27 @@
 
   // Short badge text for a list card; only a certain match carries a collection state.
   function badge(state) {
-    return { missing: 'brakuje w kolekcji', owned: 'masz', ordered: 'w drodze' }[state] ?? null;
+    return (
+      {
+        missing: 'brakuje w kolekcji',
+        owned: 'masz',
+        ordered: 'w drodze',
+        partial: 'masz część tomów',
+      }[state] ?? null
+    );
   }
 
-  globalThis.bookflipCollection = { lines, badge };
+  // A list card is „w Twojej cenie” when its book is certainly a missing volume with a „Kupuję do”
+  // limit and the visible price (or the stored one) is at or under it. Prices in grosze.
+  function inPrice(item, price) {
+    return (
+      item?.collection === 'missing' &&
+      Number.isFinite(item.collectionMax) &&
+      Number.isFinite(price) &&
+      price > 0 &&
+      price <= item.collectionMax
+    );
+  }
+
+  globalThis.bookflipCollection = { lines, badge, inPrice };
 })();

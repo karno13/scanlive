@@ -1,6 +1,7 @@
 import { genreFocusStatus, restoreGenreFocus } from './genre-focus.mjs';
 import { identificationInput, identifyListing } from './extension-identification.mjs';
 import { collectionContext } from './extension-collection.mjs';
+import { extensionShopping } from './extension-shopping.mjs';
 import { extensionCards, extensionIds, extensionTitles } from './extension-cards.mjs';
 import { setBudget } from './collector-budget.mjs';
 import { randomUUID } from 'node:crypto';
@@ -599,6 +600,7 @@ export const apiRoutes = createRouter()
     if (!input) fail('INVALID_IDENTIFICATION_INPUT');
     return collectionContext(repo, input);
   })
+  .add('GET', '/api/extension/shopping', ({ repo }) => extensionShopping(repo))
   .add('GET', '/api/extension/wardrobe', ({ repo, query }) => {
     const id = query?.id;
     if (typeof id !== 'string' || !/^\d{1,20}$/.test(id)) fail('INVALID_EXTENSION_IDS');

@@ -24,7 +24,15 @@ function pairedExtensionId(env = process.env) {
   const raw = env.BOOKFLIP_EXTENSION_ID;
   if (raw == null || String(raw).trim() === '') return DEFAULT_EXTENSION_ID;
   const id = String(raw).trim();
-  return /^[a-p]{32}$/.test(id) ? id : '';
+  if (/^[a-p]{32}$/.test(id)) return id;
+  // "off" is the documented way to pair nothing; any other value is most likely a typo.
+  if (id.toLowerCase() !== 'off' && !reportedExtensions.has('invalid:' + id)) {
+    reportedExtensions.add('invalid:' + id);
+    console.warn(
+      '[BookFlip] BOOKFLIP_EXTENSION_ID nie wygląda na identyfikator rozszerzenia (32 litery a–p); parowanie wyłączone. Usuń zmienną, by użyć domyślnego identyfikatora, albo ustaw "off".',
+    );
+  }
+  return '';
 }
 
 // Once per process and extension: a refused extension origin is the usual first-run pairing
@@ -75,7 +83,7 @@ export function validateBookflipRequest(request, access = null) {
       extensionId !== '' &&
       origin === `chrome-extension://${extensionId}` &&
       request.method === 'GET' &&
-      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
+      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection|shopping)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
         String(request.url || ''),
       );
     if (!localOrigin && !remoteOrigin && !extensionOrigin) {

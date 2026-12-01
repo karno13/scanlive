@@ -6,19 +6,7 @@
   const visible = new Set();
   const pending = new Set();
   const ttl = 120000;
-  const labels = {
-    deal: 'Okazja',
-    fair: 'Cena zbliżona',
-    expensive: 'Powyżej wyceny',
-    stale: 'Nieaktualne dane',
-    uncertain: 'Niska pewność',
-    unknown: 'Brak wyceny',
-    missing: 'Poza bazą',
-    suggestion: 'Sugestia wydania',
-    ambiguous: 'Kilka wydań',
-    bundle: 'Możliwy zestaw',
-  };
-  const money = (n) => (Number.isFinite(n) ? (n / 100).toFixed(2).replace('.', ',') + ' zł' : '—');
+  const { money, evaluate: evaluateCard, view, rankRow: rankCard } = globalThis.bookflipCardState;
   const idOf = (anchor) => {
     try {
       const url = new URL(anchor.href);
@@ -40,6 +28,7 @@
     ['all', 'Wszystkie'],
     ['deal', 'Wyróżnij okazje'],
     ['known', 'Wyróżnij wycenione'],
+    ['missing', 'Wyróżnij brakujące tomy'],
   ]) {
     const option = document.createElement('option');
     option.value = value;
@@ -128,83 +117,56 @@
     cards.delete(anchor);
   }
 
-  // State of one card from cached data and its page price; no DOM access.
   function evaluate(card) {
-    const cached = cache.get(card.id);
-    const item = cached?.item;
-    const pagePrice = card.pagePrice;
-    const state =
-      item && (Date.now() - cached.at > ttl || error) && item.status === 'deal'
-        ? 'stale'
-        : item?.status === 'deal' && pagePrice != null && pagePrice !== item.price
-          ? 'stale'
-          : item?.status;
-    return { card, cached, item, pagePrice, state };
+    return evaluateCard(card, cache.get(card.id), { error, now: Date.now(), ttl });
   }
 
-  function paint({ card, item, pagePrice, state }) {
-    const collectionBadge = globalThis.bookflipCollection.badge(item?.collection);
-    const text = item
-      ? 'BF: ' +
-        (labels[state] || 'Brak danych') +
-        (item.estimate != null ? ' · ~' + money(item.estimate) : '') +
-        (item.suggestedTitle ? ' · ' + item.suggestedTitle : '') +
-        (collectionBadge ? ' · ' + collectionBadge : '') +
-        (pagePrice != null
-          ? ' · Vinted ' + money(pagePrice)
-          : item.price != null
-            ? ' · baza ' + money(item.price)
-            : '')
-      : 'BF: oczekuje';
-    const outline =
-      (filter.value !== 'all' || maxPrice.value || minGain.value) &&
-      (filter.value === 'all' ||
-        (filter.value === 'deal' ? state === 'deal' : item?.estimate != null)) &&
-      meetsFilters(pagePrice ?? item?.price, item?.estimate)
-        ? '3px solid #008b70'
-        : 'none';
+  function paint(entry) {
+    const { card } = entry;
+    const shown = view(entry, {
+      mode: filter.value,
+      active: filter.value !== 'all' || Boolean(maxPrice.value || minGain.value),
+      meets: meetsFilters(entry.pagePrice ?? entry.item?.price, entry.item?.estimate),
+    });
     // Same output as last time: no style writes.
-    const key = [text, state, outline, item?.lastSeenAt ?? ''].join('|');
-    if (card.key === key) return;
-    card.key = key;
-    if (card.badge.textContent !== text) card.badge.textContent = text;
-    card.badge.style.background =
-      state === 'deal' ? '#d9f5e5' : state === 'expensive' ? '#ffe5df' : '#f0f3f3';
+    if (card.key === shown.key) return;
+    card.key = shown.key;
+    if (card.badge.textContent !== shown.text) card.badge.textContent = shown.text;
+    card.badge.style.background = shown.background;
+    card.badge.style.fontWeight = shown.bold ? '700' : '400';
     card.badge.style.color = '#173335';
-    card.badge.style.outline = outline;
-    card.badge.title =
-      state === 'suggestion' || state === 'ambiguous'
-        ? 'Sugestia katalogowa, niepotwierdzone wydanie. Otwórz ofertę, aby sprawdzić.'
-        : 'Cena z lokalnej bazy, nie cena bieżąca. Ostatnia obserwacja: ' +
-          (item?.lastSeenAt ?? 'brak') +
-          '. Porównaj z ceną na Vinted przed zakupem.';
-  }
-
-  function rankRow({ card, item, pagePrice, state }) {
-    return state === 'deal' && meetsFilters(pagePrice ?? item.price, item.estimate)
-      ? { card, gain: item.estimate - item.price }
-      : null;
+    card.badge.style.outline = shown.outline;
+    card.badge.title = shown.title;
   }
 
   function update() {
     const ids = new Set([...cards.values()].map((card) => card.id));
     let known = 0,
-      deals = 0;
+      deals = 0,
+      wanted = 0;
     for (const id of ids) {
       const item = cache.get(id)?.item;
       if (item?.estimate != null) known++;
+      if (item?.collection === 'missing') wanted++;
       if (item?.status === 'deal' && !error && Date.now() - cache.get(id).at <= ttl) deals++;
     }
     status.textContent =
       error ||
       (layoutWarning && !cards.size
         ? globalThis.bookflipPage.MESSAGE
-        : 'BookFlip · ' + known + '/' + ids.size + ' wycen · ' + deals + ' okazji z bazy');
+        : 'BookFlip · ' +
+          known +
+          '/' +
+          ids.size +
+          ' wycen · ' +
+          deals +
+          ' okazji z bazy' +
+          (wanted ? ' · ' + wanted + ' brakuje w kolekcji' : ''));
     const states = [...cards.values()].map(evaluate);
     // Only cards near the viewport touch the DOM; the rest repaint when they scroll into view.
     for (const entry of states) if (visible.has(entry.card.anchor)) paint(entry);
     const rows = states
-      .map(rankRow)
+      .map((entry) => rankCard(entry, meetsFilters))
       .filter(Boolean)
       .sort((a, b) => b.gain - a.gain)
       .slice(0, 10);
@@ -281,6 +243,10 @@
     }
     wardrobe.hidden = !/^\/member\/\d/.test(location.pathname);
     for (const [anchor, card] of cards) {
+      if (visible.has(anchor) && card.pagePrice == null) {
+        card.pagePrice = cardPrice(anchor);
+        if (card.pagePrice != null) card.key = '';
+      }
       if (!anchor.isConnected || idOf(anchor) !== card.id || !card.badge.isConnected)
         remove(anchor);
     }
@@ -309,7 +275,8 @@
         !/^(?:zdjęcie|image|photo|item|produkt)\b/i.test(alt)
           ? alt
           : '';
-      cards.set(anchor, { id, badge, title, anchor, pagePrice: cardPrice(anchor), key: '' });
+      // The price is read when the card scrolls into view (and again until it is there).
+      cards.set(anchor, { id, badge, title, anchor, pagePrice: null, key: '' });
       observer.observe(anchor);
     }
     const problem = globalThis.bookflipPage.layoutChanged({
@@ -359,7 +326,7 @@
     .then((values) => {
       const saved = values[preferences];
       if (changed || !saved) return;
-      if (['all', 'deal', 'known'].includes(saved.mode)) filter.value = saved.mode;
+      if (['all', 'deal', 'known', 'missing'].includes(saved.mode)) filter.value = saved.mode;
       if (grosze(saved.maxPrice) != null) maxPrice.value = saved.maxPrice;
       if (grosze(saved.minGain) != null) minGain.value = saved.minGain;
       update();

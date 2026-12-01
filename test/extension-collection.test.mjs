@@ -94,7 +94,7 @@ test('a matched offer shows what the collections miss, with „Kupuję do”, an
     const text = lines(context, 1500).map((line) => line.text);
     assert.match(
       text.join(' | ').replaceAll(/[\u00a0\u202f]/g, ' '),
-      /Brakuje Ci: tom 3 z «Świat Dysku»\. Kupuję do 20,00 zł — ta cena mieści się w limicie\./,
+      /Brakuje Ci: tom 3 z «Świat Dysku»\. Kupuję do 20,00 zł — cena oferty \(bez dostawy\) mieści się w limicie\./,
     );
     assert.ok(
       lines(context, 2500)[0].text.includes('powyżej limitu') ||

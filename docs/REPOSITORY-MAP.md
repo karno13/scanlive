@@ -216,6 +216,9 @@ Jedna linijka na plik: do czego służy. Kod serwera leży w `src/` (od 2026-11-
 - `src/extension-cards.mjs` — `GET /api/extension/cards`: wyceny kart ogłoszeń po ID ofert Vinted (do 20 naraz)
 - `src/extension-identification.mjs` — `GET /api/extension/identify`: dopasowanie ogłoszenia spoza bazy po ISBN z opisu (suma kontrolna) albo sugestie po tytule; bez zapisu i bez przypisania
 - `src/extension-collection.mjs` — `GET /api/extension/collection` i plakietki kart: kontekst „Kolekcji” dla ogłoszenia (brakuje / masz / w drodze, „Kupuję do”, lepszy egzemplarz) po dopasowaniu oferty lub ISBN; tytuł tylko jako oznaczona sugestia; tylko odczyt
+- `src/extension-shopping.mjs` — `GET /api/extension/shopping`: lista zakupowa popupu wtyczki (brakujące tomy, najbliższe mety najpierw, „Kupuję do”, najtańsza oferta w bazie; tylko odczyt)
+- `extension/popup.html`, `extension/popup.js`, `extension/popup.css` — Popup wtyczki: lista zakupowa z linkami „Szukaj na Vinted” (zwykły link, otwiera go właściciel); `extension/card-state.js` — czysta logika kart list (stan, plakietka „w Twojej cenie”, ranking)
+- `test/extension-shopping.test.mjs` — Lista zakupowa, plakietki kart z limitem, wydanie obce, omnibus, link wyszukiwania, logika kart, ostrzeżenie o błędnym ID
 - `extension/page-check.js` — Kanarek selektorów: czy strona listy Vinted ma odnośniki do ofert, a parser kart nic nie rozpoznał (komunikat na pasku wtyczki)
 - `test/extension-routes.test.mjs` — Trasy `/api/extension/*` przez HTTP (kody 400, stany kart, tylko odczyt), stały ID z klucza manifestu, kanarek, walidacja ceny i strażnik bezpieczeństwa kodu rozszerzenia
 - `scripts/extension-smoke.mjs` — Test rozszerzenia w Chrome (Playwright) na symulowanej stronie Vinted

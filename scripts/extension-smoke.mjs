@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const scripts = await Promise.all(
-  ['page-check.js', 'purchase.js', 'collection.js', 'content.js', 'cards.js'].map((file) =>
-    readFile(new URL('../extension/' + file, import.meta.url), 'utf8'),
+  ['page-check.js', 'purchase.js', 'collection.js', 'card-state.js', 'content.js', 'cards.js'].map(
+    (file) => readFile(new URL('../extension/' + file, import.meta.url), 'utf8'),
   ),
 );
 const browser = await chromium.launch({ channel: process.env.BOOKFLIP_SMOKE_CHANNEL || 'chrome' });
@@ -88,6 +88,7 @@ try {
                 price: 2000,
                 estimate: 4000,
                 collection: 'missing',
+                collectionMax: 2500,
               })),
             },
           };
@@ -104,7 +105,7 @@ try {
   await page.getByText(/Cena widoczna na Vinted/).waitFor();
   await page.getByText(/Cena zapisana w bazie/).waitFor();
   await page.getByText(/Brakuje Ci: tom 3 z «Świat Dysku»/).waitFor();
-  await page.getByText(/ta cena mieści się w limicie/).waitFor();
+  await page.getByText(/mieści się w limicie/).waitFor();
   await page.getByText('Kalkulator i szkic ogłoszenia').click();
   await page.getByLabel('Dostawa i ochrona').fill('5');
   await page.getByText(/ROI: 60.0%/).waitFor();
@@ -117,6 +118,10 @@ try {
   await open('/member/456');
   await page.getByRole('button', { name: 'Analizuj szafę' }).click();
   await page.getByText(/Wycenione oferty w bazie: 1/).waitFor();
+  await page
+    .getByText(/★ W Twojej cenie \(do 25,00 zł\)/)
+    .first()
+    .waitFor();
   await page.getByText('Ranking okazji').click();
   await page.locator('ol a').first().waitFor();
   await page.getByLabel('Cena do (zł)').fill('10');
@@ -186,6 +191,68 @@ try {
     '| long tasks (>50 ms), ms:',
     timing.longTasks.map((n) => Math.round(n)).join(', ') || 'none',
   );
+  // The popup: a shopping list from a stubbed worker, Vinted search links built from title and author.
+  const popup = await browser.newPage();
+  const popupErrors = [];
+  popup.on('pageerror', (error) => popupErrors.push(error.message));
+  await popup.addInitScript(() => {
+    globalThis.chrome = {
+      runtime: {
+        sendMessage: async (message) => ({
+          ok: message.type === 'bookflip:shopping',
+          data: {
+            total: 12,
+            inPrice: 1,
+            items: [
+              {
+                title: 'Eryk',
+                number: 4,
+                collection: 'Dysk',
+                left: 2,
+                total: 4,
+                maxPrice: 2000,
+                offerPrice: 1500,
+                inPrice: true,
+                author: 'Pratchett, Terry',
+              },
+              {
+                title: 'Blask',
+                number: 2,
+                collection: 'Dysk',
+                left: 2,
+                total: 4,
+                maxPrice: null,
+                offerPrice: null,
+                inPrice: false,
+                author: null,
+              },
+            ],
+          },
+        }),
+      },
+    };
+  });
+  await popup.route('https://www.vinted.pl/ext/*', async (route) => {
+    const name = new URL(route.request().url()).pathname.slice(5);
+    if (!['popup.html', 'popup.js', 'popup.css', 'shared.mjs'].includes(name)) return route.abort();
+    return route.fulfill({
+      contentType: name.endsWith('.html')
+        ? 'text/html; charset=utf-8'
+        : name.endsWith('.css')
+          ? 'text/css'
+          : 'text/javascript',
+      body: await readFile(new URL('../extension/' + name, import.meta.url), 'utf8'),
+    });
+  });
+  await popup.goto('https://www.vinted.pl/ext/popup.html');
+  await popup.getByText(/12 brakujących tomów, z ofertą w Twojej cenie: 1/).waitFor();
+  await popup.getByText('Eryk · tom 4').waitFor();
+  await popup.getByText(/Kupuję do 20,00 zł · w bazie od 15,00 zł/).waitFor();
+  const links = await popup.locator('a').evaluateAll((all) => all.map((a) => [a.href, a.target]));
+  assert.equal(links.length, 2);
+  assert.equal(new URL(links[0][0]).searchParams.get('search_text'), 'Eryk Pratchett');
+  assert.equal(links[0][1], '_blank');
+  assert.deepEqual(popupErrors, []);
   assert.deepEqual(errors, []);
   console.log('Extension smoke passed with 80 and 600 local cards, canary and orphan teardown.');
 } finally {
