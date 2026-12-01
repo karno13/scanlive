@@ -1,6 +1,7 @@
 // Compact, read-only view for visible Vinted cards. Prices are stored grosze, not live quotes.
 import { offerWorth } from './offer-worth.mjs';
 import { identifyListing } from './extension-identification.mjs';
+import { collectionStates } from './extension-collection.mjs';
 
 export const MAX_EXTENSION_BATCH = 20;
 
@@ -62,6 +63,11 @@ export function extensionCards(repository, ids, at = Date.now(), titles = new Ma
     )
     .all(JSON.stringify(ids.map((id) => 'Vinted:' + id)));
   const byId = new Map(rows.map((row) => [row.id, row]));
+  // Collection state only for offers with an active edition match (certain), one batch query.
+  const collection = collectionStates(
+    repository,
+    rows.map((row) => row.id),
+  );
   return ids.map((id) => {
     const row = byId.get('Vinted:' + id);
     if (!row) {
@@ -96,6 +102,7 @@ export function extensionCards(repository, ids, at = Date.now(), titles = new Ma
       confidence: worth?.confidence ?? null,
       lastSeenAt: row.last_seen_at ?? null,
       isSet: Boolean(row.isSet),
+      collection: collection.get(row.id) ?? null,
     };
   });
 }

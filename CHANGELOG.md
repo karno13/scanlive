@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (358) — Wtyczka Vinted: kontekst Twojej kolekcji
+
+- Na stronie ogłoszenia Vinted panel wtyczki (wersja 0.5.0) pokazuje, co o tej książce mówi Twoja Kolekcja: **„Brakuje Ci: tom 3 z «Wiedźmin»”**, **„Masz już ten tom (egzemplarz: dobry)”**, „Ten tom jest już w drodze”, **„Kupuję do 20 zł — ta cena mieści się w limicie”** (porównanie z ceną widoczną na stronie) oraz **„Lepszy egzemplarz niż Twój?”**, gdy stan oferty jest wyraźnie lepszy od Twojego (obie wartości znane).
+- Podstawą jest dopasowanie oferty do wydania albo ISBN z opisu (z sumą kontrolną), nigdy sam tytuł. Dopasowanie po samym tytule pojawia się wyłącznie jako linia „Sugestia po tytule (niepotwierdzona)” — bez limitu ceny i bez „lepszego egzemplarza”.
+- Na listach (katalog, profil, ulubione) karty z pewnym dopasowaniem dostają dopisek **„brakuje w kolekcji”**, **„masz”** albo **„w drodze”** — z tej samej partii co wycena, bez nowych żądań do Vinted ani do BookFlip. Książka będąca tomem dwóch kolekcji jest jedną książką: „masz” wygrywa nad „brakuje”.
+- Tylko odczyt: nowa trasa `GET /api/extension/collection` (na liście dozwolonych tras sparowanej wtyczki), nic nie zapisuje; bez migracji. Zapis z wtyczki („dodaj do Kupuję do”) jest poza tą wersją.
+
 ## 2026-11-30 (357) — Kod serwera w `src/`
 
 - 173 moduły serwera oraz `routes/` i `metadata-sources/` przeniesione z katalogu głównego do `src/`. W katalogu głównym zostały tylko dokumenty, konfiguracja i foldery (`app`, `src`, `test`, `scripts`, `migrations`, `extension`, `docs`).

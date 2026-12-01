@@ -87,10 +87,25 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - Asystent tworzy edytowalny szkic do skopiowania z tytułem, ISBN, stanem
   i proponowaną ceną. Uzupełnij stan egzemplarza i sprawdź ISBN przed użyciem.
 
+## Kolekcja w panelu i na kartach (0.5)
+
+- Panel oferty ma blok „Kolekcja” (tryb „Mój”): brakuje Ci tomu, masz go (ze
+  stanem egzemplarza), tom jest w drodze albo go pomijasz; przy brakującym tomie
+  pokazuje „Kupuję do” i porównuje je z ceną widoczną na stronie.
+  „Lepszy egzemplarz niż Twój?” pojawia się tylko, gdy znany jest i stan oferty
+  (zapisany w BookFlip), i stan Twojego egzemplarza, a oferta jest ściśle lepsza.
+- Podstawą jest dopasowanie oferty do wydania albo ISBN z opisu (suma kontrolna,
+  zgodność tytułu). Samo dopasowanie po tytule jest wyraźnie oznaczoną sugestią
+  i nie pokazuje ani limitu ceny, ani „lepszego egzemplarza”.
+- Karty na listach dostają dopisek „brakuje w kolekcji”, „masz” lub „w drodze”
+  tylko przy pewnym dopasowaniu oferty (partia kart, bez dodatkowych żądań).
+- Trasa `GET /api/extension/collection` jest tylko do odczytu i jest na liście
+  tras sparowanej wtyczki. Zapisu do Kolekcji z wtyczki nie ma.
+
 ## Testy
 
 ```sh
-node --test test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
+node --test test/extension-collection.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
 npm run verify
 node scripts/extension-smoke.mjs
 ```

@@ -29,7 +29,12 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       const data = await response.json();
       respond({
         ok: true,
-        data: ['bookflip:cards', 'bookflip:identify', 'bookflip:wardrobe'].includes(message.type)
+        data: [
+          'bookflip:cards',
+          'bookflip:identify',
+          'bookflip:wardrobe',
+          'bookflip:collection',
+        ].includes(message.type)
           ? data
           : message.type === 'bookflip:offer'
             ? summarizeOffer(data)

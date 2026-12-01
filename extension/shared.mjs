@@ -54,7 +54,7 @@ export function requestPath(message, senderUrl) {
   const id = listingId(senderUrl);
   if (!id || !message || message.id !== id) return null;
   if (message.type === 'bookflip:offer') return '/api/offers/' + encodeURIComponent('Vinted:' + id);
-  if (message.type === 'bookflip:identify') {
+  if (message.type === 'bookflip:identify' || message.type === 'bookflip:collection') {
     const title = message.title ?? '';
     const isbnText = message.isbnText ?? '';
     if (
@@ -65,8 +65,12 @@ export function requestPath(message, senderUrl) {
     )
       return null;
     const query = new URLSearchParams({ id, title, isbnText });
-    if (message.cover === true) query.set('cover', '1');
-    return '/api/extension/identify?' + query;
+    if (message.type === 'bookflip:identify' && message.cover === true) query.set('cover', '1');
+    return (
+      (message.type === 'bookflip:collection'
+        ? '/api/extension/collection?'
+        : '/api/extension/identify?') + query
+    );
   }
   if (message.type !== 'bookflip:isbn') return null;
   const isbn = String(message.isbn ?? '')
