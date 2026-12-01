@@ -95,7 +95,7 @@ Autor: product-innovator. Fakty z repozytorium oznaczone **[F]**, hipotezy **[H]
 ### 9. Telefon (Tailscale)
 - **[H]** Chrome na Androidzie nie obsługuje rozszerzeń, a aplikacja Vinted na telefonie to natywna aplikacja, więc wtyczka tam nie zadziała. Wymaga sprawdzenia (Firefox Android, Edge Android).
 - **Zamiast wtyczki:** „Udostępnij → BookFlip” (Web Share Target w PWA przez Tailscale Serve, które daje HTTPS). Link oferty z menu udostępniania trafia do BookFlipa, a ten rozpoznaje ofertę i pokazuje wycenę oraz status Kolekcji. Odczyt strony szczegółów tylko przez bramkę i jedno żądanie na kliknięcie.
-- **Wartość:** średnia-wysoka dla używania w terenie. **Koszt:** M–L (PWA, manifest, ścieżka). **Ryzyko:** niskie-średnie. Jedno żądanie na ręczne udostępnienie to czynność użytkownika.
+- **Wartość:** średnio-wysoka dla używania w terenie. **Koszt:** M–L (PWA, manifest, ścieżka). **Ryzyko:** niskie-średnie. Jedno żądanie na ręczne udostępnienie to czynność użytkownika.
 - **Kryterium akceptacji:** udostępnienie adresu `vinted.pl/items/<id>` otwiera widok oferty w BookFlipie na telefonie.
 
 ### 10. Rozpoznanie ISBN ze zdjęcia na stronie oferty
@@ -167,3 +167,113 @@ Później: ISBN ze zdjęcia (10, najpierw pomiar na 30 zdjęciach), telefon prze
 - [2026-12-01] product-innovator → scanner-specialist (pytanie): czy `ScannedOffer` może dostać opcjonalne `origin:'extension'` i czy `upsertOffer` nie nadpisze pól ze skanu (stan, data wystawienia, zdjęcie) pustką z karty? Jakie wartości `availability` istnieją dla „sprzedane”; `src/offer-ingest.mjs:128-149`.
 - [2026-12-01] product-innovator → market-intelligence, collector-specialist (ostrzeżenie): oferty z czujnika wtyczki są obciążone wyborem właściciela. Nie wolno ich liczyć do rzadkości (`collector-rarity.mjs`), podaży ani „cichej ceny tomu”; potrzebny filtr po `origin`.
 - [2026-12-01] product-innovator → collector-specialist (pytanie): czy można wystawić funkcję odczytu „status wydania/dzieła w kolekcjach” (brak / mam / dubel / lepszy egzemplarz + Kupuję do) do użycia w `extensionCards`; `src/extension-cards.mjs:55`.
+
+---
+
+# Runda 2 (2026-12-01)
+
+Stan wyjściowy **[F]**: 0.5.0 (kontekst Kolekcji w panelu i na kartach), 0.5.1 (stały ID `cgdopfjjkbcgiaekpmgediafpakiplaf`, kanarek, wydajność, testy tras); w toku 0.6.0 (cena „w Twojej cenie” na kartach brakujących tomów, filtr „tylko brakujące”, popup z listą brakujących i „Szukaj na Vinted”, odznaka, wydania nie-PL jako „inne wydanie”). Z rundy 1 zrobione: pomysły 2, 3, 5; czeka 4 (zapis), 1 (czujnik), 7, 9, 10.
+
+## Decyzje
+
+### D1. Czujnik ofert (pomysł 1): ODRZUCONY w wersji pasywnej
+- **[F, odczyt vinted.pl/terms-and-conditions, 2026-12-01, sekcja „Nie wolno Ci”]** zakazane są „zewnętrzne narzędzia programowe”, w tym „boty, programy do automatycznego pobierania danych ze stron internetowych, programy indeksujące, roboty internetowe”, oraz „eksploracja danych, zgrywanie zawartości ekranu, indeksowanie”; poza tym brak wykorzystania komercyjnego treści Witryny. Wyjątek tylko tam, gdzie Vinted to zezwoli. **Nie znalazłem zdania o rozszerzeniach przeglądarki.** Strona była obcięta w odczycie, więc późniejsze sekcje i wersja po zmianach z października 2026 nie zostały potwierdzone. Wyszukiwanie nie dało żadnego źródła pierwotnego o rozszerzeniach.
+- **Argument:** pasywne zapisywanie wszystkiego, co właściciel ogląda, to „automatyczne pobieranie danych ze stron” i „zgrywanie zawartości ekranu” w sensie dosłownym. Fakt, że robi to przeglądarka człowieka, nie zmienia zapisu regulaminu, a typową sankcją jest blokada konta (jedno konto właściciela jest tu jedynym aktywem po stronie Vinted). Zysk (kilkadziesiąt dodatkowych ofert dziennie, obciążonych wyborem właściciela, których i tak nie wolno liczyć do rzadkości i podaży) jest mniejszy niż ryzyko. Do tego strumień skanu przez bramkę już dostarcza oferty.
+- **Wersja minimalnego ryzyka, którą wdrażamy (cykl 4):** jawny przycisk „Zapisz w BookFlip” na stronie JEDNEJ oferty, jedno kliknięcie = jedna oferta. Działa jak zakładka właściciela, nie jak zbieranie. Ograniczenia obowiązujące na stałe:
+  - brak jakiegokolwiek zapisu bez kliknięcia, brak zapisu z list, profili i z obserwacji w tle; brak „trybu czujnika” i przełącznika, który go włącza;
+  - wysyłane tylko: ID oferty (z adresu), tytuł, cena (grosze), URL zdjęcia głównego, stan z karty oferty, ISBN już zwalidowany sumą kontrolną (wyciągnięty z opisu w przeglądarce) — **pełny opis i dane sprzedawcy nie są wysyłane ani zapisywane**;
+  - brak limitu „sprzedane/zdjęte” z wtyczki (stan ustala skan);
+  - oferta z `origin:'extension'` nie liczy się do rzadkości, podaży ani „cichej ceny tomu” (ostrzeżenie z rundy 1 pozostaje w mocy).
+- Uwaga: nawet ta wersja jest zapisem treści z Witryny na dysk. Jest to jednak czynność jednego człowieka na jednej ofercie, równoważna ręcznemu skopiowaniu danych do notatki. Zostawiamy świadomie i oznaczamy w README jako „zapis na żądanie właściciela”. Gdyby Vinted w pełnym regulaminie wprost zakazało rozszerzeń, cykl 4 jest jedynym, który wylatuje (pozostałe to odczyt z lokalnego BookFlipa).
+- Pozostałe pozycje rundy 1 powiązane z czujnikiem (6 „Widziane przeze mnie”) także odrzucam z tych samych powodów.
+
+### D2. Zabezpieczenie zapisów: token parowania, nie sam origin
+- **Analiza zagrożeń [F+H]:** `key` w repozytorium jest publiczny, więc origin `chrome-extension://cgdo…` nie jest tajemnicą: dowolna kopia wtyczki załadowana z tym kluczem go ma. Strona WWW nie może sfałszować origin wtyczki (przeglądarka go ustawia), ale lokalny proces może wysłać dowolny `Origin` (to samo dotyczy dziś `http://127.0.0.1:4317`, więc token nie chroni przed procesem właściciela). Prawdziwe ryzyko: sklonowana lub złośliwa kopia rozszerzenia z tym samym kluczem oraz przyszłe trasy zapisu na tej samej liście co odczyt. Odczyty zostają bez tokena (GET z listy, zmiana poza zakresem), zapisy wymagają go bezwzględnie.
+- **Rozwiązanie:**
+  1. Aplikacja (Ustawienia, sekcja „Wtyczka”) generuje token 32 bajty (`crypto.randomBytes`), pokazuje go raz do skopiowania, zapisuje tylko skrót SHA-256 w ustawieniach (istniejący magazyn ustawień, bez migracji; jeśli brak miejsca na ustawienie, to jeden nowy plik w katalogu danych, nie migracja). Przycisk „Wygeneruj nowy” unieważnia stary.
+  2. Wtyczka (popup, pole „Token parowania”) zapisuje go w `chrome.storage.local`. **Nie `storage.sync`** (nie opuszcza komputera), nie w skrypcie treści (skrypt treści działa w kontekście strony Vinted; token czyta i wysyła wyłącznie `background.js`).
+  3. Zapis idzie nagłówkiem `X-BookFlip-Token`, porównanie `timingSafeEqual` na skrótach. Brak lub błąd → 403 `TOKEN_REQUIRED`.
+  4. `tailscale-access.mjs` dostaje drugą listę: `EXTENSION_WRITE_ROUTES` (dokładnie 3 trasy, metoda i ścieżka, nie wyrażenie z `\d{1,20}`), dopuszczone tylko przy `origin` wtyczki ORAZ poprawnym tokenie; reszta POST/PUT z origin wtyczki zostaje odrzucona jak dziś.
+  5. Brak CORS: skoro `host_permissions` obejmuje `127.0.0.1`, fetch z `background.js` nie podlega CORS; nie dodajemy żadnych nagłówków `Access-Control-*` (nie ma ich dziś w `src/`).
+- **Obowiązkowe testy:** zapis bez tokena = 403, ze złym tokenem = 403, ze starym po regeneracji = 403, z poprawnym i origin `http://evil` = 403, odczyt GET bez tokena nadal działa, trasa spoza listy z tokenem = 403.
+
+### D3. Szybkie akcje: trzy, każda idempotentna i na pewnym tomie
+- „Kupuję do” (zapis ceny granicznej tomu, istniejące `PUT /api/collector/volumes/:id`), „Kupione — w drodze” (`POST /api/collector/ordered`, `markVolumesOrdered`), „Dodaj do kolekcji” (przypięcie dopasowanego tomu przez `.../link` lub `adopt`). Przyciski tylko przy statusie dopasowania „pewne” (ISBN lub wydanie przypisane), nigdy przy sugestii tytułowej. Wtyczka wysyła ID tomu i wartość, nie tekst z Vinted. Stary błąd z 29.11 (nieidempotentne POST-y przez `Promise.all`) obowiązuje jako reguła testu: drugie kliknięcie nie zmienia nic i nie rzuca błędu.
+- **Kupione:** zakup potwierdza wyłącznie kliknięcie właściciela. Wtyczka nie czyta `/checkout`, `/inbox` ani stanów zamówień.
+
+### D4. Historia ceny tomu w panelu: tylko rozkład, nie krzywa
+- **[F, scanner-specialist, 29.11]** 2,2% ofert ma więcej niż jeden punkt ceny; okno danych to 3 tygodnie. Krzywa trendu byłaby fikcją. Zamiast tego panel pokazuje: „w katalogu 7 ofert tego wydania z ostatnich 4 tygodni: 18–42 zł, mediana 27 zł; ta oferta jest 3. najtańsza”. Dane: `first_seen_at` i ostatnia cena aktywnych i zdjętych ofert wydania (bez zapisu, bez żądań). Bez słowa „trend”.
+
+### D5. „Taniej u…”: tak, jako GET z katalogu, i to jest wartość nr 1 tej rundy
+- Dla oferty z pewnym wydaniem: do 3 innych aktywnych ofert tego samego wydania w katalogu, tańszych od ceny na stronie (i obserwowanych ≤ 24 h), z odnośnikiem i źródłem, z wyłączeniem oferty aktualnie oglądanej i ofert tego samego sprzedawcy. Pokazywane jest łącznie z „Kupuję do”. Zero zapytań do Vinted: link kliknie właściciel. Etykieta: „zapisana cena, sprawdź aktualną”. Zgodne z zasadą „ISBN evidence only”: porównujemy po wydaniu, nigdy po tytule.
+
+### D6. ISBN ze zdjęcia na stronie oferty: bez nowego kodu w tej rundzie
+- Czytanie obrazu z DOM Vinted wymaga ponownego pobrania zdjęcia z CDN-u (canvas z obrazem cross-origin jest „skażony”, a `BarcodeDetector` nie działa na takim obrazie bez CORS), czyli własnego żądania do Vinted, a tego nie robimy. Zostaje wersja 0.4 (lokalne zdjęcie wybrane przez właściciela). **Eksperyment bez kodu:** na 30 ofertach właściciel zapisuje zrzut ekranu zdjęcia i przepuszcza przez istniejący czytnik; ocena skuteczności. Jeśli ≥ 50% daje ISBN z sumą kontrolną, rozważyć przycisk „Zrób zrzut zdjęcia” (zrzut kafelka wymaga `activeTab` + `tabs.captureVisibleTab`, bez żądań do Vinted).
+
+### D7. Telefon: najpierw „Udostępnij → BookFlip” po prostu jako link, nie PWA
+- Chrome na Androidzie nie ładuje rozszerzeń. Wersja minimalna bez PWA: trasa `GET /m/ofertę?url=…` w BookFlipie (przez Tailscale Serve), do której właściciel wkleja link ze schowka (aplikacja Vinted ma „Kopiuj link”); aplikacja robi to, co dziś robi `GET /api/offers/Vinted:<id>` i odpowiada wyceną i statusem Kolekcji. **Żadnego pobierania strony Vinted przez BookFlip** (dane tylko z katalogu; nieznana oferta = „nie ma w katalogu, wpisz ISBN”). Web Share Target (instalacja PWA, HTTPS) dopiero, gdy właściciel potwierdzi, że używa telefonu w terenie.
+
+## Cykle do wdrożenia (kolejność)
+
+### Cykl 1 (S) — domknięcie 0.6.0
+- **Zakres:** dokończyć „w Twojej cenie”, filtr „tylko brakujące”, popup, odznakę i „inne wydanie”. Przejrzeć popup pod kątem odznaki „!” przy 403 i braku BookFlipa.
+- **Pliki:** `extension/popup.*`, `extension/card-state.js`, `extension/background.js`, `src/extension-shopping.mjs`, `test/extension-shopping.test.mjs`, `extension/manifest.json` (wersja 0.6.0 i `alarms`), `extension/README.md`, `CHANGELOG.md`.
+- **Akceptacja:** `npm run verify` zielony; smoke wtyczki przechodzi; test: popup nie otwiera kart bez kliknięcia; test: wydanie spoza PL dostaje „inne wydanie”, nie „brakuje”.
+- **Ryzyko:** niskie. Ryzyko ukryte: `alarms` powiększa uprawnienia, więc należy opisać to w README.
+
+### Cykl 2 (M) — „Taniej u…” i rozkład cen wydania (0.7.0, tylko GET)
+- **Zakres:** D4 i D5. Nowe pole `others` w odpowiedzi `/api/extension/collection` (albo osobna trasa `/api/extension/others?id=` dodana do listy GET w `tailscale-access.mjs`), panel pokazuje „Taniej u…” (do 3) i jednolinijkowy rozkład „4 tyg.: n ofert, min–max, mediana”.
+- **Pliki:** `src/extension-collection.mjs` (lub nowy `src/extension-others.mjs` plus wiersz w `docs/REPOSITORY-MAP.md`), `src/api-routes.mjs`, `src/tailscale-access.mjs`, `extension/panel.js` (lub plik panelu, który istnieje), `test/extension-others.test.mjs`, `scripts/extension-smoke.mjs`.
+- **Akceptacja:**
+  1. test: tańsza oferta tego samego wydania pojawia się, droższa nie, ta sama oferta nie, oferta bez pewnego wydania nie dostaje listy;
+  2. test: oferty bez znanej ceny lub ≥ 10 000 zł wykluczone;
+  3. zapytanie ≤ 10 ms na kopii `data/bookflip-catalog.sqlite` (pomiar, indeks po `edition_id`);
+  4. brak żądań do Vinted (smoke liczy żądania sieciowe na hosty inne niż 127.0.0.1).
+- **Ryzyko:** niskie; największe: „taniej” oparte na starej cenie → etykieta „zapisana cena” i filtr obserwacji ≤ 24 h.
+
+### Cykl 3 (M) — zabezpieczenie zapisu i 3 szybkie akcje (0.8.0)
+- **Zakres:** D2 i D3. Token parowania (Ustawienia w aplikacji + pole w popupie), `EXTENSION_WRITE_ROUTES`, przyciski „Kupuję do”, „Kupione — w drodze”, „Dodaj do kolekcji” przy pewnym dopasowaniu.
+- **Pliki:** `src/extension-pairing.mjs` (nowy, `// @ts-check`, wiersz w `docs/REPOSITORY-MAP.md`), `src/tailscale-access.mjs`, `src/api-routes.mjs` (trasa generowania tokena tylko z originu aplikacji, nie wtyczki), `app/views/settings.js` (lub widok Ustawień), `extension/popup.*`, `extension/background.js`, `extension/manifest.json` (bez nowych uprawnień), `test/extension-writes.test.mjs`, `docs/FEATURE-NOTES.md`, `extension/README.md` (usunąć zdanie „nie zapisuje danych w bazie”), `CLAUDE.md` i `docs/PRODUCT-DIRECTION.md` w tym samym commicie (zmiana ustalenia).
+- **Akceptacja:** testy z D2 (wszystkie 6) i test idempotencji z D3; smoke: kliknięcie dwa razy daje jeden zapis; bez tokena przyciski są nieaktywne z podpowiedzią „Sparuj wtyczkę w Ustawieniach”.
+- **Ryzyko:** średnie (pierwsza ścieżka zapisu z wtyczki). Łagodzenie: tylko 3 trasy, zapisy tylko po ID tomu, nigdy z tekstu Vinted, token tylko w `background.js`. Wymagany przegląd qa-reviewer przed scaleniem.
+
+### Cykl 4 (M) — „Zapisz w BookFlip” na jednej ofercie (0.9.0)
+- **Zakres:** D1 w wersji minimalnej. Jeden przycisk w panelu oferty, `POST /api/extension/save-offer` z tokenem, ładowane pola jak w D1, serwer buduje `ScannedOffer` z `origin:'extension'` i przepuszcza przez `ingestScannedOffers`. Filtr `origin` w rzadkości (`collector-rarity.mjs`), podaży i „cichej cenie tomu”.
+- **Pliki:** `src/extension-save.mjs` (nowy), `src/offer-ingest.mjs` (opcjonalne `origin`, dowód `extension:Vinted`), `src/collector-rarity.mjs` oraz moduły podaży (filtr), `src/tailscale-access.mjs`, `extension/panel.js`, `test/extension-save.test.mjs`, `docs/FEATURE-NOTES.md`.
+- **Akceptacja:** sześć testów z pomysłu 1 (poprawione: bez opisu i bez sprzedawcy), plus: zapis nie zeruje pól ze skanu (stan, data wystawienia, zdjęcie), ponowne kliknięcie nie dubluje, oferta `extension` nie zmienia rzadkości (test z wynikiem przed/po), odrzucenie ceny ≥ 10 000 zł i ID nienumerycznego.
+- **Ryzyko:** średnie (ToS; obciążenie danych). Zależność: odpowiedź scanner-specialist na pytanie o `upsertOffer` z rundy 1 PRZED startem. Wycofanie: usunąć przycisk i trasę, istniejące oferty mają `origin`, więc można je odfiltrować.
+
+### Cykl 5 (S) — sprzedawca z moimi brakami (0.9.1, tylko GET)
+- **Zakres:** pomysł 7. Na stronie oferty: „ten sprzedawca ma w katalogu jeszcze 3 Twoje braki (pewne, po ISBN)”; bez wymuszania pakietów, bez wiadomości. Dane z `wardrobe` plus status Kolekcji; liczba tylko z pewnych dopasowań.
+- **Pliki:** `src/extension-collection.mjs` (lub `extension-others.mjs`), `extension/panel.js`, `test/extension-others.test.mjs`.
+- **Akceptacja:** test: sprzedawca z 3 pewnymi brakami ma „3”, ze „możliwymi” po tytule ma 0 i osobną etykietę; zapytanie ≤ 15 ms na kopii. Pamiętać, że łączna wysyłka oszczędza tylko 2,4%: komunikat nie obiecuje oszczędności.
+- **Ryzyko:** niskie. Pułapka: źródła bez numeru sprzedawcy (nie dotyczy Vinted).
+
+### Cykl 6 (S–M) — telefon: trasa „Wklej link” (bez PWA) i eksperyment ISBN ze zrzutu
+- **Zakres:** D7 (jedna trasa i widok w aplikacji, dostępne przez Tailscale; tylko dane z katalogu) oraz eksperyment D6 (30 zrzutów przez istniejący czytnik, wynik w `docs/pomysly/`). Bez zmian w wtyczce.
+- **Pliki:** `src/routes/offer-routes.mjs` lub `api-routes.mjs`, `app/views/` (mały widok „Sprawdź link”), `test/`, nota w `docs/pomysly/`.
+- **Akceptacja:** wklejenie `https://www.vinted.pl/items/<id>-slug` pokazuje wycenę i status Kolekcji dla oferty z katalogu, a dla nieznanej „nie ma w katalogu” bez żądania do Vinted (test: `fetcher` nie wywołany); ocena skuteczności ISBN na 30 zrzutach zapisana liczbą.
+- **Ryzyko:** niskie. Warunek startu: właściciel faktycznie używa telefonu w terenie (ostatni pomiar `docs/TAILSCALE.md`); inaczej cykl 6 spada na koniec kolejki.
+
+## Kolejność i uzasadnienie
+
+1. Cykl 1 (0.6.0) — w toku, domknąć.
+2. Cykl 2 („Taniej u…”) — najwyższa wartość i zero ryzyka: tylko GET, bez nowej powierzchni ataku.
+3. Cykl 3 (token + szybkie akcje) — wymaga rozstrzygnięcia bezpieczeństwa przed jakimkolwiek zapisem; daje właścicielowi pętlę „zobaczył → kupił → oznaczył” bez wracania do aplikacji.
+4. Cykl 4 („Zapisz w BookFlip”) — dopiero po 3 (korzysta z tokena) i po odpowiedzi scannera; może wypaść, jeśli pełny regulamin zakaże rozszerzeń.
+5. Cykl 5 (sprzedawca z brakami) — tani dodatek na istniejących danych.
+6. Cykl 6 (telefon, eksperyment ISBN) — warunkowy.
+
+## Założenia, które kwestionuję w tej rundzie
+
+- **„Okazja = niska cena względem wyceny”** utrzymuje się w wtyczce mimo przejścia na Kolekcję. Karta „brakuje, w Twojej cenie” (0.6.0) jest ważniejsza niż znacznik „okazja”; znacznik handlowy można ukryć za przełącznikiem trybu handlu.
+- **„Wtyczka, której nie wolno pisać do bazy” jako zasada bezpieczeństwa.** Bezpieczeństwo daje autoryzacja (token) i walidacja serwera; zakaz zapisu zablokował pętlę „kupione”.
+- **„Czujnik nie niesie ryzyka, bo robi go człowiek przez przeglądarkę.”** Regulamin Vinted zakazuje pobierania danych i zgrywania zawartości ekranu bez względu na sposób; ten argument nie wystarcza.
+- **„Historia ceny tomu da trend.”** Dane z kopii pokazują krzywą dla 2,2% ofert; wartość leży w rozkładzie ofert.
+- **„Rozpoznawanie ISBN ze zdjęcia z DOM.”** Wymaga własnego żądania do CDN Vinted, więc w obecnych zasadach odpada bez zrzutu ekranu.
+
+## Dla zespołu (runda 2)
+
+- [2026-12-01] product-innovator → koordynator (ustalenie): czujnik pasywny odrzucony (Vinted, „Nie wolno Ci”: boty, automatyczne pobieranie danych, zgrywanie zawartości ekranu, indeksowanie; brak zdania o rozszerzeniach, odczyt obcięty). Zostaje jawny „Zapisz w BookFlip” na jednej ofercie (cykl 4), bez opisu i danych sprzedawcy; `docs/pomysly/2026-12-01-wtyczka-roadmapa.md` runda 2.
+- [2026-12-01] product-innovator → qa-reviewer, scanner-specialist (pytanie): cykl 3 dodaje pierwsze trasy zapisu z originu wtyczki (token w `chrome.storage.local`, nagłówek `X-BookFlip-Token`, lista 3 tras w `src/tailscale-access.mjs:86`). Proszę o przegląd modelu zagrożeń i o odpowiedź na pytanie o `upsertOffer`/`origin` z rundy 1 przed cyklem 4.
+- [2026-12-01] product-innovator → collector-specialist (pytanie): cykl 2 i 5 potrzebują odczytu „inne aktywne oferty tego samego wydania” i „pewne braki u sprzedawcy” w jednym zapytaniu; czy istnieje funkcja, którą mogę wskazać, czy dodać w `extension-collection.mjs`?
