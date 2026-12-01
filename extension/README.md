@@ -9,9 +9,26 @@ Korzysta z istniejącego lokalnego BookFlip i nie modyfikuje katalogu.
 2. Otwórz `chrome://extensions` (lub `edge://extensions`).
 3. Włącz tryb deweloperski, wybierz „Załaduj rozpakowane” i wskaż katalog
    `extension` w tym repozytorium.
-4. Jeśli serwer zwraca HTTP 403, skopiuj identyfikator rozszerzenia z tej strony,
-   ustaw `BOOKFLIP_EXTENSION_ID` zgodnie z opisem poniżej i uruchom BookFlip ponownie.
-5. Otwórz ogłoszenie na polskim Vinted. Panel pojawi się w prawym dolnym rogu.
+4. Otwórz ogłoszenie na polskim Vinted. Panel pojawi się w prawym dolnym rogu.
+
+### Stały identyfikator (od 0.5.1)
+
+Manifest ma pole `key`, więc rozszerzenie zawsze dostaje ten sam identyfikator,
+niezależnie od katalogu i komputera:
+
+`cgdopfjjkbcgiaekpmgediafpakiplaf`
+
+BookFlip akceptuje ten identyfikator domyślnie (tylko GET, tylko lista tras
+tylko do odczytu), więc parowanie działa od razu, bez zmiennej i bez restartu.
+Wymagana jest przeglądarka w wersji co najmniej 103 (`minimum_chrome_version`).
+Klucz prywatny pary nie jest w repozytorium i nie jest potrzebny (nie publikujemy
+w sklepie).
+
+Zmienną `BOOKFLIP_EXTENSION_ID` ustawiasz tylko wtedy, gdy ładujesz inną kopię
+rozszerzenia (np. bez pola `key`). Poprawna wartość zastępuje domyślny
+identyfikator, a inna (np. `off`) wyłącza parowanie. Jeśli serwer zwraca 403, w jego
+logu jest linia z gotowym ustawieniem „BOOKFLIP_EXTENSION_ID=…” (raz na proces i
+identyfikator).
 
 PowerShell (w katalogu repozytorium, podstaw rzeczywisty identyfikator):
 
@@ -102,10 +119,24 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - Trasa `GET /api/extension/collection` jest tylko do odczytu i jest na liście
   tras sparowanej wtyczki. Zapisu do Kolekcji z wtyczki nie ma.
 
+## Odporność i diagnostyka (0.5.1)
+
+- **Kanarek selektorów:** na liście (katalog, profil, ulubione) z co najmniej dwoma
+  odnośnikami do ofert, gdy parser nie rozpoznał żadnej karty przez 3 sekundy, pasek
+  pokazuje „Wtyczka nie rozpoznaje kart — Vinted mógł zmienić układ.”.
+- **Komunikaty błędów:** osobno brak odpowiedzi w 10 s, odpowiedź, której nie da się
+  odczytać (JSON) i brak połączenia z BookFlip. Ręczna cena w panelu jest sprawdzana
+  przed wysłaniem (format, zero, wartość ujemna, powyżej 99 999,99 zł).
+- **Wydajność list:** cena strony jest czytana raz na kartę, plakietki są rysowane
+  tylko dla kart w pobliżu widoku, filtry mają 200 ms opóźnienia, a obserwator DOM
+  reaguje na zmiany `href` tylko w odnośnikach do ofert.
+- **Po przeładowaniu rozszerzenia** stara karta z osieroconym skryptem sama usuwa
+  pasek i plakietki (odśwież kartę, aby wrócić do działania).
+
 ## Testy
 
 ```sh
-node --test test/extension-collection.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
+node --test test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
 npm run verify
 node scripts/extension-smoke.mjs
 ```

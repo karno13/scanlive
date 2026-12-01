@@ -87,6 +87,24 @@ export function requestPath(message, senderUrl) {
   return '/api/hunter?' + query.toString();
 }
 
+// BookFlip sends last_seen_at as an ISO string (older shapes used epoch ms); content scripts
+// get one number of milliseconds, or null when the value is missing or unreadable.
+export function parseObservedAt(value) {
+  if (value == null || value === '' || typeof value === 'boolean') return null;
+  const ms = typeof value === 'number' ? value : Date.parse(String(value));
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
+// One Polish message per failure kind, so the panel says what actually went wrong.
+export function failureMessage(error) {
+  const name = error?.name;
+  if (name === 'TimeoutError' || name === 'AbortError')
+    return 'BookFlip nie odpowiedział w ciągu 10 s. Spróbuj ponownie za chwilę.';
+  if (name === 'SyntaxError')
+    return 'BookFlip zwrócił odpowiedź, której nie da się odczytać (nieprawidłowy JSON).';
+  return 'Brak połączenia z BookFlip (127.0.0.1:4317). Sprawdź, czy aplikacja działa.';
+}
+
 export function summarizeOffer(data) {
   const match = data.matches?.findLast((entry) => entry.status === 'active');
   return {
@@ -94,7 +112,7 @@ export function summarizeOffer(data) {
     matched: Boolean(match),
     isbn: data.observedIsbn ?? null,
     storedPrice: data.currency === 'PLN' ? data.currentPrice : null,
-    lastSeenAt: data.lastSeenAt ?? null,
+    lastSeenAt: parseObservedAt(data.lastSeenAt),
     worth: data.worth
       ? {
           estimate: data.worth.worth,

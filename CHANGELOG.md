@@ -2,6 +2,15 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (359) — Wtyczka Vinted 0.5.1: stały identyfikator i odporność
+
+- **Parowanie od razu:** rozszerzenie ma teraz stały identyfikator (`cgdopfjjkbcgiaekpmgediafpakiplaf`, z pola `key` w manifeście), a BookFlip akceptuje go domyślnie — bez ustawiania `BOOKFLIP_EXTENSION_ID` i bez restartu. Inne identyfikatory nadal są odrzucane (403), a pierwsze odrzucenie jest zapisane w logu serwera z gotową linią do wklejenia.
+- **Błąd:** w panelu oferty nigdy nie pojawiała się linia „Ostatnia obserwacja” — serwer podaje czas jako tekst ISO, a wtyczka oczekiwała liczby. Teraz czas jest czytany poprawnie.
+- **Kanarek selektorów:** gdy na liście Vinted są odnośniki do ofert, a wtyczka nie rozpoznaje żadnej karty, pasek pokazuje „Wtyczka nie rozpoznaje kart — Vinted mógł zmienić układ”.
+- Lżejsze listy: cena ze strony jest czytana raz na kartę, plakietki rysują się tylko przy widocznych kartach, filtry mają 200 ms opóźnienia. W teście na 600 kartach zmiana filtra nie wywołała zadań dłuższych niż 50 ms. Po przeładowaniu rozszerzenia stara karta sama sprząta pasek.
+- Czytelniejsze błędy: osobne komunikaty dla braku odpowiedzi w 10 s, nieczytelnej odpowiedzi i braku połączenia; zła ręczna cena jest odrzucana w panelu z konkretnym powodem. Wymagana przeglądarka 103 lub nowsza.
+- Tylko odczyt, bez migracji. Nowy test tras wtyczki (kody 400, okazja / nieaktualna / zestaw, brak zapisów w bazie, brak `innerHTML` i `eval` w kodzie wtyczki).
+
 ## 2026-12-01 (358) — Wtyczka Vinted: kontekst Twojej kolekcji
 
 - Na stronie ogłoszenia Vinted panel wtyczki (wersja 0.5.0) pokazuje, co o tej książce mówi Twoja Kolekcja: **„Brakuje Ci: tom 3 z «Wiedźmin»”**, **„Masz już ten tom (egzemplarz: dobry)”**, „Ten tom jest już w drodze”, **„Kupuję do 20 zł — ta cena mieści się w limicie”** (porównanie z ceną widoczną na stronie) oraz **„Lepszy egzemplarz niż Twój?”**, gdy stan oferty jest wyraźnie lepszy od Twojego (obie wartości znane).

@@ -368,6 +368,11 @@
     event.preventDefault();
     const id = currentId;
     if (!id) return;
+    const problem = globalThis.bookflipPurchase.priceProblem(price.value);
+    if (problem) {
+      hunterInfo.replaceChildren();
+      return line(hunterInfo, problem);
+    }
     const run = ++hunterGeneration;
     submit.disabled = true;
     hunterInfo.textContent = 'Sprawdzam ISBN…';
@@ -424,5 +429,13 @@
   }
   navigate();
   // Vinted can change the URL without reloading. No polling of either server.
-  setInterval(navigate, 750);
+  const poll = setInterval(() => {
+    // After the extension is reloaded or updated this orphaned script cannot talk to the worker.
+    if (!chrome.runtime?.id) {
+      clearInterval(poll);
+      host.remove();
+      return;
+    }
+    navigate();
+  }, 750);
 })();

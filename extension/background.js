@@ -1,5 +1,5 @@
 /* global chrome */
-import { requestPath, summarizeHunter, summarizeOffer } from './shared.mjs';
+import { failureMessage, requestPath, summarizeHunter, summarizeOffer } from './shared.mjs';
 
 const BASE = 'http://127.0.0.1:4317';
 
@@ -40,8 +40,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
             ? summarizeOffer(data)
             : summarizeHunter(data),
       });
-    } catch {
-      respond({ ok: false, error: 'Brak połączenia z BookFlip (127.0.0.1:4317).' });
+    } catch (error) {
+      respond({ ok: false, error: failureMessage(error) });
     }
   })();
   return true;

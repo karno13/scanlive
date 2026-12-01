@@ -12,6 +12,19 @@
     return match ? grosze(match[1].replaceAll(' ', '') + (match[2] || '')) : null;
   }
 
+  // Why a manual price cannot be sent (null when it can); the server accepts 0,01 to 99 999,99 zł.
+  function priceProblem(value) {
+    const text = String(value ?? '').trim();
+    if (!text) return null;
+    if (/^-/.test(text)) return 'Cena nie może być ujemna.';
+    const amount = grosze(text);
+    if (amount == null)
+      return 'Cena ma niepoprawny format. Wpisz kwotę w zł, np. 15,00 (bez waluty i spacji).';
+    if (amount === 0) return 'Cena musi być większa od zera.';
+    if (amount > 9999999) return 'Cena jest zbyt wysoka (maksymalnie 99 999,99 zł).';
+    return null;
+  }
+
   function purchase(costs, resale) {
     if (![...costs, resale].every((value) => Number.isSafeInteger(value) && value >= 0))
       return null;
@@ -20,5 +33,5 @@
     return { total, profit, roi: total ? (profit / total) * 100 : null };
   }
 
-  globalThis.bookflipPurchase = { grosze, visiblePrice, purchase };
+  globalThis.bookflipPurchase = { grosze, visiblePrice, priceProblem, purchase };
 })();

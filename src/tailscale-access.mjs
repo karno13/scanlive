@@ -14,6 +14,30 @@ export function tailscaleAccessFromEnv(env = process.env) {
   return { host, user };
 }
 
+// ID of the bundled extension, fixed by the `key` in extension/manifest.json (a test recomputes it).
+// Used when BOOKFLIP_EXTENSION_ID is unset; a valid value of the variable replaces it, any other
+// value (e.g. "off") pairs no extension. Other IDs stay rejected.
+export const DEFAULT_EXTENSION_ID = 'cgdopfjjkbcgiaekpmgediafpakiplaf';
+const reportedExtensions = new Set();
+
+function pairedExtensionId(env = process.env) {
+  const raw = env.BOOKFLIP_EXTENSION_ID;
+  if (raw == null || String(raw).trim() === '') return DEFAULT_EXTENSION_ID;
+  const id = String(raw).trim();
+  return /^[a-p]{32}$/.test(id) ? id : '';
+}
+
+// Once per process and extension: a refused extension origin is the usual first-run pairing
+// problem, so the server log carries the ready-to-use setting.
+function reportRefusedExtension(origin, pairedId) {
+  const id = /^chrome-extension:[/][/]([a-p]{32})$/.exec(origin)?.[1];
+  if (!id || id === pairedId || reportedExtensions.has(id)) return;
+  reportedExtensions.add(id);
+  console.warn(
+    `[BookFlip] Rozszerzenie ${id} zostało odrzucone (403). Aby je sparować, uruchom z BOOKFLIP_EXTENSION_ID=${id}`,
+  );
+}
+
 function isLoopback(address) {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
@@ -44,18 +68,21 @@ export function validateBookflipRequest(request, access = null) {
       local && parsed.protocol === 'http:' && localHosts.has(parsed.host.toLowerCase());
     const remoteOrigin = viaServe && parsed.origin === `https://${access.host}`;
     // Optional private extension pairing, only for the read-only lookups it needs.
-    const extensionId = String(process.env.BOOKFLIP_EXTENSION_ID || '');
+    const extensionId = pairedExtensionId();
     const extensionOrigin =
       local &&
       isLoopback(request.socket.remoteAddress) &&
-      /^[a-p]{32}$/.test(extensionId) &&
+      extensionId !== '' &&
       origin === `chrome-extension://${extensionId}` &&
       request.method === 'GET' &&
       /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
         String(request.url || ''),
       );
-    if (!localOrigin && !remoteOrigin && !extensionOrigin)
+    if (!localOrigin && !remoteOrigin && !extensionOrigin) {
+      if (local && isLoopback(request.socket.remoteAddress))
+        reportRefusedExtension(origin, extensionId);
       return { status: 403, error: 'INVALID_ORIGIN' };
+    }
   }
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
     if (!origin) return { status: 403, error: 'ORIGIN_REQUIRED' };

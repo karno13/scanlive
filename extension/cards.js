@@ -80,6 +80,7 @@
       (min == null || (price != null && estimate != null && estimate - price >= min))
     );
   }
+  // Read once per card (innerText forces layout); refreshed when the card scrolls into view.
   function cardPrice(anchor) {
     const card = anchor.closest('[data-testid$="-item"]');
     if (!card || card.querySelectorAll(selector).length !== 1) return null;
@@ -93,13 +94,26 @@
   let error = '';
   let timer;
   let scanTimer;
+  let filterTimer;
+  let paintTimer;
   let pausedUntil = 0;
+  let problemSince = 0;
+  let layoutWarning = false;
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) visible.add(entry.target);
-        else visible.delete(entry.target);
+        if (entry.isIntersecting) {
+          visible.add(entry.target);
+          const card = cards.get(entry.target);
+          if (card) {
+            card.pagePrice = cardPrice(entry.target);
+            card.key = '';
+          }
+        } else visible.delete(entry.target);
       }
+      // Cards that just came into view are painted from cache even when nothing needs fetching.
+      clearTimeout(paintTimer);
+      paintTimer = setTimeout(update, 50);
       schedule();
     },
     { rootMargin: '150px' },
@@ -114,16 +128,21 @@
     cards.delete(anchor);
   }
 
-  function paint(card) {
+  // State of one card from cached data and its page price; no DOM access.
+  function evaluate(card) {
     const cached = cache.get(card.id);
     const item = cached?.item;
-    const pagePrice = cardPrice(card.anchor);
+    const pagePrice = card.pagePrice;
     const state =
       item && (Date.now() - cached.at > ttl || error) && item.status === 'deal'
         ? 'stale'
         : item?.status === 'deal' && pagePrice != null && pagePrice !== item.price
           ? 'stale'
           : item?.status;
+    return { card, cached, item, pagePrice, state };
+  }
+
+  function paint({ card, item, pagePrice, state }) {
     const collectionBadge = globalThis.bookflipCollection.badge(item?.collection);
     const text = item
       ? 'BF: ' +
@@ -137,23 +156,31 @@
             ? ' · baza ' + money(item.price)
             : '')
       : 'BF: oczekuje';
-    if (card.badge.textContent !== text) card.badge.textContent = text;
-    card.badge.style.background =
-      state === 'deal' ? '#d9f5e5' : state === 'expensive' ? '#ffe5df' : '#f0f3f3';
-    card.badge.style.color = '#173335';
-    card.badge.style.outline =
+    const outline =
       (filter.value !== 'all' || maxPrice.value || minGain.value) &&
       (filter.value === 'all' ||
         (filter.value === 'deal' ? state === 'deal' : item?.estimate != null)) &&
       meetsFilters(pagePrice ?? item?.price, item?.estimate)
         ? '3px solid #008b70'
         : 'none';
+    // Same output as last time: no style writes.
+    const key = [text, state, outline, item?.lastSeenAt ?? ''].join('|');
+    if (card.key === key) return;
+    card.key = key;
+    if (card.badge.textContent !== text) card.badge.textContent = text;
+    card.badge.style.background =
+      state === 'deal' ? '#d9f5e5' : state === 'expensive' ? '#ffe5df' : '#f0f3f3';
+    card.badge.style.color = '#173335';
+    card.badge.style.outline = outline;
     card.badge.title =
       state === 'suggestion' || state === 'ambiguous'
         ? 'Sugestia katalogowa, niepotwierdzone wydanie. Otwórz ofertę, aby sprawdzić.'
         : 'Cena z lokalnej bazy, nie cena bieżąca. Ostatnia obserwacja: ' +
           (item?.lastSeenAt ?? 'brak') +
           '. Porównaj z ceną na Vinted przed zakupem.';
+  }
+
+  function rankRow({ card, item, pagePrice, state }) {
     return state === 'deal' && meetsFilters(pagePrice ?? item.price, item.estimate)
       ? { card, gain: item.estimate - item.price }
       : null;
@@ -169,9 +196,15 @@
       if (item?.status === 'deal' && !error && Date.now() - cache.get(id).at <= ttl) deals++;
     }
     status.textContent =
-      error || 'BookFlip · ' + known + '/' + ids.size + ' wycen · ' + deals + ' okazji z bazy';
-    const rows = [...cards.values()]
-      .map(paint)
+      error ||
+      (layoutWarning && !cards.size
+        ? globalThis.bookflipPage.MESSAGE
+        : 'BookFlip · ' + known + '/' + ids.size + ' wycen · ' + deals + ' okazji z bazy');
+    const states = [...cards.values()].map(evaluate);
+    // Only cards near the viewport touch the DOM; the rest repaint when they scroll into view.
+    for (const entry of states) if (visible.has(entry.card.anchor)) paint(entry);
+    const rows = states
+      .map(rankRow)
       .filter(Boolean)
       .sort((a, b) => b.gain - a.gain)
       .slice(0, 10);
@@ -252,7 +285,9 @@
         remove(anchor);
     }
     // Search results and wardrobes only. Require an image link to avoid annotating navigation.
-    if (!/^\/(?:catalog|member|favorites)(?:\/|$)/.test(location.pathname)) {
+    if (!globalThis.bookflipPage.listPath.test(location.pathname)) {
+      problemSince = 0;
+      layoutWarning = false;
       host.remove();
       return;
     }
@@ -274,19 +309,35 @@
         !/^(?:zdjęcie|image|photo|item|produkt)\b/i.test(alt)
           ? alt
           : '';
-      cards.set(anchor, { id, badge, title, anchor });
+      cards.set(anchor, { id, badge, title, anchor, pagePrice: cardPrice(anchor), key: '' });
       observer.observe(anchor);
-      paint(cards.get(anchor));
     }
-    const showBar = cards.size > 0 || !wardrobe.hidden;
+    const problem = globalThis.bookflipPage.layoutChanged({
+      pathname: location.pathname,
+      cards: cards.size,
+      itemLinks: new Set([...document.querySelectorAll(selector)].map(idOf).filter(Boolean)).size,
+    });
+    if (!problem) problemSince = 0;
+    else if (!problemSince) problemSince = Date.now();
+    // Wait a moment: a list that is still rendering is not a layout change.
+    layoutWarning = problem && Date.now() - problemSince >= 3000;
+    const showBar = cards.size > 0 || !wardrobe.hidden || layoutWarning;
     if (showBar && !host.isConnected) document.documentElement.append(host);
     if (!showBar) host.remove();
     update();
     schedule();
   }
-  filter.addEventListener('change', update);
-  maxPrice.addEventListener('input', update);
-  minGain.addEventListener('input', update);
+  // Typing in a filter must not repaint hundreds of cards on every keystroke.
+  const refilter = () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      for (const card of cards.values()) card.key = '';
+      update();
+    }, 200);
+  };
+  filter.addEventListener('change', refilter);
+  maxPrice.addEventListener('input', refilter);
+  minGain.addEventListener('input', refilter);
   const storage = chrome.storage?.local;
   const preferences = 'vintedCardFilters';
   let changed = false;
@@ -363,7 +414,8 @@
     if (
       !records.some(
         (record) =>
-          record.type === 'attributes' ||
+          (record.type === 'attributes' &&
+            (record.target.matches?.(selector) || cards.has(record.target))) ||
           [...record.addedNodes, ...record.removedNodes].some(
             (n) => n.nodeType === 1 && (n.matches?.(selector) || n.querySelector?.(selector)),
           ),
@@ -380,7 +432,23 @@
     attributeFilter: ['href'],
   });
   window.addEventListener('popstate', scan);
-  setInterval(() => {
+  // After the extension is reloaded or updated this orphaned script cannot talk to the worker.
+  function teardown() {
+    clearInterval(poll);
+    clearTimeout(timer);
+    clearTimeout(scanTimer);
+    clearTimeout(filterTimer);
+    clearTimeout(paintTimer);
+    mutations.disconnect();
+    observer.disconnect();
+    window.removeEventListener('popstate', scan);
+    for (const card of cards.values()) card.badge.remove();
+    cards.clear();
+    host.remove();
+  }
+  const poll = setInterval(() => {
+    if (!chrome.runtime?.id) return teardown();
+    if (problemSince) scan();
     if (page !== location.pathname + location.search) scan();
     if (error && Date.now() >= pausedUntil) {
       error = '';
