@@ -2,6 +2,7 @@
 import { offerWorth } from './offer-worth.mjs';
 import { identifyListing } from './extension-identification.mjs';
 import { collectionCards } from './extension-collection.mjs';
+import { cardFinishers } from './extension-seller-gaps.mjs';
 
 export const MAX_EXTENSION_BATCH = 20;
 
@@ -57,7 +58,7 @@ export function extensionCards(repository, ids, at = Date.now(), titles = new Ma
   const { database } = repository;
   const rows = database
     .prepare(
-      `SELECT o.id, o.current_price, o.currency, o.last_seen_at, o.availability,
+      `SELECT o.id, o.current_price, o.currency, o.last_seen_at, o.availability, o.seller_id,
          EXISTS (SELECT 1 FROM offer_sets s WHERE s.offer_id=o.id AND s.dismissed_at IS NULL) AS isSet
        FROM offers o WHERE o.source='Vinted' AND o.id IN (SELECT value FROM json_each(?))`,
     )
@@ -67,6 +68,20 @@ export function extensionCards(repository, ids, at = Date.now(), titles = new Ma
   const collection = collectionCards(
     repository,
     rows.map((row) => row.id),
+  );
+  // „kończy «X»”: only for active, certainly missing books of a seller the card names (seller_id).
+  const finishers = cardFinishers(
+    repository,
+    rows
+      .filter(
+        (row) =>
+          !row.isSet &&
+          row.currency === 'PLN' &&
+          ['available', 'unconfirmed'].includes(row.availability) &&
+          row.seller_id &&
+          collection.get(row.id)?.state === 'missing',
+      )
+      .map((row) => ({ offerId: String(row.id), sellerId: String(row.seller_id) })),
   );
   return ids.map((id) => {
     const row = byId.get('Vinted:' + id);
@@ -104,6 +119,7 @@ export function extensionCards(repository, ids, at = Date.now(), titles = new Ma
       isSet: Boolean(row.isSet),
       collection: collection.get(row.id)?.state ?? null,
       collectionMax: collection.get(row.id)?.maxPrice ?? null,
+      finishes: finishers.get(row.id) ?? [],
     };
   });
 }

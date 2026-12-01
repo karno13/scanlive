@@ -413,6 +413,18 @@
       } else if (url) row.textContent = text;
       gapsBox.append(row);
     }
+    // The whole parcel of this seller (one request after a confirmation); only with a pairing token.
+    if (result.data?.bundle) {
+      const status = await send({ type: 'bookflip:paired' });
+      if (run !== generation || currentId !== id) return;
+      globalThis.bookflipCollection.mountBundle(
+        gapsBox,
+        result.data,
+        status.ok && status.paired === true,
+        send,
+        () => showCollection(id, run),
+      );
+    }
   }
   async function showMarket(id, run) {
     const result = await send({ type: 'bookflip:edition-market', id, ...pageEvidence() });

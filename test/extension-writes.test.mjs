@@ -227,6 +227,7 @@ test('quick actions are idempotent: two clicks, one write', async () => {
     assert.deepEqual(answer, {
       action: 'limit',
       changed: 1,
+      price: 1500,
       status: 'done',
       volumes: [{ number: 2, collection: 'Świat Dysku' }],
     });
@@ -378,7 +379,7 @@ test('only the worker reads the token; the options page only writes it', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(manifest.options_ui.page, 'options.html');
   assert.deepEqual(manifest.permissions, ['storage', 'alarms']);
-  assert.equal(manifest.version, '0.10.0');
+  assert.equal(manifest.version, '0.11.0');
 });
 
 test('npm run extension-token pairs the database it is pointed at, a rerun replaces the token', async () => {

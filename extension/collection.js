@@ -1,3 +1,4 @@
+/* global document */
 (() => {
   const CONDITIONS = {
     new: 'nowy',
@@ -89,6 +90,14 @@
     );
   }
 
+  // „kończy «X»” on a card: the collections the card's seller can finish (names from the server).
+  function finishes(item) {
+    const names = Array.isArray(item?.finishes)
+      ? item.finishes.filter((name) => typeof name === 'string' && name).slice(0, 2)
+      : [];
+    return names.length ? names.join('», «') : '';
+  }
+
   // A list card is „w Twojej cenie” when its book is certainly a missing volume with a „Kupuję do”
   // limit and the visible price (or the stored one) is at or under it. Prices in grosze.
   function inPrice(item, price) {
@@ -158,17 +167,30 @@
     return n === 1 ? 'tom' : n % 10 >= 2 && n % 10 <= 4 && (n < 12 || n > 14) ? 'tomy' : 'tomów';
   }
   // „Kupując N tomów u tego sprzedawcy kończysz «X»”: the seller's gaps are every missing volume of a collection.
+  // `open` volumes are the open listing's own: „ten i jeszcze N”.
   function completes(list) {
-    return (Array.isArray(list) ? list : []).map(
-      (item) =>
+    return (Array.isArray(list) ? list : []).map((item) => {
+      const others = item.count - (item.open > 0 ? item.open : 0);
+      if (item.open > 0)
+        return others > 0
+          ? 'Kupując ten i jeszcze ' +
+              others +
+              ' ' +
+              volumesNoun(others) +
+              ' u tego sprzedawcy kończysz «' +
+              item.collection +
+              '»'
+          : 'Kupując ten tom kończysz «' + item.collection + '»';
+      return (
         'Kupując ' +
         item.count +
         ' ' +
         volumesNoun(item.count) +
         ' u tego sprzedawcy kończysz «' +
         item.collection +
-        '»',
-    );
+        '»'
+      );
+    });
   }
   // A lot (one book filling several volumes) is named as one set.
   function gapName(item) {
@@ -205,6 +227,26 @@
     return out;
   }
 
+  // Popup section „Dokup do mety”: one seller offers every missing volume (1–2) of a collection.
+  function finishRows(data) {
+    if (data?.status !== 'ok' || !Array.isArray(data.finish)) return [];
+    return data.finish
+      .filter((entry) => /^\d{1,20}$/.test(String(entry.sellerId)) && entry.count >= 1)
+      .map((entry) => ({
+        text:
+          'Brakuje ' +
+          entry.count +
+          ' ' +
+          volumesNoun(entry.count) +
+          ' do końca «' +
+          entry.collection +
+          '» · razem ' +
+          money(entry.totalPrice),
+        sub: 'Wszystkie ma jeden sprzedawca (zapisane ceny, sprawdź aktualne).',
+        url: 'https://www.vinted.pl/member/' + entry.sellerId,
+      }));
+  }
+
   // Popup section: sellers with at least two of the owner's missing volumes on offer. Rows
   // { text, sub, url }; the profile link is a plain address the owner clicks.
   function gapSellers(data) {
@@ -236,10 +278,15 @@
     const fits = Array.isArray(data?.fits) ? data.fits.slice(0, 3) : [];
     if (data?.status !== 'none' || !fits.length) return [];
     if (!paired) return [{ hint: PAIR_HINT }];
+    // The number of the volume is only in the server's confirmation; several candidates are proposals.
     return fits.map((fit) => ({
       action: 'adopt',
       collectionId: fit.collectionId,
-      label: 'Dodaj jako tom ' + fit.number + ' do «' + fit.collection + '»',
+      label:
+        'Dodaj do «' +
+        fit.collection +
+        '»' +
+        (fits.length > 1 ? ' (propozycja wg serii/etykiety)' : ''),
     }));
   }
   function actions(data, pagePrice, paired, market = null) {
@@ -294,7 +341,111 @@
     const names = (Array.isArray(answer.volumes) ? answer.volumes : [])
       .map((volume) => 'tom ' + volume.number + ' z «' + volume.collection + '»')
       .join(', ');
+    // „Kupuję do”: the amount the server really saved, not the one on the button.
+    if (answer.action === 'limit' && Number.isInteger(answer.price))
+      return (
+        'Zapisano „Kupuję do” ' + money(answer.price) + ': ' + (names || answer.changed + ' tom.')
+      );
     return 'Zapisano: ' + (names || answer.changed + ' tom.');
+  }
+
+  // „Kupione — w drodze: cała paczka”: the offer the server named in seller-gaps (at least two offers).
+  // Two clicks: the first only asks, the second sends one request; the text says how many volumes.
+  const REASONS = {
+    UNKNOWN_OFFER: 'oferta nieznana',
+    OTHER_SELLER: 'inny sprzedawca',
+    NOT_ACTIVE: 'oferta nieaktywna',
+    NOT_CERTAIN: 'dopasowanie niepewne',
+    ALREADY: 'tom już masz lub jest w drodze',
+    DUPLICATE_VOLUME: 'ten sam tom w paczce',
+    TOO_MANY: 'za dużo tomów naraz',
+  };
+  function bundle(data) {
+    const info = data?.status === 'ok' ? data.bundle : null;
+    if (
+      !info ||
+      !/^\d{1,20}$/.test(String(data.sellerId)) ||
+      !Array.isArray(info.offerIds) ||
+      info.offerIds.length < 2 ||
+      info.offerIds.length > 10 ||
+      !Number.isInteger(info.volumes) ||
+      info.volumes < 1
+    )
+      return null;
+    const noun = info.volumes + ' ' + volumesNoun(info.volumes);
+    return {
+      sellerId: String(data.sellerId),
+      offerIds: info.offerIds.map(String),
+      label: 'Kupione — w drodze: cała paczka (' + noun + ')',
+      confirm:
+        'Potwierdź: zapisać ' + noun + ' (' + info.offerIds.length + ' ofert) jako „w drodze”',
+    };
+  }
+  function bundleResult(answer) {
+    if (!answer || (answer.status !== 'done' && answer.status !== 'nothing'))
+      return 'Nie zapisano.';
+    const rejected = Array.isArray(answer.rejected) ? answer.rejected : [];
+    const why = rejected.length
+      ? ' Pominięto ' +
+        rejected.length +
+        ': ' +
+        rejected.map((item) => REASONS[item.reason] ?? 'odrzucona').join(', ') +
+        '.'
+      : '';
+    if (answer.status !== 'done') return 'Nic do zmiany — już zapisane.' + why;
+    return 'Zapisano ' + answer.changed + ' ' + volumesNoun(answer.changed) + ' w drodze.' + why;
+  }
+  // Puts the two-click button into `container` (textContent only). `send(message)` is the worker call;
+  // `paired` false shows nothing. The armed state falls back after 8 s; the second click sends once.
+  function mountBundle(container, data, paired, send, onDone) {
+    const offer = paired ? bundle(data) : null;
+    if (!offer) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = offer.label;
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Anuluj';
+    cancel.hidden = true;
+    const note = document.createElement('p');
+    let armed = false;
+    let timer;
+    const disarm = () => {
+      armed = false;
+      clearTimeout(timer);
+      button.textContent = offer.label;
+      cancel.hidden = true;
+    };
+    cancel.addEventListener('click', disarm);
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      if (!armed) {
+        armed = true;
+        button.textContent = offer.confirm;
+        cancel.hidden = false;
+        timer = setTimeout(disarm, 8000);
+        return;
+      }
+      clearTimeout(timer);
+      button.disabled = true;
+      cancel.hidden = true;
+      const answer = await send({
+        type: 'bookflip:bundle',
+        sellerId: offer.sellerId,
+        offerIds: offer.offerIds,
+      });
+      note.textContent = answer?.ok
+        ? bundleResult(answer.data)
+        : (answer?.error ?? 'Nie zapisano.');
+      if (answer?.ok) {
+        button.hidden = true;
+        onDone?.();
+      } else {
+        button.disabled = false;
+        disarm();
+      }
+    });
+    container.append(button, cancel, note);
   }
 
   // The seller's profile id from the links of the page. Each entry: { href, area } where area is the
@@ -317,11 +468,17 @@
     sellerFromLinks,
     lines,
     badge,
+    finishes,
     inPrice,
     market,
     gaps,
     gapSellers,
+    completes,
+    finishRows,
     actions,
     actionResult,
+    bundle,
+    bundleResult,
+    mountBundle,
   };
 })();

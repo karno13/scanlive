@@ -96,11 +96,13 @@ export function editionMarket(repository, input, at = Date.now()) {
     )
     .sort((a, b) => a.price - b.price || String(a.id).localeCompare(String(b.id)));
   const cutoff = at - WINDOW_DAYS * 86_400_000;
+  /** @param {any} row */
+  const inWindow = (row) => {
+    const seen = Date.parse(String(row.lastSeenAt ?? ''));
+    return Number.isFinite(seen) && seen >= cutoff;
+  };
   const prices = rows
-    .filter((row) => {
-      const seen = Date.parse(String(row.lastSeenAt ?? ''));
-      return Number.isFinite(seen) && seen >= cutoff;
-    })
+    .filter(inWindow)
     .map((row) => Number(row.price))
     .sort((a, b) => a - b);
   return {
@@ -118,7 +120,18 @@ export function editionMarket(repository, input, at = Date.now()) {
         ? Math.max(0, Math.round((at - Date.parse(String(row.lastSeenAt))) / 3_600_000))
         : null,
     })),
-    limitProposal: limitProposal(prices),
+    // The proposal leaves out the listing itself and unavailable offers: sold ones are real prices.
+    limitProposal: limitProposal(
+      rows
+        .filter(
+          (row) =>
+            String(row.id) !== offerId &&
+            ['available', 'unconfirmed', 'sold'].includes(String(row.availability)) &&
+            inWindow(row),
+        )
+        .map((row) => Number(row.price))
+        .sort((a, b) => a - b),
+    ),
     spread: prices.length
       ? {
           days: WINDOW_DAYS,

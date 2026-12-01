@@ -39,6 +39,8 @@
     const collection = globalThis.bookflipCollection;
     const mine = wanted(item, pagePrice);
     const collectionBadge = collection.badge(item?.collection);
+    // The seller's offers in the catalogue cover every missing volume of this collection.
+    const finishes = collection.finishes(item);
     const text = item
       ? 'BF: ' +
         (mine ? '★ W Twojej cenie (do ' + money(item.collectionMax) + ') · ' : '') +
@@ -46,6 +48,7 @@
         (item.estimate != null ? ' · ~' + money(item.estimate) : '') +
         (item.suggestedTitle ? ' · ' + item.suggestedTitle : '') +
         (collectionBadge ? ' · ' + collectionBadge : '') +
+        (finishes ? ' · kończy «' + finishes + '»' : '') +
         (pagePrice != null
           ? ' · Vinted ' + money(pagePrice)
           : item.price != null
@@ -75,7 +78,10 @@
         ? 'Sugestia katalogowa, niepotwierdzone wydanie. Otwórz ofertę, aby sprawdzić.'
         : 'Cena z lokalnej bazy, nie cena bieżąca. Ostatnia obserwacja: ' +
           (item?.lastSeenAt ?? 'brak') +
-          '. Porównaj z ceną na Vinted przed zakupem.';
+          '. Porównaj z ceną na Vinted przed zakupem.' +
+          (finishes
+            ? ' „Kończy”: ten sprzedawca ma w bazie wszystkie Twoje brakujące tomy tej kolekcji.'
+            : '');
     return { text, outline, background, bold: mine, key, title };
   }
 

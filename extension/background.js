@@ -3,6 +3,7 @@ import {
   TOKEN_KEY,
   actionBody,
   badgeFor,
+  bundleBody,
   failureMessage,
   requestPath,
   summarizeHunter,
@@ -87,6 +88,16 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || sender.frameId > 0) return false;
   if (message?.type === 'bookflip:paired') {
     readToken().then((token) => respond({ ok: true, paired: token !== '' }));
+    return true;
+  }
+  if (message?.type === 'bookflip:bundle') {
+    // One POST for the whole parcel: the server checks each offer and writes in one transaction.
+    const body = bundleBody(message, sender.url);
+    if (!body) {
+      respond({ ok: false, error: 'Nieprawidłowe dane paczki.' });
+      return false;
+    }
+    sendAction(body).then(respond, (error) => respond({ ok: false, error: failureMessage(error) }));
     return true;
   }
   if (message?.type === 'bookflip:action') {

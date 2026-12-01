@@ -258,6 +258,16 @@
         } else row.textContent = text;
         gapsLine.append(row);
       }
+      if (answer.data?.bundle) {
+        const status = await chrome.runtime.sendMessage({ type: 'bookflip:paired' });
+        if (run !== epoch || url !== location.href) return;
+        globalThis.bookflipCollection.mountBundle(
+          gapsLine,
+          answer.data,
+          status?.ok && status.paired === true,
+          (message) => chrome.runtime.sendMessage(message),
+        );
+      }
       if (gapsLine.childElementCount && !host.isConnected) document.documentElement.append(host);
     } catch {
       /* BookFlip off: no line */

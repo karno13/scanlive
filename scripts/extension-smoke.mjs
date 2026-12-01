@@ -125,6 +125,8 @@ try {
                 totalPrice: 3000,
                 inPrice: 1,
                 more: 0,
+                completes: [{ collection: 'Świat Dysku', count: 3, open: 1 }],
+                bundle: { offerIds: ['123', '777', '778'], offers: 3, volumes: 3 },
                 items: [
                   {
                     volumeTitle: 'Eryk',
@@ -146,6 +148,13 @@ try {
                   },
                 ],
               },
+            };
+          }
+          if (message.type === 'bookflip:bundle') {
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            return {
+              ok: true,
+              data: { action: 'ordered_bundle', changed: 3, status: 'done', rejected: [] },
             };
           }
           if (message.type === 'bookflip:wardrobe')
@@ -171,6 +180,7 @@ try {
                 estimate: 4000,
                 collection: 'missing',
                 collectionMax: 2500,
+                finishes: ['Świat Dysku'],
               })),
             },
           };
@@ -193,7 +203,7 @@ try {
   await page.evaluate(() => sessionStorage.setItem('paired', '1'));
   await open('/items/123');
   await page.getByRole('button', { name: /Ustaw Kupuję do 20,00/ }).waitFor();
-  await page.getByRole('button', { name: 'Kupione — w drodze' }).dblclick();
+  await page.getByRole('button', { name: 'Kupione — w drodze', exact: true }).dblclick();
   await page.getByText('Zapisano: tom 3 z «Świat Dysku»').waitFor();
   const acted = await page.evaluate(() =>
     globalThis.bookflipRequests.filter((message) => message.type === 'bookflip:action'),
@@ -222,6 +232,25 @@ try {
   assert.match(gapLinks[0][1], /Eryk · tom 4.*w Twojej cenie \(do 12,00.zł\)/);
   const asked = await page.evaluate(() => globalThis.bookflipGapAsks[0]);
   assert.deepEqual([asked.id, asked.seller], ['123', '456']);
+  // The whole parcel: the first click only asks, the confirmation sends one request.
+  await page
+    .getByText(/Kupując ten i jeszcze 2 tomy u tego sprzedawcy kończysz «Świat Dysku»/)
+    .waitFor();
+  await page.getByRole('button', { name: 'Kupione — w drodze: cała paczka (3 tomy)' }).click();
+  assert.equal(
+    await page.evaluate(
+      () => globalThis.bookflipRequests.filter((m) => m.type === 'bookflip:bundle').length,
+    ),
+    0,
+    'the first click sends nothing',
+  );
+  await page.getByRole('button', { name: /^Potwierdź: zapisać 3 tomy/ }).dblclick();
+  await page.getByText('Zapisano 3 tomy w drodze.').waitFor();
+  const bundles = await page.evaluate(() =>
+    globalThis.bookflipRequests.filter((m) => m.type === 'bookflip:bundle'),
+  );
+  assert.equal(bundles.length, 1, 'a double click on the confirmation is one request');
+  assert.deepEqual([bundles[0].sellerId, [...bundles[0].offerIds]], ['456', ['123', '777', '778']]);
   await page.getByText('Kalkulator i szkic ogłoszenia').click();
   await page.getByLabel('Dostawa i ochrona').fill('5');
   await page.getByText(/ROI: 60.0%/).waitFor();
@@ -239,6 +268,11 @@ try {
     .getByText(/★ W Twojej cenie \(do 25,00 zł\)/)
     .first()
     .waitFor();
+  await page
+    .getByText(/kończy «Świat Dysku»/)
+    .first()
+    .waitFor();
+  await page.getByRole('button', { name: /Kupione — w drodze: cała paczka/ }).waitFor();
   await page.getByText('Ranking okazji').click();
   await page.locator('ol a').first().waitFor();
   await page.getByLabel('Cena do (zł)').fill('10');
@@ -322,6 +356,7 @@ try {
                 data: {
                   status: 'ok',
                   total: 1,
+                  finish: [{ sellerId: '457', collection: 'Dysk', count: 2, totalPrice: 2500 }],
                   sellers: [
                     {
                       sellerId: '456',
@@ -389,11 +424,13 @@ try {
   const links = await popup.locator('a').evaluateAll((all) => all.map((a) => [a.href, a.target]));
   // Per row: the title (opens BookFlip), the offer link of a row in price, the Vinted search.
   await popup.getByText(/3 Twoje braki · razem 40,00.zł · w Twojej cenie: 1/).waitFor();
-  assert.equal(links.length, 6);
+  await popup.getByText(/Brakuje 2 tomy do końca «Dysk» · razem 25,00.zł/).waitFor();
+  assert.equal(links.length, 7);
   assert.equal(links[0][0], 'http://127.0.0.1:4317/?view=mine');
   assert.equal(links[1][0], 'https://antykwariat.example/oferta/1');
   assert.equal(new URL(links[2][0]).searchParams.get('search_text'), 'Eryk Pratchett');
-  assert.equal(links[5][0], 'https://www.vinted.pl/member/456');
+  assert.equal(links[5][0], 'https://www.vinted.pl/member/457');
+  assert.equal(links[6][0], 'https://www.vinted.pl/member/456');
   assert.ok(links.every(([, target]) => target === '_blank'));
   assert.deepEqual(popupErrors, []);
   assert.deepEqual(errors, []);

@@ -2,6 +2,16 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (365) — Wtyczka Vinted 0.11.0: kolejka paczki
+
+- **Cała paczka jednym zapisem:** w panelu ogłoszenia i na pasku profilu sprzedawcy przycisk „Kupione — w drodze: cała paczka (3 tomy)”. Pierwsze kliknięcie tylko pyta („Potwierdź: zapisać 3 tomy (3 ofert) jako „w drodze””, można anulować, po 8 s wraca), drugie wysyła jedno żądanie. Serwer sprawdza każdą ofertę osobno (ten sam sprzedawca, oferta aktywna, pewne dopasowanie, wydanie polskie, tom nadal brakuje), zapisuje w jednej transakcji i odpowiada, co zapisał, a co pominął i dlaczego; powtórzenie nic nie dubluje. Do 10 ofert, do 20 tomów. Wymaga sparowania.
+- **Popup:** sprzedawcy, którzy kończą kolekcję, są na górze; nowa sekcja „Dokup do mety” — 1–2 brakujące tomy kolekcji, które ma jeden sprzedawca, z sumą cen ofert.
+- **Karty list:** dopisek „kończy «X»”, gdy sprzedawca karty ma w bazie wszystkie Twoje brakujące tomy kolekcji (bez dodatkowych żądań — pole w odpowiedzi na partię kart).
+- Panel: „Kupując ten i jeszcze 2 tomy u tego sprzedawcy kończysz «X»”, gdy oglądane ogłoszenie jest w paczce. „Dodaj do «X»” bez numeru tomu (numer jest w potwierdzeniu z serwera), przy kilku kandydatach z dopiskiem „propozycja wg serii/etykiety”.
+- **Błąd:** proponowany „Kupuję do” (mediana 4 tyg.) wliczał oglądaną ofertę i oferty niedostępne; teraz liczy ceny z ofert dostępnych, niepotwierdzonych i sprzedanych, bez oglądanej, nadal od 3 ofert.
+- **Błąd:** potwierdzenie „Kupuję do” pokazywało kwotę z etykiety przycisku; teraz kwotę zapisaną przez serwer.
+- Po aktualizacji przeładuj rozszerzenie i kartę. Bez migracji.
+
 ## 2026-12-01 (364) — Wtyczka Vinted 0.10.0: proponowany „Kupuję do”, „Dodaj do kolekcji”, paczka kończąca kolekcję
 
 - **Proponowany „Kupuję do”:** w panelu brakującego tomu bez limitu, gdy wydanie ma co najmniej 3 oferty z ostatnich 4 tygodni, przycisk „Ustaw Kupuję do 17,00 zł (mediana 4 tyg.)” (mediana zaokrąglona w dół do pełnych złotych). Serwer sam przelicza kwotę — wtyczka nie wysyła ceny — i nie nadpisuje limitu, który już ustawiono. Przycisk z ceną ogłoszenia zostaje.

@@ -253,3 +253,29 @@ export function actionBody(message, senderUrl) {
   }
   return body;
 }
+
+// Body of „Kupione — w drodze: cała paczka”: one seller and at most 10 of their offers (ids the panel
+// took from the server's own seller-gaps answer). On a profile page the seller must be that profile;
+// the server checks every offer again. Null for anything else.
+export function bundleBody(message, senderUrl) {
+  if (message?.type !== 'bookflip:bundle') return null;
+  try {
+    const url = new URL(senderUrl);
+    if (!['https://vinted.pl', 'https://www.vinted.pl'].includes(url.origin)) return null;
+    const member = url.pathname.match(/^\/member\/(\d{1,20})(?:-|\/|$)/)?.[1];
+    if (!member && !listingId(senderUrl)) return null;
+    if (typeof message.sellerId !== 'string' || !/^\d{1,20}$/.test(message.sellerId)) return null;
+    if (member && member !== message.sellerId) return null;
+    const ids = message.offerIds;
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 10 ||
+      ids.some((id) => typeof id !== 'string' || !/^\d{1,20}$/.test(id))
+    )
+      return null;
+    return { action: 'ordered_bundle', sellerId: message.sellerId, offerIds: [...new Set(ids)] };
+  } catch {
+    return null;
+  }
+}

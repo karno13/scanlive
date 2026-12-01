@@ -7,7 +7,14 @@
 // idempotent: a repeated request finds nothing left to change. The route needs the pairing token
 // (tailscale-access.mjs); this module never trusts the page beyond the listing id.
 import { adoptWork, collectorFitsOfWork, markVolumesOrdered, updateVolume } from './collector.mjs';
-import { certainBook, collectionContext, volumesOfWorks } from './extension-collection.mjs';
+import {
+  bookState,
+  certainBook,
+  collectionContext,
+  offerVolumes,
+  volumesOfWorks,
+} from './extension-collection.mjs';
+import { BUNDLE_LIMIT, BUYABLE } from './extension-seller-gaps.mjs';
 import { editionMarket } from './extension-market.mjs';
 import { identificationInput } from './extension-identification.mjs';
 
@@ -54,11 +61,119 @@ function adopt(repository, input, collectionId) {
   };
 }
 
+/** Most volumes one parcel may mark (the limit of `markVolumesOrdered`). */
+const BUNDLE_VOLUMES_LIMIT = 20;
+
+/**
+ * „Kupione — w drodze: cała paczka”: the offers of ONE seller named by the extension (ids from the
+ * server's own `seller-gaps` answer) are each checked again — the seller of the offer is the named
+ * one, the offer is active and buyable, and its book certainly (active match, Polish, no set) fills
+ * only volumes that are still missing — and the volumes of the accepted ones are marked „w drodze” in
+ * ONE transaction. A rejected offer changes nothing and is named with its reason; a repeated request
+ * finds every volume already on its way and changes nothing (`ALREADY`).
+ * @param {Repo} repository @param {any} body
+ */
+function orderBundle(repository, body) {
+  const sellerId = body.sellerId;
+  const offerIds = body.offerIds;
+  if (typeof sellerId !== 'string' || !/^\d{1,20}$/.test(sellerId)) fail('INVALID_SELLER');
+  if (
+    !Array.isArray(offerIds) ||
+    !offerIds.length ||
+    offerIds.some((id) => typeof id !== 'string' || !/^\d{1,20}$/.test(id))
+  )
+    fail('INVALID_OFFER_IDS');
+  const ids = [...new Set(/** @type {string[]} */ (offerIds))];
+  if (ids.length > BUNDLE_LIMIT) fail('INVALID_OFFER_IDS');
+  return repository.transaction(() => {
+    const names = ids.map((id) => 'Vinted:' + id);
+    // Offers that pass the seller-gaps rules for `sellerId`: one query, the same filter as the list.
+    const buyable = new Set(
+      /** @type {any[]} */ (
+        repository.database
+          .prepare(
+            `SELECT o.id FROM offers o WHERE o.seller_id = ? AND ${BUYABLE}
+               AND o.id IN (SELECT value FROM json_each(?))`,
+          )
+          .all(sellerId, JSON.stringify(names))
+      ).map((row) => String(row.id)),
+    );
+    const known = new Map(
+      /** @type {any[]} */ (
+        repository.database
+          .prepare(
+            "SELECT id, seller_id AS sellerId FROM offers WHERE source = 'Vinted' AND id IN (SELECT value FROM json_each(?))",
+          )
+          .all(JSON.stringify(names))
+      ).map((row) => [String(row.id), String(row.sellerId ?? '')]),
+    );
+    const volumes = offerVolumes(repository, names);
+    /** @type {{ offerId: string, reason: string }[]} */
+    const rejected = [];
+    /** @type {{ offerId: string, volumes: { number: number, collection: string }[] }[]} */
+    const saved = [];
+    /** @type {Map<string, { number: number, collection: string }>} */
+    const marked = new Map();
+    for (const id of ids) {
+      const name = 'Vinted:' + id;
+      const reject = (/** @type {string} */ reason) => rejected.push({ offerId: id, reason });
+      if (!known.has(name)) {
+        reject('UNKNOWN_OFFER');
+        continue;
+      }
+      if (known.get(name) !== sellerId) {
+        reject('OTHER_SELLER');
+        continue;
+      }
+      if (!buyable.has(name)) {
+        reject('NOT_ACTIVE');
+        continue;
+      }
+      const list = volumes.get(name);
+      if (!list?.length) {
+        reject('NOT_CERTAIN');
+        continue;
+      }
+      if (bookState(list) !== 'missing') {
+        reject('ALREADY');
+        continue;
+      }
+      const missing = list.filter((volume) => volume.state === 'missing');
+      // A volume already taken by an earlier offer of this parcel is not bought twice.
+      if (missing.every((volume) => marked.has(volume.volumeId))) {
+        reject('DUPLICATE_VOLUME');
+        continue;
+      }
+      const fresh = missing.filter((volume) => !marked.has(volume.volumeId));
+      if (marked.size + fresh.length > BUNDLE_VOLUMES_LIMIT) {
+        reject('TOO_MANY');
+        continue;
+      }
+      for (const volume of fresh)
+        marked.set(volume.volumeId, { number: volume.number, collection: volume.collection });
+      saved.push({
+        offerId: id,
+        volumes: fresh.map((volume) => ({ number: volume.number, collection: volume.collection })),
+      });
+    }
+    const changed = marked.size ? markVolumesOrdered(repository, [...marked.keys()]).ordered : 0;
+    return {
+      action: 'ordered_bundle',
+      changed,
+      status: changed ? /** @type {const} */ ('done') : /** @type {const} */ ('nothing'),
+      volumes: changed ? [...marked.values()] : [],
+      saved: changed ? saved : [],
+      rejected,
+    };
+  });
+}
+
 /**
  * @param {Repo} repository @param {any} body
- * @returns {{ action: string, changed: number, status: 'done'|'nothing', volumes: { number: number, collection: string }[] }}
+ * @returns {{ action: string, changed: number, status: 'done'|'nothing', volumes: { number: number, collection: string }[], price?: number, saved?: any[], rejected?: any[] }}
  */
 export function extensionAction(repository, body) {
+  if (body?.action === 'ordered_bundle') return orderBundle(repository, body);
   const input = identificationInput(body);
   if (!input) fail('INVALID_IDENTIFICATION_INPUT');
   const action = body?.action;
@@ -106,6 +221,8 @@ export function extensionAction(repository, body) {
   return {
     action,
     changed,
+    // The amount actually written („Kupuję do”, grosze), so the panel confirms what the server saved.
+    ...(action === 'limit' && changed ? { price } : {}),
     status: changed ? 'done' : 'nothing',
     // Names for the confirmation in the panel.
     volumes: changed

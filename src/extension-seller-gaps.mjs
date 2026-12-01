@@ -12,11 +12,16 @@ import { bookState, offerVolumes } from './extension-collection.mjs';
 export const GAP_LIST_LIMIT = 5;
 export const TOP_SELLERS = 3;
 export const MIN_GAPS_FOR_TOP = 2;
+/** Most offers of one seller a „cała paczka” may name (and the server accepts). */
+export const BUNDLE_LIMIT = 10;
+/** „Dokup do mety”: a collection that one seller finishes with at most this many volumes. */
+export const FINISH_MAX_VOLUMES = 2;
+export const FINISH_LIST_LIMIT = 3;
 const PRICE_LIMIT = 1_000_000; // grosze; 10 000 zł and more is unknown (CLAUDE.md)
 const SELLER_OFFERS_LIMIT = 500;
 const TOP_OFFERS_LIMIT = 5000;
 
-const BUYABLE = `o.source = 'Vinted' AND o.seller_id IS NOT NULL AND o.seller_id <> ''
+export const BUYABLE = `o.source = 'Vinted' AND o.seller_id IS NOT NULL AND o.seller_id <> ''
   AND o.availability IN ('available', 'unconfirmed') AND o.currency = 'PLN'
   AND o.current_price > 0 AND o.current_price < ${PRICE_LIMIT}
   AND NOT EXISTS (SELECT 1 FROM deal_verdicts v WHERE v.offer_id = o.id AND v.verdict = 'wrong_match')`;
@@ -100,6 +105,14 @@ function gapsBySeller(repository, rows, exclude) {
     );
     /** @type {any[]} */
     const gaps = [];
+    // The whole parcel: every offer that brings a volume not yet brought by a cheaper one, the open
+    // listing first (it is part of the parcel the owner is looking at).
+    /** @type {string[]} */
+    const bundleOffers = [];
+    /** @type {Set<string>} */
+    const bundleVolumes = new Set();
+    /** Volumes the open listing itself fills. @type {Set<string>} */
+    const openVolumes = new Set();
     for (const row of sorted) {
       const volumes = books.get(row.offerId) ?? [];
       if (bookState(volumes) !== 'missing') continue;
@@ -116,7 +129,13 @@ function gapsBySeller(repository, rows, exclude) {
         entry.ids.add(volume.volumeId);
         byCollection.set(volume.collectionId, entry);
       }
-      if (row.offerId === exclude || !fresh.length || !row.url.startsWith('https://')) continue;
+      if (!fresh.length || !row.url.startsWith('https://')) continue;
+      if (row.offerId === exclude) for (const volume of fresh) openVolumes.add(volume.volumeId);
+      if (bundleOffers.length < BUNDLE_LIMIT) {
+        bundleOffers.push(row.offerId);
+        for (const volume of fresh) bundleVolumes.add(volume.volumeId);
+      }
+      if (row.offerId === exclude) continue;
       const limits = missing.filter((volume) => volume.maxPrice != null).map((v) => v.maxPrice);
       const maxPrice = limits.length ? Math.max(...limits.map(Number)) : null;
       gaps.push({
@@ -140,16 +159,30 @@ function gapsBySeller(repository, rows, exclude) {
     gaps.sort((a, b) => Number(b.inPrice) - Number(a.inPrice) || a.price - b.price);
     // Collections this seller's gaps finish: every missing volume of the collection is among them.
     const missingAll = missingOfCollections(repository, [...byCollection.keys()]);
-    const completes = [...byCollection]
-      .filter(([id, entry]) => {
-        const all = missingAll.get(id);
-        return all && all.size > 0 && [...all].every((volumeId) => entry.ids.has(volumeId));
+    const finishing = [...byCollection].filter(([id, entry]) => {
+      const all = missingAll.get(id);
+      return all && all.size > 0 && [...all].every((volumeId) => entry.ids.has(volumeId));
+    });
+    const completes = finishing
+      .map(([, entry]) => {
+        // `open`: how many of them the listing the owner is looking at brings itself.
+        const open = [...entry.ids].filter((id) => openVolumes.has(id)).length;
+        return {
+          collection: entry.collection,
+          count: entry.ids.size,
+          ...(open ? { open } : {}),
+        };
       })
-      .map(([, entry]) => ({ collection: entry.collection, count: entry.ids.size }))
       .sort((a, b) => b.count - a.count || a.collection.localeCompare(b.collection));
     return {
       sellerId,
       completes,
+      // For list cards: a card whose volume is in one of these finishes that collection.
+      finishing: finishing.map(([, entry]) => entry),
+      bundle: {
+        offerIds: bundleOffers.map((id) => id.replace(/^Vinted:/, '')),
+        volumes: bundleVolumes.size,
+      },
       count: gaps.length,
       totalPrice: gaps.reduce((sum, gap) => sum + gap.price, 0),
       inPrice: gaps.filter((gap) => gap.inPrice).length,
@@ -169,11 +202,11 @@ const offerRows = (rows) =>
   }));
 
 /**
- * Missing volumes the seller of a listing (or a profile) still offers.
- * @param {Repo} repository @param {{ sellerId: string, listingId?: string|null }} input
+ * The active offers of one seller that have an active match (candidates for gaps).
+ * @param {Repo} repository @param {string} sellerId
  */
-export function sellerGaps(repository, { sellerId, listingId = null }) {
-  const rows = offerRows(
+function sellerOfferRows(repository, sellerId) {
+  return offerRows(
     /** @type {any[]} */ (
       repository.database
         .prepare(
@@ -187,6 +220,14 @@ export function sellerGaps(repository, { sellerId, listingId = null }) {
         .all(sellerId)
     ),
   );
+}
+
+/**
+ * Missing volumes the seller of a listing (or a profile) still offers.
+ * @param {Repo} repository @param {{ sellerId: string, listingId?: string|null }} input
+ */
+export function sellerGaps(repository, { sellerId, listingId = null }) {
+  const rows = sellerOfferRows(repository, sellerId);
   const found = gapsBySeller(repository, rows, listingId ? 'Vinted:' + listingId : null)[0];
   const gaps = found?.gaps ?? [];
   return {
@@ -196,6 +237,15 @@ export function sellerGaps(repository, { sellerId, listingId = null }) {
     totalPrice: found?.totalPrice ?? 0,
     inPrice: found?.inPrice ?? 0,
     completes: found?.completes ?? [],
+    // „Kupione — w drodze: cała paczka”: only worth a button with at least two offers.
+    bundle:
+      found && found.bundle.offerIds.length >= 2
+        ? {
+            offerIds: found.bundle.offerIds,
+            offers: found.bundle.offerIds.length,
+            volumes: found.bundle.volumes,
+          }
+        : null,
     items: gaps.slice(0, GAP_LIST_LIMIT),
     more: Math.max(0, gaps.length - GAP_LIST_LIMIT),
   };
@@ -224,10 +274,35 @@ export function gapSellers(repository) {
         .all()
     ),
   );
-  const sellers = gapsBySeller(repository, rows, null)
-    .filter((seller) => seller.count >= MIN_GAPS_FOR_TOP)
+  const all = gapsBySeller(repository, rows, null);
+  // „Dokup do mety”: 1–2 volumes of a collection, all of them offered by one seller.
+  const finish = all
+    .flatMap((seller) =>
+      seller.completes
+        .filter((entry) => entry.count <= FINISH_MAX_VOLUMES)
+        .map((entry) => ({
+          sellerId: seller.sellerId,
+          collection: entry.collection,
+          count: entry.count,
+          // The offers that bring those volumes (a lot counts for each collection it fills).
+          totalPrice: seller.gaps
+            .filter((gap) => gap.volumes.some((v) => v.collection === entry.collection))
+            .reduce((sum, gap) => sum + gap.price, 0),
+        })),
+    )
     .sort(
       (a, b) =>
+        a.count - b.count ||
+        a.totalPrice - b.totalPrice ||
+        a.collection.localeCompare(b.collection) ||
+        a.sellerId.localeCompare(b.sellerId),
+    );
+  // Sellers who finish a collection come first (even with one gap), then the ones with most gaps.
+  const sellers = all
+    .filter((seller) => seller.count >= MIN_GAPS_FOR_TOP || seller.completes.length > 0)
+    .sort(
+      (a, b) =>
+        Number(b.completes.length > 0) - Number(a.completes.length > 0) ||
         b.count - a.count ||
         b.inPrice - a.inPrice ||
         a.totalPrice - b.totalPrice ||
@@ -236,6 +311,7 @@ export function gapSellers(repository) {
   return {
     status: 'ok',
     total: sellers.length,
+    finish: finish.slice(0, FINISH_LIST_LIMIT),
     sellers: sellers.slice(0, TOP_SELLERS).map((seller) => ({
       sellerId: seller.sellerId,
       count: seller.count,
@@ -247,4 +323,37 @@ export function gapSellers(repository) {
         .map((gap) => gap.volumeTitle + ' (tom ' + gap.number + ', ' + gap.collection + ')'),
     })),
   };
+}
+
+/**
+ * „kończy «X»” for list cards: card offer id → names of the collections the card's volume is in and
+ * that the card's seller can finish with the offers they have (see `completes`). Only for the given
+ * offers (missing, active, certain), one seller at a time (at most `CARD_SELLERS` per call).
+ * @param {Repo} repository @param {{ offerId: string, sellerId: string }[]} cards
+ * @returns {Map<string, string[]>}
+ */
+export const CARD_SELLERS = 20;
+export function cardFinishers(repository, cards) {
+  /** @type {Map<string, string[]>} */
+  const result = new Map();
+  const sellers = [...new Set(cards.map((card) => card.sellerId))]
+    .filter((id) => /^\d{1,20}$/.test(id))
+    .slice(0, CARD_SELLERS);
+  if (!sellers.length) return result;
+  const own = offerVolumes(
+    repository,
+    cards.map((card) => card.offerId),
+  );
+  for (const sellerId of sellers) {
+    const found = gapsBySeller(repository, sellerOfferRows(repository, sellerId), null)[0];
+    if (!found?.finishing.length) continue;
+    for (const card of cards.filter((item) => item.sellerId === sellerId)) {
+      const mine = (own.get(card.offerId) ?? []).filter((volume) => volume.state === 'missing');
+      const names = found.finishing
+        .filter((entry) => mine.some((volume) => entry.ids.has(volume.volumeId)))
+        .map((entry) => entry.collection);
+      if (names.length) result.set(card.offerId, [...new Set(names)].slice(0, 2));
+    }
+  }
+  return result;
 }

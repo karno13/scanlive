@@ -189,13 +189,26 @@ test('the proposal of „Kupuję do”: 4-week median down to whole zł, at leas
         status: 'active',
       });
     }
-    // 4 offers: 1250, 1500, 1990, 2500 -> median 1745 -> 1700, whatever price the client names.
+    // An unavailable offer is no price of the market: it does not move the proposal.
+    offer('310', 'Legion', 9900);
+    repository.assignOfferToEdition('Vinted:310', edition.id, {
+      id: 'm310',
+      method: 'manual',
+      status: 'active',
+    });
+    repository.database
+      .prepare("UPDATE offers SET availability = 'unavailable' WHERE id = 'Vinted:310'")
+      .run();
+    // The listing itself (200, 1500) is left out too: 1250, 1990, 2500 -> median 1990 -> 1900,
+    // whatever price the client names.
+    assert.equal(editionMarket(repository, input('200')).limitProposal, 1900);
     const result = act(repository, '200', { action: 'limit', basis: 'median', price: 1 });
     assert.deepEqual([result.status, result.changed], ['done', 1]);
-    assert.equal(limit(), 1700);
+    assert.equal(result.price, 1900, 'the answer names the amount really saved');
+    assert.equal(limit(), 1900);
     // A second click leaves the limit that is set.
     assert.equal(act(repository, '200', { action: 'limit', basis: 'median' }).status, 'nothing');
-    assert.equal(limit(), 1700);
+    assert.equal(limit(), 1900);
   } finally {
     catalog.close?.();
   }
@@ -234,8 +247,8 @@ test('panel: proposal button next to the listing price, adopt buttons per candid
       item.label,
     ]),
     [
-      ['adopt', 'a', 'Dodaj jako tom 2 do «Alfa»'],
-      ['adopt', 'b', 'Dodaj jako tom 4 do «Beta»'],
+      ['adopt', 'a', 'Dodaj do «Alfa» (propozycja wg serii/etykiety)'],
+      ['adopt', 'b', 'Dodaj do «Beta» (propozycja wg serii/etykiety)'],
     ],
   );
   assert.equal(panel.actions(none, null, false)[0].hint != null, true);
@@ -396,4 +409,20 @@ test('seller of the page: one profile link in a seller block, never a menu or a 
     sellerBy: 'page',
   })[0];
   assert.match(head.text, /\(sprzedawca wg strony\)/);
+});
+
+test('two adopts of the same book into different collections: the second finds it already a volume', () => {
+  const { catalog, repository, alfa, beta } = fixture();
+  try {
+    const first = act(repository, '200', { action: 'adopt', collectionId: alfa.id });
+    assert.equal(first.status, 'done');
+    const second = act(repository, '200', { action: 'adopt', collectionId: beta.id });
+    assert.deepEqual([second.status, second.changed], ['nothing', 0]);
+    const rows = repository.database
+      .prepare("SELECT count(*) AS n FROM collector_volume_works WHERE work_id = 'legion'")
+      .get();
+    assert.equal(Number(rows.n), 1);
+  } finally {
+    catalog.close?.();
+  }
 });

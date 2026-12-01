@@ -171,9 +171,17 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 ## Proponowany „Kupuję do”, „Dodaj do kolekcji” i paczka kończąca kolekcję (0.10)
 
 - Brakujący tom bez limitu: obok „Ustaw Kupuję do <cena ogłoszenia>” jest „Ustaw Kupuję do <mediana 4 tyg.>” (≥ 3 oferty wydania z 4 tygodni, w dół do pełnych zł). Wtyczka wysyła tylko `basis: "median"`, kwotę liczy serwer (`limitProposal` w `extension-market.mjs`); `GET /api/extension/edition-market` zwraca ją jako `limitProposal`.
-- „Dodaj jako tom N do «X»” (akcja `adopt` w `POST /api/extension/action`, z `collectionId`): tylko dla pewnej książki (dopasowanie oferty lub ISBN, wydanie polskie), która nie jest tomem żadnej kolekcji, a pasuje do kolekcji (`collectorFitsOfWork`); serwer sam wylicza kandydatów, zapis przez `adoptWork`. `GET /api/extension/collection` zwraca wtedy `{status:'none', fits:[…]}`.
+- „Dodaj do «X»” (od 0.11 bez numeru tomu na etykiecie; akcja `adopt` w `POST /api/extension/action`, z `collectionId`): tylko dla pewnej książki (dopasowanie oferty lub ISBN, wydanie polskie), która nie jest tomem żadnej kolekcji, a pasuje do kolekcji (`collectorFitsOfWork`); serwer sam wylicza kandydatów, zapis przez `adoptWork`. `GET /api/extension/collection` zwraca wtedy `{status:'none', fits:[…]}`.
 - „Kupując N tomów u tego sprzedawcy kończysz «X»”: `completes` w `seller-gaps` i `gap-sellers`.
 - Podpowiedź sprzedawcy ze strony (`sellerFromLinks`): jeden profil w bloku sprzedawcy, nie w menu/komentarzach; odpowiedź ma `sellerBy: "page"`, gdy oferta jest nieznana.
+
+## Kolejka paczki (0.11)
+
+- **Cała paczka:** w panelu ogłoszenia i na pasku profilu przycisk „Kupione — w drodze: cała paczka (N tomów)”, gdy sprzedawca ma w katalogu co najmniej dwie oferty z Twoimi brakami (`bundle` w `seller-gaps`: `offerIds` do 10, `volumes`; oglądane ogłoszenie jest w paczce jako pierwsze). Wymaga sparowania i potwierdzenia w panelu: pierwsze kliknięcie pyta, drugie wysyła jedno żądanie (`POST /api/extension/action`, `action: "ordered_bundle"`, `sellerId`, `offerIds`).
+- Serwer (`orderBundle` w `extension-actions.mjs`) sprawdza każdą ofertę osobno: ten sam `seller_id`, oferta aktywna i kupowalna (te same reguły co „braki u sprzedawcy”), pewne dopasowanie (aktywne przypisanie, wydanie polskie, nie zestaw), tom nadal brakuje; zapisuje w jednej transakcji (`markVolumesOrdered`) i zwraca `saved` oraz `rejected` z powodem (`UNKNOWN_OFFER`, `OTHER_SELLER`, `NOT_ACTIVE`, `NOT_CERTAIN`, `ALREADY`, `DUPLICATE_VOLUME`, `TOO_MANY`). Powtórzone żądanie nic nie zmienia (`ALREADY`). Więcej niż 10 ofert albo błędne ID to 400.
+- **Popup:** sprzedawcy z `completes` są na górze (także z jednym brakiem); sekcja „Dokup do mety” (`finish` w `gap-sellers`) — kolekcje, którym brakuje 1–2 tomów, a wszystkie ma jeden sprzedawca, z sumą cen ofert.
+- **Karty list:** dopisek „kończy «X»” (`finishes` w `/api/extension/cards`, tylko dla aktywnych, pewnie brakujących książek; do 20 sprzedawców na partię).
+- Poprawki po przeglądzie 0.10.0: propozycja „Kupuję do” liczy z ofert dostępnych, niepotwierdzonych i sprzedanych, bez oglądanej oferty; akcja `limit` zwraca zapisaną kwotę (`price`); „Dodaj do «X»” bez numeru tomu; tekst „Kupując ten i jeszcze N tomów…” przy oglądanym ogłoszeniu w paczce.
 
 ## Parowanie i szybkie akcje (0.8)
 
@@ -209,7 +217,7 @@ kolekcji” nie jest zrobione (wymaga wyboru kolekcji).
 ## Testy
 
 ```sh
-node --test test/extension-writes.test.mjs test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/extension-seller-gaps.test.mjs test/extension-adopt.test.mjs test/seller-bundles.test.mjs
+node --test test/extension-writes.test.mjs test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/extension-seller-gaps.test.mjs test/extension-adopt.test.mjs test/extension-bundle.test.mjs test/seller-bundles.test.mjs
 npm run verify
 node scripts/extension-smoke.mjs
 ```
