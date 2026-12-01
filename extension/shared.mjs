@@ -10,13 +10,35 @@ export function listingId(raw) {
 }
 
 export function requestPath(message, senderUrl) {
-  if (message?.type === 'bookflip:shopping') {
-    // Only the extension's own popup may ask for the shopping list.
+  if (message?.type === 'bookflip:shopping' || message?.type === 'bookflip:gap-sellers') {
+    // Only the extension's own popup may ask for the shopping list and the sellers with many gaps.
     try {
       const url = new URL(senderUrl);
       return url.protocol === 'chrome-extension:' && url.pathname === '/popup.html'
-        ? '/api/extension/shopping'
+        ? message.type === 'bookflip:shopping'
+          ? '/api/extension/shopping'
+          : '/api/extension/gap-sellers'
         : null;
+    } catch {
+      return null;
+    }
+  }
+  if (message?.type === 'bookflip:seller-gaps') {
+    // On a profile the seller is the page's own address; on a listing the id of the listing plus the
+    // profile id the page links to (a hint the server uses only when it does not know the offer).
+    try {
+      const url = new URL(senderUrl);
+      if (!['https://vinted.pl', 'https://www.vinted.pl'].includes(url.origin)) return null;
+      const member = url.pathname.match(/^\/member\/(\d{1,20})(?:-|\/|$)/)?.[1];
+      if (member) return '/api/extension/seller-gaps?' + new URLSearchParams({ seller: member });
+      const id = listingId(senderUrl);
+      if (!id || message.id !== id) return null;
+      const query = new URLSearchParams({ id });
+      if (message.seller != null) {
+        if (typeof message.seller !== 'string' || !/^\d{1,20}$/.test(message.seller)) return null;
+        query.set('seller', message.seller);
+      }
+      return '/api/extension/seller-gaps?' + query;
     } catch {
       return null;
     }

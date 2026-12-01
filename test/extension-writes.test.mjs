@@ -224,7 +224,12 @@ test('quick actions are idempotent: two clicks, one write', async () => {
     const token = createExtensionToken(repository);
     // „Kupuję do” from the visible price; the second click finds nothing to change.
     let answer = await (await act(base, token, { action: 'limit', price: 1500 })).json();
-    assert.deepEqual(answer, { action: 'limit', changed: 1, status: 'done' });
+    assert.deepEqual(answer, {
+      action: 'limit',
+      changed: 1,
+      status: 'done',
+      volumes: [{ number: 2, collection: 'Świat Dysku' }],
+    });
     assert.equal(limit(repository, volumeId), 1500);
     answer = await (await act(base, token, { action: 'limit', price: 1500 })).json();
     assert.equal(answer.status, 'nothing');
@@ -314,7 +319,21 @@ test('panel logic: buttons only for a certain missing volume, a hint without pai
   assert.equal(actions(data({ foreign: 'angielski' }), 1500, true).length, 0);
   assert.equal(actions(data({ volumes: [{ state: 'owned' }] }), 1500, true).length, 0);
   assert.equal(actions({ status: 'none' }, 1500, true).length, 0);
-  assert.equal(actionResult({ status: 'done', changed: 1 }), 'Zapisano (1).');
+  assert.equal(
+    actionResult({
+      status: 'done',
+      changed: 1,
+      volumes: [{ number: 2, collection: 'Świat Dysku' }],
+    }),
+    'Zapisano: tom 2 z «Świat Dysku»',
+  );
+  // An unmarked lot (several books): no „Kupuję do” button, only „w drodze”.
+  assert.deepEqual(names(actions(data({ works: 2 }), 1500, true)), ['ordered']);
+  const twice = [
+    { state: 'missing', maxPrice: null, collection: 'A' },
+    { state: 'missing', maxPrice: null, collection: 'A' },
+  ];
+  assert.deepEqual(names(actions(data({ volumes: twice }), 1500, true)), ['ordered']);
   assert.match(actionResult({ status: 'nothing', changed: 0 }), /już zapisane/);
   assert.equal(actionResult(null), 'Nie zapisano.');
 });
@@ -359,7 +378,7 @@ test('only the worker reads the token; the options page only writes it', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(manifest.options_ui.page, 'options.html');
   assert.deepEqual(manifest.permissions, ['storage', 'alarms']);
-  assert.equal(manifest.version, '0.8.0');
+  assert.equal(manifest.version, '0.9.0');
 });
 
 test('npm run extension-token pairs the database it is pointed at, a rerun replaces the token', async () => {
@@ -383,4 +402,36 @@ test('npm run extension-token pairs the database it is pointed at, a rerun repla
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a limit is never written for an omnibus; app origin writes like other app routes', async () => {
+  await withServer({}, async (base, { repository, volumeId }) => {
+    const token = createExtensionToken(repository);
+    // An omnibus: the same book also fills volume 1 of the collection.
+    const first = repository.database
+      .prepare(
+        'SELECT id FROM collector_volumes WHERE number=1 AND series_id=(SELECT series_id FROM collector_volumes WHERE id=?)',
+      )
+      .get(volumeId);
+    // (an automatic match can link one book to two volumes; a manual link would move it)
+    repository.database
+      .prepare(
+        "INSERT INTO collector_volume_works(volume_id, work_id, match_by, created_at) VALUES (?, 'mort', 'isbn', ?)",
+      )
+      .run(first.id, new Date().toISOString());
+    let response = await act(base, token, { action: 'limit', price: 1500 });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).error, 'MULTIPLE_WORKS');
+    assert.equal(limit(repository, volumeId), null);
+    assert.equal(limit(repository, String(first.id)), null);
+    // The app's own origin needs no token (as for every write of the app); the token protects against
+    // a foreign copy of the extension that shares the public key, not against the app itself.
+    response = await post(
+      base,
+      '/api/extension/action',
+      { id: '100', title: 'Mort', isbnText: '', action: 'ordered' },
+      { Origin: base },
+    );
+    assert.equal(response.status, 200);
+  });
 });

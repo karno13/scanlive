@@ -4,6 +4,7 @@ import { collectionContext } from './extension-collection.mjs';
 import { extensionAction } from './extension-actions.mjs';
 import { editionMarket } from './extension-market.mjs';
 import { extensionShopping } from './extension-shopping.mjs';
+import { gapSellers, resolveSeller, sellerGaps } from './extension-seller-gaps.mjs';
 import { extensionCards, extensionIds, extensionTitles } from './extension-cards.mjs';
 import { setBudget } from './collector-budget.mjs';
 import { randomUUID } from 'node:crypto';
@@ -608,6 +609,18 @@ export const apiRoutes = createRouter()
     return editionMarket(repo, input);
   })
   .add('GET', '/api/extension/shopping', ({ repo }) => extensionShopping(repo))
+  // „Ten sprzedawca ma jeszcze N Twoich braków”: by listing (`id`, optional profile hint `seller`) or by profile.
+  .add('GET', '/api/extension/seller-gaps', ({ repo, query }) => {
+    const digits = /^\d{1,20}$/;
+    const id = query?.id ?? null;
+    const hint = query?.seller ?? null;
+    if ((id != null && !digits.test(id)) || (hint != null && !digits.test(hint)))
+      fail('INVALID_EXTENSION_IDS');
+    const sellerId = resolveSeller(repo, id, hint);
+    if (!sellerId) return { status: 'none' };
+    return sellerGaps(repo, { sellerId, listingId: id });
+  })
+  .add('GET', '/api/extension/gap-sellers', ({ repo }) => gapSellers(repo))
   // The extension's one write route (needs the pairing token, see tailscale-access.mjs).
   .add('POST', '/api/extension/action', ({ repo, input }) => extensionAction(repo, input))
   .add('GET', '/api/extension/wardrobe', ({ repo, query }) => {

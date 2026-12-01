@@ -144,6 +144,60 @@
     return out;
   }
 
+  // „Ten sprzedawca ma jeszcze N Twoich braków” from /api/extension/seller-gaps (saved offers of the
+  // catalogue, certain matches only). Rows { text, url?, hit? }; the caller sets text with textContent
+  // and the link only for an https address. `profile`: the wording of the seller's profile page.
+  function gapNoun(n) {
+    return n === 1
+      ? 'Twój brak'
+      : n % 10 >= 2 && n % 10 <= 4 && (n < 12 || n > 14)
+        ? 'Twoje braki'
+        : 'Twoich braków';
+  }
+  function gaps(data, profile = false) {
+    if (data?.status !== 'ok' || !(data.count > 0)) return [];
+    const noun = data.count + ' ' + gapNoun(data.count);
+    let head = profile ? noun + ' u tego sprzedawcy' : 'Ten sprzedawca ma jeszcze ' + noun;
+    head += ' (razem ' + money(data.totalPrice) + ', zapisane ceny, sprawdź aktualne)';
+    if (data.inPrice > 0) head += ' · w Twojej cenie: ' + data.inPrice;
+    const out = [{ text: head }];
+    for (const item of Array.isArray(data.items) ? data.items : [])
+      out.push({
+        text:
+          item.volumeTitle +
+          ' · tom ' +
+          item.number +
+          ', ' +
+          item.collection +
+          ' · ' +
+          money(item.price) +
+          (item.inPrice ? ' · w Twojej cenie (do ' + money(item.maxPrice) + ')' : ''),
+        url: item.url,
+        hit: Boolean(item.inPrice),
+      });
+    if (data.more > 0) out.push({ text: 'i jeszcze ' + data.more + ' w katalogu' });
+    return out;
+  }
+
+  // Popup section: sellers with at least two of the owner's missing volumes on offer. Rows
+  // { text, sub, url }; the profile link is a plain address the owner clicks.
+  function gapSellers(data) {
+    if (data?.status !== 'ok' || !Array.isArray(data.sellers)) return [];
+    return data.sellers
+      .filter((seller) => /^\d{1,20}$/.test(String(seller.sellerId)))
+      .map((seller) => ({
+        text:
+          seller.count +
+          ' ' +
+          gapNoun(seller.count) +
+          ' · razem ' +
+          money(seller.totalPrice) +
+          (seller.inPrice > 0 ? ' · w Twojej cenie: ' + seller.inPrice : ''),
+        sub: (seller.volumes || []).join('; '),
+        url: 'https://www.vinted.pl/member/' + seller.sellerId,
+      }));
+  }
+
   // Quick actions of the panel (the only writes of the extension). Offered only for a CERTAIN match
   // (the offer's match or an ISBN; never a title suggestion, never a non-Polish edition) and only when
   // a volume is missing. Without a pairing token one hint replaces the buttons. The server checks all
@@ -160,6 +214,8 @@
       Number.isInteger(pagePrice) &&
       pagePrice > 0 &&
       pagePrice <= 999999 &&
+      !(data.works > 1) &&
+      new Set(missing.map((volume) => volume.collection)).size === missing.length &&
       missing.some((volume) => volume.maxPrice == null)
     )
       out.push({
@@ -179,10 +235,21 @@
   function actionResult(answer) {
     if (!answer || (answer.status !== 'done' && answer.status !== 'nothing'))
       return 'Nie zapisano.';
-    return answer.status === 'done'
-      ? 'Zapisano (' + answer.changed + ').'
-      : 'Nic do zmiany — już zapisane.';
+    if (answer.status !== 'done') return 'Nic do zmiany — już zapisane.';
+    const names = (Array.isArray(answer.volumes) ? answer.volumes : [])
+      .map((volume) => 'tom ' + volume.number + ' z «' + volume.collection + '»')
+      .join(', ');
+    return 'Zapisano: ' + (names || answer.changed + ' tom.');
   }
 
-  globalThis.bookflipCollection = { lines, badge, inPrice, market, actions, actionResult };
+  globalThis.bookflipCollection = {
+    lines,
+    badge,
+    inPrice,
+    market,
+    gaps,
+    gapSellers,
+    actions,
+    actionResult,
+  };
 })();

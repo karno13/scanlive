@@ -75,5 +75,38 @@ async function load() {
   }
 }
 
-refresh.addEventListener('click', load);
+// Sellers with at least two of the owner's missing volumes on offer (saved offers; a profile link the
+// owner opens). A failure or an empty answer just hides the section.
+async function loadSellers() {
+  const section = document.getElementById('sellers');
+  const sellerList = document.getElementById('seller-list');
+  try {
+    const answer = await chrome.runtime.sendMessage({ type: 'bookflip:gap-sellers' });
+    const rows = answer?.ok ? globalThis.bookflipCollection.gapSellers(answer.data) : [];
+    sellerList.replaceChildren(
+      ...rows.map((entry) => {
+        const li = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = entry.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = entry.text;
+        const sub = document.createElement('div');
+        sub.className = 'meta';
+        sub.textContent = entry.sub;
+        li.append(link, sub);
+        return li;
+      }),
+    );
+    section.hidden = rows.length === 0;
+  } catch {
+    section.hidden = true;
+  }
+}
+
+refresh.addEventListener('click', () => {
+  load();
+  loadSellers();
+});
+loadSellers();
 load();

@@ -98,7 +98,7 @@ export function bookState(volumes) {
  */
 function workVolumes(repository, volumes) {
   const byVolume = new Map(volumes.map((volume) => [volume.volumeId, volume]));
-  /** @type {Map<string, { volumeId: string, state: State, maxPrice: number|null, collectionId: string }[]>} */
+  /** @type {Map<string, ReturnType<typeof volumesOfWorks>>} */
   const map = new Map();
   for (const link of /** @type {any[]} */ (
     repository.database
@@ -135,7 +135,30 @@ export function collectionStates(repository, offerIds) {
 export function collectionCards(repository, offerIds) {
   /** @type {Map<string, { state: State, maxPrice: number|null }>} */
   const result = new Map();
-  if (!offerIds.length) return result;
+  for (const [offerId, list] of offerVolumes(repository, offerIds)) {
+    const state = bookState(list);
+    if (!state) continue;
+    const limits = list
+      .filter((volume) => volume.state === 'missing' && volume.maxPrice != null)
+      .map((volume) => Number(volume.maxPrice));
+    result.set(offerId, {
+      state,
+      maxPrice: state === 'missing' && limits.length ? Math.max(...limits) : null,
+    });
+  }
+  return result;
+}
+
+/**
+ * offer id → the collection volumes its book fills (full rows of `volumesOfWorks`), only for offers
+ * with an active match to a Polish (or language-less) edition and never for sets. One batch.
+ * @param {Repo} repository @param {string[]} offerIds
+ * @returns {Map<string, ReturnType<typeof volumesOfWorks>>}
+ */
+export function offerVolumes(repository, offerIds) {
+  /** @type {Map<string, ReturnType<typeof volumesOfWorks>>} */
+  const perOffer = new Map();
+  if (!offerIds.length) return perOffer;
   const rows = /** @type {any[]} */ (
     repository.database
       .prepare(
@@ -152,27 +175,14 @@ export function collectionCards(repository, offerIds) {
     isPolishLanguage(row.language == null ? '' : String(row.language)),
   );
   const volumes = volumesOfWorks(repository, [...new Set(polish.map((row) => String(row.workId)))]);
-  if (!volumes.length) return result;
+  if (!volumes.length) return perOffer;
   const byWork = workVolumes(repository, volumes);
-  /** @type {Map<string, { volumeId: string, state: State, maxPrice: number|null }[]>} */
-  const perOffer = new Map();
   for (const row of polish) {
     const list = perOffer.get(String(row.offerId)) ?? [];
     list.push(...(byWork.get(String(row.workId)) ?? []));
     perOffer.set(String(row.offerId), list);
   }
-  for (const [offerId, list] of perOffer) {
-    const state = bookState(list);
-    if (!state) continue;
-    const limits = list
-      .filter((volume) => volume.state === 'missing' && volume.maxPrice != null)
-      .map((volume) => Number(volume.maxPrice));
-    result.set(offerId, {
-      state,
-      maxPrice: state === 'missing' && limits.length ? Math.max(...limits) : null,
-    });
-  }
-  return result;
+  return perOffer;
 }
 
 /**
@@ -246,6 +256,8 @@ export function collectionContext(repository, input, at = Date.now()) {
     status: 'ok',
     basis,
     suggestion: basis === 'title',
+    // How many catalogue books the listing is matched to (more than one: an unmarked lot).
+    works: workIds.length,
     // Another language than Polish: the book is shown, but is no missing volume to buy and has no limit.
     foreign: language,
     state,

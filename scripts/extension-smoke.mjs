@@ -29,7 +29,7 @@ try {
       (_, index) => '<div><a href="/items/' + (500 + index) + '">Mort</a></div>',
     );
     const body = url.pathname.startsWith('/items')
-      ? '<main><h1>Mort</h1><p data-testid="item-price">20,00 zł</p></main>'
+      ? '<main><h1>Mort</h1><p data-testid="item-price">20,00 zł</p><a href="/member/456-ktos">Sprzedawca</a></main>'
       : url.pathname === '/favorites'
         ? changed.join('')
         : cards.join('');
@@ -78,6 +78,7 @@ try {
                 action: message.action,
                 changed: first ? 1 : 0,
                 status: first ? 'done' : 'nothing',
+                volumes: first ? [{ number: 3, collection: 'Świat Dysku' }] : [],
               },
             };
           }
@@ -113,6 +114,40 @@ try {
                 spread: { days: 28, count: 7, min: 900, max: 3000, median: 1500 },
               },
             };
+          if (message.type === 'bookflip:seller-gaps') {
+            globalThis.bookflipGapAsks = [...(globalThis.bookflipGapAsks || []), message];
+            return {
+              ok: true,
+              data: {
+                status: 'ok',
+                sellerId: '456',
+                count: 2,
+                totalPrice: 3000,
+                inPrice: 1,
+                more: 0,
+                items: [
+                  {
+                    volumeTitle: 'Eryk',
+                    number: 4,
+                    collection: 'Świat Dysku',
+                    price: 1000,
+                    maxPrice: 1200,
+                    inPrice: true,
+                    url: 'https://www.vinted.pl/items/777-eryk',
+                  },
+                  {
+                    volumeTitle: 'Blask',
+                    number: 2,
+                    collection: 'Świat Dysku',
+                    price: 2000,
+                    maxPrice: null,
+                    inPrice: false,
+                    url: 'https://www.vinted.pl/items/778-blask',
+                  },
+                ],
+              },
+            };
+          }
           if (message.type === 'bookflip:wardrobe')
             return {
               ok: true,
@@ -159,7 +194,7 @@ try {
   await open('/items/123');
   await page.getByRole('button', { name: /Ustaw Kupuję do 20,00/ }).waitFor();
   await page.getByRole('button', { name: 'Kupione — w drodze' }).dblclick();
-  await page.getByText('Zapisano (1).').waitFor();
+  await page.getByText('Zapisano: tom 3 z «Świat Dysku»').waitFor();
   const acted = await page.evaluate(() =>
     globalThis.bookflipRequests.filter((message) => message.type === 'bookflip:action'),
   );
@@ -176,6 +211,17 @@ try {
   assert.equal(cheaper[0][1], '_blank');
   assert.match(cheaper[0][3], /12,00.zł · Antykwariat · widziana 3 godz. temu/);
   assert.equal(await page.locator('a[href="https://www.vinted.pl/items/8"]').count(), 0);
+  // „Ten sprzedawca ma jeszcze N Twoich braków”: the listing id and the one profile link of the page.
+  await page.getByText(/Ten sprzedawca ma jeszcze 2 Twoje braki/).waitFor();
+  const gapLinks = await page
+    .locator(
+      'a[href="https://www.vinted.pl/items/777-eryk"], a[href="https://www.vinted.pl/items/778-blask"]',
+    )
+    .evaluateAll((all) => all.map((a) => [a.target, a.textContent]));
+  assert.equal(gapLinks.length, 2);
+  assert.match(gapLinks[0][1], /Eryk · tom 4.*w Twojej cenie \(do 12,00.zł\)/);
+  const asked = await page.evaluate(() => globalThis.bookflipGapAsks[0]);
+  assert.deepEqual([asked.id, asked.seller], ['123', '456']);
   await page.getByText('Kalkulator i szkic ogłoszenia').click();
   await page.getByLabel('Dostawa i ochrona').fill('5');
   await page.getByText(/ROI: 60.0%/).waitFor();
@@ -188,6 +234,7 @@ try {
   await open('/member/456');
   await page.getByRole('button', { name: 'Analizuj szafę' }).click();
   await page.getByText(/Wycenione oferty w bazie: 1/).waitFor();
+  await page.getByText(/2 Twoje braki u tego sprzedawcy/).waitFor();
   await page
     .getByText(/★ W Twojej cenie \(do 25,00 zł\)/)
     .first()
@@ -268,45 +315,64 @@ try {
   await popup.addInitScript(() => {
     globalThis.chrome = {
       runtime: {
-        sendMessage: async (message) => ({
-          ok: message.type === 'bookflip:shopping',
-          data: {
-            total: 12,
-            inPrice: 1,
-            items: [
-              {
-                title: 'Eryk',
-                number: 4,
-                collection: 'Dysk',
-                left: 2,
-                total: 4,
-                maxPrice: 2000,
-                offerPrice: 1500,
-                inPrice: true,
-                offerUrl: 'https://antykwariat.example/oferta/1',
-                offerSource: 'Antykwariat',
-                author: 'Pratchett, Terry',
+        sendMessage: async (message) =>
+          message.type === 'bookflip:gap-sellers'
+            ? {
+                ok: true,
+                data: {
+                  status: 'ok',
+                  total: 1,
+                  sellers: [
+                    {
+                      sellerId: '456',
+                      count: 3,
+                      totalPrice: 4000,
+                      inPrice: 1,
+                      volumes: ['Eryk (tom 4, Dysk)'],
+                    },
+                  ],
+                },
+              }
+            : {
+                ok: message.type === 'bookflip:shopping',
+                data: {
+                  total: 12,
+                  inPrice: 1,
+                  items: [
+                    {
+                      title: 'Eryk',
+                      number: 4,
+                      collection: 'Dysk',
+                      left: 2,
+                      total: 4,
+                      maxPrice: 2000,
+                      offerPrice: 1500,
+                      inPrice: true,
+                      offerUrl: 'https://antykwariat.example/oferta/1',
+                      offerSource: 'Antykwariat',
+                      author: 'Pratchett, Terry',
+                    },
+                    {
+                      title: 'Blask',
+                      number: 2,
+                      collection: 'Dysk',
+                      left: 2,
+                      total: 4,
+                      maxPrice: null,
+                      offerPrice: null,
+                      inPrice: false,
+                      author: null,
+                    },
+                  ],
+                },
               },
-              {
-                title: 'Blask',
-                number: 2,
-                collection: 'Dysk',
-                left: 2,
-                total: 4,
-                maxPrice: null,
-                offerPrice: null,
-                inPrice: false,
-                author: null,
-              },
-            ],
-          },
-        }),
       },
     };
   });
   await popup.route('https://www.vinted.pl/ext/*', async (route) => {
     const name = new URL(route.request().url()).pathname.slice(5);
-    if (!['popup.html', 'popup.js', 'popup.css', 'shared.mjs'].includes(name)) return route.abort();
+    if (!['popup.html', 'popup.js', 'popup.css', 'shared.mjs', 'collection.js'].includes(name))
+      return route.abort();
     return route.fulfill({
       contentType: name.endsWith('.html')
         ? 'text/html; charset=utf-8'
@@ -322,10 +388,12 @@ try {
   await popup.getByText(/Kupuję do 20,00 zł · w bazie od 15,00 zł/).waitFor();
   const links = await popup.locator('a').evaluateAll((all) => all.map((a) => [a.href, a.target]));
   // Per row: the title (opens BookFlip), the offer link of a row in price, the Vinted search.
-  assert.equal(links.length, 5);
+  await popup.getByText(/3 Twoje braki · razem 40,00.zł · w Twojej cenie: 1/).waitFor();
+  assert.equal(links.length, 6);
   assert.equal(links[0][0], 'http://127.0.0.1:4317/?view=mine');
   assert.equal(links[1][0], 'https://antykwariat.example/oferta/1');
   assert.equal(new URL(links[2][0]).searchParams.get('search_text'), 'Eryk Pratchett');
+  assert.equal(links[5][0], 'https://www.vinted.pl/member/456');
   assert.ok(links.every(([, target]) => target === '_blank'));
   assert.deepEqual(popupErrors, []);
   assert.deepEqual(errors, []);

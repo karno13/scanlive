@@ -58,7 +58,10 @@
   wardrobe.textContent = 'Analizuj szafę';
   const report = document.createElement('div');
   report.setAttribute('aria-live', 'polite');
-  bar.append(status, filter, maxPrice, minGain, retry, details, wardrobe, report);
+  const gapsLine = document.createElement('div');
+  gapsLine.setAttribute('aria-live', 'polite');
+  gapsLine.style.cssText = 'flex-basis:100%';
+  bar.append(status, filter, maxPrice, minGain, retry, details, wardrobe, report, gapsLine);
   const { grosze, visiblePrice } = globalThis.bookflipPurchase;
   let rankingKey = '';
   function meetsFilters(price, estimate) {
@@ -231,6 +234,36 @@
     }
   }
 
+  // „N Twoich braków u tego sprzedawcy” on a profile: saved offers of the catalogue, one local GET
+  // per visit of the profile; the seller is the profile's own address (the worker reads it).
+  async function showGaps(run) {
+    const url = location.href;
+    try {
+      const answer = await chrome.runtime.sendMessage({ type: 'bookflip:seller-gaps' });
+      if (run !== epoch || url !== location.href || !answer?.ok) return;
+      gapsLine.replaceChildren();
+      for (const { text, url: link, hit } of globalThis.bookflipCollection.gaps(
+        answer.data,
+        true,
+      )) {
+        const row = document.createElement('div');
+        if (link && link.startsWith('https://')) {
+          const anchor = document.createElement('a');
+          anchor.href = link;
+          anchor.target = '_blank';
+          anchor.rel = 'noopener noreferrer';
+          anchor.textContent = text;
+          if (hit) anchor.style.fontWeight = '700';
+          row.append(anchor);
+        } else row.textContent = text;
+        gapsLine.append(row);
+      }
+      if (gapsLine.childElementCount && !host.isConnected) document.documentElement.append(host);
+    } catch {
+      /* BookFlip off: no line */
+    }
+  }
+
   function scan() {
     const nextPage = location.pathname + location.search;
     if (page !== nextPage) {
@@ -240,6 +273,8 @@
       error = '';
       pausedUntil = 0;
       report.textContent = '';
+      gapsLine.replaceChildren();
+      if (/^\/member\/\d/.test(location.pathname)) showGaps(epoch);
     }
     wardrobe.hidden = !/^\/member\/\d/.test(location.pathname);
     for (const [anchor, card] of cards) {

@@ -75,3 +75,16 @@ a {
 .name a:hover {
   text-decoration: underline;
 }
+#sellers h2 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+#seller-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#seller-list li {
+  padding: 5px 0;
+  border-bottom: 1px solid #e3eaea;
+}

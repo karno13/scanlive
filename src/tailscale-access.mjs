@@ -52,7 +52,9 @@ function isLoopback(address) {
 
 // The only write the paired extension may make: quick actions on the listing it is looking at.
 // Exact method and path; the server recomputes which volumes the listing certainly matches
-// (extension-actions.mjs). Needs the pairing token (`npm run extension-token`).
+// (extension-actions.mjs). Needs the pairing token (`npm run extension-token`). The token guards
+// against a foreign copy of the extension loaded with the same public key (same id and origin); the
+// route is open from the app's own origin like the app's other writes (tested).
 const EXTENSION_WRITE_ROUTES = [{ method: 'POST', path: '/api/extension/action' }];
 
 /**
@@ -102,7 +104,7 @@ export function validateBookflipRequest(request, access = null, verifyToken = nu
     const extensionOrigin =
       fromExtension &&
       request.method === 'GET' &&
-      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection|edition-market|shopping)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
+      /^\/api\/(?:hunter(?:\?|$)|extension\/(?:cards|identify|wardrobe|collection|edition-market|shopping|seller-gaps|gap-sellers)(?:\?|$)|offers\/Vinted(?:%3A|:)\d{1,20}(?:\?|$))/i.test(
         String(request.url || ''),
       );
     if (!localOrigin && !remoteOrigin && !extensionOrigin && !extensionWrite) {

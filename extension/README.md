@@ -161,6 +161,13 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - Po aktualizacji przeładuj rozszerzenie i kartę. Poprawka z 0.6.0: link „Szukaj
   na Vinted” zamieniał każde „s” na spację.
 
+## „Ten sprzedawca ma jeszcze N Twoich braków” (0.9)
+
+- Panel oferty: aktywne oferty tego samego sprzedawcy z katalogu, pewnie dopasowane do brakujących tomów Twoich kolekcji (tylko wydania polskie, bez zestawów i sprzedanych), do 5 pozycji z ceną, tomem i linkiem, suma cen i „w Twojej cenie” przy tych w limicie „Kupuję do”. To zapisane ceny — sprawdź aktualne. Książka z dwóch kolekcji liczy się raz; otwarte ogłoszenie nie liczy się do „jeszcze”.
+- Sprzedawca pochodzi z bazy (oferta znana) albo z jedynego odnośnika `/member/ID` widocznego na stronie (odczyt DOM, bez żądań); baza ma pierwszeństwo.
+- Profil sprzedawcy: w pasku „N Twoich braków u tego sprzedawcy”. Popup: „Sprzedawcy z wieloma Twoimi brakami” (3, od 2 braków) z linkiem do profilu.
+- Trasy `GET /api/extension/seller-gaps` i `GET /api/extension/gap-sellers`: tylko odczyt, zero żądań wtyczki do Vinted. „Ustaw Kupuję do” jest odrzucane i ukryte dla ogłoszenia wypełniającego kilka tomów jednej kolekcji.
+
 ## Parowanie i szybkie akcje (0.8)
 
 Odczyt działa od razu. Zapis (dwie szybkie akcje) wymaga tokena, bo to pierwsza
@@ -185,6 +192,8 @@ nigdy wydanie nie-polskie) i tylko dla brakującego tomu:
 - **Kupione — w drodze** — dodaje egzemplarz „w drodze” (to samo, co w Kolekcji).
 
 Przycisk jest zablokowany w trakcie żądania, a powtórzenie niczego nie dubluje.
+Token chroni przed obcą kopią wtyczki z tym samym kluczem; z originu samej aplikacji trasa działa jak inne zapisy aplikacji. **Uwaga dla agentów:** `npm run extension-token` uruchamiaj wyłącznie z `BOOKFLIP_CATALOG_DB` wskazującym kopię — bez niej skrypt zapisuje w żywej bazie właściciela.
+
 Bez tokena panel pokazuje „Sparuj wtyczkę: npm run extension-token, wklej w
 opcjach”. Zapisuje wyłącznie trasa `POST /api/extension/action`; serwer sam ustala
 tomy z ID ogłoszenia, wtyczka nie podaje identyfikatorów tomów. „Dodaj do
@@ -193,7 +202,7 @@ kolekcji” nie jest zrobione (wymaga wyboru kolekcji).
 ## Testy
 
 ```sh
-node --test test/extension-writes.test.mjs test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
+node --test test/extension-writes.test.mjs test/extension-routes.test.mjs test/extension-collection.test.mjs test/extension-shopping.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/extension-seller-gaps.test.mjs test/seller-bundles.test.mjs
 npm run verify
 node scripts/extension-smoke.mjs
 ```

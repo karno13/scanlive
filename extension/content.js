@@ -49,6 +49,9 @@
   const marketBox = node('div');
   marketBox.setAttribute('aria-live', 'polite');
   marketBox.setAttribute('aria-label', 'Rynek wydania');
+  const gapsBox = node('div');
+  gapsBox.setAttribute('aria-live', 'polite');
+  gapsBox.setAttribute('aria-label', 'Braki u sprzedawcy');
   const refresh = node('button', 'Odśwież wycenę');
   refresh.type = 'button';
   const form = node('form');
@@ -231,6 +234,7 @@
     collectionBox,
     actionBox,
     marketBox,
+    gapsBox,
     info,
     refresh,
     node('hr'),
@@ -371,6 +375,36 @@
       marketBox.append(row);
     }
   }
+  // The profile id of the seller from the visible link of the page (no request): only when the page
+  // links to exactly one profile; the server uses it only when it does not know the offer.
+  function sellerHint() {
+    const ids = new Set(
+      [...document.querySelectorAll('main a[href*="/member/"]')]
+        .map((a) => a.getAttribute('href').match(/\/member\/(\d{1,20})(?:-|\/|\?|$)/)?.[1])
+        .filter(Boolean),
+    );
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+  // „Ten sprzedawca ma jeszcze N Twoich braków” from saved offers of the catalogue (read only).
+  async function showGaps(id, run) {
+    const seller = sellerHint();
+    const result = await send({ type: 'bookflip:seller-gaps', id, ...(seller ? { seller } : {}) });
+    if (run !== generation || currentId !== id) return;
+    gapsBox.replaceChildren();
+    if (!result.ok) return;
+    for (const { text, url, hit } of globalThis.bookflipCollection.gaps(result.data)) {
+      const row = node('p', url ? '' : text);
+      if (url && url.startsWith('https://')) {
+        const link = node('a', text);
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        if (hit) link.style.fontWeight = '700';
+        row.append(link);
+      } else if (url) row.textContent = text;
+      gapsBox.append(row);
+    }
+  }
   async function showMarket(id, run) {
     const result = await send({ type: 'bookflip:edition-market', id, ...pageEvidence() });
     if (run !== generation || currentId !== id) return;
@@ -435,6 +469,7 @@
     if (!result.ok) return line(info, result.error);
     showCollection(id, run);
     showMarket(id, run);
+    showGaps(id, run);
     if (result.missing) {
       line(info, 'Nie ma tej oferty w bazie.');
       return suggest(id, run);
@@ -499,6 +534,7 @@
     collectionBox.replaceChildren();
     actionBox.replaceChildren();
     marketBox.replaceChildren();
+    gapsBox.replaceChildren();
     previousPrice = null;
     for (const input of fields) input.value = input.defaultValue;
     draft.value =

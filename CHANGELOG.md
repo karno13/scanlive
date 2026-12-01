@@ -2,6 +2,14 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-01 (363) — Wtyczka Vinted 0.9.0: „ten sprzedawca ma jeszcze N Twoich braków”
+
+- **Panel oferty:** „Ten sprzedawca ma jeszcze 3 Twoje braki (razem …, zapisane ceny, sprawdź aktualne)” — aktywne oferty tego samego sprzedawcy z katalogu, pewnie dopasowane (aktywne dopasowanie oferty) do brakujących tomów Twoich kolekcji; tylko wydania polskie, bez zestawów, sprzedanych i cen od 10 000 zł. Lista do 5 pozycji (tom, kolekcja, cena, odnośnik, który otwierasz sam), najpierw te w Twojej cenie („Kupuję do”). Książka z dwóch kolekcji i tom oferowany dwa razy liczą się raz (zostaje tańsza oferta); otwarte ogłoszenie nie liczy się do „jeszcze”. Sprzedawca pochodzi z bazy, a dla nieznanej oferty z jedynego odnośnika `/member/ID` widocznego na stronie (bez żądań).
+- **Profil sprzedawcy:** w pasku wtyczki „N Twoich braków u tego sprzedawcy” z tego samego źródła.
+- **Popup:** sekcja „Sprzedawcy z wieloma Twoimi brakami” (3 pierwsi, od 2 braków) z linkiem do profilu Vinted, który otwierasz sam. Zapytania tylko do odczytu: `GET /api/extension/seller-gaps` i `GET /api/extension/gap-sellers`; wtyczka nie wysyła żadnych żądań do Vinted. Na kopii bazy z 6 gotowymi listami: sprzedawca mediana 0,57 ms (p95 1,2 ms), lista sprzedawców z wieloma brakami 9 ms.
+- **Błąd:** „Ustaw Kupuję do” przy ogłoszeniu wypełniającym kilka tomów jednej kolekcji (omnibus) wpisywało cenę ogłoszenia każdemu z nich; serwer odmawia (409 `MULTIPLE_WORKS`), przycisk jest ukryty, a zapis limitów jest jedną transakcją.
+- Potwierdzenie akcji podaje tom: „Zapisano: tom 2 z «Świat Dysku»” zamiast „Zapisano (1).”. Token jest chroniony przed obcą kopią wtyczki z tym samym kluczem; z originu samej aplikacji ta trasa działa jak inne zapisy aplikacji (test). Po aktualizacji przeładuj rozszerzenie i kartę. Bez migracji.
+
 ## 2026-12-01 (362) — Wtyczka Vinted 0.8.0: parowanie tokenem i dwie szybkie akcje
 
 - **Parowanie:** `npm run extension-token` tworzy token (32 losowe bajty), zapisuje w bazie tylko jego SHA-256 i wypisuje go raz; ponowne uruchomienie unieważnia poprzedni. Token wklejasz na stronie opcji wtyczki (Szczegóły → „Opcje rozszerzenia”); czyta go tylko `background.js`, a skrypty na stronach Vinted nie mają dostępu do tego magazynu. Bez zmian w bazie (ustawienia w istniejącej tabeli, bez migracji) i bez zmian w aplikacji.

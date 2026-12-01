@@ -19,7 +19,7 @@ function fail(code, statusCode = 400) {
 
 /**
  * @param {Repo} repository @param {any} body
- * @returns {{ action: string, changed: number, status: 'done'|'nothing' }}
+ * @returns {{ action: string, changed: number, status: 'done'|'nothing', volumes: { number: number, collection: string }[] }}
  */
 export function extensionAction(repository, body) {
   const input = identificationInput(body);
@@ -36,19 +36,38 @@ export function extensionAction(repository, body) {
   if (context.status !== 'ok' || context.suggestion || context.foreign)
     fail('MATCH_NOT_CERTAIN', 409);
   const missing = /** @type {any[]} */ (context.volumes).filter((v) => v.state === 'missing');
+  // One price for several books (an unmarked lot) would be wrong for each of them.
+  // (or one omnibus filling several volumes of the same collection).
+  const omnibus = new Set(missing.map((v) => v.collection)).size < missing.length;
+  if (action === 'limit' && (Number(context.works) > 1 || omnibus)) fail('MULTIPLE_WORKS', 409);
   let changed = 0;
+  /** @type {any[]} */
+  let touched = [];
   if (action === 'ordered') {
-    if (missing.length)
+    if (missing.length) {
       changed = markVolumesOrdered(
         repository,
         missing.map((v) => v.volumeId),
       ).ordered;
-  } else {
-    // Never overwrites a limit the owner already set.
-    for (const volume of missing.filter((v) => v.maxPrice == null)) {
-      updateVolume(repository, volume.volumeId, { maxPrice: price });
-      changed++;
+      touched = missing;
     }
+  } else {
+    // Never overwrites a limit the owner already set; all or nothing.
+    touched = missing.filter((v) => v.maxPrice == null);
+    repository.transaction(() => {
+      for (const volume of touched) updateVolume(repository, volume.volumeId, { maxPrice: price });
+    });
+    changed = touched.length;
   }
-  return { action, changed, status: changed ? 'done' : 'nothing' };
+  return {
+    action,
+    changed,
+    status: changed ? 'done' : 'nothing',
+    // Names for the confirmation in the panel.
+    volumes: changed
+      ? touched
+          .slice(0, 3)
+          .map((v) => ({ number: Number(v.number), collection: String(v.collection) }))
+      : [],
+  };
 }

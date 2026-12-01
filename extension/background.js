@@ -133,6 +133,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           'bookflip:collection',
           'bookflip:edition-market',
           'bookflip:shopping',
+          'bookflip:seller-gaps',
+          'bookflip:gap-sellers',
         ].includes(message.type)
           ? data
           : message.type === 'bookflip:offer'

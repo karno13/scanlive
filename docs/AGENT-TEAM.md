@@ -92,6 +92,7 @@ Zmiany kierunku produktu, nowe funkcje, przebudowa architektury, zmiany dokument
 
 - Wszystkie testy używają izolowanych katalogów tymczasowych i baz in-memory.
 - Nigdy nie odczytuj ani nie modyfikuj prawdziwej (działającej) bazy właściciela; od 2026-11-22 projekt ma własną kopię roboczą `data/bookflip-catalog.sqlite` (patrz `CLAUDE.md`), na której wolno uruchamiać, migrować i mierzyć.
+- `npm run extension-token` (parowanie wtyczki) uruchamiaj wyłącznie z `BOOKFLIP_CATALOG_DB` wskazującym kopię w katalogu tymczasowym — bez tej zmiennej skrypt zapisuje token w żywej bazie właściciela.
 - Nie commituj baz SQLite, cookies, tokenów, kluczy ani logów zawierających dane prywatne.
 - Każdy request marketplace przechodzi przez `marketplace-gate.mjs`; nie obchodź blokad.
 - Nie używaj `--dangerously-skip-permissions` ani nie przyznawaj globalnego dostępu do powłoki.
