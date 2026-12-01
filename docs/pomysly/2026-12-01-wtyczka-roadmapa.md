@@ -390,3 +390,28 @@ Trzy najlepsze: **A, B, D** (A odblokowuje wszystko inne, bo agenci nie widzą �
 - [2026-12-01] product-innovator → koordynator (ustalenie): runda 3 w `docs/pomysly/2026-12-01-wtyczka-runda3.md` (do dopięcia na koniec roadmapy). Kolejność: 1 diagnostyka/selektory (0.11.1), 2 powiadomienia (0.12.0), 3 „Dotarło” (0.13.0), 4 porównanie + skróty (0.14.0), 5 inne strony (pomiar najpierw). „Utwórz kolekcję z serii” z lubimyczytac przez wtyczkę odrzucone (regulamin §2 ust. 6 pkt 1, 2, 11).
 - [2026-12-01] product-innovator → collector-specialist (pytanie): (a) czy istnieje funkcja zamieniająca egzemplarz „w drodze” na „mam” do użycia w akcji `received`? (b) czy odpowiedź `shopping` ma id oferty i link na wiersz (potrzebne do klucza powiadomień)? (c) sprawdź `parseCanon` na wklejonym tekście strony serii (cel ≥ 90% tomów); `src/series-canon.mjs:83`, `src/extension-shopping.mjs`.
 - [2026-12-01] product-innovator → market-intelligence (pytanie): krok 0 cyklu 5 — tabela „źródło antykwariackie → oferty pewnie dopasowane do brakujących tomów” na kopii `data/bookflip-catalog.sqlite`; czy masz gotowe zapytanie?
+
+## Pomiar kroku 0 (2026-12-01)
+
+Kopia `data/bookflip-catalog.sqlite` z 2026-11-22 (tylko odczyt, kopia usunięta), 6 kolekcji z `collectorPresets()` utworzonych na kopii (291 tomów, bez kopii posiadanych, więc każdy nieodłożony tom to brak). Liczone: aktywne `offer_matches` -> wydania (nie `is_unknown`) dzieł przypisanych do tomów (bez `excluded`), edycje PL (`polski`/`pol`/brak języka), bez ofert-zestawów (`offer_sets`). Oferty „kupowalne” = `available`/`unconfirmed`. Skrypt: scratchpad `m.mjs` (nie w repo).
+
+Oferty kupowalne pewnie dopasowane do braków: 449 ofert, 174 tomy mają trafienie (z 178 przy wszystkich aktywnych: 481 ofert).
+
+| Źródło | Oferty | Udział | Tomy z trafieniem | Tomy tylko stąd |
+| --- | --- | --- | --- | --- |
+| Vinted | 154 | 34,3% | 121 | 30 |
+| Tezeusz.pl | 75 | 16,7% | 63 | 4 |
+| Allegro Lokalnie | 65 | 14,5% | 63 | 5 |
+| Vanaheim (antykw.) | 61 | 13,6% | 83 | 0 |
+| Lagano (antykw.) | 54 | 12,0% | 73 | 0 |
+| Empik | 27 | 6,0% | 34 | 0 |
+| Skupszop.pl | 7 | 1,6% | 13 | 0 |
+| BlackBooks.pl (antykw.) | 5 | 1,1% | 8 | 2 |
+| Antykwariat Gryf | 1 | 0,2% | 2 | 2 |
+| pozostałe 12 źródeł z `ANTIQUARIAN_SOURCES` | 0 | 0% | 0 | 0 |
+
+(Tomy liczone po wierszach tom x kolekcja, więc kolekcje o wspólnych tomach liczą je wielokrotnie; ofert jest mniej niż „tomów”, bo jedna oferta pasuje do tomów kilku kolekcji.)
+
+Razem 4 źródła antykwariackie: 121 ofert = 26,9% trafień (25,2% przy wszystkich aktywnych), z trafieniem w 96 z 174 tomów. Tomy, których jedynym źródłem jest antykwariat: 13 z 174 (7,5%), z czego Vanaheim i Lagano same nie są jedynym źródłem żadnego tomu (nakładają się z Vinted/Tezeusz); wyłączność dają tylko BlackBooks (2) i Gryf (2) oraz kombinacje antykwariatów.
+
+Wniosek: formalnie próg „< 10% trafień” nie odpada (27%), ale prawie całość to dwa sklepy (Vanaheim, Lagano = 25,6 pp), a oferty i tak są w katalogu przez skan, więc wtyczka nic nie dodaje do pokrycia, tylko nakładkę „to brak w Kolekcji” na stronie sklepu. 12 z 16 źródeł nie ma żadnego trafienia w braki. Rekomendacja: nie budować ogólnej architektury adapterów (krok 1); jeśli w ogóle, to jednorazowy adapter Vanaheim, i tylko gdy właściciel potwierdzi, że otwiera ten sklep ręcznie. Ograniczenia: kopia ma 9 dni, 12 źródeł mogło dostać skan po jej wykonaniu, brak danych o tym, co właściciel przegląda ręcznie (brak danych nie dowodzi braku zainteresowania). Najtańszy test: zapytać właściciela, czy otwiera Vanaheim/Lagano ręcznie.
