@@ -97,7 +97,7 @@ Kod jest w prywatnym repozytorium `karno13/scanlive` (jedna gałąź `main`), a 
 ```powershell
 gh repo clone karno13/scanlive bookflip; cd bookflip
 npm install
-gh release download db-2026-12-02 -p "bookflip-catalog.sqlite.gz" -D $env:TEMP
+gh release download db-2026-12-02 -R karno13/scanlive -p "bookflip-catalog.sqlite.gz" -D $env:TEMP
 # rozpakuj, np. 7-Zip albo Git Bash: gzip -d "$TEMP/bookflip-catalog.sqlite.gz"
 npm run restore -- "$env:TEMP\bookflip-catalog.sqlite" "$env:LOCALAPPDATA\BookFlip\data\bookflip-catalog.sqlite"
 npm start
