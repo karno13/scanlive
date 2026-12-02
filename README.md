@@ -90,6 +90,21 @@ Backup używa API SQLite (uwzględnia WAL), sprawdza integralność i nie nadpis
 
 Nie commituj prawdziwych baz SQLite, historii skanów, cookies, kluczy ani innych danych prywatnych.
 
+### Przeniesienie na inny komputer
+
+Kod jest w prywatnym repozytorium `karno13/scanlive` (jedna gałąź `main`), a kopia bazy — jako spakowany załącznik wydania `db-RRRR-MM-DD` w tym samym repozytorium (baza ma ponad 100 MB, więc nie mieści się w samym repo). Na nowym komputerze (Node 22.16+ lub 24+, `gh auth login`):
+
+```powershell
+gh repo clone karno13/scanlive bookflip; cd bookflip
+npm install
+gh release download db-2026-12-02 -p "bookflip-catalog.sqlite.gz" -D $env:TEMP
+# rozpakuj, np. 7-Zip albo Git Bash: gzip -d "$TEMP/bookflip-catalog.sqlite.gz"
+npm run restore -- "$env:TEMP\bookflip-catalog.sqlite" "$env:LOCALAPPDATA\BookFlip\data\bookflip-catalog.sqlite"
+npm start
+```
+
+`restore` sprawdza integralność i nie nadpisze istniejącej bazy. Sumę SHA-256 rozpakowanego pliku podaje opis wydania. Nową kopię do przeniesienia robi `npm run backup -- "<plik>.sqlite"`, potem `gzip -9` i `gh release create db-<data> <plik>.sqlite.gz`.
+
 ## Testowanie
 
 ```powershell
