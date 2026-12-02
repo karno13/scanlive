@@ -14,8 +14,8 @@ jobs:
       - name: Read one page from each new source
         run: |
           node --input-type=module <<'JS'
-          import {scanMarketplace} from './marketplaces.mjs';
-          for(const [source,host] of [['Allegro','allegro.pl'],['Empik','www.empik.com']]){
+          import {scanMarketplace} from './src/marketplaces.mjs';
+          for(const [source,host] of [['Empik','www.empik.com']]){
             try{
               const result=await scanMarketplace({source,host,mode:'watchlist',title:'Warcraft',category:'Warcraft',page:1,paginationVersion:1});
               console.log(JSON.stringify({source,result:'read',offers:result.offers.length,pagination:result.pagination,examples:result.offers.slice(0,2).map(o=>({title:o.title,price:o.price,url:o.url}))}));

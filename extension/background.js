@@ -8,6 +8,7 @@ import {
   failureMessage,
   receivedBody,
   requestPath,
+  shortcutUses,
   summarizeHunter,
   summarizeOffer,
 } from './shared.mjs';
@@ -101,6 +102,24 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) refreshBadge();
 });
 
+// Keyboard shortcuts: the worker only relays the command name to the content scripts of the active
+// tab (no new permission: the tab id comes with the command). Uses are counted, numbers only, so the
+// diagnostic report can tell whether the shortcuts are used at all.
+const COMMANDS = ['toggle-panel', 'next-wanted'];
+const USES_KEY = 'bookflipShortcutUses';
+chrome.commands?.onCommand.addListener(async (command, tab) => {
+  if (!COMMANDS.includes(command) || !Number.isInteger(tab?.id)) return;
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: 'bookflip:command', command });
+  } catch {
+    return; // Not a Vinted tab (no content script listens there).
+  }
+  const stored = await chrome.storage.local.get(USES_KEY).catch(() => ({}));
+  await chrome.storage.local
+    .set({ [USES_KEY]: shortcutUses(stored[USES_KEY], command) })
+    .catch(() => {});
+});
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   // The popup has no tab and no frame id; content scripts must come from the top frame.
   if (sender.id !== chrome.runtime.id || sender.frameId > 0) return false;
@@ -113,6 +132,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     // shopping list (the badge's own request); nothing of the answer is passed on.
     (async () => {
       const paired = (await readToken()) !== '';
+      const stored = await chrome.storage.local.get(USES_KEY).catch(() => ({}));
+      const uses = shortcutUses(stored[USES_KEY]);
       try {
         const response = await fetch(BASE + '/api/extension/shopping', {
           credentials: 'omit',
@@ -120,9 +141,14 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           cache: 'no-store',
           signal: AbortSignal.timeout(10000),
         });
-        respond({ ok: true, paired, connection: connectionState({ status: response.status }) });
+        respond({
+          ok: true,
+          paired,
+          uses,
+          connection: connectionState({ status: response.status }),
+        });
       } catch (error) {
-        respond({ ok: true, paired, connection: connectionState({ error }) });
+        respond({ ok: true, paired, uses, connection: connectionState({ error }) });
       }
     })();
     return true;

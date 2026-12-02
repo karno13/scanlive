@@ -170,53 +170,67 @@ export function authorTokens(candidate) {
  * jesiennego zmierzchu M. Weis, T. Hickman" is not "Smoki" by Douglas Niles.
  */
 export function scoreCandidate(offerTitle, candidate, { knownAuthors = null } = {}) {
-  const offer = new Set(titleTokens(offerTitle));
+  return titleScorer(offerTitle, knownAuthors)(prepareTitleCandidate(candidate, knownAuthors));
+}
+
+export function prepareTitleCandidate(candidate, knownAuthors) {
   const { main } = candidateTokenSets(candidate);
-  if (!main.length || !offer.size) return 0;
-  // A catalogue entry titled with nothing but an author's name ("Terry Pratchett", made from a
-  // listing without a title) names no book: every listing of that author would match it fully.
-  const ownNames = new Set(
-    titleTokens(candidate.authorText ?? (candidate.authors ?? []).join(' ')),
-  );
-  if (
-    main.every((token) => ownNames.has(token)) ||
-    (main.length >= 2 && knownAuthors && main.every((token) => knownAuthors.has(token)))
-  )
-    return 0;
-  const hit = main.filter((token) => offer.has(token)).length;
-  const candidateCoverage = hit / main.length;
-  const offerCoverage = hit / offer.size;
-  let score = 0.75 * candidateCoverage + 0.25 * Math.min(1, offerCoverage * 1.6);
-  const wanted = extractVolume(offerTitle);
-  const found = candidateVolume(candidate);
-  if (wanted != null && found != null)
-    score = wanted === found ? Math.min(1, score + 0.08) : score * 0.4;
-  // The author written in the listing is a strong confirmation.
   const authorWords = titleTokens(candidate.authorText ?? (candidate.authors ?? []).join(' '));
-  const surnames = authorWords.slice(0, 2);
-  const ownAuthor = authorWords.some((word) => word.length > 3 && offer.has(word));
-  if (surnames.some((word) => word.length > 3 && offer.has(word)))
-    score = Math.min(1, score + 0.07);
-  if (!ownAuthor && knownAuthors) {
-    const own = new Set([...authorWords, ...main]);
-    if ([...offer].some((word) => word.length > 3 && knownAuthors.has(word) && !own.has(word)))
-      score *= 0.55;
-  }
-  // A one-word title found inside a long listing ("Smoki" in a twelve-word title) is weak evidence
-  // on its own: below the proposal threshold unless the author confirms it.
-  if (main.length === 1 && offer.size >= 5 && !ownAuthor) score = Math.min(score, 0.55);
-  if (candidate.language && !/pol/i.test(candidate.language)) score *= 0.7;
-  if (derivativeMarker(offerTitle, candidate.title)) score *= 0.55;
-  return Math.round(score * 100) / 100;
+  const ownNames = new Set(authorWords);
+  return {
+    main,
+    isBook:
+      main.length > 0 &&
+      !main.every((token) => ownNames.has(token)) &&
+      !(main.length >= 2 && knownAuthors && main.every((token) => knownAuthors.has(token))),
+    volume: candidateVolume(candidate),
+    authorWords: authorWords.filter((word) => word.length > 3),
+    surnames: authorWords.slice(0, 2).filter((word) => word.length > 3),
+    own: new Set([...authorWords, ...main]),
+    language: candidate.language && !/pol/i.test(candidate.language) ? 0.7 : 1,
+    foldedTitle: ` ${fold(candidate.title)} `,
+  };
+}
+
+export function titleScorer(offerTitle, knownAuthors) {
+  const offer = new Set(titleTokens(offerTitle));
+  const wanted = extractVolume(offerTitle);
+  const otherAuthors = knownAuthors
+    ? [...offer].filter((word) => word.length > 3 && knownAuthors.has(word))
+    : [];
+  const derivatives = [...` ${fold(offerTitle)} `.matchAll(DERIVATIVE)].map(
+    (match) => ` ${match[1]}`,
+  );
+  return (candidate) => {
+    const { main, volume: found } = candidate;
+    if (!candidate.isBook || !offer.size) return 0;
+    const hit = main.filter((token) => offer.has(token)).length;
+    const candidateCoverage = hit / main.length;
+    const offerCoverage = hit / offer.size;
+    let score = 0.75 * candidateCoverage + 0.25 * Math.min(1, offerCoverage * 1.6);
+    if (wanted != null && found != null)
+      score = wanted === found ? Math.min(1, score + 0.08) : score * 0.4;
+    // The author written in the listing is a strong confirmation.
+    const ownAuthor = candidate.authorWords.some((word) => offer.has(word));
+    if (candidate.surnames.some((word) => offer.has(word))) score = Math.min(1, score + 0.07);
+    if (!ownAuthor && otherAuthors.some((word) => !candidate.own.has(word))) score *= 0.55;
+    // A one-word title found inside a long listing ("Smoki" in a twelve-word title) is weak evidence
+    // on its own: below the proposal threshold unless the author confirms it.
+    if (main.length === 1 && offer.size >= 5 && !ownAuthor) score = Math.min(score, 0.55);
+    score *= candidate.language;
+    if (derivatives.some((marker) => !candidate.foldedTitle.includes(marker))) score *= 0.55;
+    return Math.round(score * 100) / 100;
+  };
 }
 
 export function rankCandidates(offerTitle, candidates, { limit = 6 } = {}) {
   // The other candidates' authors tell which author a listing names.
   const knownAuthors = new Set(candidates.flatMap(authorTokens));
+  const score = titleScorer(offerTitle, knownAuthors);
   const ranked = candidates
     .map((candidate) => ({
       ...candidate,
-      score: scoreCandidate(offerTitle, candidate, { knownAuthors }),
+      score: score(prepareTitleCandidate(candidate, knownAuthors)),
     }))
     .filter((candidate) => candidate.score >= 0.35)
     .sort(

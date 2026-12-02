@@ -329,6 +329,12 @@ export function valuationOptions(database) {
  */
 export function marketObservations(database, by, ids) {
   const key = by === 'work' ? 'e.work_id' : 'm.edition_id';
+  const grouped = new Map(ids.map((id) => [id, []]));
+  if (!grouped.size) return grouped;
+  const matchedEditions =
+    by === 'work'
+      ? 'CROSS JOIN editions e ON e.work_id=selected.value CROSS JOIN offer_matches m ON m.edition_id=e.id'
+      : 'CROSS JOIN offer_matches m ON m.edition_id=selected.value CROSS JOIN editions e ON e.id=m.edition_id';
   const rows = database
     .prepare(
       `SELECT ${key} AS k, m.edition_id AS editionId, e.is_unknown AS unknownEdition, o.id AS offerId, o.current_price AS price, o.availability AS availability,
@@ -336,12 +342,11 @@ export function marketObservations(database, by, ids) {
          o.first_seen_at AS firstSeenAt, o.availability_changed_at AS changedAt,
          o.source || '|' || coalesce(o.seller_name,'') AS seller,
          (SELECT h.price FROM offer_price_history h WHERE h.offer_id=o.id ORDER BY h.observed_at LIMIT 1) AS firstPrice
-       FROM offer_matches m JOIN editions e ON e.id=m.edition_id JOIN offers o ON o.id=m.offer_id
-       WHERE m.status='active' AND o.currency='PLN' AND o.current_price>0
-         AND ${key} IN (SELECT value FROM json_each(?))`,
+       FROM json_each(?) selected ${matchedEditions}
+       CROSS JOIN offers o ON o.id=m.offer_id
+       WHERE m.status='active' AND o.currency='PLN' AND o.current_price>0`,
     )
-    .all(JSON.stringify(ids));
-  const grouped = new Map(ids.map((id) => [id, []]));
+    .all(JSON.stringify([...grouped.keys()]));
   for (const row of rows) {
     const availability = String(row.availability);
     grouped.get(String(row.k))?.push({

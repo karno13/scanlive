@@ -288,6 +288,13 @@
   }
 }
 @media (max-width: 900px) {
+  body:has(#view-review.active.detail-is-open .rv-actions) .mobile-bottom-nav {
+    display: none;
+  }
+  #view-review.active.detail-is-open #reviewDetail .lean-review-primary-actions {
+    bottom: 0;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
   #reviewDetail {
     display: none;
   }
@@ -1935,4 +1942,12 @@ body.density-compact .rv-item .cover-sm {
     font-size: 13px;
     margin: 2px 0 0;
   }
+}
+
+.rv-missing-photo,
+#reviewDetail .rv-photo-zoom:has(.cover:not(.has-image)) {
+  display: none;
+}
+.rv-photo:has(.rv-photo-zoom .cover:not(.has-image)) .rv-missing-photo {
+  display: inline;
 }

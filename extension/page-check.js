@@ -29,7 +29,7 @@
    * The text of the diagnostic report. Only codes and counts: no page content, titles, prices,
    * offer ids or token. Every input is reduced to a fixed vocabulary or a non-negative integer.
    */
-  function buildReport({ version, pageType, probes, connection, paired, canary }) {
+  function buildReport({ version, pageType, probes, connection, paired, canary, uses }) {
     const lines = [
       'Raport diagnostyczny BookFlip',
       'Wersja wtyczki: ' + (/^\d{1,3}(?:\.\d{1,3}){1,3}$/.test(String(version)) ? version : '?'),
@@ -49,6 +49,13 @@
       'Sparowanie: ' + (paired === true ? 'tak' : 'nie'),
       'Kanarek układu: ' + (canary === true ? 'alarm (linki są, kart brak)' : 'ok'),
     );
+    if (uses)
+      lines.push(
+        'Skróty: zwiń/rozwiń ' +
+          count(uses['toggle-panel']) +
+          ', następny brak ' +
+          count(uses['next-wanted']),
+      );
     return lines.join('\n');
   }
 
@@ -89,6 +96,7 @@
           probes,
           connection: status?.ok ? status.connection : 'brak',
           paired: status?.paired === true,
+          uses: status?.ok ? status.uses : null,
           canary: layoutChanged({
             pathname: location.pathname,
             cards: hits(selectors.PROBE_NAMES.cards),

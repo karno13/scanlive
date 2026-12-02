@@ -258,6 +258,17 @@
     panel.hidden = false;
     open.hidden = true;
   });
+  close.title = 'Zwiń (Alt+Shift+B)';
+  // Alt+Shift+B (manifest „commands”, relayed by the worker) folds or unfolds the panel of an offer.
+  function onCommand(message, sender) {
+    const command = globalThis.bookflipCardState.commandFrom(message, sender, chrome.runtime.id);
+    if (command !== 'toggle-panel' || !host.isConnected) return;
+    const fold = !panel.hidden;
+    panel.hidden = fold;
+    open.hidden = !fold;
+    (fold ? open : close).focus({ preventScroll: true });
+  }
+  chrome.runtime.onMessage?.addListener(onCommand);
 
   let currentId = null;
   let generation = 0;
@@ -570,6 +581,11 @@
     // After the extension is reloaded or updated this orphaned script cannot talk to the worker.
     if (!chrome.runtime?.id) {
       clearInterval(poll);
+      try {
+        chrome.runtime?.onMessage?.removeListener(onCommand);
+      } catch {
+        // The extension context is gone; nothing to detach from.
+      }
       host.remove();
       return;
     }

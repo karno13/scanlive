@@ -2,6 +2,7 @@
 import { pathToFileURL } from 'node:url';
 import { scanMarketplace } from './marketplaces.mjs';
 import { ANTIQUARIAN_SOURCES } from './antiquarian-sources.mjs';
+import { hasNoLegalAccess, scannableSources } from './source-blocks.mjs';
 
 export const localSourceHosts = {
   Allegro: 'allegro.pl',
@@ -39,7 +40,7 @@ export function parseLocalArgs(argv) {
     throw Error('INVALID_EXAMPLES');
   const requested =
     values.source.toLowerCase() === 'all'
-      ? [...sourceNames.values()]
+      ? scannableSources([...sourceNames.values()])
       : [sourceNames.get(values.source.toLowerCase())];
   if (requested.some((name) => !name)) throw Error('UNKNOWN_SOURCE: ' + values.source);
   return { ...values, sources: requested };
@@ -67,6 +68,8 @@ export async function runLocalScan(
         : {}),
     };
     try {
+      if (hasNoLegalAccess(source))
+        throw Object.assign(Error('NO_LEGAL_ACCESS'), { blocked: true });
       const result = await scanner(task);
       write(
         JSON.stringify(
@@ -114,9 +117,9 @@ async function main() {
   const config = parseLocalArgs(process.argv.slice(2));
   if (config.help) {
     console.log(
-      'Użycie: node local-scan.mjs [--source nazwa|all] [--query tekst] [--page numer] [--examples 0-20]',
+      'Użycie: node src/local-scan.mjs [--source nazwa|all] [--query tekst] [--page numer] [--examples 0-20]',
     );
-    console.log('Źródła: ' + Object.keys(sourceHosts).join(', '));
+    console.log('Źródła: ' + scannableSources(Object.keys(sourceHosts)).join(', '));
     return;
   }
   const result = await runLocalScan(config);

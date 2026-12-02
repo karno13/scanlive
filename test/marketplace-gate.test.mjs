@@ -125,9 +125,9 @@ test('scan cancellation aborts queued source request before any network fetch', 
   const gate = createMarketplaceGate();
   let fetched = false;
   const abort = new AbortController();
-  gate.cooldown('OLX', 120, { now: () => Date.now() });
-  const queued = readSourceHtml('https://www.olx.pl/d/oferta/example', {
-    source: 'OLX',
+  gate.cooldown('Vinted', 120, { now: () => Date.now() });
+  const queued = readSourceHtml('https://www.vinted.pl/items/900', {
+    source: 'Vinted',
     gate,
     signal: abort.signal,
     pause: (_ms, _undefined, { signal }) =>

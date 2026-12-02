@@ -1,4 +1,5 @@
 import { sharedMarketplaceGate } from './marketplace-gate.mjs';
+import { hasNoLegalAccess } from './source-blocks.mjs';
 import { queryText, matchesTopic, excludesProduct } from './search-policy.mjs';
 import { bibliographicMetadata, extractOfferISBN } from './isbn.mjs';
 import { createHash } from 'node:crypto';
@@ -283,6 +284,8 @@ export async function readSourceHtml(
 ) {
   const config = sources[source];
   if (!config) throw Error('UNTRUSTED_MARKETPLACE_TASK');
+  if (hasNoLegalAccess(source))
+    throw Object.assign(Error('NO_LEGAL_ACCESS'), { blocked: true, retryable: false });
   const allowed = (h) => h === config.host || h === config.host.replace(/^www\./, '');
   let url = new URL(raw);
   // Skupszop answers its list API in JSON; its product pages and every other source are HTML.

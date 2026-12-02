@@ -4,6 +4,7 @@ import { parseLocalArgs, runLocalScan } from '../src/local-scan.mjs';
 
 test('local scan defaults to one read-only Empik page and accepts explicit Allegro selection', () => {
   assert.deepEqual(parseLocalArgs([]).sources, ['Empik']);
+  assert.ok(!parseLocalArgs(['--source', 'all']).sources.includes('Allegro'));
   const parsed = parseLocalArgs([
     '--source',
     'allegro',
@@ -45,7 +46,7 @@ test('local scan uses marketplace scanner without queue credentials and reports 
   assert.equal(lines[0].offers, 1);
   assert.equal(lines[0].examples[0].price, 2990);
   const failureLines = [];
-  const failure = await runLocalScan(parseLocalArgs(['--source', 'Allegro']), {
+  const failure = await runLocalScan(parseLocalArgs(['--source', 'Allegro Lokalnie']), {
     scanner: async () => {
       throw Object.assign(Error('SOURCE_CAPTCHA'), { status: 403, blocked: true });
     },
@@ -53,7 +54,7 @@ test('local scan uses marketplace scanner without queue credentials and reports 
   });
   assert.deepEqual(failure, { failed: 1, total: 1 });
   assert.deepEqual(failureLines[0], {
-    source: 'Allegro',
+    source: 'Allegro Lokalnie',
     result: 'unavailable',
     query: 'Warcraft',
     page: 1,
@@ -63,4 +64,14 @@ test('local scan uses marketplace scanner without queue credentials and reports 
     retryable: false,
     retryAfter: null,
   });
+});
+
+test('local scan reports a disabled source before invoking its scanner', async () => {
+  const lines = [];
+  const result = await runLocalScan(parseLocalArgs(['--source', 'Allegro']), {
+    scanner: async () => assert.fail('scanner must not run'),
+    write: (line) => lines.push(JSON.parse(line)),
+  });
+  assert.deepEqual(result, { failed: 1, total: 1 });
+  assert.equal(lines[0].code, 'NO_LEGAL_ACCESS');
 });

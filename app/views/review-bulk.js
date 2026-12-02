@@ -166,7 +166,7 @@ export function createReviewBulk({ state, $, json, toast, escapeHtml, loadCatalo
         done++;
         state.reviewSelection.delete(job.id);
         state.skippedReviewIds?.delete(job.id);
-        if (state.selectedReviewId === job.id) { state.selectedReviewId = null; state.reviewDetail = null; }
+        if (state.selectedReviewId === job.id) state.selectedReviewId = null;
       } catch (error) {
         failures.push({ job, reason: ERRORS[error.message] || error.message });
       }

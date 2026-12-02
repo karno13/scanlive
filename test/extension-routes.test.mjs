@@ -336,6 +336,7 @@ test('the diagnostic report holds codes and counts only, never page data', () =>
     connection: secret,
     paired: secret,
     canary: secret,
+    uses: { 'toggle-panel': 3, 'next-wanted': secret },
   });
   assert.match(report, /Wersja wtyczki: 0\.13\.0/);
   assert.match(report, /Typ strony: oferta/);
@@ -345,6 +346,7 @@ test('the diagnostic report holds codes and counts only, never page data', () =>
   assert.match(report, /Połączenie z BookFlip: nieznany/);
   assert.match(report, /Sparowanie: nie/);
   assert.match(report, /Kanarek układu: ok/);
+  assert.match(report, /Skróty: zwiń\/rozwiń 3, następny brak 0/);
   assert.doesNotMatch(report, /9788373196032|24,99|abc123|987654321/);
   const ok = buildReport({
     version: 'x<script>',
@@ -358,6 +360,21 @@ test('the diagnostic report holds codes and counts only, never page data', () =>
   assert.match(ok, /odrzucone \(403\)/);
   assert.match(ok, /Sparowanie: tak/);
   assert.match(ok, /alarm/);
+});
+
+test('the next missing volume shortcut stops before unchecked cards', () => {
+  const scope = {};
+  runInNewContext(
+    readFileSync(new URL('../extension/card-state.js', import.meta.url), 'utf8'),
+    scope,
+  );
+  const rows = [
+    { top: 20, left: 10, known: false },
+    { top: 40, left: 10, known: true, wanted: true },
+  ];
+  assert.equal(scope.bookflipCardState.nextJump(rows).reason, 'unchecked');
+  rows[0].known = true;
+  assert.equal(scope.bookflipCardState.nextJump(rows).index, 1);
 });
 
 test('selector probes count hits per page type and flag expected zeros', () => {

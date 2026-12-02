@@ -62,8 +62,9 @@ export function createCatalogBundleDetector(repository) {
     cycles.get(row.work_id).push(' ' + titleTokens(row.name, { dropBrand: true }).join(' ') + ' ');
   }
   const works = rows
-    .map((row) => ({
+    .map((row, position) => ({
       id: row.id,
+      position,
       own: titleTokens(
         String(row.title)
           .split(' / ')[0]
@@ -73,37 +74,53 @@ export function createCatalogBundleDetector(repository) {
     }))
     .filter((work) => work.own.length >= 2 && !work.own.every((word) => authorWords.has(word)));
   const index = new Map();
+  const grouped = new Map();
+  const frequencies = new Map();
   for (const work of works) {
-    if (!index.has(work.own[0])) index.set(work.own[0], []);
-    index.get(work.own[0]).push(work);
+    const key = work.own.join(' ');
+    if (!grouped.has(key)) {
+      grouped.set(key, { own: work.own, works: [] });
+      for (const word of work.own) frequencies.set(word, (frequencies.get(word) ?? 0) + 1);
+    }
+    grouped.get(key).works.push(work);
+  }
+  for (const group of grouped.values()) {
+    // A hit contains every word, so the rarest one keeps broad series names out of the scan.
+    const word = group.own.reduce((a, b) => (frequencies.get(a) <= frequencies.get(b) ? a : b));
+    if (!index.has(word)) index.set(word, []);
+    index.get(word).push(group);
   }
   return (title) => {
     // "Gdyby jednak | Autorka Fourth Wing", "w stylu Fourth Wing": another book named as a reference.
     if (/\b(?:autork|autor[a ]|autorstwa|w stylu|dla fan|fani )/i.test(fold(title) + ' '))
       return [];
     const words = new Set(titleTokens(title, { dropBrand: true }));
-    let hits = [...words]
+    const titles = [...words]
       .flatMap((word) => index.get(word) || [])
-      .filter((work) => work.own.every((word) => words.has(word)));
-    // "Wrota Baldura II: Cienie Amnu" also contains "Wrota Baldura": keep the longer title only.
-    hits = hits.filter(
-      (hit) =>
-        !hits.some(
-          (other) =>
-            other !== hit &&
-            other.own.length > hit.own.length &&
-            hit.own.every((word) => other.own.includes(word)),
+      .filter((group) => group.own.every((word) => words.has(word)));
+    if (titles.length < 2) return [];
+    const independent = titles.filter(
+      ({ own }) =>
+        !titles.some(
+          (other) => other.own.length > own.length && own.every((word) => other.own.includes(word)),
         ),
     );
+    if (independent.length < 2) return [];
+    let hits = independent.flatMap((group) => group.works);
+    const withCycles = hits.filter((hit) => cycles.has(hit.id));
     hits = hits.filter(
       (hit) =>
-        !hits.some(
+        !withCycles.some(
           (other) =>
             other !== hit &&
             (cycles.get(other.id) || []).some((cycle) =>
               cycle.includes(' ' + hit.own.join(' ') + ' '),
             ),
         ),
+    );
+    const wordOrder = new Map([...words].map((word, position) => [word, position]));
+    hits.sort(
+      (a, b) => wordOrder.get(a.own[0]) - wordOrder.get(b.own[0]) || a.position - b.position,
     );
     const byTitle = new Map(hits.map((hit) => [hit.own.join(' '), hit.id]));
     return byTitle.size >= 2 ? [...byTitle.values()] : [];

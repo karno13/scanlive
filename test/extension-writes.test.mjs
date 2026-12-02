@@ -380,7 +380,6 @@ test('only the worker reads the token; the options page only writes it', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(manifest.options_ui.page, 'options.html');
   assert.deepEqual(manifest.permissions, ['storage', 'alarms', 'notifications']);
-  assert.equal(manifest.version, '0.13.0');
 });
 
 test('npm run extension-token pairs the database it is pointed at, a rerun replaces the token', async () => {

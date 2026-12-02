@@ -20,3 +20,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Check all six views and populated SQLite
         run: node scripts/browser-smoke.mjs
+      - name: Check Vinted Enhanced on local fixtures
+        run: node scripts/extension-smoke.mjs
+        env:
+          BOOKFLIP_SMOKE_CHANNEL: chromium

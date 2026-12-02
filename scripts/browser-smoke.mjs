@@ -23,6 +23,9 @@ const GROUP = {
 const SUBTAB = { catalog: 'catalog', offers: 'offers', scanner: 'scanner', phrases: 'phrases' };
 const PHONE_MORE = ['catalog', 'scanner', 'settings'];
 async function goTo(target, view, nav) {
+  if (nav === '.mobile-bottom-nav' && !(await target.locator(nav).isVisible())) {
+    await target.getByRole('button', { name: /^Wróć do listy/ }).click();
+  }
   const group = GROUP[view] || view;
   let button;
   if (nav === '.mobile-bottom-nav' && PHONE_MORE.includes(group)) {
@@ -223,7 +226,13 @@ try {
       true,
       '„Mój” hides Skan',
     );
-    assert.equal(await fresh.locator('#modeSwitchLabel').textContent(), 'Mój');
+    assert.equal(await fresh.locator('#modeSwitchLabel').textContent(), 'Moja kolekcja');
+    await fresh.getByRole('button', { name: 'Dodaj pierwszą serię' }).click();
+    const form = fresh.locator('[data-collector-create]');
+    await form.locator('[name="name"]').fill('Biblioteka testowa');
+    await form.locator('[name="text"]').fill('01. Solaris');
+    await form.getByRole('button', { name: 'Utwórz kolekcję' }).click();
+    await fresh.getByRole('heading', { name: 'Biblioteka testowa' }).waitFor();
     await fresh.locator('.sidebar [data-view="deals"]').click();
     assert.equal(
       await fresh.locator('#subTabs [data-subtab="sniper"]').count(),
@@ -449,6 +458,34 @@ try {
   );
   const stored = await (await page.request.get(url + '/api/offer-workspace')).json();
   assert.equal(stored.items[0].targetReached, true, 'target price survives reload');
+  // Selecting a review row must work even when the standalone offer endpoint cannot respond.
+  const offerDetailRoute = /\/api\/offers\/[^/?]+$/;
+  let reviewOfferRequests = 0;
+  const refuseOfferDetail = (route) => {
+    reviewOfferRequests++;
+    return route.abort();
+  };
+  await page.route(offerDetailRoute, refuseOfferDetail);
+  const queue = await (
+    await page.request.get(url + '/api/identification-jobs?status=review_required')
+  ).json();
+  const solarisJob = queue.items.find((item) => item.offer.title.includes('Solaris'));
+  assert.ok(solarisJob);
+  await page.evaluate(
+    ({ offerId, jobId }) => {
+      // A previous queue filter must not stop opening a specific offer from another view.
+      document.querySelector('#reviewSearch').value = 'a search that does not match';
+      document.dispatchEvent(
+        new CustomEvent('bookflip-review-offer', { detail: { offerId, jobId } }),
+      );
+    },
+    { offerId: solarisJob.offerId, jobId: solarisJob.id },
+  );
+  await page.locator('#reviewDetail h3').filter({ hasText: 'Solaris' }).waitFor();
+  await page.evaluate(() => {
+    document.querySelector('#reviewSearch').value = '';
+  });
+  await page.locator('#reviewScanScope button').click();
   await goTo(page, 'review', '.sidebar');
   // Lists load when their view opens (review 11.2026, stage 0).
   await page.locator('#reviewList .review-item').first().waitFor();
@@ -467,6 +504,9 @@ try {
     );
   await page.locator('#reviewList .review-item').filter({ hasText: 'Solaris' }).first().click();
   await page.locator('#reviewDetail #approveReview').waitFor();
+  await page.locator('#reviewDetail h3').filter({ hasText: 'Solaris' }).waitFor();
+  assert.equal(reviewOfferRequests, 0, 'review details are rendered from the queue row');
+  await page.unroute(offerDetailRoute, refuseOfferDetail);
   assert.equal(
     (await page.locator('#reviewDetail #approveReview:visible').count()) +
       (await page.locator('#reviewDetail #createOfferEdition:visible').count()),

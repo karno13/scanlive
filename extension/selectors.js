@@ -10,7 +10,9 @@
   // Offer links and cards of list pages and wardrobes.
   const itemLink = 'a[href*="/items/"]';
   const card = '[data-testid$="-item"]';
-  const cardPrice = '[data-testid$="--price"], [data-testid="item-price"]';
+  const cardPrice =
+    '[data-testid$="--price-text"], [data-testid$="--price"], [data-testid="item-price"]';
+  const cardImage = 'img[data-testid$="--image--img"]';
 
   // The listing page itself.
   const itemPrice =
@@ -39,6 +41,15 @@
 
   const itemIdFromPath = (pathname) => itemPath.exec(String(pathname ?? ''))?.[1] ?? null;
   const memberIdFromPath = (pathname) => memberPath.exec(String(pathname ?? ''))?.[1] ?? null;
+
+  function imageForLink(anchor) {
+    const nested = anchor.querySelector('img');
+    if (nested) return nested;
+    const container = anchor.closest(card);
+    return container?.querySelectorAll(itemLink).length === 1
+      ? container.querySelector(cardImage)
+      : null;
+  }
 
   /** The title of a card from the alt text of its image, or '' when the alt is not a title. */
   function titleFromAlt(alt) {
@@ -103,8 +114,7 @@
     {
       name: PROBE_NAMES.cards,
       pages: ['lista', 'profil'],
-      count: (doc) =>
-        [...doc.querySelectorAll(itemLink)].filter((a) => a.querySelector('img')).length,
+      count: (doc) => [...doc.querySelectorAll(itemLink)].filter(imageForLink).length,
     },
     { name: 'karty ofert', pages: ['lista', 'profil'], count: all(card) },
     { name: 'ceny na kartach', pages: ['lista', 'profil'], count: all(cardPrice) },
@@ -132,6 +142,7 @@
     itemLink,
     card,
     cardPrice,
+    imageForLink,
     itemPrice,
     listPath,
     pageType,

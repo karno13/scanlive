@@ -4,7 +4,7 @@
 // wall of covers (owned in colour, missing greyed with the number and the cheapest offer), and a
 // drawer per volume: the owner's copies (condition, price paid, date, where from), the offers of its
 // catalogue books, „Kupuję do”, „Najbardziej chcę”, „Nie zbieram” and the books linked to it.
-import { money, safeOfferHref, zlotyToGrosze } from '../core/formatters.js';
+import { date, money, safeOfferHref, zlotyToGrosze } from '../core/formatters.js';
 import { plural } from '../core/valuation.js';
 import { confirmDialog } from '../core/dialogs.js';
 import { savePoster } from './collector-poster.js';
@@ -251,6 +251,7 @@ export function libraryBarMarkup(collections, escapeHtml) {
 /** The shelf („Regał”): totals of everything, one bookcase shelf per collection, „Nowa kolekcja”. Pure (tested). */
 export function shelfMarkup(shelf, escapeHtml) {
   const all = shelf.collections;
+  if (!all.length) return `<section class="collector-hero"><div><h2>Moja kolekcja</h2><p>Wybierz serię i zaznacz posiadane tomy, aby zobaczyć oferty na braki.</p><button class="button primary" type="button" data-collector-new>Dodaj pierwszą serię</button></div></section>`;
   const sum = (key) => all.reduce((total, item) => total + Number(item.totals[key] ?? 0), 0);
   const owned = sum('owned');
   const volumes = sum('volumes');
@@ -645,7 +646,7 @@ function huntRowMarkup(item, escapeHtml) {
   const volumeIds = [item.volumeId, ...(item.also ?? []).map((other) => other.volumeId)].join(',');
   const href = escapeHtml(safeOfferHref(item.cheapest.url));
   // A shop-window card: the cover with the price on it, the volume, the badges, and both actions in view.
-  return `<li class="collector-hunt-row is-card${item.cheapest.saving > 0 || item.inBudget ? ' is-deal' : ''}"><a class="collector-hunt-cover" href="${href}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true">${coverTile(item.cover, item.number, escapeHtml)}<span class="collector-hunt-price">${escapeHtml(money(item.cheapest.price))}</span></a><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}${item.section ? ` · ${escapeHtml(item.section)}` : ''}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b>${also ? `<small>też: ${escapeHtml(also)}</small>` : ''}${badges ? `<span class="collector-hunt-badges">${badges}</span>` : ''}<small>${escapeHtml(item.cheapest.source)}${item.liveOffers > 1 ? ` · ${item.liveOffers} ofert` : ''}${item.cheapest.worth != null ? ` · wycena ${escapeHtml(money(item.cheapest.worth))}` : ''}</small></span><span class="collector-hunt-actions"><a class="button primary compact" href="${href}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.cheapest.price))}</a><button type="button" class="button ghost compact" data-hunt-ordered="${escapeHtml(volumeIds)}">Kupiłem</button><button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">W kolekcji</button></span></li>`;
+  return `<li class="collector-hunt-row is-card${item.cheapest.saving > 0 || item.inBudget ? ' is-deal' : ''}"><a class="collector-hunt-cover" href="${href}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true">${coverTile(item.cover, item.number, escapeHtml)}<span class="collector-hunt-price">${escapeHtml(money(item.cheapest.price))}</span></a><span class="collector-hunt-text"><small>${escapeHtml(item.collection)}${item.section ? ` · ${escapeHtml(item.section)}` : ''}</small><b>t. ${item.number} ${escapeHtml(item.title)}</b>${also ? `<small>też: ${escapeHtml(also)}</small>` : ''}${badges ? `<span class="collector-hunt-badges">${badges}</span>` : ''}<small>${escapeHtml(item.cheapest.source)}${item.cheapest.lastSeenAt ? ` · widziana ${escapeHtml(date(item.cheapest.lastSeenAt))}` : ''}${item.liveOffers > 1 ? ` · ${item.liveOffers} ofert` : ''}${item.cheapest.worth != null ? ` · wycena ${escapeHtml(money(item.cheapest.worth))}` : ''}</small></span><span class="collector-hunt-actions"><a class="button primary compact" href="${href}" target="_blank" rel="noopener noreferrer">Kup od ${escapeHtml(money(item.cheapest.price))}</a><button type="button" class="button ghost compact" data-hunt-ordered="${escapeHtml(volumeIds)}">Kupiłem</button><button type="button" class="link-button" data-hunt-open="${escapeHtml(item.collectionId)}" data-volume="${escapeHtml(item.volumeId)}">W kolekcji</button></span></li>`;
 }
 
 /**
@@ -1160,6 +1161,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
   let yearCache = null;
   /** „Braki”: „now” = offers now, „fair” = the list for a book fair. */
   let gapsMode = 'now';
+  let returnToGaps = null;
   let gapsCount = 0;
   let huntCache = null;
   let huntLimit = HUNT_PAGE;
@@ -1220,6 +1222,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
         if (request !== serial) return;
         detail = next;
         root.innerHTML = collectionMarkup(detail, filter, escapeHtml, { edit: state.edit, query: volumeQuery, wall: wallMode });
+        if (returnToGaps) root.querySelector('[data-collector-back]').textContent = '← Braki';
         applyVolumeSearch();
         // The moment a collection becomes complete.
         if (before === false && detail.totals.complete) root.querySelector('.collector-complete')?.classList.add('is-new');
@@ -1370,6 +1373,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     const target = event.target.closest?.('button');
     if (!target || !root.contains(target)) return;
     if (target.dataset.collectorOpen) {
+      returnToGaps = null;
       if (state.id !== target.dataset.collectorOpen) volumeQuery = '';
       state = { view: 'series', id: target.dataset.collectorOpen, edit: false };
       detail = null;
@@ -1388,6 +1392,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
     if (target.dataset.stepArrived)
       return act(() => send(`/api/collector/copies/${encodeURIComponent(target.dataset.stepArrived)}`, 'PUT', { status: 'owned' }), `t. ${target.dataset.number} na półce.`);
     if (target.dataset.collectorTab) {
+      returnToGaps = null;
       // „hunt” and „fair” are the old names of the two halves of „Braki”; links to them still work.
       const tab = target.dataset.collectorTab;
       if (tab === 'hunt' || tab === 'fair') gapsMode = tab === 'fair' ? 'fair' : 'now';
@@ -1461,6 +1466,7 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       // request that skips a volume already having a copy (a second click adds nothing).
       return act(() => send('/api/collector/ordered', 'POST', { volumeIds: target.dataset.huntOrdered.split(',') }), 'Zapisano: w drodze.');
     if (target.dataset.huntOpen) {
+      returnToGaps = state.view === 'gaps' ? { scroll: window.scrollY, volume: target.dataset.volume, folds: [...root.querySelectorAll('.collector-hunt-section')].map(section => section.open) } : null;
       state = { view: 'series', id: target.dataset.huntOpen, edit: false };
       detail = null;
       openVolume = target.dataset.volume;
@@ -1482,8 +1488,17 @@ export function installCollector({ $, json, toast, escapeHtml }) {
       return act(() => send(`/api/collector/series/${encodeURIComponent(detail.id)}/sections`, 'POST', { action: 'delete', name: target.dataset.sectionDelete }), 'Usunięto podserię.');
     }
     if (target.dataset.collectorBack !== undefined) {
-      state = { view: 'shelf', id: null, edit: false };
+      const previous = returnToGaps;
+      returnToGaps = null;
+      state = { view: previous ? 'gaps' : 'shelf', id: null, edit: false };
       await refresh();
+      if (previous && state.view === 'gaps') {
+        root.querySelectorAll('.collector-hunt-section').forEach((section, index) => {
+          if (index in previous.folds) section.open = previous.folds[index];
+        });
+        root.querySelector('[data-hunt-open][data-volume="' + CSS.escape(previous.volume) + '"]')?.focus({ preventScroll: true });
+        window.scrollTo(0, previous.scroll);
+      }
       return;
     }
     if (target.dataset.collectorNew !== undefined) {

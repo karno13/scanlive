@@ -1,8 +1,17 @@
-# BookFlip – Vinted Enhanced (MVP)
+# BookFlip – Vinted Enhanced
 
 Prywatne rozszerzenie Chrome/Edge. Nie wymaga publikacji w sklepie ani konta.
-Korzysta z istniejącego lokalnego BookFlip i nie modyfikuje katalogu.
-Sprawdzian na żywym Vinted w Edge: [CHECKLIST.md](CHECKLIST.md).
+Korzysta z lokalnego BookFlip. Po sparowaniu tokenem wybrane akcje zapisują stan
+Twojej kolekcji w BookFlip.
+Sprawdzian na żywym Vinted w Chrome i Edge opisuje [lista kontrolna](CHECKLIST.md).
+
+## Skróty klawiaturowe (0.14)
+
+- **Alt+Shift+B** zwija lub rozwija panel oferty albo pasek listy.
+- **Alt+Shift+N** przewija listę do kolejnej sprawdzonej oferty brakującego tomu.
+  Gdy po drodze są karty czekające na sprawdzenie, przewiń listę i spróbuj ponownie.
+- Skróty można zmienić w ustawieniach skrótów rozszerzeń przeglądarki. Raport „i”
+  pokazuje lokalne liczniki poleceń dostarczonych do karty Vinted.
 
 ## Instalacja
 
@@ -19,8 +28,8 @@ niezależnie od katalogu i komputera:
 
 `cgdopfjjkbcgiaekpmgediafpakiplaf`
 
-BookFlip akceptuje ten identyfikator domyślnie (tylko GET, tylko lista tras
-tylko do odczytu), więc parowanie działa od razu, bez zmiennej i bez restartu.
+BookFlip domyślnie pozwala temu identyfikatorowi odczytywać dane przez ustalone
+trasy GET. Akcje zapisu wymagają osobnego parowania tokenem.
 Wymagana jest przeglądarka w wersji co najmniej 103 (`minimum_chrome_version`).
 Klucz prywatny pary nie jest w repozytorium i nie jest potrzebny (nie publikujemy
 w sklepie).

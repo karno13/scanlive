@@ -74,7 +74,7 @@ export function worksMarket(repository, works, { at = Date.now() } = {}) {
           `WITH w(id) AS MATERIALIZED (SELECT value FROM json_each(?))
            SELECT e.work_id AS workId, o.id AS offerId, o.source, o.original_title AS title,
              o.normalized_url AS url, o.current_price AS price, coalesce(o.condition_class,'unknown') AS condition,
-             m.edition_id AS editionId, e.title AS editionTitle, e.language
+             m.edition_id AS editionId, e.title AS editionTitle, e.language, o.last_seen_at AS lastSeenAt
            FROM w
            CROSS JOIN editions e ON e.work_id = w.id AND e.is_unknown=0
            CROSS JOIN offer_matches m ON m.edition_id=e.id AND m.status='active'
@@ -93,8 +93,20 @@ export function worksMarket(repository, works, { at = Date.now() } = {}) {
     (
       byWork.get(String(row.workId)) ?? byWork.set(String(row.workId), []).get(String(row.workId))
     )?.push(row);
+  const cheapestByWork = new Map(
+    [...byWork].map(([id, offers]) => [
+      id,
+      offers.reduce((best, row) =>
+        Number(row.price) < Number(best.price) ||
+        (Number(row.price) === Number(best.price) && String(row.offerId) < String(best.offerId))
+          ? row
+          : best,
+      ),
+    ]),
+  );
+  // Only the edition of the cheapest offer is valued for each book.
   const observations = marketObservations(database, 'edition', [
-    ...new Set(rows.map((row) => String(row.editionId))),
+    ...new Set([...cheapestByWork.values()].map((row) => String(row.editionId))),
   ]);
   const options = valuationOptions(database);
   const targets = new Map(
@@ -107,16 +119,7 @@ export function worksMarket(repository, works, { at = Date.now() } = {}) {
   );
   const books = works.map((work) => {
     const offers = byWork.get(work.id) ?? [];
-    const cheapest = offers.reduce(
-      // Equal prices: the lower offer id, so the pick does not depend on the row order.
-      (best, row) =>
-        !best ||
-        Number(row.price) < Number(best.price) ||
-        (Number(row.price) === Number(best.price) && String(row.offerId) < String(best.offerId))
-          ? row
-          : best,
-      null,
-    );
+    const cheapest = cheapestByWork.get(work.id);
     let offer = null;
     if (cheapest) {
       const price = Number(cheapest.price);
@@ -142,6 +145,7 @@ export function worksMarket(repository, works, { at = Date.now() } = {}) {
         condition: String(cheapest.condition),
         editionId: String(cheapest.editionId),
         editionTitle: String(cheapest.editionTitle),
+        lastSeenAt: cheapest.lastSeenAt,
         worth,
         saving: worth == null ? null : worth - price,
         confidenceLabel: valued ? value.confidenceLabel : null,

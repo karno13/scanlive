@@ -1,11 +1,11 @@
 // Two modes of the app, chosen on the start screen (2026-11-28, asked for by the owner):
-// „Mój” shows only the books of the labels the owner picked as „my series” (their market and the
-// deals among them); „Piaskownica” is the whole app as before (broad market, all deals, scanner,
+// „Moja kolekcja” shows only the books of the labels the owner picked as „my series” (their market and the
+// deals among them); „Cały rynek” is the whole app as before (broad market, all deals, scanner,
 // queue, catalogue). Pure helpers plus the per-browser memory of the mode; no network.
 export const MODES = {
   mine: {
     id: 'mine',
-    label: 'Mój',
+    label: 'Moja kolekcja',
     home: 'mine',
     groups: ['mine', 'deals', 'hunter', 'settings'],
     // „Okazje” in this mode: only the deals of my series and my „Kupuję do” prices.
@@ -15,7 +15,7 @@ export const MODES = {
   },
   sandbox: {
     id: 'sandbox',
-    label: 'Piaskownica',
+    label: 'Cały rynek',
     home: 'today',
     groups: ['today', 'deals', 'hunter', 'queue', 'catalog', 'scanner', 'settings'],
     hiddenTabs: [],

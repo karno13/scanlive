@@ -57,13 +57,33 @@ export function mountRemovedWorks({ $, json, escapeHtml, toast, loadCatalogData 
   const panel = $('#catalogRemoved');
   const body = $('#catalogRemovedBody');
   if (!panel || !body) return;
+  body.innerHTML = '<label class="field"><span>Szukaj w usuniętych</span><input type="search" placeholder="Wpisz tytuł książki"></label><p class="inline-note" role="status"></p><div></div>';
+  const search = body.querySelector('input');
+  const status = body.querySelector('[role="status"]');
+  const results = body.lastElementChild;
+  const fold = (value) => value.toLocaleLowerCase('pl').normalize('NFD').replace(/\p{M}/gu, '').replace(/ł/g, 'l');
+  let rows = [];
+  let refreshId = 0;
+  function filter() {
+    const terms = fold(search.value.trim()).split(/\s+/);
+    let matches = 0;
+    for (const { row, title } of rows) {
+      const visible = terms.every((term) => title.includes(term));
+      row.style.display = visible ? '' : 'none';
+      if (visible) matches++;
+    }
+    status.textContent = rows.length && !matches ? 'Brak pasujących tytułów.' : '';
+  }
+  search.addEventListener('input', filter);
   async function refresh() {
+    const id = ++refreshId;
     try {
       const { items } = await json('/api/catalog/removed-works');
+      if (id !== refreshId) return;
       panel.querySelector('summary').textContent = items.length
         ? `Usunięte z katalogu (${items.length})`
         : 'Usunięte z katalogu';
-      body.innerHTML = items.length
+      results.innerHTML = items.length
         ? '<ul class="removed-works">' +
           items
             .map(
@@ -73,7 +93,9 @@ export function mountRemovedWorks({ $, json, escapeHtml, toast, loadCatalogData 
             .join('') +
           '</ul>'
         : '<p class="inline-note">Nic nie zostało usunięte.</p>';
-      body.querySelectorAll('[data-restore-work]').forEach((button) =>
+      rows = Array.from(results.querySelectorAll('li'), (row, index) => ({ row, title: fold(items[index].title) }));
+      filter();
+      results.querySelectorAll('[data-restore-work]').forEach((button) =>
         button.addEventListener('click', async () => {
           button.disabled = true;
           try {
@@ -85,7 +107,10 @@ export function mountRemovedWorks({ $, json, escapeHtml, toast, loadCatalogData 
         }),
       );
     } catch (error) {
-      body.innerHTML = `<p class="inline-note">Nie udało się wczytać listy: ${escapeHtml(error.message)}</p>`;
+      if (id !== refreshId) return;
+      rows = [];
+      filter();
+      results.innerHTML = `<p class="inline-note">Nie udało się wczytać listy: ${escapeHtml(error.message)}</p>`;
     }
   }
   panel.addEventListener('toggle', () => {

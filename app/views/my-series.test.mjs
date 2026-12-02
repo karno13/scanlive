@@ -29,7 +29,7 @@ test('the chooser lists every label with its books and marks the chosen ones', (
   assert.match(html, /value="Duchy &#60;Gaunta&#62;" checked/);
   assert.match(html, /value="Inne">/);
   assert.match(html, /2 książki/);
-  assert.match(chooserMarkup([], escapeHtml), /Piaskownica/);
+  assert.match(chooserMarkup([], escapeHtml), /Cały rynek/);
 });
 
 test('summary and one series: books, offers and the gaps in the volume numbers', () => {

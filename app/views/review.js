@@ -11,12 +11,23 @@ export function createReviewView({ state, $, $$, json, toast, money, date, escap
 // "Zaznacz wiele": one action for several offers (see review-bulk.js).
 const bulk = createReviewBulk({ state, $, json, toast, escapeHtml, loadCatalogData, filteredRows: () => filteredReviewOffers(), rerender: () => renderReview(), loadAllRows: loadAllReviewRows });
 const rejectRule = createRejectRule({ json, toast, escapeHtml, money });
+// Local session counts for single-offer decisions. Capture the number before awaiting a save.
+const session = { decisions: 0, milliseconds: 0, skips: new Map(), undos: 0 };
+let openedReviewId = null;
+let openedAt = 0;
+function showSessionStats() {
+  const output = $('#reviewSessionStats');
+  if (!output) return;
+  const skips = [...session.skips].map(([reason, count]) => reason + ' (' + count + ')').join(', ');
+  output.textContent = 'Decyzje ręczne: ' + session.decisions +
+    (session.decisions ? ' · średnio ' + Math.round(session.milliseconds / session.decisions / 1000) + ' s od otwarcia' : '') +
+    ' · cofnięte z komunikatu: ' + session.undos + ' · pominięcia: ' + (skips || '0');
+}
 // "Szybkie" and "Do dodania" open as a grid of sure decisions (review-batch.js).
 const batch = createReviewBatch({
   $, json, toast, escapeHtml, money,
   onApplied: async ({ reloadOnly = false } = {}) => {
     state.selectedReviewId = null;
-    state.reviewDetail = null;
     $('#reviewDetail').dataset.jobId = '';
     if (!reloadOnly) await loadCatalogData();
     renderReview();
@@ -165,7 +176,6 @@ function renderTabs() {
     }
     batch.reset(state.reviewBucket);
     state.selectedReviewId = null;
-    state.reviewDetail = null;
     renderTabs();
     reloadReview();
   }));
@@ -229,33 +239,21 @@ function renderReview() {
   $('#reviewList').scrollTop = reviewListScroll;
   bulk.renderBar();
   $$('[data-review-id]').forEach((button) =>
-    button.addEventListener('click', async (event) => {
+    button.addEventListener('click', (event) => {
       if (bulk.isSelecting()) return bulk.handleItemClick(button.dataset.reviewId, event);
       // Opening one offer leaves the batch grid of this tab.
       batch.leave(state.reviewBucket);
       state.selectedReviewId = button.dataset.reviewId;
       openDetailView('review');
-      state.reviewDetail = null;
-      // The detail is drawn once, with the fetched offer. Drawing it twice (list data first, the
-      // offer a moment later) raced: the first drawing's ISBN preview could hold the second's.
-      const job = state.reviewJobs.find((row) => row.id === state.selectedReviewId);
-      $('#reviewDetail').dataset.jobId = job ? job.id : '';
-      $('#reviewDetail').classList.add('is-loading');
-      renderReview();
-      $('#reviewList').querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
-      if (job) {
-        try {
-          const detail = await json(`/api/offers/${encodeURIComponent(job.offerId)}`);
-          if (state.selectedReviewId !== job.id) return;
-          state.reviewDetail = detail;
-        } catch (error) {
-          if (state.selectedReviewId === job.id) toast(error.message);
-        }
-        if (state.selectedReviewId !== job.id) return;
-        $('#reviewDetail').classList.remove('is-loading');
-        $('#reviewDetail').dataset.jobId = '';
-        renderReviewDetail();
+      const previous = $('#reviewList [aria-current="true"]');
+      if (previous !== button) {
+        previous?.classList.remove('active');
+        previous?.setAttribute('aria-current', 'false');
+        button.classList.add('active');
+        button.setAttribute('aria-current', 'true');
       }
+      if ($('#reviewDetail').dataset.jobId !== state.selectedReviewId) renderReviewDetail();
+      button.scrollIntoView({ block: 'nearest' });
     }),
   );
   if ($('#reviewDetail').dataset.jobId !== (state.selectedReviewId || '') || (batch.wanted(state.reviewBucket) && $('#reviewDetail').dataset.jobId !== 'batch:' + state.reviewBucket && !bulk.isSelecting()))
@@ -324,7 +322,11 @@ function renderReviewDetail() {
       '<div class="empty-detail"><h3>Wybierz ofertę</h3><p>Po lewej pojawia się lista ofert wymagajacych decyzji.</p></div>');
   }
   $('#reviewDetail').dataset.jobId = job.id;
-  const offer = state.reviewDetail || job.offer,
+  if (openedReviewId !== job.id) {
+    openedReviewId = job.id;
+    openedAt = performance.now();
+  }
+  const offer = job.offer,
     result = job.result || {};
   const pendingEditionId = state.reviewPendingEdition?.jobId === job.id
     ? state.reviewPendingEdition.editionId : null;
@@ -336,10 +338,11 @@ function renderReviewDetail() {
   if (pendingEditionId && suggested) state.reviewPendingEdition = null;
   // Only the first pages of works are loaded: fetch the suggested edition's work when missing.
   if (!suggested && (pendingEditionId || result.editionId)) void ensureEditionLoaded(pendingEditionId || result.editionId, job.id);
-  const position = filteredReviewOffers().findIndex((row) => row.id === job.id);
+  const rows = filteredReviewOffers();
+  const position = rows.findIndex((row) => row.id === job.id);
   // Position among all decisions of the filtered queue, not only the loaded pages.
-  const total = Math.max(filteredReviewOffers().length, state.catalogPages.jobs.total || 0);
-  const photo = offer.image || job.offer.image || `/api/offers/${encodeURIComponent(job.offerId)}/image`;
+  const total = Math.max(rows.length, state.catalogPages.jobs.total || 0);
+  const photo = offer.image || `/api/offers/${encodeURIComponent(job.offerId)}/image`;
   const offerTitle = tidyOfferTitle(offer.title);
   $('#reviewDetail').innerHTML =
     `<div class="lean-review simple-review rv">
@@ -356,7 +359,7 @@ function renderReviewDetail() {
           ${[].concat(job.result?.reason ?? []).includes('broad_phrase_new_work') ? `<p class="rv-mismatch" role="note">Nowa książka spoza katalogu znaleziona szeroką frazą „${escapeHtml(String(job.result?.phrase || ''))}” — dodaj ją, jeśli jej chcesz („Sprawdź ISBN” i zatwierdź).</p>` : ''}
           ${titleMismatch(job) ? `<p class="rv-mismatch" role="note">ISBN z ogłoszenia prowadzi do <b>${escapeHtml(String(suggested?.edition.title || result.candidate?.title || 'innej książki').split(' / ')[0])}</b>, a tytuł ogłoszenia nie ma z nią nic wspólnego. Sprawdź zdjęcie: jeśli to ta książka, kliknij „Sprawdź ISBN” i zatwierdź; jeśli nie — wybierz właściwe wydanie.</p>` : ''}
           <section class="lean-review-proposals rv-proposals" id="reviewProposals" aria-live="polite" hidden></section>
-          <section class="lean-review-isbn rv-isbn">
+          <details class="rv-manual" ${suggested && !offer.observedIsbn ? '' : 'open'}><summary>Wybierz inne wydanie</summary><section class="lean-review-isbn rv-isbn">
             <label for="reviewIsbnCheckInput">ISBN <span>wpisz, wklej albo wybierz propozycję</span></label>
             <div class="lean-review-isbn-tools"><input id="reviewIsbnCheckInput" type="text" inputmode="text" autocomplete="off" maxlength="32" value="${escapeHtml(offer.observedIsbn || '')}" placeholder="ISBN-10 / ISBN-13"><button class="button secondary" type="button" id="reviewIsbnMatchButton">Sprawdź ISBN</button></div>
             <p id="reviewIsbnCheckResult" class="lean-review-result" role="status" aria-live="polite"></p>
@@ -365,11 +368,11 @@ function renderReviewDetail() {
             <label for="reviewBookSearch">Pozycja z katalogu <span>albo wyszukaj ręcznie</span></label>
             <div class="book-combobox"><input class="detail-select" id="reviewBookSearch" type="search" role="combobox" aria-controls="reviewBookOptions" aria-expanded="false" autocomplete="off" placeholder="Szukaj po tytule, autorze lub ISBN" data-edition-id=""><div class="book-options" id="reviewBookOptions" role="listbox"></div></div>
             <p id="reviewChosenEdition" class="lean-review-selected" role="status" aria-live="polite"></p>
-          </section>
+          </section></details>
         </div>
       </div>
       <footer class="lean-review-footer rv-actions">
-        <div class="lean-review-primary-actions"><button class="button primary" id="approveReview" type="button" disabled>Zatwierdź <kbd>Enter</kbd></button><button class="button primary" id="createOfferEdition" type="button" hidden>Utwórz wydanie i przypisz <kbd>Enter</kbd></button><button class="button secondary" id="rejectReview" type="button">Odrzuć <kbd>X</kbd></button><button class="button secondary" id="reviewSkip" type="button">Pomiń <kbd>S</kbd></button><details class="rv-more"><summary class="button ghost" aria-label="Więcej akcji">Więcej</summary><div class="rv-more-menu" role="group" aria-label="Więcej akcji"><button class="rv-more-item" id="rejectWithRule" type="button">Odrzuć z regułą… <kbd>R</kbd></button><button class="rv-more-item" id="approveBook" type="button" disabled title="Przypisz ofertę do książki z wybranej (albo pierwszej) propozycji bez ustalania wydania — gdy propozycje różnią się tylko rokiem lub wydawcą. Wydanie uzupełnisz później w katalogu.">Ta książka, wydanie nieustalone <kbd>N</kbd></button><button class="rv-more-item" id="markAsSet" type="button">Zestaw <kbd>Z</kbd></button><button class="rv-more-item" id="reviewAddEdition" type="button">Dodaj do katalogu</button><button class="rv-more-item" id="reviewFocusToggle" type="button" aria-pressed="${document.body.classList.contains('review-focus')}">Tryb skupienia <kbd>F</kbd></button></div></details></div>
+        <div class="lean-review-primary-actions"><button class="button primary" id="approveReview" type="button" disabled>Przypisz <kbd>Enter</kbd></button><button class="button primary" id="createOfferEdition" type="button" hidden>Utwórz wydanie i przypisz <kbd>Enter</kbd></button><button class="button secondary" id="rejectReview" type="button">Odrzuć <kbd>X</kbd></button><button class="button secondary" id="reviewSkip" type="button">Pomiń <kbd>S</kbd></button><details class="rv-more"><summary class="button ghost" aria-label="Więcej akcji">Więcej</summary><div class="rv-more-menu" role="group" aria-label="Więcej akcji"><label>Powód pominięcia<select id="reviewSkipReason"><option value="">Bez podania</option><option>Brak zdjęcia</option><option>Niejasne wydanie</option><option>Sprawdzę później</option></select></label><button class="rv-more-item" id="rejectWithRule" type="button">Odrzuć z regułą… <kbd>R</kbd></button><button class="rv-more-item" id="approveBook" type="button" disabled title="Przypisz ofertę do książki z wybranej (albo pierwszej) propozycji bez ustalania wydania — gdy propozycje różnią się tylko rokiem lub wydawcą. Wydanie uzupełnisz później w katalogu.">Ta książka, wydanie nieustalone <kbd>N</kbd></button><button class="rv-more-item" id="markAsSet" type="button">Zestaw <kbd>Z</kbd></button><button class="rv-more-item" id="reviewAddEdition" type="button">Dodaj do katalogu</button><button class="rv-more-item" id="reviewFocusToggle" type="button" aria-pressed="${document.body.classList.contains('review-focus')}">Tryb skupienia <kbd>F</kbd></button></div></details></div>
         <p class="rv-approve-hint" id="reviewApproveHint" role="status" hidden></p>
       </footer>
     </div>`;
@@ -463,6 +466,7 @@ function renderReviewDetail() {
     $('#reviewIsbnCheckResult').textContent = 'ISBN zmieniony — dopasuj ponownie przed zatwierdzeniem.';
   });
   $('#reviewIsbnMatchButton').addEventListener('click', async () => {
+    $('.rv-manual').open = true;
     if (reviewDecisionPending) return;
     const button = $('#reviewIsbnMatchButton');
     const output = $('#reviewIsbnCheckResult');
@@ -558,7 +562,7 @@ function renderReviewDetail() {
     try {
       const result=await json('/api/identification-jobs/'+encodeURIComponent(job.id)+'/match-isbn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({isbn:pendingIsbn,confirm:true,...(pendingRecordId?{recordId:pendingRecordId}:{})})});
       if(!result.matched) {$('#reviewIsbnCheckResult').textContent='Dane zmieniły się od podglądu. Wyszukaj i sprawdź wydanie ponownie.';pendingIsbn=null;return;}
-      state.selectedReviewId=null;state.reviewDetail=null;await loadCatalogData();
+      state.selectedReviewId=null;await loadCatalogData();
       const rows=filteredReviewOffers();const next=rows[Math.min(Math.max(reviewPosition,0),rows.length-1)];
       if(next){state.selectedReviewId=next.id;renderReview();}
       toast('Zatwierdzono wydanie i zapisano decyzję.');
@@ -635,7 +639,7 @@ function renderLocalCandidates(box, localBox, items) {
               .filter(Boolean)
               .map((text) => `<span class="fact">${escapeHtml(String(text))}</span>`)
               .join('');
-            return `<li><button class="rv-cand is-local" type="button" data-proposal-edition="${escapeHtml(item.editionId || '')}" data-proposal-work="${escapeHtml(item.workId)}" data-proposal-title="${escapeHtml(title)}" aria-label="Wybierz książkę z katalogu: ${escapeHtml(title)}"><kbd class="rv-key"></kbd>${coverMarkup(item.cover || isbnCover(item.isbn), title, { size: 'sm', escapeHtml })}<span class="rv-cand-body"><b>${escapeHtml(title)}</b><small>${escapeHtml(author || 'autor nieznany')}</small><span class="rv-facts">${facts}</span><small class="rv-isbn-line">${item.isbn ? 'ISBN ' + escapeHtml(item.isbn) + ' · ' : ''}katalog</small></span><span class="rv-score" data-score="${Math.round(item.score * 10)}"><span class="rv-meter"><i></i></span>${Math.round(item.score * 100)}%</span></button></li>`;
+            return `<li><button class="rv-cand is-local" type="button" data-proposal-edition="${escapeHtml(item.editionId || '')}" data-proposal-work="${escapeHtml(item.workId)}" data-proposal-title="${escapeHtml(title)}" aria-label="Wybierz książkę z katalogu: ${escapeHtml(title)}"><kbd class="rv-key"></kbd>${coverMarkup(item.cover || isbnCover(item.isbn), title, { size: 'sm', escapeHtml })}<span class="rv-cand-body"><b>${escapeHtml(title)}</b><small>${escapeHtml(author || 'autor nieznany')}</small><span class="rv-facts">${facts}</span><small class="rv-isbn-line">${item.isbn ? 'ISBN ' + escapeHtml(item.isbn) + ' · ' : ''}katalog</small></span><span class="rv-score" title="Dopasowanie propozycji do ogłoszenia" data-score="${Math.round(item.score * 10)}"><span class="rv-meter"><i></i></span>${Math.round(item.score * 100)}%</span></button></li>`;
           })
           .join('') +
         '</ol>';
@@ -774,23 +778,16 @@ async function renderOfferEdition(job, box, current) {
 /** After a decision: reload the queue and open the offer that took the decided one's place. */
 async function moveToNext(position) {
   state.selectedReviewId = null;
-  state.reviewDetail = null;
   const refreshed = await loadCatalogData();
   if (refreshed === false) return;
   const after = filteredReviewOffers();
   const next = after[Math.min(Math.max(position, 0), after.length - 1)];
   if (!next) return renderReview();
   state.selectedReviewId = next.id;
-  try {
-    state.reviewDetail = await json(`/api/offers/${encodeURIComponent(next.offerId)}`);
-  } catch {
-    state.reviewDetail = null;
-  }
   renderReview();
 }
 
-// The detail is drawn twice per click (list selection, then the fetched offer): the suggestion
-// requests of one job are shared for a short while instead of being sent again.
+// Share suggestion requests when a job is revisited shortly after opening it.
 const jobRequests = new Map();
 const JOB_REQUEST_TTL_MS = 30_000;
 function jobJson(jobId, kind) {
@@ -831,6 +828,7 @@ async function loadProposals(job) {
     if (!current()) return;
     const items = (proposal.candidates || []).slice(0, Math.max(2, 5 - localCount));
     if (!items.length) {
+      if (!localCount) $('.rv-manual').open = true;
       externalBox.innerHTML = localCount
         ? ''
         : proposal.unavailable?.length
@@ -847,7 +845,7 @@ async function loadProposals(job) {
       described
         .map(
           (item) =>
-            `<li><button class="rv-cand" type="button" data-proposal-isbn="${escapeHtml(item.isbn)}" aria-label="Użyj propozycji: ${escapeHtml(item.title)}"><kbd class="rv-key"></kbd>${coverMarkup(isbnCover(item.isbn), item.title, { size: 'sm', escapeHtml })}<span class="rv-cand-body"><b title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</b><small>${escapeHtml([item.author, ...item.contributors.slice(0, 1)].filter(Boolean).join(' · ') || 'autor nieznany')}</small><span class="rv-facts">${fact('year', item.year)}${fact('series', item.series ? item.series + (item.volume ? ' · t. ' + item.volume : '') : item.cycle)}${fact('publisher', item.publisher)}</span><small class="rv-isbn-line">ISBN ${escapeHtml(item.isbn)} · ${escapeHtml(item.source)}</small></span><span class="rv-score" data-score="${Math.round(item.score * 10)}"><span class="rv-meter"><i></i></span>${Math.round(item.score * 100)}%</span></button></li>`,
+            `<li><button class="rv-cand" type="button" data-proposal-isbn="${escapeHtml(item.isbn)}" aria-label="Użyj propozycji: ${escapeHtml(item.title)}"><kbd class="rv-key"></kbd>${coverMarkup(isbnCover(item.isbn), item.title, { size: 'sm', escapeHtml })}<span class="rv-cand-body"><b title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</b><small>${escapeHtml([item.author, ...item.contributors.slice(0, 1)].filter(Boolean).join(' · ') || 'autor nieznany')}</small><span class="rv-facts">${fact('year', item.year)}${fact('series', item.series ? item.series + (item.volume ? ' · t. ' + item.volume : '') : item.cycle)}${fact('publisher', item.publisher)}</span><small class="rv-isbn-line">ISBN ${escapeHtml(item.isbn)} · ${escapeHtml(item.source)}</small></span><span class="rv-score" title="Dopasowanie propozycji do ogłoszenia" data-score="${Math.round(item.score * 10)}"><span class="rv-meter"><i></i></span>${Math.round(item.score * 100)}%</span></button></li>`,
         )
         .join('') +
       '</ol>';
@@ -953,12 +951,14 @@ function skipReview() {
   if (!id || reviewDecisionPending) return;
   const rows = filteredReviewOffers();
   const index = rows.findIndex((row) => row.id === id);
+  const reason = $('#reviewSkipReason')?.value || 'bez powodu';
+  session.skips.set(reason, (session.skips.get(reason) || 0) + 1);
+  showSessionStats();
   state.skippedReviewIds.add(id);
   void json('/api/review/skipped', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ add: [id] }) })
     .catch((error) => toast('Nie udało się zapisać pominięcia: ' + error.message));
   const next = rows[index + 1] || rows[index - 1];
   state.selectedReviewId = null;
-  state.reviewDetail = null;
   renderReview();
   if (next) document.querySelector('[data-review-id="' + CSS.escape(next.id) + '"]')?.click();
 }
@@ -1079,6 +1079,7 @@ let reviewDecisionPending = false;
 async function decideReview(action, editionId = null, reason = null, workId = null, bookIsbn = null) {
   const jobId = state.selectedReviewId;
   if (!jobId || reviewDecisionPending) return;
+  const elapsed = performance.now() - openedAt;
   const position=filteredReviewOffers().findIndex(row=>row.id===jobId);
   reviewDecisionPending = true;
   const buttons = ['approveReview', 'approveBook', 'rejectProposal', 'rejectReview', 'markAsSet', 'requeueReview']
@@ -1092,19 +1093,16 @@ async function decideReview(action, editionId = null, reason = null, workId = nu
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, editionId, reason, ...(workId ? { workId } : {}), ...(bookIsbn ? { bookIsbn } : {}) }),
     });
+    session.decisions++;
+    session.milliseconds += elapsed;
+    showSessionStats();
     state.selectedReviewId = null;
-    state.reviewDetail = null;
     const refreshed = await loadCatalogData();
     if (refreshed !== false) {
       const after=filteredReviewOffers();
       const next = after[Math.min(Math.max(position,0),after.length-1)];
       if (next) {
         state.selectedReviewId = next.id;
-        try {
-          state.reviewDetail = await json(`/api/offers/${encodeURIComponent(next.offerId)}`);
-        } catch {
-          state.reviewDetail = null;
-        }
         renderReview();
       }
     }
@@ -1115,9 +1113,10 @@ async function decideReview(action, editionId = null, reason = null, workId = nu
           const reopened = await json(`/api/review-decisions/${encodeURIComponent(saved.decision.id)}/reopen`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
           });
+          session.undos++;
+          showSessionStats();
           await loadCatalogData();
           state.selectedReviewId = reopened.jobId;
-          state.reviewDetail = null;
           renderReview();
         },
         onError: () => toast('Nie udało się cofnąć decyzji. Oferta mogła zostać już zmieniona.'),
@@ -1196,7 +1195,11 @@ document.addEventListener('keydown', (event) => {
     f: () => toggleReviewFocus(),
     Escape: () => toggleReviewFocus(false),
     '/': () => $('#reviewSearch')?.focus(),
-    i: () => $('#reviewIsbnCheckInput')?.focus(),
+    i: () => {
+      const manual = $('.rv-manual');
+      if (manual) manual.open = true;
+      $('#reviewIsbnCheckInput')?.focus();
+    },
     ArrowDown: () => navigateReview(1),
     j: () => navigateReview(1),
     ArrowUp: () => navigateReview(-1),

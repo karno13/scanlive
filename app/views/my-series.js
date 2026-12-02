@@ -1,4 +1,4 @@
-// „Moje serie”: the home of the „Mój” mode (core/app-mode.js), a collector's view. The owner picks
+// „Moje serie”: the home of the „Moja kolekcja” mode (core/app-mode.js), a collector's view. The owner picks
 // labels as „my series” (my-series.mjs) and marks what they have of each book (collection.mjs: mam,
 // w drodze, pomiń; nothing = brakuje). For each series: the progress, the cost of finishing it from
 // the cheapest offers, the gaps in the volume numbers, a missing list to copy, and the books in the
@@ -48,7 +48,7 @@ export function sellersMarkup(sellers, escapeHtml) {
 /** The checkbox list that picks „my series”. Pure (tested). */
 export function chooserMarkup(labels, escapeHtml) {
   if (!labels.length)
-    return '<p class="inline-note">Nie ma jeszcze etykiet. Utwórz je w trybie Piaskownica: Książki → Etykiety, dodaj do nich książki i wróć tutaj.</p>';
+    return '<p class="inline-note">Nie ma jeszcze etykiet. Utwórz je w trybie Cały rynek: Książki → Etykiety, dodaj do nich książki i wróć tutaj.</p>';
   return `<form class="my-series-chooser" data-my-series-form><fieldset><legend>Które etykiety są Twoimi seriami?</legend><div class="my-series-options">${labels
     .map(
       (item) =>
@@ -72,7 +72,7 @@ export function watchMarkup(watch, alertsOnlyMine, chosen) {
     ? 'Snajper nie ma brakujących tytułów z Twoich serii.'
     : watch.sniper
       ? `Snajper pilnuje ${watch.phrases} ${plural(watch.phrases, 'brakującego tytułu', 'brakujących tytułów', 'brakujących tytułów')} z Twoich serii, po ${watch.slots} w każdym przebiegu, na zmianę.`
-      : `Po włączeniu snajpera (Piaskownica → Okazje → Snajper) będzie pilnował ${watch.phrases} ${plural(watch.phrases, 'brakującego tytułu', 'brakujących tytułów', 'brakujących tytułów')} z Twoich serii.`;
+      : `Po włączeniu snajpera (Cały rynek → Okazje → Snajper) będzie pilnował ${watch.phrases} ${plural(watch.phrases, 'brakującego tytułu', 'brakujących tytułów', 'brakujących tytułów')} z Twoich serii.`;
   return `<div class="panel my-series-watch"><p class="inline-note" role="status">${sniper}</p><label class="check-row"><input type="checkbox" data-my-series-alerts${alertsOnlyMine ? ' checked' : ''}> <span>Powiadamiaj tylko o okazjach na brakujące z moich serii</span></label></div>`;
 }
 
@@ -356,7 +356,7 @@ export function installMySeries({ $, json, toast, escapeHtml }) {
     const again = focused && body.contains(focused) ? [focused.dataset.workId, focused.dataset.collection] : null;
     body.innerHTML = overview.series.length
       ? summaryMarkup(overview.summary) + watchMarkup(overview.watch, choice.alertsOnlyMine, choice.chosen.length) + recentMarkup(overview.recent, escapeHtml) + sellersMarkup(overview.sellers, escapeHtml) + filterMarkup(filter) + overview.series.map((series) => seriesMarkup(series, escapeHtml)).join('')
-      : '<p class="inline-note">Wybierz powyżej etykiety, które są Twoimi seriami. Tryb „Mój” pokaże ich książki, to, czego Ci brakuje, i okazje na brakujące.</p>';
+      : '<p class="inline-note">Wybierz powyżej etykiety, które są Twoimi seriami. Tryb „Moja kolekcja” pokaże ich książki, to, czego Ci brakuje, i okazje na brakujące.</p>';
     if (again)
       [...body.querySelectorAll('[data-collection]')].find((button) => button.dataset.workId === again[0] && button.dataset.collection === again[1])?.focus();
   }

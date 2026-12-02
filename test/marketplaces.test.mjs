@@ -7,6 +7,7 @@ import {
   acceptsBook,
   isPolishBook,
   vintedPageInfo,
+  marketplacePageInfo,
   scanMarketplace,
   retryAfterSeconds,
 } from '../src/marketplaces.mjs';
@@ -205,8 +206,8 @@ test('403 and 429 delegate retry timing to the durable queue', async () => {
 test('CAPTCHA is blocked and redirects cannot change source host', async () => {
   await assert.rejects(
     () =>
-      readSourceHtml(searchUrl(task('OLX')), {
-        source: 'OLX',
+      readSourceHtml(searchUrl(task('Vinted')), {
+        source: 'Vinted',
         pause: async () => {},
         fetcher: async () =>
           new Response('<title>Verify you are human</title>', {
@@ -218,8 +219,8 @@ test('CAPTCHA is blocked and redirects cannot change source host', async () => {
   let calls = 0;
   await assert.rejects(
     () =>
-      readSourceHtml(searchUrl(task('OLX')), {
-        source: 'OLX',
+      readSourceHtml(searchUrl(task('Vinted')), {
+        source: 'Vinted',
         pause: async () => {},
         fetcher: async () => {
           calls++;
@@ -298,8 +299,8 @@ test('Allegro DataDome bootstrap is a terminal access challenge, not a retryable
   const body = `<html><body><p>Please enable JS and disable any ad blocker</p><script>var dd={'rt':'c','host':'geo.captcha-delivery.com'}</script><script src="https://ct.captcha-delivery.com/c.js"></script></body></html>`;
   await assert.rejects(
     () =>
-      readSourceHtml('https://allegro.pl/listing?string=Warcraft', {
-        source: 'Allegro',
+      readSourceHtml(searchUrl(task('Vinted')), {
+        source: 'Vinted',
         pause: async () => {},
         fetcher: async () =>
           new Response(body, { status: 403, headers: { 'content-type': 'text/html' } }),
@@ -369,19 +370,15 @@ test('Allegro odczytuje całą stronę i podąża tylko za potwierdzonym linkiem
     assert.equal(invalid.pagination.state, 'unknown');
   }
 });
-test('OLX odróżnia brak paginacji od jawnie wyłączonej następnej strony', async () => {
+test('OLX odróżnia brak paginacji od jawnie wyłączonej następnej strony', () => {
   const t = { ...task('OLX'), paginationVersion: 1, page: 2 },
     page = ld({ offers: { offers: [] } });
   for (const [suffix, state] of [
     ['', 'unknown'],
     ['<button aria-label="Następna" disabled>next</button>', 'end'],
   ]) {
-    const r = await scanMarketplace(t, {
-      pause: async () => {},
-      fetcher: async () =>
-        new Response(page + suffix, { headers: { 'content-type': 'text/html' } }),
-    });
-    assert.equal(r.pagination.state, state);
+    const html = page + suffix;
+    assert.equal(marketplacePageInfo(html, t, parseMarketplace(html, t)).state, state);
   }
 });
 test('zmiana kolejności tych samych ofert zmienia fingerprint strony', () => {
@@ -438,13 +435,7 @@ test('Polish metadata overrides English words in a title but explicit English ed
 
 test('bot checks are blocks, not rate limits: 429 challenge, CloudFront 403 and a captcha redirect', async () => {
   const read = (source, fetcher) =>
-    readSourceHtml(
-      searchUrl({
-        ...task(source),
-        host: source === 'Dedalus.pl' ? 'dedalus.pl' : task(source).host,
-      }),
-      { source, pause: async () => {}, fetcher },
-    );
+    readSourceHtml(searchUrl(task(source)), { source, pause: async () => {}, fetcher });
   let calls = 0;
   await assert.rejects(
     () =>
@@ -461,7 +452,7 @@ test('bot checks are blocks, not rate limits: 429 challenge, CloudFront 403 and 
   await assert.rejects(
     () =>
       read(
-        'OLX',
+        'Vinted',
         async () =>
           new Response('<H1>403 ERROR</H1><H2>The request could not be satisfied.</H2>', {
             status: 403,
@@ -472,15 +463,32 @@ test('bot checks are blocks, not rate limits: 429 challenge, CloudFront 403 and 
   await assert.rejects(
     () =>
       read(
-        'Dedalus.pl',
+        'Vinted',
         async () =>
           new Response('', {
             status: 307,
-            headers: { location: 'https://dedalus.pl/captcha.php?from=%2Fs' },
+            headers: { location: '/captcha.php?from=%2Fs' },
           }),
       ),
     (e) => e.message === 'SOURCE_CAPTCHA' && e.blocked === true,
   );
+});
+
+test('disabled sources are refused before reserving a request or contacting the provider', async () => {
+  for (const [source, url] of [
+    ['Allegro', 'https://allegro.pl/listing'],
+    ['OLX', 'https://www.olx.pl/'],
+    ['Dedalus.pl', 'https://dedalus.pl/'],
+  ]) {
+    await assert.rejects(
+      readSourceHtml(url, {
+        source,
+        gate: { acquire: () => assert.fail('gate must not be used') },
+        fetcher: () => assert.fail('fetcher must not be used'),
+      }),
+      /NO_LEGAL_ACCESS/,
+    );
+  }
 });
 test('Vinted: a Polish title that merely starts with a foreign word is kept; a foreign edition is not', () => {
   const base = { url: '/items/12345-a', price: { amount: '42.50', currencyCode: 'PLN' } };

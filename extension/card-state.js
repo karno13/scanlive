@@ -102,5 +102,54 @@
     return meets(price, item.estimate) ? { card, gain: item.estimate - price } : null;
   }
 
-  globalThis.bookflipCardState = { labels, money, evaluate, wanted, view, rankRow };
+  // A card the shortcut „następny brak” stops at: a missing volume or an offer in the owner's price.
+  function jumpTarget({ item, pagePrice }) {
+    return item?.collection === 'missing' || wanted(item, pagePrice);
+  }
+
+  /**
+   * The card the shortcut scrolls to. `rows`: [{ top, left, wanted, known }] in viewport pixels;
+   * `after`: { top, left } of the card the last jump stopped at (null = the top of the viewport).
+   * Cards on one line (top within 2 px) are read left to right. Returns { index, wrapped } or
+   * { index: -1, reason }: 'unchecked' when cards further down are not checked yet (BookFlip asks
+   * only for cards near the viewport, so there may be a gap among them), 'none' when there is none.
+   */
+  function nextJump(rows, after = null) {
+    const line = (row) => Math.round(row.top / 3);
+    const order = (a, b) => line(a) - line(b) || a.left - b.left;
+    const sorted = rows
+      .map((row, index) => ({ ...row, index }))
+      .sort((a, b) => order(a, b) || a.index - b.index);
+    const start = after ?? { top: 4, left: -Infinity };
+    const ahead = sorted.filter((row) => (after ? order(row, start) > 0 : row.top >= start.top));
+    const next = ahead.find((row) => !row.known || row.wanted);
+    if (next)
+      return next.known
+        ? { index: next.index, wrapped: false }
+        : { index: -1, reason: 'unchecked' };
+    const first = sorted.find((row) => row.known && row.wanted);
+    return first ? { index: first.index, wrapped: true } : { index: -1, reason: 'none' };
+  }
+
+  // A keyboard shortcut relayed by the worker (manifest „commands”): only this extension's worker
+  // may send it (no tab in the sender), and only the two known names pass.
+  const COMMANDS = ['toggle-panel', 'next-wanted'];
+  function commandFrom(message, sender, runtimeId) {
+    if (!sender || sender.id !== runtimeId || sender.tab) return null;
+    if (message?.type !== 'bookflip:command') return null;
+    return COMMANDS.includes(message.command) ? message.command : null;
+  }
+
+  globalThis.bookflipCardState = {
+    labels,
+    money,
+    evaluate,
+    wanted,
+    view,
+    rankRow,
+    jumpTarget,
+    nextJump,
+    commandFrom,
+    COMMANDS,
+  };
 })();

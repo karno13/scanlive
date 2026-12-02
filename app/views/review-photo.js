@@ -19,7 +19,7 @@ export function proposalCoverSrc(button) {
 
 /** Markup of the listing photo: a button that opens the zoom, plus an empty comparison slot. */
 export function reviewPhotoMarkup({ photoMarkup, caption, escapeHtml }) {
-  return `<figure class="rv-photo"><button type="button" class="rv-photo-zoom" data-photo-zoom aria-label="Powiększ zdjęcie z ogłoszenia">${photoMarkup}</button><div class="rv-compare" hidden></div><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
+  return `<figure class="rv-photo"><button type="button" class="rv-photo-zoom" data-photo-zoom aria-label="Powiększ zdjęcie z ogłoszenia">${photoMarkup}</button><div class="rv-compare" hidden></div><figcaption><span class="rv-missing-photo">Brak zdjęcia oferty · </span>${escapeHtml(caption)}</figcaption></figure>`;
 }
 
 /**

@@ -6,8 +6,8 @@ BookFlip to lokalna aplikacja na Windows, która skanuje oferty używanych ksią
 
 BookFlip pomaga znaleźć i kupić używane książki z **fantastyki i science fiction** — do własnej kolekcji i, docelowo, do odsprzedaży na Vinted. Ma dwa tryby, wybierane na ekranie startowym:
 
-- **Mój** — moduł **Kolekcja**: Twoje kolekcje, tomy i egzemplarze, braki z ofertami, alarm ceny tomu, czytanie i historia.
-- **Piaskownica** — cały rynek: skaner, kolejka weryfikacji, katalog, okazje, snajper, Łowca.
+- **Moja kolekcja** — moduł **Kolekcja**: Twoje kolekcje, tomy i egzemplarze, braki z ofertami, alarm ceny tomu, czytanie i historia.
+- **Cały rynek** — cały rynek: skaner, kolejka weryfikacji, katalog, okazje, snajper, Łowca.
 
 Handel w pełnym sensie (zysk, koszty, sprzedaż) jest odłożony i domyślnie ukryty. Zasady, co jest odłożone i historia zmian kierunku: [Kierunek produktu](docs/PRODUCT-DIRECTION.md).
 
@@ -32,7 +32,7 @@ Na Windows zamknij stary serwer BookFlip i uruchom **`Uruchom BookFlip przez Tai
 
 ## Obszary aplikacji
 
-Menu (pasek boczny, na telefonie dolny pasek) ma grupy z zakładkami: **Kolekcja**, **Dziś**, **Okazje** (Okazje, Paczki, Kupuję do, Rynek, Snajper), **Łowca** (Łowca, Zapas), **Kolejka**, **Książki** (Książki, Oferty), **Skan** (Źródła, Frazy) i **Ustawienia**. Tryb „Mój” pokazuje Kolekcję, Okazje, Łowcę i Ustawienia i otwiera się na Kolekcji; w „Piaskownicy” aplikacja otwiera się na ekranie **Dziś**.
+Menu (pasek boczny, na telefonie dolny pasek) ma grupy z zakładkami: **Kolekcja**, **Dziś**, **Okazje** (Okazje, Paczki, Kupuję do, Rynek, Snajper), **Łowca** (Łowca, Zapas), **Kolejka**, **Książki** (Książki, Oferty), **Skan** (Źródła, Frazy) i **Ustawienia**. Tryb „Moja kolekcja” pokazuje Kolekcję, Okazje, Łowcę i Ustawienia i otwiera się na Kolekcji; w trybie „Cały rynek” aplikacja otwiera się na ekranie **Dziś**.
 
 - **Kolekcja** — półka (regał kolekcji), ściana okładek, szuflada tomu z egzemplarzami, zakładki Braki (oferty teraz, lista na kiermasz), Czytanie i Historia.
 - **Dziś** — co zmieniło się od ostatniej wizyty: nowe oferty i zmiany cen, liczba decyzji w kolejce, stan każdego źródła (czy działa, a jeśli nie, od kiedy i dlaczego), ostatni i następny skan oraz cztery miary z trendem. Każdy kafel otwiera przefiltrowaną listę; na telefonie przycisk „Nowy skan” otwiera formularz skanu.

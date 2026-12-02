@@ -100,8 +100,11 @@ export function installTradingControls({state,$,json,toast,showView,loadCatalogD
   $('#scanReviewResults').addEventListener('click',()=>void showResults('',true).catch(error=>toast(error.message)));
   document.addEventListener('bookflip-review-offer',async event=>{
     try {
-      state.reviewOffer=event.detail.offerId;state.reviewScan='';await loadCatalogData();
-      state.selectedReviewId=event.detail.jobId;state.reviewDetail=await json('/api/offers/'+encodeURIComponent(event.detail.offerId));
+      state.reviewOffer=event.detail.offerId;state.reviewScan='';state.reviewBucket='';
+      const loaded = await loadCatalogData({ kinds: ['jobs'] });
+      if (!loaded || !state.reviewJobs.some((item) => item.id === event.detail.jobId))
+        throw Error('REVIEW_JOB_NOT_FOUND');
+      state.selectedReviewId=event.detail.jobId;
       $('#reviewScanScope').hidden=false;$('#reviewScanScope').textContent='Weryfikacja wybranej oferty. ';
       const clear=document.createElement('button');clear.type='button';clear.className='button secondary';clear.textContent='Pokaż całą kolejkę';
       clear.addEventListener('click',async()=>{state.reviewOffer='';$('#reviewScanScope').hidden=true;await loadCatalogData();});$('#reviewScanScope').append(clear);

@@ -102,13 +102,14 @@ export function volumePulses(repository, volumeIds, { at = Date.now(), since = u
   for (const row of /** @type {any[]} */ (
     repository.database
       .prepare(
-        `SELECT DISTINCT l.volume_id AS volumeId, o.id, o.first_seen_at AS seenAt, o.current_price AS price,
+        `SELECT l.volume_id AS volumeId, o.id, o.first_seen_at AS seenAt, o.current_price AS price,
                 o.availability IN ('available','unconfirmed') AS buyable
-           FROM collector_volume_works l
-           JOIN editions e ON e.work_id = l.work_id AND e.is_unknown = 0
-           JOIN offer_matches m ON m.edition_id = e.id AND m.status = 'active'
-           JOIN offers o ON o.id = m.offer_id
-          WHERE l.volume_id IN (SELECT value FROM json_each(?)) AND l.match_by <> 'excluded'
+           FROM (SELECT DISTINCT value FROM json_each(?)) selected
+           CROSS JOIN collector_volume_works l ON l.volume_id = selected.value
+           CROSS JOIN editions e ON e.work_id = l.work_id AND e.is_unknown = 0
+           CROSS JOIN offer_matches m ON m.edition_id = e.id AND m.status = 'active'
+           CROSS JOIN offers o ON o.id = m.offer_id
+          WHERE l.match_by <> 'excluded'
             AND o.first_seen_at IS NOT NULL`,
       )
       .all(JSON.stringify(volumeIds))

@@ -63,7 +63,6 @@ const state = {
   sqliteOffers: [],
   scannerOffers: [],
   scannerTotal: 0,
-  reviewDetail: null,
   catalogMode: 'manual',
   catalogPreview: null,
   catalogReturnToReview: null,
@@ -186,7 +185,7 @@ function openGroup(group) {
   const tab = defaultTab(group, navStorage());
   return showView(tab?.view || group, { tab: tab?.id });
 }
-// Tryb „Mój” or „Piaskownica” (core/app-mode.js), remembered per browser; asked on the start screen.
+// Tryb „Moja kolekcja” or „Cały rynek” (core/app-mode.js), remembered per browser; asked on the start screen.
 let appMode = readMode(navStorage()) || 'sandbox';
 const subtabs = installSubtabs({ $, escapeHtml, allowed: (id) => tabAllowed(appMode, id), onSelect: (id) => { const tab = tabById(id); if (tab) showView(tab.view, { tab: id }); } });
 // Phone: "Więcej" opens a short list of the groups that have no place on the bottom bar.
@@ -266,10 +265,10 @@ function showView(name, options = {}) {
   }
   // Each tab keeps its own scroll position: a new tab opens at its top, not halfway down the
   // previous tab's list; coming back to a tab returns to where it was left.
-  // A view outside „Mój” (palette, a link, a button of another view) opens the sandbox.
+  // A view outside „Moja kolekcja” (palette, a link, a button of another view) opens the sandbox.
   if (!viewAllowed(appMode, name, groupOf(name))) {
     setAppMode('sandbox');
-    toast('Ten widok jest w trybie Piaskownica — przełączono tryb.');
+    toast('Ten widok jest w trybie Cały rynek — przełączono tryb.');
   }
   const previous = state.activeView;
   if (previous && previous !== name) viewScroll.set(previous, window.scrollY);
@@ -283,7 +282,7 @@ function showView(name, options = {}) {
   const navName = groupOf(name);
   // A view with several tabs opens the one asked for (palette, tab bar) or the one used last.
   let tab = options.tab && tabById(options.tab)?.view === name ? tabById(options.tab) : tabForView(name, navStorage());
-  // A tab the mode hides (Paczki, Indeks rynku, Snajper in „Mój”) gives way to the first one it shows.
+  // A tab the mode hides (Paczki, Indeks rynku, Snajper in „Moja kolekcja”) gives way to the first one it shows.
   if (tab && !tabAllowed(appMode, tab.id)) tab = tabsOf(navName).find((item) => item.view === name && tabAllowed(appMode, item.id)) ?? tab;
   if (tab) rememberTab(tab.id, navStorage());
   $$('.nav-item, .mobile-nav-item').forEach((button) => {
@@ -588,6 +587,8 @@ function catalogSortFor(selected, label) {
 function catalogFilters(kind) {
   const query = catalogQuery(kind);
   if (kind === 'works') return { query, sort: catalogSortFor($('#catalogSort').value, $('#catalogLabel').value.trim()), author:$('#catalogAuthor').value.trim(), label:$('#catalogLabel').value.trim(), language:$('#catalogLanguage').value.trim(),publisher:$('#catalogPublisher').value.trim(),year:$('#catalogYear').value,binding:$('#catalogBinding').value.trim(),gap:state.catalogGap||'' };
+  if (kind === 'jobs' && state.reviewOffer)
+    return { status: 'review_required', view: 'list', offerId: state.reviewOffer };
   if (kind === 'jobs')
     return {
       query,
@@ -596,7 +597,6 @@ function catalogFilters(kind) {
       isbn: $('#reviewIsbn').value,
       status:'review_required',
       view: 'list',
-      offerId:state.reviewOffer || '',
       sort: $('#reviewSort').value,
       bucket: state.reviewBucket || '',
     };
@@ -644,9 +644,9 @@ async function loadCatalogPage(kind, { reset = false, pageNumber = null } = {}) 
     const response = await fetch(`${source.endpoint}?${params}`, { signal: controller.signal });
     let parsed = true;
     let data = await response.json().catch(() => ((parsed = false), null));
+    if (controller.signal.aborted) return false;
     if (!response.ok) throw Error(data?.error || `HTTP_${response.status}`);
     if (!parsed) throw Error('INVALID_RESPONSE');
-    if (controller.signal.aborted) return false;
     if (kind === 'offers' && offset >= data.total && offset > 0) {
       offset = Math.max(0,Math.ceil(data.total/limit)-1)*limit;
       params.set('offset',String(offset));
@@ -683,6 +683,11 @@ async function loadCatalogPage(kind, { reset = false, pageNumber = null } = {}) 
     };
     updateCatalogLoadControls();
     return true;
+  } catch (error) {
+    // A newer refresh superseded this request. Browsers do not always report
+    // cancellation as AbortError (response.json can throw a TypeError instead).
+    if (controller.signal.aborted) return false;
+    throw error;
   } finally {
     if (catalogAbortControllers.get(kind) === controller) {
       loadingCatalogPages.delete(kind);
@@ -747,8 +752,8 @@ async function loadCatalogData({ kinds = null } = {}) {
     const loaded = await Promise.all(
       wanted.map((kind) => loadCatalogPage(kind, { reset: true, ...(kind === 'offers' ? { pageNumber: state.offerPage } : {}) })),
     );
-    for (const kind of wanted) loadedKinds.add(kind);
-    if (loaded.some((value) => value !== true)) throw Error('CATALOG_PAGE_LOAD_IN_PROGRESS');
+    for (const [index, kind] of wanted.entries()) if (loaded[index] === true) loadedKinds.add(kind);
+    if (loaded.some((value) => value !== true)) return false;
     // An expanded book list gets back all the rows it showed (pages of 250).
     while (
       wanted.includes('works') &&
@@ -959,7 +964,6 @@ async function restoreReviewAfterCatalog({ editionId = null, isbn = '', title = 
     state.reviewJobs.unshift(context.job);
   state.selectedReviewId = context.jobId;
   state.reviewPendingEdition = match ? { jobId: context.jobId, editionId: match.edition.id } : null;
-  state.reviewDetail = null;
   showView('review');
   renderReview();
   if (!match) toast('Pozycja została dodana. Wyszukaj ją w katalogu i zatwierdź.');
@@ -1275,7 +1279,7 @@ installDataTools({ $, json });
 const refreshWorkflowDashboard = installDashboard({ state, showView });
 const todayView = installTodayView({ $, json, escapeHtml, showView, openOffers });
 // Start screen: the mode is asked once per browser session; an address that names a view opens it
-// (in „Piaskownica” when the view is not part of „Mój”).
+// (in „Cały rynek” when the view is not part of „Moja kolekcja”).
 const namedView = new URLSearchParams(location.search).get('view') ? viewFromSearch(location.search) : null;
 if (namedView && !viewAllowed(appMode, namedView, groupOf(namedView))) appMode = 'sandbox';
 applyAppMode();
@@ -1308,7 +1312,7 @@ function onQueueChange() {
   // The open queue list follows the automatic identification, unless an offer is being decided.
   if (state.activeView === 'review' && !state.selectedReviewId && !state.scan.running && Date.now() - lastQueueListRefresh >= 12000) {
     lastQueueListRefresh = Date.now();
-    void loadCatalogData();
+    void loadCatalogData({ kinds: ['jobs'] });
   }
 }
 function onScanChange() {

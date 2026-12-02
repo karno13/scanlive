@@ -2160,11 +2160,6 @@ input:focus {
   }
 }
 /* Z obszaru „Kolejka”, po regułach tego pliku (kaskada). */
-/* Review 11.2026, stage 2: the detail waits for the fetched offer (one drawing); a short dim says so. */
-#reviewDetail.is-loading > * {
-  opacity: 0.55;
-  transition: opacity 0.12s 0.08s;
-}
 /* Z obszaru „Zestawy”, po regułach tego pliku (kaskada). */
 #setList .set-dismiss:hover {
   background: var(--hover);

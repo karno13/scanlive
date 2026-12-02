@@ -1,17 +1,17 @@
-# Lista kontrolna wtyczki na żywym Vinted (Edge)
+# Lista kontrolna wtyczki na żywym Vinted (Chrome i Edge)
 
-Wtyczka była dotąd sprawdzana tylko na symulowanej stronie. Ta lista to jednorazowy
-przegląd na prawdziwym vinted.pl w Edge. Przy każdym punkcie wpisz wynik: **OK**,
+Wypełnij tę listę osobno w Chrome i Edge na prawdziwym vinted.pl.
+Przy każdym punkcie wpisz wynik: **OK**,
 **nie działa** albo **inaczej niż w opisie** (z jednym zdaniem, co widać). Na końcu
 kroku 10 skopiowany raport diagnostyczny wystarczy, żeby ustalić, co się zmieniło na
 stronie — nie zawiera treści strony, tytułów, cen, ID ofert ani tokena.
 
-Wersja wtyczki: ______ (edge://extensions) · Data: ______ · Wersja Edge: ______
+Wersja wtyczki: ______ · Data: ______ · Przeglądarka i wersja: ______
 
 ## 1. Załadowanie
 
-`edge://extensions` → tryb dewelopera → „Załaduj rozpakowane” → katalog `extension`.
-Brak czerwonego „Błędy” przy wtyczce; wersja 0.13.0.
+`chrome://extensions` lub `edge://extensions` → tryb dewelopera → „Załaduj rozpakowane” → katalog `extension`.
+Sprawdź brak błędów i wersję 0.14.0.
 
 Wynik: ______________________________
 
@@ -124,6 +124,15 @@ Raport z listy:
 
 ```
 
+## 11. Skróty klawiaturowe
+
+Na ofercie oraz na liście sprawdź, czy **Alt+Shift+B** zwija i rozwija panel lub pasek.
+Na liście sprawdź, czy **Alt+Shift+N** przewija do następnego sprawdzonego braku.
+Przejdź do innej listy bez przeładowania strony i powtórz próbę.
+W raporcie „i” powinny pojawić się liczniki obu poleceń.
+
+Wynik: ______________________________
+
 ## Podsumowanie
 
-Punkty OK: ___ / 10. Najważniejsze, co nie działa: ______________________________
+Najważniejsze, co nie działa: ______________________________

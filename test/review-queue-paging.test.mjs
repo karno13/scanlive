@@ -47,6 +47,32 @@ const list = (repository, options = {}) =>
     ...options,
   });
 
+test('cached queue classifications follow catalogue edits and never store a rolled-back match', () => {
+  const repository = queue();
+  try {
+    repository.database
+      .prepare("UPDATE offers SET original_title='Zaginione miasta' WHERE id='e'")
+      .run();
+    const quick = () => list(repository, { bucket: 'quick' }).items.map((item) => item.offerId);
+    assert.deepEqual(quick(), []);
+    assert.deepEqual(quick(), []);
+    assert.throws(
+      () =>
+        repository.transaction(() => {
+          repository.createWork({ title: 'Zaginione miasta' });
+          assert.deepEqual(quick(), ['e']);
+          throw Error('rollback fixture');
+        }),
+      /rollback fixture/,
+    );
+    assert.deepEqual(quick(), []);
+    repository.createWork({ title: 'Zaginione miasta' });
+    assert.deepEqual(quick(), ['e']);
+  } finally {
+    repository.close();
+  }
+});
+
 test('global decisions exclude reference jobs and survive filters and temporary skips', () => {
   const repository = queue();
   try {

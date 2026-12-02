@@ -24,7 +24,11 @@ export function extensionShopping(repository, { at = Date.now(), limit = SHOPPIN
   /** @type {any[]} */
   const wanted = [];
   for (const row of series) {
-    const detail = collectionDetail(repository, String(row.id), { at, withUnassigned: false });
+    const detail = collectionDetail(repository, String(row.id), {
+      at,
+      withUnassigned: false,
+      withPulse: false,
+    });
     const missing = detail.volumes.filter((/** @type {any} */ v) => v.state === 'missing');
     for (const volume of detail.volumes)
       if (volume.state === 'owned' || volume.state === 'ordered')

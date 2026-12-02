@@ -1233,9 +1233,6 @@ textarea:focus {
     grid-column: 2;
     grid-row: 2;
   }
-  #view-review > #reviewScanScope {
-    display: none;
-  }
   /* They start ~190 px from the top at scroll 0: the action bar of the detail must still fit the screen. */
   #view-review #reviewDetail,
   #view-review .review-list {

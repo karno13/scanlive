@@ -508,14 +508,18 @@ export function volumeState(
  * books with worth and saving; and the totals (progress, cost to finish, value of the shelf).
  * @param {Repo} repository @param {string} id
  */
-export function collectionDetail(repository, id, { at = Date.now(), withUnassigned = true } = {}) {
+export function collectionDetail(
+  repository,
+  id,
+  { at = Date.now(), withUnassigned = true, withPulse = true } = {},
+) {
   const series = needSeries(repository, id);
   const volumes = volumesOf(repository, series.id);
   const ids = volumes.map((volume) => volume.id);
   const links = linkedWorks(repository, ids);
   const copies = copiesOf(repository, ids);
   const reading = readingOf(repository, ids);
-  const pulses = volumePulses(repository, ids, { at });
+  const pulses = withPulse ? volumePulses(repository, ids, { at }) : null;
   const allWorks = [
     ...new Map([...links.values()].flat().map((work) => [work.workId, work])).values(),
   ];
@@ -578,7 +582,7 @@ export function collectionDetail(repository, id, { at = Date.now(), withUnassign
       cheapest: best ? { ...best.cheapest, workId: best.workId } : null,
       liveOffers: offers.reduce((sum, book) => sum + Number(book.liveOffers ?? 0), 0),
       worth,
-      pulse: pulses.get(volume.id) ?? null,
+      pulse: pulses?.get(volume.id) ?? null,
     };
   });
   const sections = sectionsOf(repository, series.id, rows);
@@ -828,6 +832,7 @@ export function collectorShelf(repository, { at = Date.now() } = {}) {
     const detail = collectionDetail(repository, String(/** @type {any} */ (row).id), {
       at,
       withUnassigned: false,
+      withPulse: false,
     });
     const covers = [
       ...detail.volumes.filter((volume) => volume.state === 'owned' && volume.cover),

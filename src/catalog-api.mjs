@@ -114,34 +114,39 @@ function hasBibliography(database) {
       .get(),
   );
 }
-function editionBibliography(database, row) {
-  if (!hasBibliography(database)) return {};
-  return {
-    subtitle: row.subtitle ?? null,
-    originalTitle: row.original_title ?? null,
-    originalLanguage: row.original_language ?? null,
-    pageCount: row.page_count ?? null,
-    heightCm: row.height_cm ?? null,
-    placeOfPublication: row.place_of_publication ?? null,
-    genres: json(row.genres_json, []),
-    contributors: database
-      .prepare(
-        'SELECT p.id, p.name, c.role FROM edition_contributors c JOIN persons p ON p.id=c.person_id WHERE c.edition_id=? ORDER BY c.position, p.name',
-      )
-      .all(row.id)
-      .map((item) => ({ id: item.id, name: item.name, role: item.role })),
-    series: database
-      .prepare(
-        'SELECT name, kind, volume, source FROM edition_series WHERE edition_id=? ORDER BY position, name',
-      )
-      .all(row.id)
-      .map((item) => ({
-        name: item.name,
-        kind: item.kind,
-        volume: item.volume,
-        source: item.source,
-      })),
-  };
+function editionBibliographies(database, rows) {
+  const result = new Map();
+  if (!rows.length || !hasBibliography(database)) return result;
+  for (const row of rows)
+    result.set(row.id, {
+      subtitle: row.subtitle ?? null,
+      originalTitle: row.original_title ?? null,
+      originalLanguage: row.original_language ?? null,
+      pageCount: row.page_count ?? null,
+      heightCm: row.height_cm ?? null,
+      placeOfPublication: row.place_of_publication ?? null,
+      genres: json(row.genres_json, []),
+      contributors: [],
+      series: [],
+    });
+  const ids = JSON.stringify(rows.map((row) => row.id));
+  const contributors = database
+    .prepare(
+      `SELECT c.edition_id, p.id, p.name, c.role FROM json_each(?) selected
+     CROSS JOIN edition_contributors c ON c.edition_id=selected.value
+     JOIN persons p ON p.id=c.person_id ORDER BY c.position,p.name`,
+    )
+    .all(ids);
+  for (const { edition_id, ...person } of contributors)
+    result.get(edition_id).contributors.push(person);
+  const series = database
+    .prepare(
+      `SELECT s.edition_id, s.name, s.kind, s.volume, s.source FROM json_each(?) selected
+     CROSS JOIN edition_series s ON s.edition_id=selected.value ORDER BY s.position,s.name`,
+    )
+    .all(ids);
+  for (const { edition_id, ...entry } of series) result.get(edition_id).series.push(entry);
+  return result;
 }
 
 /**
@@ -225,12 +230,25 @@ export function listCatalogWorks(repository, options = {}) {
   const total = Number(
     database.prepare(`SELECT count(*) AS count FROM works w ${where}`).get(...params).count,
   );
+  const labelPosition = labelOrder
+    ? ', (SELECT l.position FROM work_labels l WHERE l.normalized_label=? AND l.work_id=w.id) AS labelpos'
+    : '';
+  const titleOrder = 'bookflip_fold(w.title),w.id';
+  const order = labelOrder
+    ? 'labelpos,' + titleOrder
+    : options.sort === 'recent'
+      ? 'w.updated_at DESC,w.id'
+      : titleOrder;
+  const counts = `(SELECT count(*) FROM editions e WHERE e.work_id=w.id AND e.is_unknown=0) AS edition_count,
+    (SELECT count(*) FROM editions e JOIN offer_matches m ON m.edition_id=e.id AND m.status='active' WHERE e.work_id=w.id) AS offer_count`;
   const works = database
     .prepare(
-      `SELECT w.*,
-    (SELECT count(*) FROM editions e WHERE e.work_id=w.id AND e.is_unknown=0) AS edition_count,
-    (SELECT count(*) FROM offer_matches m JOIN editions e ON e.id=m.edition_id WHERE e.work_id=w.id AND m.status='active') AS offer_count${labelOrder ? ', (SELECT l.position FROM work_labels l WHERE l.normalized_label=? AND l.work_id=w.id) AS labelpos' : ''}
-    FROM works w ${where} ORDER BY ${options.sort === 'offers' ? 'offer_count DESC,bookflip_fold(w.title),w.id' : labelOrder ? 'labelpos,bookflip_fold(w.title),w.id' : options.sort === 'recent' ? 'w.updated_at DESC,w.id' : 'bookflip_fold(w.title),w.id'} LIMIT ? OFFSET ?`,
+      options.sort === 'offers'
+        ? `SELECT w.*, ${counts}${labelPosition} FROM works w ${where}
+         ORDER BY offer_count DESC,${titleOrder} LIMIT ? OFFSET ?`
+        : `WITH selected AS MATERIALIZED (
+           SELECT w.*${labelPosition} FROM works w ${where} ORDER BY ${order} LIMIT ? OFFSET ?
+         ) SELECT w.*, ${counts} FROM selected w ORDER BY ${order}`,
     )
     .all(...(labelOrder ? [labelOrder, ...params] : params), limit, offset);
   const editionRows = works.length
@@ -248,6 +266,7 @@ export function listCatalogWorks(repository, options = {}) {
       database,
       editionRows.map((row) => row.id),
     ),
+    bibliography = editionBibliographies(database, editionRows),
     byWork = new Map(),
     valuations = marketValuations(
       database,
@@ -270,7 +289,7 @@ export function listCatalogWorks(repository, options = {}) {
       verificationStatus: row.verification_status,
       identifiers: identifiers.get(row.id) ?? [],
       cover: covers.get(row.id) ?? null,
-      ...editionBibliography(database, row),
+      ...bibliography.get(row.id),
     });
   }
   return {
@@ -305,6 +324,7 @@ export function getCatalogWork(repository, workId) {
     .prepare('SELECT * FROM editions WHERE work_id=? ORDER BY publication_year,title')
     .all(row.id);
   const editions = allEditions.filter((item) => item.is_unknown !== 1);
+  const bibliography = editionBibliographies(database, editions);
   const unknownIds = allEditions.filter((item) => item.is_unknown === 1).map((item) => item.id);
   const { variants } = variantsOfWork(repository, row.id);
   const variantOf = new Map(
@@ -341,7 +361,7 @@ export function getCatalogWork(repository, workId) {
       verificationStatus: item.verification_status,
       identifiers: identifiers.get(item.id) ?? [],
       cover: covers.get(item.id) ?? null,
-      ...editionBibliography(database, item),
+      ...bibliography.get(item.id),
       variantKey: variantOf.get(item.id) ?? null,
       activeOfferCount: Number(
         database
@@ -416,7 +436,7 @@ export function getCatalogEdition(repository, editionId) {
     verificationStatus: row.verification_status,
     identifiers: identifierMap(database, [row.id]).get(row.id) ?? [],
     cover: editionCovers(database, [row.id]).get(row.id) ?? null,
-    ...editionBibliography(database, row),
+    ...editionBibliographies(database, [row]).get(row.id),
     offers: offers.map((item) => ({
       ...offer(item),
       method: item.method,
@@ -532,32 +552,41 @@ function offerQueryParts(options) {
     }
   }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  const from = `FROM offers o LEFT JOIN offer_workspace ow ON ow.offer_id=o.id LEFT JOIN offer_scenarios scenario ON scenario.offer_id=o.id LEFT JOIN offer_matches m ON m.offer_id=o.id AND m.status='active'
-    LEFT JOIN editions e ON e.id=m.edition_id LEFT JOIN works w ON w.id=e.work_id
-    LEFT JOIN identification_jobs j ON j.id = (
-      SELECT j2.id FROM identification_jobs j2
-      WHERE j2.offer_id=o.id AND j2.job_type='identify_edition'
-      ORDER BY j2.created_at DESC,j2.id DESC LIMIT 1
-    )`;
-  return { from, where, params, conditions };
+  const workspace = 'LEFT JOIN offer_workspace ow ON ow.offer_id=o.id';
+  const match = "LEFT JOIN offer_matches m ON m.offer_id=o.id AND m.status='active'";
+  const edition = 'LEFT JOIN editions e ON e.id=m.edition_id';
+  const work = 'LEFT JOIN works w ON w.id=e.work_id';
+  // The schema allows one job of each type per offer.
+  const job =
+    "LEFT JOIN identification_jobs j ON j.offer_id=o.id AND j.job_type='identify_edition'";
+  const filterJoins = [
+    options.watched === '1' || options.target === '1' || options.purchaseStatus ? workspace : '',
+    status === 'all' ? '' : job,
+  ].join(' ');
+  const countFrom = `FROM offers o ${filterJoins} ${
+    options.workId || options.edition || status === 'matched' ? match : ''
+  } ${options.workId ? edition + ' ' + work : ''}`;
+  const groupFrom = `FROM offers o ${filterJoins} ${match}`;
+  const from = `FROM offers o ${workspace} LEFT JOIN offer_scenarios scenario ON scenario.offer_id=o.id
+    ${match} ${edition} ${work} ${job}`;
+  return { from, countFrom, groupFrom, edition, work, where, params };
 }
 
 /** How many offers the Oferty list shows for these filters (same conditions, no rows). */
 export function countCatalogOffers(repository, options = {}) {
-  const { from, where, params } = offerQueryParts(options);
+  const { countFrom, where, params } = offerQueryParts(options);
   return Number(
-    repository.database
-      .prepare(`SELECT count(DISTINCT o.id) AS count ${from} ${where}`)
-      .get(...params).count,
+    repository.database.prepare(`SELECT count(*) AS count ${countFrom} ${where}`).get(...params)
+      .count,
   );
 }
 
 export function listCatalogOffers(repository, options = {}) {
   const { database } = repository,
     { limit, offset } = page(options),
-    { from, where, params } = offerQueryParts(options);
+    { from, countFrom, where, params } = offerQueryParts(options);
   const total = Number(
-    database.prepare(`SELECT count(DISTINCT o.id) AS count ${from} ${where}`).get(...params).count,
+    database.prepare(`SELECT count(*) AS count ${countFrom} ${where}`).get(...params).count,
   );
   const offerSort = {
     // Newest = first discovered: after a scan every listing shares last_seen_at.
@@ -619,17 +648,19 @@ export function listCatalogOffers(repository, options = {}) {
 export function listCatalogOfferGroups(repository, options = {}) {
   const { database } = repository,
     { limit, offset } = page(options),
-    { from, where, params } = offerQueryParts(options);
+    { groupFrom, edition, work, where, params } = offerQueryParts(options);
+  const from = `${groupFrom} ${edition} ${work}`;
+  const countFrom = options.workId ? from : groupFrom;
   const grouped = `${where ? where + ' AND' : 'WHERE'} m.id IS NOT NULL`;
   const total = Number(
     database
-      .prepare(`SELECT count(DISTINCT m.edition_id) AS count ${from} ${grouped}`)
+      .prepare(`SELECT count(DISTINCT m.edition_id) AS count ${countFrom} ${grouped}`)
       .get(...params).count,
   );
   const unassigned = Number(
     database
       .prepare(
-        `SELECT count(DISTINCT o.id) AS count ${from} ${where ? where + ' AND' : 'WHERE'} m.id IS NULL`,
+        `SELECT count(*) AS count ${countFrom} ${where ? where + ' AND' : 'WHERE'} m.id IS NULL`,
       )
       .get(...params).count,
   );
@@ -646,7 +677,7 @@ export function listCatalogOfferGroups(repository, options = {}) {
   const rows = database
     .prepare(
       `SELECT e.id AS edition_id, w.id AS work_id, w.title AS work_title, w.authors_json, e.title AS edition_title,
-         e.publisher, e.publication_year, count(DISTINCT o.id) AS offers,
+         e.publisher, e.publication_year, count(*) AS offers,
          (SELECT normalized_value FROM edition_identifiers i WHERE i.edition_id=e.id AND i.scheme IN ('isbn13','isbn10') ORDER BY i.scheme DESC LIMIT 1) AS isbn,
          min(CASE WHEN o.currency='PLN' THEN o.current_price END) AS min_price,
          max(CASE WHEN o.currency='PLN' THEN o.current_price END) AS max_price,

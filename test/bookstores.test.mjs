@@ -4,6 +4,8 @@ import {
   sourceChallenge,
   scanMarketplace,
   parseMarketplace,
+  marketplacePageInfo,
+  readSourceHtml,
   searchUrl,
 } from '../src/marketplaces.mjs';
 const task = (source) => ({
@@ -31,11 +33,12 @@ test('Cloudflare passive JSD does not imply an access challenge', () => {
 test('form recaptcha scripts do not block readable results; real challenges still block', async () => {
   const html =
     '<title>Produkty</title><script>$(".g-recaptcha"); var src="https://www.google.com/recaptcha/api.js";</script><p>Niestety, nie znaleźliśmy produktów, których szukasz.</p>';
-  const r = await scanMarketplace(task('Dedalus.pl'), {
+  const result = await readSourceHtml('https://tezeusz.pl/', {
+    source: 'Tezeusz.pl',
     pause: async () => {},
     fetcher: async () => new Response(html, { headers: { 'content-type': 'text/html' } }),
   });
-  assert.deepEqual(r.offers, []);
+  assert.equal(result, html);
   for (const page of [
     '<title>CAPTCHA</title>',
     '<h1>Verify you are human</h1>',
@@ -113,10 +116,14 @@ for (const [source, host, url] of [
         ],
       }) +
       '</script>';
-    const result = await scanMarketplace(task, {
-      pause: async () => {},
-      fetcher: async () => new Response(html, { headers: { 'content-type': 'text/html' } }),
-    });
+    const offers = parseMarketplace(html, task);
+    const result =
+      source === 'Allegro'
+        ? { offers, pagination: marketplacePageInfo(html, task, offers) }
+        : await scanMarketplace(task, {
+            pause: async () => {},
+            fetcher: async () => new Response(html, { headers: { 'content-type': 'text/html' } }),
+          });
     assert.equal(result.offers.length, 1);
     assert.equal(result.offers[0].price, 2990);
     assert.equal(new URL(result.offers[0].url).hostname, host);

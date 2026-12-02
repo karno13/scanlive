@@ -7,7 +7,12 @@ import { randomUUID } from 'node:crypto';
 import { foldName, seriesUniverses } from './universes.mjs';
 import { excludesProduct } from './search-policy.mjs';
 import { proxiedImage } from './offer-images.mjs';
-import { authorTokens, scoreCandidate, titleTokens } from './title-proposals.mjs';
+import {
+  authorTokens,
+  prepareTitleCandidate,
+  titleScorer,
+  titleTokens,
+} from './title-proposals.mjs';
 import { createCatalogBundleDetector, looksLikeBundle } from './bundle-detection.mjs';
 import { chooseEditionForOffer, editionForWorkAssignment } from './edition-variants.mjs';
 import {
@@ -148,33 +153,48 @@ export function universeJobIds(repository) {
  * Review jobs without ISBN that match the catalogue by title, those with a sure proposal, and
  * listings that look like several books (set words, or two catalogue titles), with or without ISBN.
  */
-function reviewGroups(repository, matcher) {
+function reviewGroups(repository, matcher, offerId) {
   const rows = repository.database
     .prepare(
-      `SELECT j.id, o.original_title, p.confidence FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
+      `SELECT j.id, o.original_title, o.observed_isbn, p.confidence FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
        LEFT JOIN title_proposals p ON p.job_id=j.id
-       WHERE j.status='review_required' AND coalesce(o.observed_isbn,'')=''
-         AND coalesce(json_extract(CASE WHEN json_valid(j.result_json) THEN j.result_json ELSE '{}' END,'$.reason[0]'),'') NOT IN ('game_rulebook','foreign_edition')`,
+       WHERE j.status='review_required'
+         AND coalesce(${REASON_SQL},'') NOT IN ('game_rulebook','foreign_edition')
+         ${offerId ? 'AND o.id=?' : ''}`,
     )
-    .all();
+    .all(...(offerId ? [String(offerId)] : []));
   const catalog = [];
   const quick = [];
+  const bundle = [];
+  const matches = new Map();
+  const bundles = new Map();
+  const detect = rows.length ? createCatalogBundleDetector(repository) : null;
   for (const row of rows) {
-    const inCatalog = matcher()(row.original_title, { limit: 1 }).length > 0;
+    const title = row.original_title;
+    if (!bundles.has(title))
+      bundles.set(title, looksLikeBundle(title) || detect(title).length >= 2);
+    if (bundles.get(title)) bundle.push(row.id);
+    if (row.observed_isbn) continue;
+    if (!matches.has(title)) matches.set(title, matcher()(title, { firstMatch: true }).length > 0);
+    const inCatalog = matches.get(title);
     if (inCatalog) catalog.push(row.id);
     if (inCatalog || row.confidence === 'high') quick.push(row.id);
   }
-  const detect = createCatalogBundleDetector(repository);
-  const bundle = repository.database
-    .prepare(
-      `SELECT j.id, o.original_title FROM identification_jobs j JOIN offers o ON o.id=j.offer_id
-       WHERE j.status='review_required'
-         AND coalesce(json_extract(CASE WHEN json_valid(j.result_json) THEN j.result_json ELSE '{}' END,'$.reason[0]'),'') NOT IN ('game_rulebook','foreign_edition')`,
-    )
-    .all()
-    .filter((row) => looksLikeBundle(row.original_title) || detect(row.original_title).length >= 2)
-    .map((row) => row.id);
   return { catalog, quick, bundle };
+}
+
+const reviewSnapshots = new WeakMap();
+function reviewSnapshot(database) {
+  // Reads inside a transaction may include data that will be rolled back.
+  if (database.isTransaction !== false) return {};
+  const changes = database.prepare('SELECT total_changes() AS n').get().n;
+  const version = database.prepare('PRAGMA data_version').get().data_version;
+  const stamp = `${changes}:${version}`;
+  const known = reviewSnapshots.get(database);
+  if (known?.stamp === stamp) return known;
+  const snapshot = { stamp };
+  reviewSnapshots.set(database, snapshot);
+  return snapshot;
 }
 
 /**
@@ -358,10 +378,14 @@ export function listIdentificationJobs(repository, options = {}) {
     );
     params.push(String(options.scan));
   }
-  // The title matcher reads every work: built at most once per request.
-  let matcherInstance = null;
-  const lazyMatcher = () => (matcherInstance ||= createLocalWorkMatcher(repository));
-  const groups = status === 'review_required' ? reviewGroups(repository, lazyMatcher) : null;
+  const snapshot = status === 'review_required' ? reviewSnapshot(database) : {};
+  const lazyMatcher = () => (snapshot.matcher ||= createLocalWorkMatcher(repository));
+  const groups =
+    status !== 'review_required'
+      ? null
+      : options.offerId
+        ? reviewGroups(repository, lazyMatcher, options.offerId)
+        : (snapshot.groups ||= reviewGroups(repository, lazyMatcher));
   // List view of "Do weryfikacji" (view=list): offers the operator skipped stay out of the list
   // and of the tab counts; pages count decisions (offers with one ISBN are one row, see below).
   const listView = options.view === 'list';
@@ -386,7 +410,7 @@ export function listIdentificationJobs(repository, options = {}) {
       .all(JSON.stringify(groups.bundle), JSON.stringify(groups.quick), ...params))
       buckets[row.bucket] = Number(row.count);
     // "Uniwersa": an overlapping view (not a disjoint tab), counted under the same filters.
-    const universeIds = JSON.stringify(universeJobIds(repository));
+    const universeIds = (snapshot.universeIds ||= JSON.stringify(universeJobIds(repository)));
     buckets.universe = Number(
       database
         .prepare(
@@ -448,7 +472,7 @@ export function listIdentificationJobs(repository, options = {}) {
                     "CASE j.status WHEN 'review_required' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,j.updated_at DESC,j.id",
                     [],
                   ];
-  const columns = `j.*,o.source,o.original_title,o.current_price,o.currency,o.normalized_url,o.observed_isbn,o.last_seen_at,o.availability,o.image_url,o.matched_queries_json,o.first_seen_at,
+  const columns = `j.*,o.source,o.original_title,o.current_price,o.currency,o.normalized_url,o.observed_isbn,o.last_seen_at,o.availability,o.image_url,o.matched_queries_json,o.first_seen_at,o.seller_id,o.seller_name,
       p.confidence AS proposal_confidence,p.best_isbn AS proposal_isbn,p.best_score AS proposal_score`;
   const from =
     'FROM identification_jobs j JOIN offers o ON o.id=j.offer_id LEFT JOIN title_proposals p ON p.job_id=j.id';
@@ -459,9 +483,8 @@ export function listIdentificationJobs(repository, options = {}) {
     // Offers with one ISBN whose decision is about the ISBN (no source knows it, several records)
     // follow one decision: one row, the first in the chosen order, with sameIsbnCount.
     const ranked = `WITH base AS (
-      SELECT ${columns},
-        CASE WHEN coalesce(o.observed_isbn,'')<>'' AND ${REASON_SQL} IN (${FOLLOWS_SAME_ISBN.map((reason) => `'${reason}'`).join(',')})
-          THEN 'isbn:'||replace(replace(upper(o.observed_isbn),'-',''),' ','') ELSE 'job:'||j.id END AS decision_key,
+      SELECT j.id, json_extract(o.matched_queries_json,'$[0]') AS phrase,
+        ${DECISION_KEY_SQL} AS decision_key,
         ROW_NUMBER() OVER (ORDER BY ${orderBy}) AS ord
       ${from} ${where}
     ), ranked AS (
@@ -471,22 +494,39 @@ export function listIdentificationJobs(repository, options = {}) {
     )`;
     const rankedParams = [...orderParams, ...params];
     rows = database
-      .prepare(`${ranked} SELECT * FROM ranked WHERE rn=1 ORDER BY ord LIMIT ? OFFSET ?`)
-      .all(...rankedParams, limit, offset);
-    // Decisions per scan phrase (group headers of the list), and in total.
-    const perPhrase = database
       .prepare(
-        `${ranked} SELECT json_extract(matched_queries_json,'$[0]') AS phrase, count(*) AS count FROM ranked WHERE rn=1 GROUP BY phrase`,
+        `${ranked}, selected AS MATERIALIZED (
+        SELECT id, ord, same_isbn_count FROM ranked WHERE rn=1 ORDER BY ord LIMIT ? OFFSET ?
       )
-      .all(...rankedParams);
-    decisions = perPhrase.reduce((sum, row) => sum + Number(row.count), 0);
-    if (options.sort === 'group')
+      SELECT ${columns}, selected.same_isbn_count FROM selected
+      CROSS JOIN identification_jobs j ON j.id=selected.id
+      JOIN offers o ON o.id=j.offer_id LEFT JOIN title_proposals p ON p.job_id=j.id
+      ORDER BY selected.ord`,
+      )
+      .all(...rankedParams, limit, offset);
+    if (options.sort === 'group') {
+      // The first offer in the chosen order determines the group's scan phrase.
+      const perPhrase = database
+        .prepare(
+          `${ranked} SELECT phrase, count(*) AS count FROM ranked WHERE rn=1 GROUP BY phrase`,
+        )
+        .all(...rankedParams);
+      decisions = perPhrase.reduce((sum, row) => sum + Number(row.count), 0);
       groupSizes = perPhrase.map((row) => [row.phrase ?? '', Number(row.count)]);
+    } else {
+      decisions = Number(
+        database
+          .prepare(`SELECT count(DISTINCT ${DECISION_KEY_SQL}) AS count ${from} ${where}`)
+          .get(...params).count,
+      );
+    }
   } else
     rows = database
       .prepare(`SELECT ${columns} ${from} ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
       .all(...orderParams, ...params, limit, offset);
-  const matcher = rows.some((row) => !row.observed_isbn) ? lazyMatcher() : null;
+  const matcher = rows.some((row) => row.status === 'review_required' && !row.observed_isbn)
+    ? lazyMatcher()
+    : null;
   // The whole queue, whatever tab, search or source filter is on: for the menu and page counters.
   const queueTotal = Number(
     database
@@ -556,6 +596,8 @@ export function listIdentificationJobs(repository, options = {}) {
         image: row.image_url ? proxiedImage(row.image_url) : null,
         matchedQueries: json(row.matched_queries_json, []),
         firstSeenAt: row.first_seen_at,
+        sellerId: row.seller_id,
+        sellerName: row.seller_name,
       },
     })),
   };
@@ -834,30 +876,37 @@ export function createLocalWorkMatcher(repository) {
   // Every catalogue author: a listing naming one of them is not another author's book.
   const knownAuthors = new Set(works.flatMap((item) => authorTokens(item)));
   const index = new Map();
-  for (const item of works)
+  for (const item of works) {
+    item.candidate = prepareTitleCandidate(
+      { title: item.work.title, authors: item.authors },
+      knownAuthors,
+    );
     for (const word of item.own) {
       if (!index.has(word)) index.set(word, []);
       index.get(word).push(item);
     }
-  return (offerTitle, { limit = 4, minScore = 0.6 } = {}) => {
+  }
+  return (offerTitle, { limit = 4, minScore = 0.6, firstMatch = false } = {}) => {
     const offerWords = new Set(titleTokens(offerTitle, { dropBrand: true }));
-    const pool = new Set([...offerWords].flatMap((word) => index.get(word) || []));
-    return [...pool]
-      .filter(
-        (item) => item.own.filter((word) => offerWords.has(word)).length / item.own.length >= 0.6,
-      )
-      .map((item) => ({
-        work: item.work,
-        authors: item.authors,
-        score: scoreCandidate(
-          offerTitle,
-          { title: item.work.title, authors: item.authors },
-          { knownAuthors },
-        ),
-      }))
-      .filter((item) => item.score >= minScore)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, limit);
+    const score = titleScorer(offerTitle, knownAuthors);
+    const groups = [...offerWords].map((word) => index.get(word)).filter(Boolean);
+    if (firstMatch) groups.sort((a, b) => a.length - b.length);
+    const seen = new Set();
+    const matches = [];
+    for (const group of groups) {
+      for (const item of group) {
+        if (seen.has(item)) continue;
+        seen.add(item);
+        let shared = 0;
+        for (const word of item.own) if (offerWords.has(word)) shared++;
+        if (shared / item.own.length < 0.6) continue;
+        const value = score(item.candidate);
+        if (value < minScore) continue;
+        matches.push({ work: item.work, authors: item.authors, score: value });
+        if (firstMatch) return matches;
+      }
+    }
+    return matches.sort((a, b) => b.score - a.score).slice(0, limit);
   };
 }
 
@@ -924,6 +973,10 @@ export function localWorkCandidates(
   offerTitle,
   { offerId = null, limit = 4, minScore = 0.6, matcher } = {},
 ) {
+  if (!matcher) {
+    const snapshot = reviewSnapshot(repository.database);
+    matcher = snapshot.matcher ||= createLocalWorkMatcher(repository);
+  }
   const editions = localEditionCandidates(repository, offerTitle, { limit: 60, minScore, matcher });
   const byWork = new Map();
   for (const item of editions) {

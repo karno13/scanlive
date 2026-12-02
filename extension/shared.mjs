@@ -176,6 +176,18 @@ export function connectionState({ status, error } = {}) {
   return name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'brak';
 }
 
+// Counts of keyboard-shortcut uses (numbers only), plus one for `command` when it is a known name.
+// Anything else in storage is dropped, so the report never carries more than two integers.
+export function shortcutUses(previous, command) {
+  const uses = {};
+  for (const name of ['toggle-panel', 'next-wanted']) {
+    const value = previous?.[name];
+    const count = Number.isSafeInteger(value) && value >= 0 ? Math.min(value, 999999) : 0;
+    uses[name] = count + (name === command && count < 999999 ? 1 : 0);
+  }
+  return uses;
+}
+
 export function summarizeOffer(data) {
   const match = data.matches?.findLast((entry) => entry.status === 'active');
   return {

@@ -19,6 +19,7 @@ test('the review bar: primary action, Odrzuć, Pomiń, then "Więcej" with the r
     'createOfferEdition',
     'rejectReview',
     'reviewSkip',
+    'reviewSkipReason',
     // Stage 2: reject with an "odrzucaj takie zawsze" rule (key R).
     'rejectWithRule',
     'approveBook',

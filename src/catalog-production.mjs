@@ -205,16 +205,15 @@ export function createProductionCatalog({
         repository.database.prepare('SELECT count(*) AS count FROM metadata_lookup_cache').get()
           .count,
       );
-      const pending = Number(
-        repository.database
-          .prepare("SELECT count(*) AS count FROM identification_jobs WHERE status<>'completed'")
-          .get().count,
-      );
       const identification = Object.fromEntries(
         repository.database
           .prepare('SELECT status, count(*) AS count FROM identification_jobs GROUP BY status')
           .all()
           .map((row) => [row.status, Number(row.count)]),
+      );
+      const pending = Object.entries(identification).reduce(
+        (sum, [status, count]) => (status === 'completed' ? sum : sum + count),
+        0,
       );
       const decisions = Object.fromEntries(
         repository.database

@@ -22,13 +22,18 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== 'https://www.vinted.pl') return route.abort();
     const count = Number(url.searchParams.get('n') || 80);
-    const cards = Array.from(
-      { length: count },
-      (_, index) =>
-        '<article data-testid="grid-item"><a href="/items/' +
-        (123 + index) +
-        '"><img alt="Mort"></a><span data-testid="grid--price">20,00 zł</span></article>',
-    );
+    const cards = Array.from({ length: count }, (_, index) => {
+      const id = 123 + index;
+      if (index % 2)
+        return `<article data-testid="feed-grid-item">
+            <img data-testid="product-item-id-${id}--image--img" alt="Mort">
+            <a href="/items/${id}" style="display:block;height:16px" aria-label="Mort"></a>
+            <span data-testid="product-item-id-${id}--price-text">20,00 zł</span>
+            <span data-testid="total-combined-price">27,50 zł</span>
+          </article>`;
+      return `<article data-testid="grid-item"><a href="/items/${id}"><img alt="Mort"></a>
+          <span data-testid="grid--price">20,00 zł</span></article>`;
+    });
     // Same links without images and card markup: what a changed Vinted layout looks like to the parser.
     const changed = Array.from(
       { length: 6 },
@@ -47,9 +52,18 @@ try {
       return attach.call(this, { mode: 'open' });
     };
     globalThis.bookflipRequests = [];
+    const listeners = new Set();
+    globalThis.bookflipCommand = (command) => {
+      for (const listener of listeners)
+        listener({ type: 'bookflip:command', command }, { id: 'smoke-extension' });
+    };
     globalThis.chrome = {
       runtime: {
         id: 'smoke-extension',
+        onMessage: {
+          addListener: (listener) => listeners.add(listener),
+          removeListener: (listener) => listeners.delete(listener),
+        },
         sendMessage: async (message) => {
           globalThis.bookflipRequests.push(message);
           if (message.type === 'bookflip:offer')
@@ -203,6 +217,10 @@ try {
   await page.getByText(/Cena widoczna na Vinted/).waitFor();
   await page.getByText(/Cena zapisana w bazie/).waitFor();
   await page.getByText(/Brakuje Ci: tom 3 z «Świat Dysku»/).waitFor();
+  await page.evaluate(() => globalThis.bookflipCommand('toggle-panel'));
+  await page.getByText(/Cena widoczna na Vinted/).waitFor({ state: 'hidden' });
+  await page.evaluate(() => globalThis.bookflipCommand('toggle-panel'));
+  await page.getByText(/Cena widoczna na Vinted/).waitFor();
   // Quick actions: without a pairing token only the hint; paired, two buttons, one request per click.
   await page.getByText('Sparuj wtyczkę: npm run extension-token, wklej w opcjach').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Kupione — w drodze' }).count(), 0);
@@ -280,9 +298,16 @@ try {
     .first()
     .waitFor();
   await page.getByRole('button', { name: /Kupione — w drodze: cała paczka/ }).waitFor();
+  const maxPrice = page.getByLabel('Cena do (zł)');
+  await page.evaluate(() => globalThis.bookflipCommand('toggle-panel'));
+  await maxPrice.waitFor({ state: 'hidden' });
+  await page.evaluate(() => globalThis.bookflipCommand('toggle-panel'));
+  await maxPrice.waitFor();
+  await page.evaluate(() => globalThis.bookflipCommand('next-wanted'));
+  await page.getByText(/wśród sprawdzonych/).waitFor();
   await page.getByText('Ranking okazji').click();
   await page.locator('ol a').first().waitFor();
-  await page.getByLabel('Cena do (zł)').fill('10');
+  await maxPrice.fill('10');
   // Filters are debounced (200 ms), so the ranking settles shortly after typing.
   await page.waitForFunction(
     () => {

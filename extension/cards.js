@@ -7,7 +7,15 @@
   const visible = new Set();
   const pending = new Set();
   const ttl = 120000;
-  const { money, evaluate: evaluateCard, view, rankRow: rankCard } = globalThis.bookflipCardState;
+  const {
+    money,
+    evaluate: evaluateCard,
+    view,
+    rankRow: rankCard,
+    jumpTarget,
+    nextJump,
+    commandFrom,
+  } = globalThis.bookflipCardState;
   const idOf = (anchor) => {
     try {
       const url = new URL(anchor.href);
@@ -66,8 +74,12 @@
     ask: (message) => chrome.runtime.sendMessage(message),
     version: chrome.runtime.getManifest?.().version,
   });
+  // Answer of the shortcut „następny brak” (Alt+Shift+N).
+  const jump = document.createElement('span');
+  jump.setAttribute('aria-live', 'polite');
   bar.append(
     status,
+    jump,
     filter,
     maxPrice,
     minGain,
@@ -92,8 +104,13 @@
   function cardPrice(anchor) {
     const card = anchor.closest(sel.card);
     if (!card || card.querySelectorAll(selector).length !== 1) return null;
-    const element = card.querySelector(sel.cardPrice);
-    return element?.getClientRects().length ? visiblePrice(element.innerText || '') : null;
+    const prices = new Set(
+      [...card.querySelectorAll(sel.cardPrice)]
+        .filter((element) => element.getClientRects().length)
+        .map((element) => visiblePrice(element.innerText || ''))
+        .filter((price) => price != null),
+    );
+    return prices.size === 1 ? prices.values().next().value : null;
   }
   shadow.append(bar);
   let page = '';
@@ -299,6 +316,8 @@
       error = '';
       pausedUntil = 0;
       report.textContent = '';
+      jump.textContent = '';
+      lastJump = null;
       gapsLine.replaceChildren();
       if (sel.memberIdFromPath(location.pathname)) showGaps(epoch);
     }
@@ -321,15 +340,17 @@
     const seen = new Set();
     for (const anchor of document.querySelectorAll(selector)) {
       const id = idOf(anchor);
-      if (!id || !anchor.querySelector('img') || seen.has(id)) continue;
+      if (!id || seen.has(id)) continue;
+      const image = sel.imageForLink(anchor);
+      if (!image) continue;
       seen.add(id);
       if (cards.has(anchor)) continue;
       const badge = document.createElement('span');
       badge.style.cssText =
         'display:block;padding:4px 6px;border-radius:5px;font:11px/1.4 system-ui;pointer-events:none;overflow-wrap:anywhere';
       // Adjacent to the link, never nested in a clickable Vinted control.
-      anchor.after(badge);
-      const title = sel.titleFromAlt(anchor.querySelector('img')?.getAttribute('alt'));
+      (anchor.closest(sel.card) ?? anchor).after(badge);
+      const title = sel.titleFromAlt(image.getAttribute('alt'));
       // The price is read when the card scrolls into view (and again until it is there).
       cards.set(anchor, { id, badge, title, anchor, pagePrice: null, key: '' });
       observer.observe(anchor);
@@ -454,6 +475,73 @@
     attributeFilter: ['href'],
   });
   window.addEventListener('popstate', scan);
+  // Keyboard shortcuts (manifest „commands”, relayed by the worker). Alt+Shift+B folds the bar to its
+  // status line; Alt+Shift+N scrolls to the next checked card that is a missing volume or in the
+  // owner's price. Only scrolling: no request is made for it.
+  let collapsed = false;
+  let lastJump = null;
+  function applyCollapse() {
+    for (const child of bar.children)
+      if (child !== status && child !== jump) child.style.display = collapsed ? 'none' : '';
+    status.title = collapsed ? 'Pasek zwinięty — Alt+Shift+B rozwija' : '';
+  }
+  function jumpNext() {
+    const height = window.innerHeight || 0;
+    const entries = [...cards.values()].filter((card) => card.anchor.isConnected);
+    const rows = entries.map((card) => {
+      const box = card.anchor.getBoundingClientRect();
+      const entry = evaluate(card);
+      return {
+        top: box.top,
+        left: box.left,
+        known: Boolean(entry.cached),
+        wanted: jumpTarget(entry),
+      };
+    });
+    // The last stop counts only while it is still on screen; after a manual scroll, start at the top.
+    let after = null;
+    if (lastJump?.isConnected) {
+      const box = lastJump.getBoundingClientRect();
+      if (box.bottom > 0 && box.top < height) after = { top: box.top, left: box.left };
+    }
+    const found = nextJump(rows, after);
+    if (found.index < 0) {
+      jump.textContent =
+        found.reason === 'unchecked'
+          ? 'Kolejne karty czekają na sprawdzenie. Przewiń listę i spróbuj ponownie.'
+          : 'Na tej liście nie ma braków ani ofert w Twojej cenie.';
+      return;
+    }
+    const card = entries[found.index];
+    // The previous stop loses its marker (a repaint), the new one keeps it until its badge changes.
+    const previous = lastJump && cards.get(lastJump);
+    if (previous) {
+      previous.key = '';
+      paint(evaluate(previous));
+    }
+    lastJump = card.anchor;
+    card.anchor.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    card.badge.style.outline = '3px solid #b26b00';
+    const total = rows.filter((row) => row.known && row.wanted).length;
+    const tail = total % 10 >= 2 && total % 10 <= 4 && (total % 100 < 12 || total % 100 > 14);
+    jump.textContent =
+      (found.wrapped ? 'Od początku listy · ' : '') +
+      (card.title || 'Oferta') +
+      ' · ' +
+      total +
+      ' ' +
+      (total === 1 ? 'brak' : tail ? 'braki' : 'braków') +
+      ' wśród sprawdzonych';
+  }
+  function onCommand(message, sender) {
+    const command = commandFrom(message, sender, chrome.runtime.id);
+    if (!command || !host.isConnected) return;
+    if (command === 'toggle-panel') {
+      collapsed = !collapsed;
+      applyCollapse();
+    } else jumpNext();
+  }
+  chrome.runtime.onMessage?.addListener(onCommand);
   // After the extension is reloaded or updated this orphaned script cannot talk to the worker.
   function teardown() {
     clearInterval(poll);
@@ -464,6 +552,11 @@
     mutations.disconnect();
     observer.disconnect();
     window.removeEventListener('popstate', scan);
+    try {
+      chrome.runtime?.onMessage?.removeListener(onCommand);
+    } catch {
+      // The extension context is gone; nothing to detach from.
+    }
     for (const card of cards.values()) card.badge.remove();
     cards.clear();
     host.remove();
