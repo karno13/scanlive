@@ -3,6 +3,7 @@
 // composition.
 import { reassignOffer, unassignOffer } from '../offer-assignment.mjs';
 import { offerWorth } from '../offer-worth.mjs';
+import { collectorVolumesOfWork } from '../collector.mjs';
 import { editionForWorkAssignment } from '../edition-variants.mjs';
 import {
   listOfferWorkspace,
@@ -89,11 +90,21 @@ export function addOfferRoutes(routes) {
     .add('GET', '/api/offers/:id', async ({ catalog, request, response, url, params }) => {
       const id = params.id;
       const data = getCatalogOffer(catalog.repository, id);
+      const active = data?.matches.findLast((match) => match.status === 'active');
+      const collectionVolumes = active?.workId
+        ? collectorVolumesOfWork(catalog.repository, active.workId).map(
+            ({ collection, number, state }) => ({ collection, number, state }),
+          )
+        : [];
       return data
         ? send(
             response,
             200,
-            JSON.stringify({ ...data, worth: offerWorth(catalog.repository, id) }),
+            JSON.stringify({
+              ...data,
+              collectionVolumes,
+              worth: offerWorth(catalog.repository, id),
+            }),
           )
         : send(response, 404, JSON.stringify({ error: 'OFFER_NOT_FOUND' }));
     })

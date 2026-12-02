@@ -11,12 +11,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     return false;
   }
   (async () => {
+    const signal = AbortSignal.timeout(10000);
     try {
       const response = await fetch(BASE + path, {
         credentials: 'omit',
         redirect: 'error',
         cache: 'no-store',
-        signal: AbortSignal.timeout(10000),
+        signal,
       });
       if (response.status === 404 && message.type === 'bookflip:offer')
         return respond({ ok: true, missing: true });
@@ -26,7 +27,16 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           error: 'BookFlip odrzucił dostęp. Sprawdź instrukcję parowania.',
         });
       if (!response.ok) return respond({ ok: false, error: 'BookFlip: HTTP ' + response.status });
-      const data = await response.json();
+      let data;
+      try {
+        data = await response.json();
+      } catch (error) {
+        if (signal.aborted || error.name !== 'SyntaxError') throw error;
+        return respond({
+          ok: false,
+          error: 'Nieczytelna odpowiedź BookFlip. Sprawdź wersję serwera.',
+        });
+      }
       respond({
         ok: true,
         data: ['bookflip:cards', 'bookflip:identify', 'bookflip:wardrobe'].includes(message.type)
@@ -35,8 +45,14 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
             ? summarizeOffer(data)
             : summarizeHunter(data),
       });
-    } catch {
-      respond({ ok: false, error: 'Brak połączenia z BookFlip (127.0.0.1:4317).' });
+    } catch (error) {
+      respond({
+        ok: false,
+        error:
+          signal.aborted || error.name === 'TimeoutError'
+            ? 'BookFlip nie odpowiedział w ciągu 10 s. Ponów próbę.'
+            : 'Brak połączenia. Uruchom lokalny BookFlip (127.0.0.1:4317).',
+      });
     }
   })();
   return true;

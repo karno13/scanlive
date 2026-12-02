@@ -88,6 +88,7 @@ export function summarizeOffer(data) {
   return {
     title: match?.editionTitle ?? data.title ?? null,
     matched: Boolean(match),
+    collectionVolumes: match && Array.isArray(data.collectionVolumes) ? data.collectionVolumes : [],
     isbn: data.observedIsbn ?? null,
     storedPrice: data.currency === 'PLN' ? data.currentPrice : null,
     lastSeenAt: data.lastSeenAt ?? null,

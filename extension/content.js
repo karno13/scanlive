@@ -62,7 +62,7 @@
   const hunterInfo = node('div');
   hunterInfo.setAttribute('aria-live', 'polite');
   form.append(isbnLabel, isbn, priceLabel, price, submit, hunterInfo);
-  const { grosze, visiblePrice, purchase } = globalThis.bookflipPurchase;
+  const { grosze, visiblePrice, purchase, maxPurchasePrice } = globalThis.bookflipPurchase;
   const live = node('p');
   const tools = node('details');
   tools.append(node('summary', 'Kalkulator i szkic ogłoszenia'));
@@ -71,6 +71,7 @@
     'Dostawa i ochrona (zł)',
     'Koszty sprzedaży (zł)',
     'Cena odsprzedaży (zł)',
+    'Oczekiwany zysk (zł)',
   ].map((name, index) => {
     const label = node('label', name);
     const input = node('input');
@@ -82,6 +83,10 @@
     return input;
   });
   const totals = node('p');
+  fields[4].placeholder = 'Opcjonalnie';
+  const limit = node('p');
+  limit.setAttribute('aria-live', 'polite');
+  limit.hidden = true;
   const condition = node('label', 'Stan egzemplarza i ewentualne wady');
   const conditionText = node('input');
   conditionText.maxLength = 250;
@@ -91,7 +96,7 @@
   draft.setAttribute('aria-label', 'Szkic ogłoszenia do skopiowania');
   const createDraft = node('button', 'Przygotuj szkic');
   createDraft.type = 'button';
-  tools.append(totals, condition, createDraft, draft);
+  tools.append(totals, limit, condition, createDraft, draft);
   let bookTitle = '';
   let previousPrice = null;
   function calculate() {
@@ -105,6 +110,20 @@
         ' · ROI: ' +
         (result.roi == null ? '—' : result.roi.toFixed(1) + '%')
       : 'Uzupełnij ceny i koszty w zł.';
+    limit.hidden = fields[4].value.trim() === '';
+    if (limit.hidden) {
+      limit.textContent = '';
+      return;
+    }
+    const [, shipping, saleCosts, resale, targetProfit] = amounts;
+    const maximum = maxPurchasePrice(resale, shipping, saleCosts, targetProfit);
+    if (maximum == null) limit.textContent = 'Sprawdź cenę odsprzedaży, koszty i oczekiwany zysk.';
+    else if (maximum < 0)
+      limit.textContent = 'Nawet przy darmowym egzemplarzu zysk będzie niższy od oczekiwanego.';
+    else limit.textContent = 'Maksymalna cena zakupu: ' + money(maximum);
+  }
+  function isVisible(element) {
+    return element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
   }
   function syncPrice() {
     const candidates = document.querySelectorAll(
@@ -112,7 +131,7 @@
     );
     const amounts = new Set(
       [...candidates]
-        .filter((element) => element.getClientRects().length)
+        .filter(isVisible)
         .map((element) => visiblePrice(element.innerText || ''))
         .filter((amount) => amount > 0),
     );
@@ -133,6 +152,7 @@
   }
   for (const input of fields) input.addEventListener('input', calculate);
   createDraft.addEventListener('click', () => {
+    if (!ensureCurrentListing(currentId)) return;
     draft.value = [
       bookTitle || pageEvidence().title,
       isbn.value ? 'ISBN do potwierdzenia: ' + isbn.value : '',
@@ -159,6 +179,8 @@
   cover.append(coverFile, coverText, lookup, coverResult);
   let coverRun = 0;
   coverFile.addEventListener('change', async () => {
+    const id = currentId;
+    if (!ensureCurrentListing(id)) return;
     const run = ++coverRun;
     const file = coverFile.files[0];
     if (!file) return;
@@ -179,13 +201,13 @@
       const value =
         barcode?.rawValue ||
         (Text && (await new Text().detect(bitmap)).map(({ rawValue }) => rawValue).join(' '));
-      if (run !== coverRun) return;
+      if (run !== coverRun || !ensureCurrentListing(id)) return;
       if (value) coverText.value = value.slice(0, 250);
       coverResult.textContent = value
         ? 'Sprawdź odczyt i wyszukaj.'
         : 'Wklej tekst OCR lub wpisz ISBN ręcznie.';
     } catch {
-      if (run === coverRun)
+      if (run === coverRun && ensureCurrentListing(id))
         coverResult.textContent = 'Odczyt niedostępny. Wklej tekst OCR lub wpisz ISBN.';
     } finally {
       bitmap?.close();
@@ -195,7 +217,7 @@
     const id = currentId;
     const text = coverText.value.trim();
     const run = ++coverRun;
-    if (!id || !text) return;
+    if (!ensureCurrentListing(id) || !text) return;
     const number = text.match(/(?:^|\b)(97[89]\d{10}|\d{9}[\dX])\b/i)?.[1];
     if (number) {
       isbn.value = number;
@@ -205,7 +227,7 @@
     }
     coverResult.textContent = 'Szukam w lokalnym katalogu…';
     const result = await send({ type: 'bookflip:identify', id, title: text, cover: true });
-    if (run !== coverRun || id !== currentId) return;
+    if (run !== coverRun || !ensureCurrentListing(id)) return;
     coverResult.textContent = !result.ok
       ? result.error
       : (result.data.candidates || []).map((item) => item.title).join(' · ') || 'Brak dopasowania.';
@@ -225,6 +247,15 @@
   });
 
   let currentId = null;
+  function pageListingId() {
+    return location.pathname.match(/^\/items\/(\d{1,20})(?:-|\/|$)/)?.[1] ?? null;
+  }
+  function ensureCurrentListing(id) {
+    if (!id || id !== currentId) return false;
+    if (id === pageListingId()) return true;
+    navigate();
+    return false;
+  }
   let generation = 0;
   let hunterGeneration = 0;
   const line = (target, text) => target.append(node('p', text));
@@ -248,19 +279,17 @@
       return { ok: false, error: 'Rozszerzenie wymaga odświeżenia karty.' };
     }
   }
+  function firstVisibleText(selector) {
+    for (const element of document.querySelectorAll(selector)) {
+      if (isVisible(element) && element.innerText.trim()) return element.innerText.trim();
+    }
+    return '';
+  }
   function pageEvidence() {
-    const title = (
-      document.querySelector('main h1')?.textContent ||
-      document.querySelector('h1')?.textContent ||
-      ''
-    )
-      .trim()
-      .slice(0, 250);
-    // Only ISBN-labelled fragments of the listing description, not other page text or seller data.
-    const description =
-      document.querySelector(
-        '[data-testid="item-description"], [data-testid="item-description-text"], [itemprop="description"]',
-      )?.textContent || '';
+    const title = (firstVisibleText('main h1') || firstVisibleText('h1')).slice(0, 250);
+    const description = firstVisibleText(
+      '[data-testid="item-description"], [data-testid="item-description-text"], [itemprop="description"]',
+    );
     const evidence = [
       ...description.matchAll(
         /\bISBN(?:-1[03])?\s*:?\s*[0-9Xx](?:[\s\-‐–—]?[0-9Xx]){9,12}(?![0-9Xx])/gi,
@@ -273,7 +302,7 @@
     const evidence = pageEvidence();
     line(info, 'Szukam dopasowań w katalogu…');
     const result = await send({ type: 'bookflip:identify', id, ...evidence });
-    if (run !== generation || currentId !== id) return;
+    if (run !== generation || !ensureCurrentListing(id)) return;
     if (!result.ok) return line(info, result.error);
     const data = result.data;
     const messages = {
@@ -306,12 +335,12 @@
   }
   async function analyze() {
     const id = currentId;
-    if (!id) return;
+    if (!ensureCurrentListing(id)) return;
     const run = ++generation;
     info.textContent = 'Sprawdzam lokalny BookFlip…';
     refresh.disabled = true;
     const result = await send({ type: 'bookflip:offer', id });
-    if (run !== generation || currentId !== id) return;
+    if (run !== generation || !ensureCurrentListing(id)) return;
     refresh.disabled = false;
     info.replaceChildren();
     if (!result.ok) return line(info, result.error);
@@ -332,6 +361,15 @@
       line(info, 'Ostatnia obserwacja: ' + new Date(data.lastSeenAt).toLocaleString('pl-PL'));
     line(info, 'Dopasowanie w katalogu: ' + (data.matched ? 'tak' : 'brak'));
     displayValue(info, data.worth);
+    for (const volume of data.collectionVolumes ?? []) {
+      const status = {
+        owned: 'na półce',
+        ordered: 'w drodze',
+        missing: 'brakuje',
+        skipped: 'pominięty',
+      }[volume.state];
+      if (status) line(info, volume.collection + ' · tom ' + volume.number + ' · ' + status);
+    }
     if (data.isbn && !isbn.value) isbn.value = data.isbn;
     if (!data.matched) await suggest(id, run);
   }
@@ -339,12 +377,12 @@
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const id = currentId;
-    if (!id) return;
+    if (!ensureCurrentListing(id)) return;
     const run = ++hunterGeneration;
     submit.disabled = true;
     hunterInfo.textContent = 'Sprawdzam ISBN…';
     const result = await send({ type: 'bookflip:isbn', id, isbn: isbn.value, price: price.value });
-    if (id !== currentId || run !== hunterGeneration) return;
+    if (!ensureCurrentListing(id) || run !== hunterGeneration) return;
     submit.disabled = false;
     hunterInfo.replaceChildren();
     if (!result.ok) return line(hunterInfo, result.error);
@@ -359,7 +397,7 @@
   });
 
   function navigate() {
-    const id = location.pathname.match(/^\/items\/(\d{1,20})(?:-|\/|$)/)?.[1] ?? null;
+    const id = pageListingId();
     if (id === currentId) {
       if (id) syncPrice();
       return;

@@ -1,6 +1,6 @@
 ---
 name: qa-reviewer
-description: Niezależny, domyślnie tylko do odczytu przegląd BookFlip: błędy, regresje, bezpieczeństwo danych, jakość testów, a także kwestionowanie jakości rozwiązań, nieoczywiste scenariusze i lepsze architektury testowania.
+description: "Niezależny, domyślnie tylko do odczytu przegląd BookFlip: błędy, regresje, bezpieczeństwo danych, jakość testów, a także kwestionowanie jakości rozwiązań, nieoczywiste scenariusze i lepsze architektury testowania."
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -25,6 +25,8 @@ Przejrzyj:
 - czy zmiana rzeczywiście rozwiązuje problem, zamiast tylko zwiększać ilość kodu;
 - gdy logika opiera się na znaczniku czasu (`created_at`, `updated_at`), odcisku albo pamięci podręcznej: wyszukaj (`rg`) wszystkie zapisy tabel źródłowych i sprawdź, czy każdy z nich zmienia ten znacznik (retrospektywa 2026-11-29: oba majory z dwóch przeglądów były tego typu);
 - każdy zapis wywoływany przyciskiem: co się stanie przy podwójnym kliknięciu, drugiej karcie i błędzie w połowie (czy wejście jest sprawdzone przed pierwszym zapisem, czy powtórzenie nie dubluje danych) — retrospektywa 2 (2026-11-29): oba majory cykli 327–332 były tego typu.
+
+Przy zmianach rozszerzenia sprawdź zgodność z AGENTS.md. Po zmianie DOM zweryfikuj wyniki lokalnych fixture oraz prób na otwartej stronie Vinted osobno w Chrome i Edge. Sprawdź przejście z oferty A do B, gdy trwa żądanie dla A. Spóźniona odpowiedź dla A nie może zmienić panelu B. Podaj wynik każdej próby lub przyczynę jej pominięcia.
 
 Uruchamiaj tylko bezpieczne, lokalne komendy testowe. Nie uruchamiaj skanowania sieciowego ani aplikacji na prawdziwej bazie.
 

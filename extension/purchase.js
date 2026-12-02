@@ -20,5 +20,13 @@
     return { total, profit, roi: total ? (profit / total) * 100 : null };
   }
 
-  globalThis.bookflipPurchase = { grosze, visiblePrice, purchase };
+  function maxPurchasePrice(resale, shipping, saleCosts, targetProfit) {
+    if (
+      ![resale, shipping, saleCosts, targetProfit].every((n) => Number.isSafeInteger(n) && n >= 0)
+    )
+      return null;
+    return resale - shipping - saleCosts - targetProfit;
+  }
+
+  globalThis.bookflipPurchase = { grosze, visiblePrice, purchase, maxPurchasePrice };
 })();

@@ -30,6 +30,7 @@ Równowaga: planowanie obejmuje naprawy i stabilność, usprawnienia istniejący
 - **UI/UX specialist:** rozwija interfejs, przepływy użytkownika, dostępność i nowe sposoby interakcji; może inicjować zmiany produktowe, koordynując zmiany poza frontendem.
 - **Product innovator:** odkrywa nowe kierunki, bada rynek i konkurencję, projektuje nowe funkcje, moduły, eksperymenty i zastosowania AI; może przygotowywać małe prototypy.
 - **Reliability engineer:** odpowiada za niezawodność, wydajność, odporność na awarie, integralność danych i diagnostykę.
+- **Vinted Enhanced** (`vinted-extension-specialist`) utrzymuje prywatne rozszerzenie Chrome i Edge na gałęzi rozszerzenia. Odpowiada za panel oferty, widoczny DOM i komunikację z lokalnym BookFlip. Wyniki prób w obu przeglądarkach przekazuje do QA.
 - **QA reviewer:** niezależnie ocenia poprawność, regresje, bezpieczeństwo, architekturę, testy i długoterminowe skutki zmian. Nie naprawia po cichu ocenianego diffu.
 
 Definicje agentów znajdują się w `.claude/agents/`. Koordynator pozostaje głównym agentem Claude Code; nie dokładamy osobnego serwera agentów ani frameworka.

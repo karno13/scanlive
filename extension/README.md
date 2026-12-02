@@ -42,15 +42,15 @@ Na stronach katalogu, profilu i ulubionych widoczne karty otrzymują wycenę
 z lokalnej bazy. Przeglądarka wysyła partie do 8 ID (API przyjmuje do 20), cache trwa 2 minuty,
 a po błędzie obowiązuje 30 sekund przerwy. Nie ma dodatkowych zapytań do Vinted.
 Filtr wyróżnia, ale nie ukrywa kart, aby nie utracić nieznanych ofert.
-Okazja oznacza zapisaną cenę do 75% wyceny i co najmniej 10 zł różnicy,
-przy średniej/wysokiej pewności oraz obserwacji nie starszej niż 24 godziny.
+Okazja oznacza cenę do 75% wyceny i co najmniej 10 zł różnicy,
+przy średniej lub wysokiej pewności. Karta pokazuje źródło ceny obok oceny. Dla aktywnej oferty jednoznaczna widoczna cena Vinted może zastąpić starszą cenę z bazy.
 Zawsze porównaj zapisaną cenę z aktualną ceną Vinted. Zestawy nie są
 wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i kartę.
 
 ## Identyfikacja nowych ofert (0.3)
 
 - Przy braku oferty lub jej przypisania panel sprawdza widoczny tytuł i
-  oznaczone ISBN w opisie. ISBN jest weryfikowany sumą kontrolną.
+  oznaczone ISBN w widocznym opisie. Pomija ukryte warianty nagłówka i opisu. ISBN jest weryfikowany sumą kontrolną.
 - Sprzeczne numery, niezgodność tytułu oraz podejrzenie zestawu nie dają
   pewnego dopasowania. Tytuł bez ISBN daje wyłącznie sugestie katalogowe.
 - Wyświetlane są maksymalnie 5 możliwych wydań z danymi bibliograficznymi
@@ -71,11 +71,14 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 - Kalkulator odejmuje cenę zakupu, dostawę i ochronę oraz koszty sprzedaży od
   oczekiwanej ceny odsprzedaży. ROI to zysk podzielony przez całkowity koszt.
   Wycena BookFlip jest edytowalną propozycją ceny odsprzedaży.
+- Wpisz opcjonalny oczekiwany zysk, aby zobaczyć maksymalną cenę zakupu.
+  Przy odsprzedaży za 60 zł, dostawie i ochronie za 8 zł, kosztach sprzedaży
+  2 zł i oczekiwanym zysku 20 zł możesz zapłacić za egzemplarz do 30 zł.
+  Po przejściu do innej oferty pole oczekiwanego zysku jest czyszczone.
 - Na listach można wyróżniać oferty według ceny maksymalnej i minimalnej
   różnicy względem wyceny. Ustawienia zapisują się lokalnie w rozszerzeniu.
   Ranking pokazuje do 10 okazji na załadowanych
-  kartach, według różnicy ceny i wyceny, przed kosztami. Niezgodność odczytanej
-  ceny ze stanem BookFlip wyklucza kartę z rankingu do aktualizacji danych.
+  kartach, według różnicy ceny i wyceny, przed kosztami. Sprzeczne widoczne ceny produktu wykluczają kartę z rankingu do czasu uzyskania jednoznacznej ceny.
 - Przycisk **Analizuj szafę** działa na profilu sprzedawcy. BookFlip analizuje
   do 500 ostatnio widzianych kwalifikujących się ofert tego sprzedawcy,
   pokazuje 20 najlepszych i proponuje do 10 różnych wydań o największej
@@ -90,7 +93,7 @@ wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i k
 ## Testy
 
 ```sh
-node --test test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
+node --test test/extension-background.test.mjs test/extension-mvp.test.mjs test/extension-identification.test.mjs test/extension-purchase.test.mjs test/seller-bundles.test.mjs
 npm run verify
 node scripts/extension-smoke.mjs
 ```
@@ -104,18 +107,21 @@ Sprawdź też aktualizację ceny po nawigacji, zachowanie ręcznej korekty,
 rozbieżność ceny na karcie, ranking po zmianie filtrów, profil sprzedawcy,
 odczyt okładki oraz skopiowanie szkicu. Uruchamiaj testy na bazie tymczasowej.
 
-## Przegląd implementacji PR #5
+## Ocena widocznych ofert
 
-- Cache kart mógł zamaskować niepełną odpowiedź, gdy zawierał wpis z poprzedniej
-  partii. Kompletność jest teraz sprawdzana przed aktualizacją cache.
-- Nieaktualna cena mogła premiować kartę mimo innej ceny widocznej na stronie.
-  Jawna rozbieżność wstrzymuje oznaczenie okazji i udział w rankingu.
-- Szerokie dopasowanie tytułu budowało pełną mapę trafień przed sprawdzeniem
-  limitu. Przerywa po 301 różnych wydaniach, a numer tomu jest liczony raz.
-- Zapytanie szafy ogranicza sprzedawcę w SQL, korzysta z indeksu
-  `(source, seller_id)` i zwraca wyłącznie pola wykorzystywane przez panel.
-  Worker wyprowadza ID sprzedawcy z adresu karty i kieruje żądanie GET do
-  stałego adresu loopback. Limit czasu zapytania wynosi 10 s.
-- Selektory zależą od HTML Vinted. Zmiany w rzeczywistym układzie ofert,
-  kompletność domyślnego OCR i czas zapytań na dużej bazie wymagają
-  weryfikacji na konkretnym środowisku.
+Na stronie głównej, w katalogu, ulubionych i szafie kolor ramki pokazuje ocenę BookFlip.
+
+- Diamentowa, błękitno-fioletowa ramka oznacza okazję co najmniej 20 zł i 50% poniżej wyceny.
+- Zielona ramka oznacza dobrą okazję według BookFlip.
+- Czerwona ramka oznacza słabą okazję przy cenie zbliżonej do wyceny lub wyższej.
+- Szara ramka oznacza brak pewnej oceny, np. przy niepotwierdzonym wydaniu lub nieaktualnych danych.
+
+Filtry ograniczają wyróżnienia. Kafelki są analizowane podczas przewijania bez otwierania ofert. Krótka poświata zielonej ramki respektuje systemowe ograniczenie ruchu.
+
+Panel filtrów można zwinąć, klikając nagłówek BookFlip. Etykieta okazji pokazuje też, o ile cena jest niższa od wyceny BookFlip. Różnica jest liczona przed kosztami zakupu i sprzedaży.
+
+Gdy kafelek pokazuje cenę produktu w złotych, BookFlip porównuje ją z wyceną przy średniej lub wysokiej pewności wyceny, również gdy cena w bazie jest starsza. Kwota łączna z ochroną kupujących jest osobna. Ukryte warianty ceny są pomijane. Gdy na kafelku widać dwie różne ceny produktu, BookFlip wstrzymuje ocenę okazji i pomija ofertę w rankingu. Jeśli ceny produktu nie można odczytać, ocena zależy od danych zapisanych w BookFlip. Karta pokazuje widełki, gdy BookFlip zwraca różne granice, oraz poziom pewności wyceny. Zestawy mają osobne oznaczenie i nie uczestniczą w rankingu pojedynczych książek.
+
+Po przejściu do kolejnego ogłoszenia panel odrzuca spóźnione odpowiedzi dla poprzedniej oferty, także przy nawigacji bez przeładowania strony. Panel przypisanej oferty pokazuje kolekcję, numer tomu i stan egzemplarzy z BookFlip. Przy problemach z połączeniem rozróżnia niedostępny serwer, przekroczenie limitu 10 sekund i nieczytelną odpowiedź. Limit obejmuje także odbieranie treści po otrzymaniu nagłówków.
+
+Oferta oznaczona w bazie jako nieaktywna pozostaje poza rankingiem nawet przy widocznej cenie. Test fixture uruchamia polecenie node scripts/extension-smoke.mjs, a kontrolę publicznego DOM w obu przeglądarkach node scripts/extension-live-check.mjs (z testową odpowiedzią cenową).

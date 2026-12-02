@@ -88,7 +88,7 @@ export function extensionCards(repository, ids, at = Date.now(), titles = new Ma
     const worth = row.isSet ? null : offerWorth(repository, row.id, { at });
     return {
       id,
-      status: classifyCard(row, worth, at),
+      status: row.isSet ? 'bundle' : classifyCard(row, worth, at),
       price: row.currency === 'PLN' ? row.current_price : null,
       estimate: worth?.worth ?? null,
       low: worth?.worthLow ?? null,
@@ -96,6 +96,7 @@ export function extensionCards(repository, ids, at = Date.now(), titles = new Ma
       confidence: worth?.confidence ?? null,
       lastSeenAt: row.last_seen_at ?? null,
       isSet: Boolean(row.isSet),
+      active: ['available', 'unconfirmed'].includes(row.availability),
     };
   });
 }

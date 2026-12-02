@@ -29,7 +29,7 @@ Reguły dopasowania (nie łam ich bez uzasadnienia w raporcie):
 Oferta trafia do tomu wyłącznie przez wydanie (ISBN) powiązanej książki, nigdy po samym tytule.
 
 Zasady niepodlegające negocjacji:
-- Nigdy nie dotykaj bazy właściciela ani `%LOCALAPPDATA%\BookFlip\data`. Do pomiarów służy kopia `data/bookflip-catalog.sqlite`: port inny niż 4317, zadania sieciowe wyłączone, a po teście usuń z niej kolekcje testowe.
+- Testy i pomiary wykonuj na bazie SQLite w pamięci lub na osobnym pliku w katalogu tymczasowym dla danego uruchomienia. Do testów przeglądarkowych użyj danych testowych, portu innego niż 4317 i wyłącz zadania sieciowe.
 - Migracje są niezmienne, a plik migracji działa u właściciela od chwili, gdy powstanie. Pisz go od razu w ostatecznej postaci, potem uruchom `node scripts/dump-schema.mjs` i zaktualizuj numer w CLAUDE.md.
 - Każde żądanie do serwisów idzie przez `marketplace-gate.mjs`. Nie obchodź CAPTCHA.
 - CSP nie pozwala na style inline: wykresy i pierścienie rób w SVG z atrybutami, a kolory bierz tylko z tokenów `tokens.css`. `collector.css` jest ostatnim arkuszem.
@@ -41,7 +41,7 @@ Gotowe znaczy:
 - `npm run verify` przechodzi;
 - jest wpis w CHANGELOG.md;
 - dokumentacja z tabeli „Keep in sync” jest zaktualizowana;
-- zmiana jest sprawdzona w przeglądarce (Edge, Playwright) na kopii bazy, bez błędów strony.
+- zmiana jest sprawdzona w przeglądarce (Edge, Playwright) na tymczasowej bazie testowej, bez błędów strony.
 
 Przed implementacją przedstaw krótki plan i listę plików. Raportuj po polsku, z prawdziwymi liczbami i z tym, czego nie sprawdzono. Nie dodawaj zależności, nie pushuj, nie scalaj i nie zmieniaj historii Git.
 
