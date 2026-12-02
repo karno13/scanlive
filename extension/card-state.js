@@ -72,16 +72,22 @@
           ? item?.collection === 'missing'
           : item?.estimate != null);
     const outline = filter.active && picked && filter.meets ? '3px solid #008b70' : 'none';
-    const background = mine
-      ? '#ffe9a8'
-      : item?.collection === 'missing'
-        ? '#fff6d6'
-        : state === 'deal'
-          ? '#d9f5e5'
-          : state === 'expensive'
-            ? '#ffe5df'
-            : '#f0f3f3';
-    const key = [text, state, outline, background, item?.lastSeenAt ?? ''].join('|');
+    // Collection marks keep their own colour; every other badge takes the colour of its frame.
+    const background = mine ? '#ffe9a8' : item?.collection === 'missing' ? '#fff6d6' : '';
+    const { tone, difference } = frameOf({ item, pagePrice, state });
+    // The frame around the whole card: on every card that passes the filters.
+    const frame = picked && filter.meets ? tone : '';
+    const shownText = tone === 'diamond' ? text.replace(labels.deal, '◆ Diamentowa okazja') : text;
+    const differenceText = frame && difference > 0 ? money(difference) + ' poniżej wyceny' : '';
+    const key = [
+      shownText,
+      state,
+      outline,
+      background,
+      frame,
+      differenceText,
+      item?.lastSeenAt ?? '',
+    ].join('|');
     const title =
       state === 'suggestion' || state === 'ambiguous'
         ? 'Sugestia katalogowa, niepotwierdzone wydanie. Otwórz ofertę, aby sprawdzić.'
@@ -91,7 +97,32 @@
           (finishes
             ? ' „Kończy”: ten sprzedawca ma w bazie wszystkie Twoje brakujące tomy tej kolekcji.'
             : '');
-    return { text, outline, background, bold: mine, key, title };
+    return {
+      text: shownText,
+      outline,
+      background,
+      bold: mine,
+      frame,
+      tone: frame || 'neutral',
+      differenceText,
+      key,
+      title,
+    };
+  }
+
+  // Colour of the card frame. A deal judged on the visible price is green („deal”); one at least
+  // 20 zł and half the valuation below it is blue („diamond”); a price near or above the valuation
+  // is red („weak”); anything without a sure verdict is grey („neutral”).
+  function frameOf({ item, pagePrice, state }) {
+    const difference =
+      state === 'deal' && Number.isFinite(item?.estimate) && Number.isFinite(pagePrice)
+        ? item.estimate - pagePrice
+        : null;
+    if (difference != null && difference >= 2000 && difference >= item.estimate / 2)
+      return { tone: 'diamond', difference };
+    if (difference > 0) return { tone: 'deal', difference };
+    if (state === 'fair' || state === 'expensive') return { tone: 'weak', difference: null };
+    return { tone: 'neutral', difference: null };
   }
 
   // A row of „Ranking okazji”: only a deal that passes the price filters.
@@ -146,6 +177,7 @@
     evaluate,
     wanted,
     view,
+    frameOf,
     rankRow,
     jumpTarget,
     nextJump,

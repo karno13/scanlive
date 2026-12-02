@@ -66,13 +66,16 @@ Prywatne użycie nie zwalnia z przestrzegania warunków Vinted.
 
 ## Listy ofert (0.2)
 
-Na stronach katalogu, profilu i ulubionych widoczne karty otrzymują wycenę
+Na stronie głównej oraz stronach katalogu, profilu i ulubionych widoczne karty otrzymują wycenę
 z lokalnej bazy. Przeglądarka wysyła partie do 8 ID (API przyjmuje do 20), cache trwa 2 minuty,
 a po błędzie obowiązuje 30 sekund przerwy. Nie ma dodatkowych zapytań do Vinted.
 Filtr wyróżnia, ale nie ukrywa kart, aby nie utracić nieznanych ofert.
 Okazja oznacza cenę widoczną na Vinted do 75% wyceny i co najmniej 10 zł różnicy,
 przy średniej/wysokiej pewności. Wiek obserwacji nie ma znaczenia (od 2026-12-01):
 karta ocenia cenę ze strony, a bez widocznej ceny pokazuje „Sprawdź cenę na stronie”.
+Od 0.15.0 cała karta ma ramkę w kolorze oceny: niebieska — diamentowa okazja (co najmniej
+20 zł i połowa wyceny poniżej), zielona — okazja, czerwona — cena zbliżona lub powyżej wyceny,
+szara — brak pewnej oceny. Przy okazji plakietka podaje „X zł poniżej wyceny”.
 „Sprzedana wg bazy” pojawia się tylko wtedy, gdy nie widać ceny na stronie. Zestawy nie są
 wyceniane jako pojedyncze książki. Po aktualizacji przeładuj rozszerzenie i kartę.
 

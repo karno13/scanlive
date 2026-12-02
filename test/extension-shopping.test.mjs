@@ -334,3 +334,46 @@ test('a malformed BOOKFLIP_EXTENSION_ID warns once and pairs nothing; "off" is s
     else process.env.BOOKFLIP_EXTENSION_ID = previous;
   }
 });
+
+test('card frames: diamond, good and weak deals by the visible price; filters hide the frame', () => {
+  const { bookflipCardState: state } = load('collection.js', 'card-state.js');
+  const now = 1_000_000;
+  const shown = (pagePrice, extra = {}, filter) =>
+    state.view(
+      state.evaluate(
+        { id: '1', pagePrice },
+        { item: { id: '1', status: 'deal', price: 1000, estimate: 3000, ...extra }, at: now },
+        { now, ttl: 120000 },
+      ),
+      filter,
+    );
+  // 30 zł valuation, 8 zł on the page: 22 zł and more than half below it.
+  const diamond = shown(800);
+  assert.equal(diamond.frame, 'diamond');
+  assert.match(diamond.text, /◆ Diamentowa okazja/);
+  assert.equal(diamond.differenceText, '22,00 zł poniżej wyceny');
+  // 20 zł on the page: 10 zł below, not half of the valuation — a good deal.
+  const good = shown(2000);
+  assert.equal(good.frame, 'deal');
+  assert.match(good.text, /BF: Okazja/);
+  assert.equal(good.differenceText, '10,00 zł poniżej wyceny');
+  assert.equal(shown(2800).frame, 'weak', 'near the valuation');
+  assert.equal(shown(3500).frame, 'weak', 'above the valuation');
+  assert.equal(shown(null).frame, 'neutral', 'no visible price: no verdict');
+  assert.equal(shown(null).differenceText, '');
+  // A price filter the card does not pass takes the frame and the difference away.
+  const filtered = shown(2000, {}, { mode: 'all', active: true, meets: false });
+  assert.equal(filtered.frame, '');
+  assert.equal(filtered.differenceText, '');
+  assert.equal(shown(2800, {}, { mode: 'deal', active: true, meets: true }).frame, '');
+  assert.notEqual(shown(800).key, shown(2000).key);
+});
+
+test('card pages include the home page feed; page type of the home page stays „inna”', () => {
+  const { bookflipSelectors: sel } = load('selectors.js');
+  assert.deepEqual(
+    ['/', '/catalog', '/member/5-ala', '/favorites', '/items/12-x', '/help'].map(sel.cardPage),
+    [true, true, true, true, false, false],
+  );
+  assert.equal(sel.pageType('/'), 'inna');
+});

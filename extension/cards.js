@@ -7,6 +7,47 @@
   const visible = new Set();
   const pending = new Set();
   const ttl = 120000;
+  // Frames around whole offer cards and the badge colours, as one page stylesheet (attribute rules).
+  const sheet = document.createElement('style');
+  sheet.textContent = `
+    [data-bookflip-frame] {
+      border-radius: 12px;
+      outline: 2px solid var(--bookflip-edge);
+      outline-offset: -2px;
+    }
+    [data-bookflip-frame="deal"] {
+      --bookflip-edge: #00ac78;
+      box-shadow: 0 0 0 2px #96f2bd, 0 5px 16px #00785224;
+    }
+    [data-bookflip-frame="diamond"] {
+      --bookflip-edge: #2681d9;
+      box-shadow: 0 0 0 2px #a5eaff, 0 0 0 4px #dcd0ff, 0 5px 16px #4167db38;
+    }
+    [data-bookflip-frame="weak"] { --bookflip-edge: #dc505b; }
+    [data-bookflip-frame="neutral"] { --bookflip-edge: #9aa5ae; }
+    [data-bookflip-badge] {
+      display: block; padding: 4px 6px; border-radius: 6px; margin-block: 3px;
+      font: 11px/1.4 system-ui; font-variant-numeric: tabular-nums;
+      color: #173335; background: #f0f3f3; overflow-wrap: anywhere; pointer-events: none;
+    }
+    [data-bookflip-badge="deal"] { color: #073f31; background: linear-gradient(110deg,#8ff1b6,#dcfaaf); }
+    [data-bookflip-badge="diamond"] {
+      color: #182b64; background: linear-gradient(110deg,#a4ebff,#e6d7ff 72%,#f7f5ff);
+    }
+    [data-bookflip-badge="diamond"] [data-bookflip-difference] { color: #edf7ff; background: #263d83; }
+    [data-bookflip-badge="weak"] { color: #762f39; background: #ffe3e0; }
+    [data-bookflip-difference] {
+      display: table; margin-top: 4px; padding: 2px 6px; border-radius: 5px;
+      background: #103c32; color: #e5ffd3; font-weight: 700;
+    }
+    [data-bookflip-difference][hidden] { display: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-bookflip-frame="deal"], [data-bookflip-frame="diamond"] {
+        animation: bookflip-deal-appear 460ms ease-out;
+      }
+      @keyframes bookflip-deal-appear { from { box-shadow: 0 0 0 4px #96f2bd, 0 4px 18px #00785233; } }
+    }
+  `;
   const {
     money,
     evaluate: evaluateCard,
@@ -32,6 +73,19 @@
   bar.style.cssText =
     'background:white;color:#173335;border:1px solid #ccc;border-radius:10px;padding:10px;box-shadow:0 3px 16px #0002;font:13px system-ui;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:85vw';
   const status = document.createElement('span');
+  const legend = document.createElement('span');
+  legend.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px';
+  for (const [label, color] of [
+    ['Diamentowa', '#2681d9'],
+    ['Dobra', '#00ac78'],
+    ['Słaba', '#dc505b'],
+    ['Brak pewnej oceny', '#9aa5ae'],
+  ]) {
+    const key = document.createElement('span');
+    key.textContent = '● ' + label;
+    key.style.color = color;
+    legend.append(key);
+  }
   const filter = document.createElement('select');
   for (const [value, label] of [
     ['all', 'Wszystkie'],
@@ -80,6 +134,7 @@
   bar.append(
     status,
     jump,
+    legend,
     filter,
     maxPrice,
     minGain,
@@ -149,6 +204,7 @@
     if (!card) return;
     observer.unobserve(anchor);
     visible.delete(anchor);
+    card.frame.removeAttribute('data-bookflip-frame');
     card.badge.remove();
     cards.delete(anchor);
   }
@@ -167,11 +223,15 @@
     // Same output as last time: no style writes.
     if (card.key === shown.key) return;
     card.key = shown.key;
-    if (card.badge.textContent !== shown.text) card.badge.textContent = shown.text;
+    if (card.label.textContent !== shown.text) card.label.textContent = shown.text;
+    card.difference.textContent = shown.differenceText;
+    card.difference.hidden = !shown.differenceText;
+    card.badge.setAttribute('data-bookflip-badge', shown.tone);
     card.badge.style.background = shown.background;
     card.badge.style.fontWeight = shown.bold ? '700' : '400';
-    card.badge.style.color = '#173335';
     card.badge.style.outline = shown.outline;
+    if (shown.frame) card.frame.setAttribute('data-bookflip-frame', shown.frame);
+    else card.frame.removeAttribute('data-bookflip-frame');
     card.badge.title = shown.title;
   }
 
@@ -330,8 +390,9 @@
       if (!anchor.isConnected || idOf(anchor) !== card.id || !card.badge.isConnected)
         remove(anchor);
     }
-    // Search results and wardrobes only. Require an image link to avoid annotating navigation.
-    if (!sel.listPath.test(location.pathname)) {
+    // Search results, wardrobes and the home page feed. Require an image link to avoid annotating
+    // navigation.
+    if (!sel.cardPage(location.pathname)) {
       problemSince = 0;
       layoutWarning = false;
       host.remove();
@@ -346,13 +407,30 @@
       seen.add(id);
       if (cards.has(anchor)) continue;
       const badge = document.createElement('span');
-      badge.style.cssText =
-        'display:block;padding:4px 6px;border-radius:5px;font:11px/1.4 system-ui;pointer-events:none;overflow-wrap:anywhere';
+      const label = document.createElement('span');
+      const difference = document.createElement('span');
+      difference.setAttribute('data-bookflip-difference', '');
+      difference.hidden = true;
+      badge.append(label, difference);
+      badge.setAttribute('data-bookflip-badge', 'neutral');
+      // The frame goes around the whole card when it holds only this offer, else around the link.
+      const container = anchor.closest(sel.card);
+      const frame = container?.querySelectorAll(selector).length === 1 ? container : anchor;
       // Adjacent to the link, never nested in a clickable Vinted control.
-      (anchor.closest(sel.card) ?? anchor).after(badge);
+      (container ?? anchor).after(badge);
       const title = sel.titleFromAlt(image.getAttribute('alt'));
       // The price is read when the card scrolls into view (and again until it is there).
-      cards.set(anchor, { id, badge, title, anchor, pagePrice: null, key: '' });
+      cards.set(anchor, {
+        id,
+        badge,
+        label,
+        difference,
+        frame,
+        title,
+        anchor,
+        pagePrice: null,
+        key: '',
+      });
       observer.observe(anchor);
     }
     const problem = globalThis.bookflipPage.layoutChanged({
@@ -367,6 +445,7 @@
     const showBar = cards.size > 0 || !wardrobe.hidden || layoutWarning;
     if (showBar && !host.isConnected) document.documentElement.append(host);
     if (!showBar) host.remove();
+    if (cards.size && !sheet.isConnected) document.documentElement.append(sheet);
     update();
     schedule();
   }
@@ -557,9 +636,13 @@
     } catch {
       // The extension context is gone; nothing to detach from.
     }
-    for (const card of cards.values()) card.badge.remove();
+    for (const card of cards.values()) {
+      card.frame.removeAttribute('data-bookflip-frame');
+      card.badge.remove();
+    }
     cards.clear();
     host.remove();
+    sheet.remove();
   }
   const poll = setInterval(() => {
     if (!chrome.runtime?.id) return teardown();

@@ -6,6 +6,8 @@
   const itemPath = /^\/items\/(\d{1,20})(?:-|\/|$)/;
   const memberPath = /^\/member\/(\d{1,20})(?:-|\/|$)/;
   const listPath = /^\/(?:catalog|member|favorites|favourites)(?:\/|$)/;
+  // Pages whose offer cards get badges and frames: lists, wardrobes and the home page feed.
+  const cardPage = (pathname) => pathname === '/' || listPath.test(String(pathname ?? ''));
 
   // Offer links and cards of list pages and wardrobes.
   const itemLink = 'a[href*="/items/"]';
@@ -145,6 +147,7 @@
     imageForLink,
     itemPrice,
     listPath,
+    cardPage,
     pageType,
     itemIdFromPath,
     memberIdFromPath,

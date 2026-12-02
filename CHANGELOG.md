@@ -2,6 +2,13 @@
 
 Zmiany widoczne dla użytkownika. Wpisy są numerowane, najnowszy na górze; liczby pochodzą z danych użytkownika (kopia bazy), gdy są dostępne. Poprawki błędów zaczynają się od „**Błąd:**”.
 
+## 2026-12-02 (370) — Wtyczka Vinted 0.15.0: ramki okazji na kartach, także na stronie głównej
+
+- **Ramki:** każda karta oferty na Vinted ma ramkę w kolorze oceny ceny widocznej na stronie: **niebieska** — diamentowa okazja (co najmniej 20 zł i połowa wyceny poniżej), **zielona** — okazja, **czerwona** — cena zbliżona lub powyżej wyceny, **szara** — brak pewnej oceny. Plakietka ma ten sam kolor, a przy okazji podaje „X zł poniżej wyceny”. Legenda kolorów jest w pasku BookFlip.
+- Karty są oznaczane także na **stronie głównej** Vinted, nie tylko w katalogu, profilach i ulubionych.
+- Filtry paska nadal tylko wyróżniają: karta, która nie spełnia filtra ceny lub trybu, traci ramkę, ale nie znika. Oznaczenia kolekcji („★ W Twojej cenie”, brakujący tom) zachowują swoje kolory.
+- Ramki pochodzą z osobnej kopii wtyczki 0.4 z ramkami (zachowanej na GitHubie jako tag `vinted-ramki-2026-12-01`), przeniesione do aktualnej wersji ze wszystkimi funkcjami 0.5–0.14. Testy kart i smoke w Edge przechodzą; nie sprawdzono na żywym Vinted.
+
 ## 2026-12-01 (369) — Wtyczka Vinted 0.13.0: „W drodze” i „Dotarło”, ikony
 
 - **„W drodze” w popupie:** na górze lista książek oznaczonych jako kupione, od najstarszej, z liczbą dni; przy każdej „Dotarło”, a „Dotarło wszystko” pyta o potwierdzenie. Jedno żądanie zmienia egzemplarze z „w drodze” na „mam” (tak jak „Dotarła” w aplikacji), w jednej transakcji; powtórzenie niczego nie zmienia, a wtyczka nie wysyła stanu ani ceny — tylko ID egzemplarzy z listy serwera. Książka z dwóch kolekcji to jeden wiersz.

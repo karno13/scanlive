@@ -333,8 +333,14 @@ try {
   // Orphaned script: once the extension context is gone the bar disappears and stays gone.
   await open('/catalog');
   await page.getByText(/wycen · /).waitFor();
+  // Frames: 40 zł valuation, 20 zł on the page — a diamond deal framed around the whole card.
+  await page.waitForSelector('[data-bookflip-frame="diamond"]');
+  await page.getByText('20,00 zł poniżej wyceny').first().waitFor();
   await page.evaluate(() => {
     delete globalThis.chrome.runtime.id;
+  });
+  await page.waitForFunction(() => !document.querySelector('[data-bookflip-frame]'), null, {
+    timeout: 5000,
   });
   await page.waitForFunction(() => !document.body.innerText.includes('okazji z bazy'), null, {
     timeout: 5000,
@@ -347,7 +353,8 @@ try {
   await open('/catalog?n=600');
   await page.getByText(/wycen · /).waitFor();
   await page.waitForFunction(
-    () => globalThis.bookflipRequests.filter((m) => m.type === 'bookflip:cards').length > 2,
+    // Two batches of 8: the cards near the viewport (a badge with the difference line is taller).
+    () => globalThis.bookflipRequests.filter((m) => m.type === 'bookflip:cards').length >= 2,
   );
   const timing = await page.evaluate(async () => {
     const hosts = [...document.documentElement.children].filter((el) => el.shadowRoot);
