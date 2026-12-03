@@ -1,11 +1,11 @@
 # Najnowszy raport BookFlip
 
-**Data:** 29.11.2026
+**Data:** 03.12.2026
 
-Najważniejsze ustalenia: od poprzedniej analizy nie ma nowego commitu kodu w bookflip/main, Issues ani PR-ów. Potwierdzono, że NO_LEGAL_ACCESS jest egzekwowane w głównej ścieżce skanu, ale nadal można ominąć filtr przez local-scan i ręczny workflow; readSourceHtml nie sprawdza tej polityki. Potwierdzono też zależność image-cache od katalogu wskazanego przez BOOKFLIP_CATALOG_DB oraz brak wykluczenia data/image-cache w .gitignore. CI pomija typecheck. Nowy kandydat źródłowy Antykwariat Hobbit ma używane polskie książki i kompletne karty, lecz kategoria odpowiedziała 429, a automatyczny dostęp nie jest potwierdzony. Raport zawiera 10 zweryfikowanych ISBN-ów z Warhammera i Warcrafta oraz plan testu fraz serii.
+Najważniejsze ustalenia: aktualnym repozytorium projektu jest prywatne `karno13/scanlive`; dawne `karno13/bookflip` zwraca 404. Poprzednie rekomendacje dotyczące blokady `NO_LEGAL_ACCESS`, typecheck w CI i wykluczenia cache obrazów są już w znacznej części wdrożone. Nowy commit to Extension 0.15.0, ale checklistę wciąż oznaczono 0.14.0 i test na żywym Vinted nie został udokumentowany. BookLoft ma używane polskie książki fantasy/SF z ISBN, stanem i zdjęciami, lecz nie potwierdzono legalnego feedu/API ani zgody na automatyczny odczyt. Raport rekomenduje odbiór wtyczki 0.15.0, kontakt z BookLoft przed adapterem i pomiar poprawności ISBN zestawów.
 
-[Pełny raport z 29.11.2026](archive/2026-11-29.md)
+[Pełny raport z 03.12.2026](archive/2026-12-03.md)
 
-[Raport z 28.11.2026](archive/2026-11-28.md)
+[Raport z 29.11.2026](archive/2026-11-29.md)
 
 [Archiwum raportów](archive/)
